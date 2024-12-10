@@ -1,46 +1,3 @@
-// require('dotenv').config();
-// const fs = require('fs');
-// const path = require('path');
-
-// const winston = require('winston');
-// const { LogtailTransport } = require('@logtail/winston');
-// const { Logtail } = require('@logtail/node');
-
-// require('winston-daily-rotate-file');
-
-// const logtail = new Logtail(process.env.LOG_KEY);
-
-// // Create a 'logs' directory if it doesn't exist
-// const logDirectory = path.join(__dirname, 'logs');
-// if (!fs.existsSync(logDirectory)) {
-//   fs.mkdirSync(logDirectory);
-// }
-
-// // Winston transport for daily rotating log files
-// const dailyRotateFileTransport = new winston.transports.DailyRotateFile({
-//   filename: path.join(logDirectory, 'combined-%DATE%.log'),
-//   datePattern: 'YYYY-MM-DD',
-//   zippedArchive: true,
-//   maxSize: '20m',
-//   maxFiles: '213;" "4d', // Keep logs for the last 213;" "4 days
-// });
-
-// const logger = winston.createLogger({
-//   level: process.env.LOG_LEVEL || 'info',
-//   format: winston.format.combine(
-//       winston.format.timestamp(),
-//       winston.format.json()
-//   ),
-//   defaultMeta: { service: 'xkorin_log_system' },
-//   transports: [
-//     new winston.transports.Console(),
-//     new LogtailTransport(logtail),
-//     new winston.transports.File({ filename: 'error.log', level: 'error' }),
-//     dailyRotateFileTransport,
-//   ],
-// });
-
-// module.exports = logger;
 const winston = require('winston');
 const { createLogger, format, transports } = winston;
 const { combine, timestamp, printf } = format;
@@ -48,20 +5,20 @@ const { join } = require('path');
 const { existsSync, mkdirSync } = require('fs');
 require('winston-daily-rotate-file');
 
-// Chemin du répertoire des logs
+// Path to the logs directory
 const logDir = join(__dirname, '/logs');
 
-// Vérifier si le répertoire de logs existe, sinon le créer
+// Check if the logs directory exists, create it if it doesn't
 if (!existsSync(logDir)) {
   mkdirSync(logDir);
 }
 
-// Format personnalisé pour les logs
+// Custom format for logs
 const logFormat = printf(({ level, message, timestamp }) => {
   return `${timestamp} [${level.toUpperCase()}]: ${message}`;
 });
 
-// Configurer les transports pour chaque niveau de log
+// Configure transports for each log level
 const logger = createLogger({
   format: combine(
     timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
@@ -70,7 +27,7 @@ const logger = createLogger({
   transports: [
     new transports.DailyRotateFile({
       level: 'error',
-      dirname: join(logDir, '/error'), // Répertoire pour les erreurs
+      dirname: join(logDir, '/error'), // Directory for error logs
       filename: '%DATE%.log',
       datePattern: 'YYYY-MM-DD',
       zippedArchive: true,
@@ -79,7 +36,7 @@ const logger = createLogger({
     }),
     new transports.DailyRotateFile({
       level: 'warn',
-      dirname: join(logDir, '/warn'), // Répertoire pour les avertissements
+      dirname: join(logDir, '/warn'), // Directory for warning logs
       filename: '%DATE%.log',
       datePattern: 'YYYY-MM-DD',
       zippedArchive: true,
@@ -88,7 +45,7 @@ const logger = createLogger({
     }),
     new transports.DailyRotateFile({
       level: 'info',
-      dirname: join(logDir, '/info'), // Répertoire pour les informations
+      dirname: join(logDir, '/info'), // Directory for info logs
       filename: '%DATE%.log',
       datePattern: 'YYYY-MM-DD',
       zippedArchive: true,
@@ -97,14 +54,14 @@ const logger = createLogger({
     }),
     new transports.DailyRotateFile({
       level: 'debug',
-      dirname: join(logDir, '/debug'), // Répertoire pour le debug
+      dirname: join(logDir, '/debug'), // Directory for debug logs
       filename: '%DATE%.log',
       datePattern: 'YYYY-MM-DD',
       zippedArchive: true,
       maxSize: '20m',
       maxFiles: '14d'
     }),
-    // Ajouter la console pour le développement
+    // Add console transport for development
     new transports.Console({
       format: format.combine(
         format.colorize(),
