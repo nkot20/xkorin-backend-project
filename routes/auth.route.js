@@ -14,6 +14,10 @@ const personRepository = require('../repositories/PersonRepository');
 const authController = require('../controllers/auth/auth.controller');
 const validateSchema = require('../middlewares/validationSchema');
 const asyncHandler = require('../middlewares/asyncHandler');
+const AuthInvalidCredentialsError = require('../exceptions/AuthInvalidCredentialsError');
+const AuthMissingFieldError = require('../exceptions/AuthMissingFieldError');
+const ProfileDatabaseError = require('../exceptions/ProfileDatabaseError');
+const validationAuthSchema = require('../middlewares/validationAuthSchema');
 
 const router = express.Router();
 const timestamp = new Date();
@@ -88,68 +92,90 @@ const generateRefreshToken = (user) => {
  * @desc Authenticate user and return access and refresh tokens
  * @access Public
  */
-router.post('/sign-in', validateSchema(loginSchema), asyncHandler(async (req, res) => {
-  const { email, password } = req.body;
+router.post(
+  '/sign-in',
+  validationAuthSchema(loginSchema), // Utilise le middleware de validation modifié
+  asyncHandler(async (req, res, next) => {
+      const { email, password } = req.body;
+      const timestamp = new Date();
 
-  User.findOne({ email }, (err, user) => {
-    if (err) {
-      logger.error('Internal server error', { error: err, timestamp });
-      return res.status(500).json({ message: 'Internal server error', error: err });
-    }
+      try {
+          const user = await User.findOne({ email });
 
-    if (!user) {
-      logger.error(`Authentication failed. User ${email} not found`, {
-        user_email: email,
-        timestamp,
-      });
-      return res.status(401).json({ message: 'Authentication failed. User not found.' });
-    }
+          if (!user) {
+              logger.error(`Authentication failed. User ${email} not found`, {
+                  user_email: email,
+                  timestamp,
+              });
+              throw new AuthInvalidCredentialsError();
+          }
 
-    user.comparePassword(password, async (err, isMatch) => {
-      if (err || !isMatch) {
-        logger.error(`Authentication failed. Invalid password for user ${email}`, {
-          user_email: email,
-          timestamp,
-        });
-        return res.status(401).json({ message: 'Authentication failed. Invalid password.' });
+          const isMatch = await user.comparePassword(password);
+
+          if (!isMatch) {
+              logger.error(`Authentication failed. Invalid password for user ${email}`, {
+                  user_email: email,
+                  timestamp,
+              });
+              throw new AuthInvalidCredentialsError();
+          }
+
+          const accessToken = generateAccessToken(user);
+          const refreshToken = generateRefreshToken(user);
+
+          logger.info(`User ${user.email} logged in successfully`, {
+              pid: user.pid,
+              user_email: user.email,
+              timestamp,
+          });
+
+          let newUser = { ...user._doc };
+
+          if (hasRole(user.role, ROLE.COMPANY_ADMIN)) {
+              const person = await personRepository.findPersonByEmail(user.email);
+              const company = await companyRepository.getCompany(person.company_id[0]);
+              newUser = { ...newUser, company, person };
+          }
+
+          if (
+              hasRole(user.role, ROLE.INSTITUTION_ADMIN) ||
+              hasRole(user.role, ROLE.INSTITUTION_EMPLOYEE)
+          ) {
+              const institution = await institutionService.getInstitutionByAdminId(user._id);
+              newUser = { ...newUser, institution };
+          }
+
+          const responsePayload = {
+              message: 'Authentication successful',
+              accessToken,
+              user: newUser,
+          };
+
+          // Inclure refreshToken uniquement si l'utilisateur n'a pas de rôle spécifique
+          if (!hasRole(user.role, ROLE.COMPANY_ADMIN) && 
+              !hasRole(user.role, ROLE.INSTITUTION_ADMIN) &&
+              !hasRole(user.role, ROLE.INSTITUTION_EMPLOYEE)) {
+              responsePayload.refreshToken = refreshToken;
+          }
+
+          return res.status(200).json(responsePayload);
+
+      } catch (error) {
+          logger.error('Error during authentication process', { error, timestamp });
+
+          if (
+              !(error instanceof AuthInvalidCredentialsError) &&
+              !(error instanceof AuthMissingFieldError)
+          ) {
+              // Lancer une erreur générique liée à la base de données
+              return next(new ProfileDatabaseError());
+          }
+
+          // Passer l'erreur personnalisée au gestionnaire d'erreurs
+          return next(error);
       }
-
-      const accessToken = generateAccessToken(user);
-      const refreshToken = generateRefreshToken(user);
-
-      logger.info(`User ${user.email} logged successfully`, {
-        pid: user.pid,
-        user_email: user.email,
-        timestamp,
-      });
-      if (hasRole(user.role, ROLE.COMPANY_ADMIN)) {
-        const person = await personRepository.findPersonByEmail(user.email)
-        const company = await companyRepository.getCompany(person.company_id[0]);
-        let newUser = user._doc
-        newUser = Object.assign({}, newUser, {
-          company: company,
-          person: person
-        });
-        return res.json({
-          message: 'Authentication successful', accessToken, user: newUser
-        });
-      }
-      if (hasRole(user.role, ROLE.INSTITUTION_ADMIN) || hasRole(user.role, ROLE.INSTITUTION_EMPLOYEE)) {
-        const institution = await institutionService.getInstitutionByAdminId(user._id);
-        let newUser = user._doc
-        newUser = Object.assign({}, newUser, {
-          institution
-        });
-        return res.json({
-          message: 'Authentication successful', accessToken, user: newUser
-        });
-      }
-      return res.json({
-        message: 'Authentication successful', accessToken, refreshToken, user,
-      });
-    });
-  });
-}));
+  })
+);
 
 
 
