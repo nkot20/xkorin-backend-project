@@ -1,14 +1,14 @@
-const logger = require('../../logger'); // Importer la configuration Winston
+const logger = require('../../logger'); // Import Winston configuration
 const { join } = require('path');
 const { existsSync, readFileSync } = require('fs');
 const { ensureDirSync } = require('fs-extra');
 
-// Chemin vers le dossier de logs
+// Path to the logs folder
 const baseLogDir = join(process.cwd(), '/logs');
 
-// Fonction pour attendre que le fichier soit créé
+// Function to wait for a file to be created
 const waitForFile = (filePath, timeout = 10000) => {
-  const interval = 100; // Vérifie toutes les 100ms
+  const interval = 100; // Check every 100ms
   return new Promise((resolve, reject) => {
     const startTime = Date.now();
     const check = () => {
@@ -31,11 +31,11 @@ describe('Winston Logger Tests with Defined Log Principles', () => {
   const infoLogFile = join(baseLogDir, `/info/${testDate}.log`);
   const debugLogFile = join(baseLogDir, `/debug/${testDate}.log`);
 
-  // Assurer l'existence des répertoires avant les tests
+  // Ensure directories exist before running tests
   beforeAll(() => {
     ['error', 'warn', 'info', 'debug'].forEach((dir) => {
       const fullPath = join(baseLogDir, dir);
-      ensureDirSync(fullPath); // Crée les répertoires si nécessaire
+      ensureDirSync(fullPath); // Create directories if necessary
     });
   });
 
@@ -44,20 +44,20 @@ describe('Winston Logger Tests with Defined Log Principles', () => {
     async () => {
       const errorMessage = 'Runtime error occurred';
 
-      // Logger une erreur
+      // Log an error
       logger.error(errorMessage);
 
-      // Attendre que le fichier soit écrit
+      // Wait for the file to be written
       await waitForFile(errorLogFile);
 
-      // Vérifier que le fichier est créé
+      // Verify the file is created
       expect(existsSync(errorLogFile)).toBe(true);
 
-      // Vérifier que le message d'erreur est loggé
+      // Verify the error message is logged
       const logContent = readFileSync(errorLogFile, 'utf-8');
       expect(logContent.includes(errorMessage)).toBe(true);
     },
-    15000 // Augmenté à 15 secondes
+    15000 // Increased to 15 seconds
   );
 
   test(
@@ -65,20 +65,20 @@ describe('Winston Logger Tests with Defined Log Principles', () => {
     async () => {
       const alertMessage = 'Potentially harmful situation detected';
 
-      // Logger une alerte
+      // Log an alert
       logger.warn(alertMessage);
 
-      // Attendre que le fichier soit écrit
+      // Wait for the file to be written
       await waitForFile(alertLogFile);
 
-      // Vérifier que le fichier est créé
+      // Verify the file is created
       expect(existsSync(alertLogFile)).toBe(true);
 
-      // Vérifier que le message d'alerte est loggé
+      // Verify the alert message is logged
       const logContent = readFileSync(alertLogFile, 'utf-8');
       expect(logContent.includes(alertMessage)).toBe(true);
     },
-    15000 // Augmenté à 15 secondes
+    15000 // Increased to 15 seconds
   );
 
   test(
@@ -86,20 +86,20 @@ describe('Winston Logger Tests with Defined Log Principles', () => {
     async () => {
       const infoMessage = 'User logged in successfully';
 
-      // Logger une information
+      // Log an informational message
       logger.info(infoMessage);
 
-      // Attendre que le fichier soit écrit
+      // Wait for the file to be written
       await waitForFile(infoLogFile);
 
-      // Vérifier que le fichier est créé
+      // Verify the file is created
       expect(existsSync(infoLogFile)).toBe(true);
 
-      // Vérifier que le message d'information est loggé
+      // Verify the informational message is logged
       const logContent = readFileSync(infoLogFile, 'utf-8');
       expect(logContent.includes(infoMessage)).toBe(true);
     },
-    15000 // Augmenté à 15 secondes
+    15000 // Increased to 15 seconds
   );
 
   test(
@@ -107,20 +107,20 @@ describe('Winston Logger Tests with Defined Log Principles', () => {
     async () => {
       const debugMessage = 'Debugging request parameters: { userId: 123 }';
 
-      // Logger un message de debug
+      // Log a debug message
       logger.debug(debugMessage);
 
-      // Attendre que le fichier soit écrit
+      // Wait for the file to be written
       await waitForFile(debugLogFile);
 
-      // Vérifier que le fichier est créé
+      // Verify the file is created
       expect(existsSync(debugLogFile)).toBe(true);
 
-      // Vérifier que le message de debug est loggé
+      // Verify the debug message is logged
       const logContent = readFileSync(debugLogFile, 'utf-8');
       expect(logContent.includes(debugMessage)).toBe(true);
     },
-    15000 // Augmenté à 15 secondes
+    15000 // Increased to 15 seconds
   );
 
   test(
@@ -131,13 +131,13 @@ describe('Winston Logger Tests with Defined Log Principles', () => {
       const infoMessage = 'System operational';
       const debugMessage = 'Step-by-step debugging information';
 
-      // Logger des messages pour chaque niveau
+      // Log messages for each level
       logger.error(errorMessage);
       logger.warn(alertMessage);
       logger.info(infoMessage);
       logger.debug(debugMessage);
 
-      // Attendre que les fichiers soient écrits
+      // Wait for all files to be written
       await Promise.all([
         waitForFile(errorLogFile),
         waitForFile(alertLogFile),
@@ -145,7 +145,7 @@ describe('Winston Logger Tests with Defined Log Principles', () => {
         waitForFile(debugLogFile),
       ]);
 
-      // Vérifier que chaque fichier contient uniquement les messages du niveau correspondant
+      // Verify each file contains only its corresponding log messages
       const errorContent = readFileSync(errorLogFile, 'utf-8');
       const alertContent = readFileSync(alertLogFile, 'utf-8');
       const infoContent = readFileSync(infoLogFile, 'utf-8');
@@ -156,11 +156,11 @@ describe('Winston Logger Tests with Defined Log Principles', () => {
       expect(infoContent.includes(infoMessage)).toBe(true);
       expect(debugContent.includes(debugMessage)).toBe(true);
 
-      // Vérifier qu'il n'y a pas de mélange entre les fichiers
+      // Ensure there is no cross-contamination between log files
       expect(errorContent.includes(alertMessage)).toBe(false);
       expect(alertContent.includes(infoMessage)).toBe(false);
       expect(infoContent.includes(debugMessage)).toBe(false);
     },
-    15000 // Augmenté à 15 secondes
+    15000 // Increased to 15 seconds
   );
 });
