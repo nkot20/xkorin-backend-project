@@ -116,7 +116,6 @@ router.post('/sign-in', validateSchema(loginSchema), asyncHandler(async (req, re
 
       const accessToken = generateAccessToken(user);
       const refreshToken = generateRefreshToken(user);
-
       logger.info(`User ${user.email} logged successfully`, {
         pid: user.pid,
         user_email: user.email,
