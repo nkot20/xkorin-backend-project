@@ -156,3 +156,4 @@ const ERROR_CATALOG = {
     },
 };
 
+module.exports = { ERROR_CATALOG };
