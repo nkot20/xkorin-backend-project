@@ -87,97 +87,29 @@ const generateRefreshToken = (user) => {
   return jwt.sign(payload, config.parsed.JWT_SECRET, { expiresIn: '7d' });
 };
 
+function hasRole(userRole, roleName) {
+  return Array.isArray(userRole) ? userRole.includes(roleName) : userRole === roleName;
+}
+
+
 /**
  * @route POST /sign-in
  * @desc Authenticate user and return access and refresh tokens
  * @access Public
  */
+
+
 router.post(
   '/sign-in',
-  validationAuthSchema(loginSchema), // Utilise le middleware de validation modifié
-  asyncHandler(async (req, res, next) => {
-      const { email, password } = req.body;
-      const timestamp = new Date();
+  validateSchema(loginSchema), // Middleware to validate the request body
+  asyncHandler(async (req, res) => {
+    const { email, password } = req.body;
 
-      try {
-          const user = await User.findOne({ email });
-
-          if (!user) {
-              logger.error(`Authentication failed. User ${email} not found`, {
-                  user_email: email,
-                  timestamp,
-              });
-              throw new AuthInvalidCredentialsError();
-          }
-
-          const isMatch = await user.comparePassword(password);
-
-          if (!isMatch) {
-              logger.error(`Authentication failed. Invalid password for user ${email}`, {
-                  user_email: email,
-                  timestamp,
-              });
-              throw new AuthInvalidCredentialsError();
-          }
-
-          const accessToken = generateAccessToken(user);
-          const refreshToken = generateRefreshToken(user);
-
-          logger.info(`User ${user.email} logged in successfully`, {
-              pid: user.pid,
-              user_email: user.email,
-              timestamp,
-          });
-
-          let newUser = { ...user._doc };
-
-          if (hasRole(user.role, ROLE.COMPANY_ADMIN)) {
-              const person = await personRepository.findPersonByEmail(user.email);
-              const company = await companyRepository.getCompany(person.company_id[0]);
-              newUser = { ...newUser, company, person };
-          }
-
-          if (
-              hasRole(user.role, ROLE.INSTITUTION_ADMIN) ||
-              hasRole(user.role, ROLE.INSTITUTION_EMPLOYEE)
-          ) {
-              const institution = await institutionService.getInstitutionByAdminId(user._id);
-              newUser = { ...newUser, institution };
-          }
-
-          const responsePayload = {
-              message: 'Authentication successful',
-              accessToken,
-              user: newUser,
-          };
-
-          // Inclure refreshToken uniquement si l'utilisateur n'a pas de rôle spécifique
-          if (!hasRole(user.role, ROLE.COMPANY_ADMIN) && 
-              !hasRole(user.role, ROLE.INSTITUTION_ADMIN) &&
-              !hasRole(user.role, ROLE.INSTITUTION_EMPLOYEE)) {
-              responsePayload.refreshToken = refreshToken;
-          }
-
-          return res.status(200).json(responsePayload);
-
-      } catch (error) {
-          logger.error('Error during authentication process', { error, timestamp });
-
-          if (
-              !(error instanceof AuthInvalidCredentialsError) &&
-              !(error instanceof AuthMissingFieldError)
-          ) {
-              // Lancer une erreur générique liée à la base de données
-              return next(new ProfileDatabaseError());
-          }
-
-          // Passer l'erreur personnalisée au gestionnaire d'erreurs
-          return next(error);
-      }
+    // Delegate to AuthController
+    const response = await authController.signIn(email, password);
+    res.status(200).json(response);
   })
 );
-
-
 
 
 /**

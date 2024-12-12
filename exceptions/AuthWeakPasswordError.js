@@ -1,4 +1,3 @@
-// exceptions/AuthWeakPasswordError.js
 const CustomError = require('./CustomError');
 const { ERROR_CATALOG } = require('../utils/errorCatalog');
 

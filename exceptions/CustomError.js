@@ -1,17 +1,17 @@
 class CustomError extends Error {
     constructor(code, status, messages) {
-        super(messages['en']); // Message par défaut en anglais
+        super(messages['en']); // Default message in English
         this.code = code;
         this.status = status;
         this.messages = messages;
 
-        // Important pour conserver la chaîne prototype lors de l'extension de Error
+        // Important to preserve the prototype chain when extending Error
         Object.setPrototypeOf(this, new.target.prototype);
     }
 
-    // Méthode pour obtenir un message dans une langue spécifique
+    // Method to get a message in a specific language
     getMessage(lang = 'en') {
-        return this.messages[lang] || this.message; // Fallback au message anglais
+        return this.messages[lang] || this.message; // Fallback to English message
     }
 }
 

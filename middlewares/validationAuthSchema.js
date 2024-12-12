@@ -1,8 +1,6 @@
-// middleware/validateSchema.js
 const Joi = require('joi');
 const AuthMissingFieldError = require('../exceptions/AuthMissingFieldError');
 const AuthInvalidEmailError = require('../exceptions/AuthInvalidEmailError');
-// Importez d'autres exceptions si nécessaire
 
 const validationAuthSchema = (schema) => {
     return (req, res, next) => {
@@ -25,11 +23,9 @@ const validationAuthSchema = (schema) => {
                     if (type === 'any.required') {
                         return next(new AuthMissingFieldError());
                     }
-                    // Ajoutez d'autres validations spécifiques si nécessaire
                     break;
-                // Gérez d'autres champs si nécessaire
                 default:
-                    return next(new ProfileDatabaseError()); // Ou une autre exception appropriée
+                    return next(new ProfileDatabaseError()); 
             }
         }
         next();
