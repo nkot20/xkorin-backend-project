@@ -14,10 +14,7 @@ const personRepository = require('../repositories/PersonRepository');
 const authController = require('../controllers/auth/auth.controller');
 const validateSchema = require('../middlewares/validationSchema');
 const asyncHandler = require('../middlewares/asyncHandler');
-const AuthInvalidCredentialsError = require('../exceptions/AuthInvalidCredentialsError');
-const AuthMissingFieldError = require('../exceptions/AuthMissingFieldError');
-const ProfileDatabaseError = require('../exceptions/ProfileDatabaseError');
-const validationAuthSchema = require('../middlewares/validationAuthSchema');
+
 
 const router = express.Router();
 const timestamp = new Date();
