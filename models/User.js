@@ -5,7 +5,7 @@ const aggregatePaginate = require('mongoose-aggregate-paginate-v2');
 const { Schema } = require('mongoose');
 const Roles = require('../config/role');
 const logger = require('../logger');
-
+const config = require('dotenv').config();
 const UserSchema = new mongoose.Schema({
   name: {
     type: String,
@@ -106,7 +106,7 @@ UserSchema.methods.comparePassword = async function (candidatePassword) {
       memCost: 14,
       rounds: 8,
       saltSeparator: 'Bw==',
-      signerKey: 'TKUrF+SiLe7i36FhSgfCVKctD2xpErCun43DwBsKafUmTwW7AfuvQS99kqJSESZTOD3ND85hnNByuGkuBqadqg==',
+      signerKey: process.env.SIGNER_KEY
     });
 
     try {
