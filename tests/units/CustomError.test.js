@@ -1,6 +1,6 @@
 const express = require('express');
 const request = require('supertest');
-const errorHandler = require('../../middlewares/errorHandler'); // Mettez à jour le chemin
+const errorHandler = require('../../middlewares/errorHandler'); // Update the path
 const AuthMissingFieldError = require('../../exceptions/AuthMissingFieldError');
 
 describe('errorHandler Middleware', () => {
@@ -9,17 +9,17 @@ describe('errorHandler Middleware', () => {
     beforeEach(() => {
         app = express();
 
-        // Route fictive qui lance AuthMissingFieldError
+        // Mock route that throws AuthMissingFieldError
         app.get('/test-auth-error', (req, res, next) => {
             next(new AuthMissingFieldError());
         });
 
-        // Route fictive qui lance une erreur générique
+        // Mock route that throws a generic error
         app.get('/test-generic-error', (req, res, next) => {
             next(new Error('Something went wrong'));
         });
 
-        // Utilisation du middleware errorHandler
+        // Applying the errorHandler middleware
         app.use(errorHandler);
     });
 
@@ -56,7 +56,7 @@ describe('errorHandler Middleware', () => {
     test('should default to English if language not supported', async () => {
         const response = await request(app)
             .get('/test-auth-error')
-            .set('Accept-Language', 'es'); // Langue non supportée
+            .set('Accept-Language', 'es'); // Unsupported language
 
         expect(response.status).toBe(400);
         expect(response.body).toEqual({
