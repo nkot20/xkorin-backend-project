@@ -15,6 +15,7 @@ const authController = require('../controllers/auth/auth.controller');
 const validateSchema = require('../middlewares/validationSchema');
 const asyncHandler = require('../middlewares/asyncHandler');
 
+
 const router = express.Router();
 const timestamp = new Date();
 
@@ -83,74 +84,29 @@ const generateRefreshToken = (user) => {
   return jwt.sign(payload, config.parsed.JWT_SECRET, { expiresIn: '7d' });
 };
 
+function hasRole(userRole, roleName) {
+  return Array.isArray(userRole) ? userRole.includes(roleName) : userRole === roleName;
+}
+
+
 /**
  * @route POST /sign-in
  * @desc Authenticate user and return access and refresh tokens
  * @access Public
  */
-router.post('/sign-in', validateSchema(loginSchema), asyncHandler(async (req, res) => {
-  const { email, password } = req.body;
-
-  User.findOne({ email }, (err, user) => {
-    if (err) {
-      logger.error('Internal server error', { error: err, timestamp });
-      return res.status(500).json({ message: 'Internal server error', error: err });
-    }
-
-    if (!user) {
-      logger.error(`Authentication failed. User ${email} not found`, {
-        user_email: email,
-        timestamp,
-      });
-      return res.status(401).json({ message: 'Authentication failed. User not found.' });
-    }
-
-    user.comparePassword(password, async (err, isMatch) => {
-      if (err || !isMatch) {
-        logger.error(`Authentication failed. Invalid password for user ${email}`, {
-          user_email: email,
-          timestamp,
-        });
-        return res.status(401).json({ message: 'Authentication failed. Invalid password.' });
-      }
-
-      const accessToken = generateAccessToken(user);
-      const refreshToken = generateRefreshToken(user);
-      logger.info(`User ${user.email} logged successfully`, {
-        pid: user.pid,
-        user_email: user.email,
-        timestamp,
-      });
-      if (hasRole(user.role, ROLE.COMPANY_ADMIN)) {
-        const person = await personRepository.findPersonByEmail(user.email)
-        const company = await companyRepository.getCompany(person.company_id[0]);
-        let newUser = user._doc
-        newUser = Object.assign({}, newUser, {
-          company: company,
-          person: person
-        });
-        return res.json({
-          message: 'Authentication successful', accessToken, user: newUser
-        });
-      }
-      if (hasRole(user.role, ROLE.INSTITUTION_ADMIN) || hasRole(user.role, ROLE.INSTITUTION_EMPLOYEE)) {
-        const institution = await institutionService.getInstitutionByAdminId(user._id);
-        let newUser = user._doc
-        newUser = Object.assign({}, newUser, {
-          institution
-        });
-        return res.json({
-          message: 'Authentication successful', accessToken, user: newUser
-        });
-      }
-      return res.json({
-        message: 'Authentication successful', accessToken, refreshToken, user,
-      });
-    });
-  });
-}));
 
 
+router.post(
+  '/sign-in',
+  validateSchema(loginSchema), // Middleware to validate the request body
+  asyncHandler(async (req, res) => {
+    const { email, password } = req.body;
+
+    // Delegate to AuthController
+    const response = await authController.signIn(email, password);
+    res.status(200).json(response);
+  })
+);
 
 
 /**

@@ -1,20 +1,20 @@
 const { FirebaseScrypt } = require('firebase-scrypt');
-
 const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 const aggregatePaginate = require('mongoose-aggregate-paginate-v2');
 const { Schema } = require('mongoose');
 const Roles = require('../config/role');
-
+const logger = require('../logger');
+const config = require('dotenv').config();
 const UserSchema = new mongoose.Schema({
   name: {
     type: String,
     // required: true,
   },
-
   email: {
     type: String,
     required: false,
+    unique: true, // Ensure emails are unique
   },
   password: {
     type: String,
@@ -26,7 +26,6 @@ const UserSchema = new mongoose.Schema({
   resetTokenExpiration: {
     type: Date,
   },
-
   status: {
     type: String,
     enum: ['Active', 'Inactive'],
@@ -56,10 +55,10 @@ const UserSchema = new mongoose.Schema({
   user_address: {
     type: String,
   },
-
   role: {
     type: [Number],
-
+    required: true,
+    default: [Roles.USER], // Assign a default role
   },
   isValided: {
     type: Boolean,
@@ -77,65 +76,59 @@ const UserSchema = new mongoose.Schema({
   },
 }, { timestamps: true });
 
-// Hash the password before saving
-UserSchema.pre('save', function (next) {
+// Fix the pre-save hook to correctly handle errors
+UserSchema.pre('save', async function (next) {
   const user = this;
   if (!user.isModified('password')) return next();
 
-  bcrypt.genSalt(10, (err, salt) => {
-    if (err) return next(err);
-
-    bcrypt.hash(user.password, salt, (error, hash) => {
-      if (err) return next(error);
-      user.password = hash;
-      next();
-    });
-  });
+  try {
+    const salt = await bcrypt.genSalt(10);
+    user.password = await bcrypt.hash(user.password, salt);
+    next();
+  } catch (err) {
+    next(err);
+  }
 });
 
+// Ensure password is excluded from JSON responses
 UserSchema.set('toJSON', {
   virtuals: true,
   versionKey: false,
   transform(doc, ret) {
-    // remove these props when object is serialized
-    // eslint-disable-next-line no-param-reassign
     delete ret.password;
   },
 });
 
-// Compare password method
-UserSchema.methods.comparePassword = function (candidatePassword, callback) {
+// Compare password method - returns a Promise
+UserSchema.methods.comparePassword = async function (candidatePassword) {
   if (this.salt) {
     const scrypt = new FirebaseScrypt({
       memCost: 14,
       rounds: 8,
       saltSeparator: 'Bw==',
-      signerKey: 'TKUrF+SiLe7i36FhSgfCVKctD2xpErCun43DwBsKafUmTwW7AfuvQS99kqJSESZTOD3ND85hnNByuGkuBqadqg==',
+      signerKey: process.env.SIGNER_KEY
     });
 
-    scrypt.verify(candidatePassword, this.salt, this.password)
-      .then((isValid) => {
-        if (isValid) {
-          console.log('Valid !');
-          callback(null, true);
-        } else {
-          callback(null, false);
-        }
-      })
-      .catch((err) => {
-        console.error('Error in SCRYPT verification:', err);
-        callback(err);
-      });
+    try {
+      const isValid = await scrypt.verify(candidatePassword, this.salt, this.password);
+      return isValid;
+    } catch (err) {
+      logger.error('Error in SCRYPT verification:', err);
+      throw err;
+    }
   } else {
-    // Bcrypt comparison for other users
-    bcrypt.compare(candidatePassword, this.password, (err, isMatch) => {
-      if (err) return callback(err);
-      callback(null, isMatch);
-    });
+    // Bcrypt comparison for users without Scrypt
+    try {
+      const isMatch = await bcrypt.compare(candidatePassword, this.password);
+      return isMatch;
+    } catch (err) {
+      logger.error('Error in bcrypt comparison:', err);
+      throw err;
+    }
   }
 };
 
 UserSchema.plugin(aggregatePaginate);
 
-const user = mongoose.model('users', UserSchema);
-module.exports = user;
+const UserModel = mongoose.model('users', UserSchema);
+module.exports = UserModel;

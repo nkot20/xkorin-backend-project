@@ -1,6 +1,6 @@
 const companyRepository = require('../repositories/CompanyRepository');
 const userRepository = require('../repositories/UserRepository');
-const institutionService = require('../services/InstitutionService');
+const institutionService = require('./InstitutionService');
 const personRepository = require('../repositories/PersonRepository');
 const User = require("../models/User");
 const emailService = require("./emailService");
@@ -17,49 +17,69 @@ generateAccessToken = (user) => {
 };
 
 class AuthService {
-
-
-
-
+    /**
+     * Finds a user by email
+     * @param {string} email - The user's email
+     * @returns {Promise<User|null>} - The user object if found, otherwise null
+     */
+    async findUserByEmail(email) {
+        return await User.findOne({ email });
+    }
 
     /**
-     * Vérifie si le token est encore valide en fonction de sa date d'expiration.
-     * @param {string} validationToken - Token à vérifier.
-     * @return {Promise<boolean>} - Une promesse qui résout en `true` si le token est valide, sinon `false`.
+     * Verifies the user's password
+     * @param {User} user - The user object
+     * @param {string} password - The plain-text password to verify
+     * @returns {Promise<boolean>} - True if the password matches, false otherwise
+     */
+    async verifyUserPassword(user, password) {
+        return await user.comparePassword(password);
+    }
+
+    /**
+     * Checks if the validation token is still valid
+     * @param {string} validationToken - The token to validate
+     * @returns {Promise<User>} - The user object if the token is valid
      */
     async isTokenValid(validationToken) {
         try {
-            const user = await User.findOne({validationToken});
+            const user = await User.findOne({ validationToken });
 
             if (!user) {
-                throw new Error('User not found')
+                throw new Error('User not found');
             }
             if (!user.validationToken || !user.validationExpirationToken) {
-                throw new Error('Token or expiration date not found')
+                throw new Error('Token or expiration date not found');
             }
 
             const now = new Date();
 
-            // Vérifiez si le token correspond et s'il n'est pas expiré
+            // Check if the token matches and is not expired
             if (user.validationToken === validationToken && user.validationExpirationToken > now) {
                 user.isValided = true;
                 user.validationToken = '';
                 user.validationExpirationToken = '';
-                await User.updateOne({_id: user._id},user);
+                await User.updateOne({ _id: user._id }, user);
                 return user;
             } else {
-                throw new Error('Token has expired')
+                throw new Error('Token has expired');
             }
         } catch (err) {
-            console.error('Erreur lors de la vérification du token:', err);
+            console.error('Error during token validation:', err);
             throw err;
         }
     }
+
+    /**
+     * Registers a new user based on the provided data
+     * @param {Object} datas - The registration data
+     * @returns {Promise<Object>} - The created entity (person or institution)
+     */
     async register(datas) {
         try {
             console.log("Starting registration process");
 
-            // Vérification si l'utilisateur existe déjà
+            // Check if the user already exists
             console.log("Checking if user already exists");
             const oldUser = await userRepository.getUserByEmail(datas.email);
             if (oldUser) {
@@ -67,7 +87,7 @@ class AuthService {
                 throw new Error("User already exists");
             }
 
-            // Vérification si l'entité existe déjà (entreprise ou institution)
+            // Check if the entity (company or institution) already exists
             if (datas.type === 'company') {
                 const oldCompany = await companyRepository.getCompanyByName(datas.company);
                 if (oldCompany) {
@@ -84,7 +104,7 @@ class AuthService {
                 throw new Error("Invalid registration type");
             }
 
-            // Utilisation de la stratégie de registration appropriée
+            // Use the appropriate registration strategy
             const registrationStrategy = RegistrationFactory.getRegistrationStrategy(datas.type);
             const result = await registrationStrategy.register(datas);
 
@@ -96,11 +116,14 @@ class AuthService {
             throw new Error(error.message);
         }
     }
-
-
 }
 
 class RegistrationFactory {
+    /**
+     * Returns the appropriate registration strategy based on the type
+     * @param {string} type - The type of entity ('company' or 'institution')
+     * @returns {RegistrationStrategy} - The selected registration strategy
+     */
     static getRegistrationStrategy(type) {
         switch (type) {
             case 'company':
@@ -114,14 +137,23 @@ class RegistrationFactory {
 }
 
 class RegistrationStrategy {
+    /**
+     * Placeholder for the registration logic
+     * @param {Object} datas - Registration data
+     * @throws {Error} - Must be overridden in child classes
+     */
     async register(datas) {
         throw new Error('This method should be overridden');
     }
 }
 
 class CompanyRegistrationStrategy extends RegistrationStrategy {
+    /**
+     * Registers a company and its admin user
+     * @param {Object} datas - The company registration data
+     * @returns {Promise<Object>} - The created person object
+     */
     async register(datas) {
-        // Logique de vérification et création de l'utilisateur
         const userDatas = {
             name: datas.name,
             email: datas.email,
@@ -131,14 +163,12 @@ class CompanyRegistrationStrategy extends RegistrationStrategy {
         const user = new User(userDatas);
         await user.save();
 
-        // Génération du token et mise à jour de l'utilisateur
         const token = generateAccessToken(user);
         user.validationExpirationToken = new Date(Date.now() + 3600000);
         user.validationToken = token;
         user.validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${token}`;
         await userRepository.updateUser(user._id, user);
 
-        // Création de l'entreprise
         const companyDatas = {
             name: datas.company,
             adminId: user._id,
@@ -146,7 +176,6 @@ class CompanyRegistrationStrategy extends RegistrationStrategy {
         };
         const company = await companyRepository.createCompany(companyDatas);
 
-        // Création de la personne
         const personDatas = {
             name: datas.name,
             email: datas.email,
@@ -157,7 +186,6 @@ class CompanyRegistrationStrategy extends RegistrationStrategy {
         };
         const person = await personRepository.create(personDatas);
 
-        // Envoi de l'email de validation
         const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
         const base64String = await Helper.imageToBase64(imagePath);
         const emailDatas = {
@@ -173,8 +201,12 @@ class CompanyRegistrationStrategy extends RegistrationStrategy {
 }
 
 class InstitutionRegistrationStrategy extends RegistrationStrategy {
+    /**
+     * Registers an institution and its admin user
+     * @param {Object} datas - The institution registration data
+     * @returns {Promise<Object>} - The created institution object
+     */
     async register(datas) {
-        // Logique de vérification et création de l'utilisateur
         const userDatas = {
             name: datas.name,
             email: datas.email,
@@ -184,14 +216,12 @@ class InstitutionRegistrationStrategy extends RegistrationStrategy {
         const user = new User(userDatas);
         await user.save();
 
-        // Génération du token et mise à jour de l'utilisateur
         const token = generateAccessToken(user);
         user.validationExpirationToken = new Date(Date.now() + 3600000);
         user.validationToken = token;
         user.validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${token}`;
         await userRepository.updateUser(user._id, user);
 
-        // Création de l'institution
         const institutionDatas = {
             name: datas.company,
             adminId: user._id,
@@ -201,7 +231,6 @@ class InstitutionRegistrationStrategy extends RegistrationStrategy {
         };
         const institution = await institutionService.create(institutionDatas);
 
-        // Envoi de l'email de validation
         const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
         const base64String = await Helper.imageToBase64(imagePath);
         const emailDatas = {
@@ -215,7 +244,6 @@ class InstitutionRegistrationStrategy extends RegistrationStrategy {
         return institution;
     }
 }
-
 
 const authRepository = new AuthService();
 module.exports = authRepository;
