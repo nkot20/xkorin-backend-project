@@ -1,13 +1,111 @@
-# You can override the included template(s) by including variable overrides
-# SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
-# Secret Detection customization: https://docs.gitlab.com/ee/user/application_security/secret_detection/pipeline/#customization
-# Dependency Scanning customization: https://docs.gitlab.com/ee/user/application_security/dependency_scanning/#customizing-the-dependency-scanning-settings
-# Container Scanning customization: https://docs.gitlab.com/ee/user/application_security/container_scanning/#customizing-the-container-scanning-settings
-# Note that environment variables can be set in several places
-# See https://docs.gitlab.com/ee/ci/variables/#cicd-variable-precedence
 stages:
-- test
-sast:
+  - code_quality
+  - build
+  - test
+  - postman_tests
+  - deploy
+
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
+
+variables:
+  NODE_ENV: production
+  DOCKER_BUILDKIT: 1
+  DOCKER_IMAGE: "nkot20/xkorin-backend-2.0.0"
+  DOCKER_TAG: $CI_COMMIT_BRANCH
+  SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar" # Cache pour SonarQube
+  GIT_DEPTH: "0" # Nécessaire pour récupérer toutes les branches pour l'analyse
+
+# Étape 1 : Analyse de qualité de code avec SonarQube
+code_quality:
+  stage: code_quality
+  image:
+    name: sonarsource/sonar-scanner-cli:11
+    entrypoint: [""]
+  script:
+    - echo "Running SonarQube analysis..."
+    - sonar-scanner \
+      -Dsonar.projectKey=$SONAR_PROJECT_KEY \
+      -Dsonar.sources=. \
+      -Dsonar.host.url=$SONAR_HOST_URL \
+      -Dsonar.login=$SONAR_TOKEN
+  allow_failure: false # Échoue si SonarQube détecte des problèmes critiques
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
+
+# Étape 2 : Rapport de vulnérabilités SonarQube
+sonarqube_vulnerability_report:
+  stage: code_quality
+  image: curlimages/curl:latest
+  script:
+    - echo "Fetching SonarQube vulnerability report..."
+    - 'curl -u "${SONAR_TOKEN}:" "${SONAR_HOST_URL}/api/issues/gitlab_sast_export?projectKey=$SONAR_PROJECT_KEY&branch=$CI_COMMIT_BRANCH" -o gl-sast-sonar-report.json'
+  allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH == 'master'
+    - if: $CI_COMMIT_BRANCH == 'develop'
+  artifacts:
+    expire_in: 1 day
+    reports:
+      sast: gl-sast-sonar-report.json
+
+# Étape 3 : Build
+build:
+  stage: build
+  image: docker:stable
+  services:
+    - docker:dind
+  script:
+    - echo "Building Docker image..."
+    - docker login -u "$DOCKER_USER" -p "$DOCKER_PASSWORD"
+    - docker build -t $DOCKER_IMAGE:$DOCKER_TAG .
+    - docker push $DOCKER_IMAGE:$DOCKER_TAG
+    - tar -czf "$CI_COMMIT_SHA.tar.gz" --exclude=*.git --exclude=node_modules *
+  artifacts:
+    paths:
+      - "$CI_COMMIT_SHA.tar.gz"
+
+# Étape 4 : Tests unitaires
+test_unit:
   stage: test
-include:
-- template: Security/SAST.gitlab-ci.yml
+  image: node:18
+  script:
+    - echo "Running unit tests..."
+    - npm install
+    - npm test
+
+# Étape 5 : Tests Postman
+postman_tests:
+  stage: postman_tests
+  image: postman/newman:latest
+  script:
+    - echo "Running Postman tests..."
+    - newman run XKORIN.postman-collection.json --environment XKORIN.postman-environment.json
+
+# Étape 6 : Déploiement
+deploy:
+  stage: deploy
+  image: alpine:latest
+  only:
+    - develop
+    - master
+  before_script:
+    - apk add --no-cache sshpass openssh
+  script:
+    - echo "Preparing deployment..."
+    - mkdir -p artifact
+    - tar -xzf "$CI_COMMIT_SHA.tar.gz" -C artifact
+
+    # Copier les fichiers vers le serveur distant
+    - sshpass -p "$DEPLOY_PASSWORD" scp -o StrictHostKeyChecking=no -P $DEPLOY_PORT artifact/* $DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH
+
+    # Exécuter les commandes de déploiement sur le serveur distant
+    - sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p $DEPLOY_PORT $DEPLOY_USER@$DEPLOY_HOST <<EOF
+      cd $DEPLOY_PATH
+      docker-compose down
+      docker-compose pull app
+      docker-compose up -d
+      EOF
+
