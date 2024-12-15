@@ -25,9 +25,7 @@ code_quality:
     entrypoint: [""]
   script:
     - echo "Running SonarQube analysis..."
-    - sonar-scanner \
-      -Dsonar.host.url=$SONAR_HOST_URL \
-      -Dsonar.login=$SONAR_TOKEN
+    - sonar-scanner -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_TOKEN
   allow_failure: false # Échoue si SonarQube détecte des problèmes critiques
   rules:
     - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
