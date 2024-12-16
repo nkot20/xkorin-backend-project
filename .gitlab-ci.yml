@@ -105,7 +105,6 @@ deploy:
     - echo "Preparing deployment..."
     # Exécuter les commandes de déploiement sur le serveur distant
     - sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p $DEPLOY_PORT $DEPLOY_USER@$DEPLOY_HOST <<EOF
-      cd $DEPLOY_PATH
       docker-compose down
       docker-compose pull app
       docker-compose up -d
