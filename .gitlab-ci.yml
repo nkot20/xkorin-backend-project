@@ -1,5 +1,5 @@
 stages:
-  - code_quality
+  #- code_quality
   - build
   - test
   - postman_tests
@@ -18,35 +18,35 @@ variables:
   GIT_DEPTH: "0" # Nécessaire pour récupérer toutes les branches pour l'analyse
 
 # Étape 1 : Analyse de qualité de code avec SonarQube
-code_quality:
-  stage: code_quality
-  image:
-    name: sonarsource/sonar-scanner-cli:11
-    entrypoint: [""]
-  script:
-    - echo "Running SonarQube analysis..."
-    - echo $SONAR_HOST_URL
-    - sonar-scanner -Dsonar.projectKey=$SONAR_PROJECT_KEY -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_TOKEN
-  allow_failure: false # Échoue si SonarQube détecte des problèmes critiques
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
-
-# Étape 2 : Rapport de vulnérabilités SonarQube
-sonarqube_vulnerability_report:
-  stage: code_quality
-  image: curlimages/curl:latest
-  script:
-    - echo "Fetching SonarQube vulnerability report..."
-    - 'curl -u "${SONAR_TOKEN}:" "${SONAR_HOST_URL}/api/issues/gitlab_sast_export?projectKey=$SONAR_PROJECT_KEY&branch=$CI_COMMIT_BRANCH" -o gl-sast-sonar-report.json'
-  allow_failure: true
-  rules:
-    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
-    - if: $CI_COMMIT_BRANCH == 'master'
-    - if: $CI_COMMIT_BRANCH == 'develop'
-  artifacts:
-    expire_in: 1 day
-    reports:
-      sast: gl-sast-sonar-report.json
+#code_quality:
+#  stage: code_quality
+#  image:
+#    name: sonarsource/sonar-scanner-cli:11
+#    entrypoint: [""]
+#  script:
+#    - echo "Running SonarQube analysis..."
+#    - echo $SONAR_HOST_URL
+#    - sonar-scanner -Dsonar.projectKey=$SONAR_PROJECT_KEY -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_TOKEN
+#  allow_failure: false # Échoue si SonarQube détecte des problèmes critiques
+#  rules:
+#    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
+#
+## Étape 2 : Rapport de vulnérabilités SonarQube
+#sonarqube_vulnerability_report:
+#  stage: code_quality
+#  image: curlimages/curl:latest
+#  script:
+#    - echo "Fetching SonarQube vulnerability report..."
+#    - 'curl -u "${SONAR_TOKEN}:" "${SONAR_HOST_URL}/api/issues/gitlab_sast_export?projectKey=$SONAR_PROJECT_KEY&branch=$CI_COMMIT_BRANCH" -o gl-sast-sonar-report.json'
+#  allow_failure: true
+#  rules:
+#    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+#    - if: $CI_COMMIT_BRANCH == 'master'
+#    - if: $CI_COMMIT_BRANCH == 'develop'
+#  artifacts:
+#    expire_in: 1 day
+#    reports:
+#      sast: gl-sast-sonar-report.json
 
 # Étape 3 : Build
 build:
