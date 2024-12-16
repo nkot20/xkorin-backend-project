@@ -4,7 +4,7 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 const request = require('supertest');
 
 let mongoServer;
-
+/*
 beforeAll(async () => {
     mongoServer = await MongoMemoryServer.create();
     const uri = mongoServer.getUri();
@@ -23,7 +23,7 @@ afterEach(async () => {
         const collection = collections[key];
         await collection.deleteMany({});
     }
-});
+});*/
 
 beforeEach(() => {
     jest.clearAllMocks();

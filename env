@@ -1,0 +1,62 @@
+#Database config
+DB_HOST='mongodb'
+DB_NAME='Xkorin'
+DB_USER=''
+DB_PASSWORD=''
+
+MONGODB_URI=mongodb://127.0.0.1:27017/Xkorin?authSource=admin
+#MONGODB_URI=mongodb://xkorinUser:xkorinm4m2024@185.98.139.202/xkorin?authSource=admin
+#MONGODB_URI=mongodb://xkorinUser:xkorinm4m2024@185.98.139.202/xkorin?authSource=admin
+# App
+APP_NAME='xkorin_api'
+HOST=localhost
+PORT=4005
+NODE_ENV='development'
+
+#JWT
+JWT_SECRET='jlfdsjs@fsmksj*#dssds@#é$!:;ssqkldeç)=édsfjldfl'
+
+# APP
+APP_URL='http://98.71.16.121'
+API_URL='http://98.71.16.121'
+HOSTNAME="http://localhost:4002"
+
+#MAIL LOCAL
+MAIL_HOST='smtp.gmail.com'
+#MAIL_HOST='localhost'
+MAIL_PORT=465
+#MAIL_PORT=1025
+MAIL_USER=
+MAIL_PASSWORD=
+MAIL_FROM=dev@m4moverall.com
+
+#MAIL WEB
+MAIL_SOURCE='etiennenkot1@gmail.com'
+MAIL_KEY='pwuumhodcvpogiam'
+MAIL_SERVICE='Gmail'
+MAIL_HOST_WEB='smtp.mailtrap.io'
+
+#STRIPE
+STRIPE_API_TOKEN=''
+STRIPE_API_TOKEN_TEST=''
+STRIPE_CANADA_API_TOKEN=''
+STRIPE_B2B_API_TOKEN=''
+STRIPE_CLAC_API_TOKEN=''
+
+#TWILIO
+TWILIO_ACCOUNT_SID=''
+TWILIO_AUTH_TOKEN=''
+
+#LOGS
+LOG_KEY='FXgmhGTLk5PSXCuiMrs7aR4z'
+LOG_LEVEL='debug'
+
+DB_NAME_CHAT=''
+DB_USER_CHAT=''
+DB_PASSWORD_CHAT=''
+DB_HOST_CHAT=''
+DB_DIALECT=''
+
+
+RESET_PASSWORD_LINK='http://185.98.139.202/xkorin.frontoffice/reset-password'
+CONFIRM_ACCOUNT_LINK='http://185.98.139.202/xkorin.frontoffice/confirm-email'
