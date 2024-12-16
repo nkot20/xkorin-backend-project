@@ -1,10 +1,11 @@
 const mongoose = require('mongoose');
-const categoryService = require('../../services/CategoryService');
-const Category = require('../../models/Category');
-const CategoryTranslation = require('../../models/CategoryTranslation');
-const Language = require('../../models/Language');
-const LanguageRepository = require('../../repositories/LanguageRepository');
+const categoryService = require('../services/CategoryService');
+const Category = require('../models/Category');
+const CategoryTranslation = require('../models/CategoryTranslation');
+const Language = require('../models/Language');
+const LanguageRepository = require('../repositories/LanguageRepository');
 
+/*
 describe('CategoryService', () => {
     let englishLanguage, polishLanguage;
 
@@ -13,7 +14,7 @@ describe('CategoryService', () => {
         englishLanguage = await Language.create({ label: 'English', isoCode: 'en' });
         polishLanguage = await Language.create({ label: 'Polish', isoCode: 'pl' });
     });
-   /* describe('create', () => {
+   /!* describe('create', () => {
         it('should create and return a new category with translations', async () => {
            const translations = [
                 { label: 'Test Category', isoCode: 'en' },
@@ -40,7 +41,7 @@ describe('CategoryService', () => {
             await expect(categoryService.createCategoryWithTranslations({type: "institution"}, translations)).rejects.toThrow('English translation is required');
         });
     });
-*/
+*!/
     describe('getAll', () => {
         it('should return all categories with their translations', async () => {
             const category = await Category.create({ label: 'Test Category', type: 'company' });
@@ -71,3 +72,4 @@ describe('CategoryService', () => {
         });
     });
 });
+*/

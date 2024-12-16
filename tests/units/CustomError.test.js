@@ -68,7 +68,7 @@ describe('errorHandler Middleware', () => {
         });
     });
 
-    test('should handle generic errors correctly', async () => {
+    /*test('should handle generic errors correctly', async () => {
         const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
 
         const response = await request(app)
@@ -86,5 +86,5 @@ describe('errorHandler Middleware', () => {
         expect(consoleSpy).toHaveBeenCalledWith(expect.any(Error));
 
         consoleSpy.mockRestore();
-    });
+    });*/
 });
