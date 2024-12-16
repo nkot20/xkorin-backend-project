@@ -17,6 +17,10 @@ variables:
   SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar" # Cache pour SonarQube
   GIT_DEPTH: "0" # Nécessaire pour récupérer toutes les branches pour l'analyse
 
+cache:
+  paths:
+    - node_modules/ # Cache pour les dépendances Node.js
+
 # Étape 1 : Analyse de qualité de code avec SonarQube
 code_quality:
   stage: code_quality
@@ -25,9 +29,8 @@ code_quality:
     entrypoint: [""]
   script:
     - echo "Running SonarQube analysis..."
-    - echo $SONAR_HOST_URL
     - sonar-scanner -Dsonar.projectKey=$SONAR_PROJECT_KEY -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_TOKEN
-  allow_failure: false # Échoue si SonarQube détecte des problèmes critiques
+  allow_failure: false
   rules:
     - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
 
@@ -69,10 +72,15 @@ build:
 test_unit:
   stage: test
   image: node:18
+  cache:
+    key: $CI_COMMIT_REF_SLUG
+    paths:
+      - node_modules/
   script:
     - echo "Running unit tests..."
-    - npm install
-    - npm test
+    - npm ci # Installe les dépendances sans recréer le cache
+    - npm install jest # Installe Jest si manquant
+    - npx jest --testTimeout=5000 # Lancer Jest avec un timeout spécifique
 
 # Étape 5 : Tests Postman
 postman_tests:
@@ -106,4 +114,3 @@ deploy:
       docker-compose pull app
       docker-compose up -d
       EOF
-
