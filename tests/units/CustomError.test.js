@@ -68,23 +68,4 @@ describe('errorHandler Middleware', () => {
         });
     });
 
-    /*test('should handle generic errors correctly', async () => {
-        const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-
-        const response = await request(app)
-            .get('/test-generic-error');
-
-        expect(response.status).toBe(500);
-        expect(response.body).toEqual({
-            success: false,
-            error: {
-                code: 'ERR_INTERNAL_SERVER',
-                message: 'An internal error occurred.',
-            },
-        });
-
-        expect(consoleSpy).toHaveBeenCalledWith(expect.any(Error));
-
-        consoleSpy.mockRestore();
-    });*/
 });
