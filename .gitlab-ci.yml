@@ -78,7 +78,7 @@ test_unit:
       - node_modules/
   script:
     - echo "Running unit tests..."
-    - npm ci # Installe les dépendances sans recréer le cache
+    - npm install # Installe les dépendances sans recréer le cache
     - npm install jest # Installe Jest si manquant
     - npx jest --testTimeout=5000 # Lancer Jest avec un timeout spécifique
 
