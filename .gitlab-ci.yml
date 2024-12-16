@@ -103,12 +103,6 @@ deploy:
     - apk add --no-cache sshpass openssh
   script:
     - echo "Preparing deployment..."
-    - mkdir -p artifact
-    - tar -xzf "$CI_COMMIT_SHA.tar.gz" -C artifact
-
-    # Copier les fichiers vers le serveur distant
-    - sshpass -p "$DEPLOY_PASSWORD" scp -o StrictHostKeyChecking=no -P $DEPLOY_PORT artifact/* $DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH
-
     # Exécuter les commandes de déploiement sur le serveur distant
     - sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p $DEPLOY_PORT $DEPLOY_USER@$DEPLOY_HOST <<EOF
       cd $DEPLOY_PATH
