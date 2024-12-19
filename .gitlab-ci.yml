@@ -1,8 +1,8 @@
 stages:
-  #- code_quality
-  #- build
-  #- test
-  #- postman_tests
+  - code_quality
+  - build
+  - test
+  - postman_tests
   - deploy
 
 workflow:
@@ -17,80 +17,80 @@ variables:
   SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar" # Cache pour SonarQube
   GIT_DEPTH: "0" # Nécessaire pour récupérer toutes les branches pour l'analyse
 
-#cache:
-#  paths:
-#    - node_modules/ # Cache pour les dépendances Node.js
-#
+cache:
+  paths:
+    - node_modules/ # Cache pour les dépendances Node.js
+
 ## Étape 1 : Analyse de qualité de code avec SonarQube
-#code_quality:
-#  stage: code_quality
-#  image:
-#    name: sonarsource/sonar-scanner-cli:11
-#    entrypoint: [""]
-#  script:
-#    - echo "Running SonarQube analysis..."
-#    - sonar-scanner -Dsonar.projectKey=$SONAR_PROJECT_KEY -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_TOKEN
-#  allow_failure: false
-#  rules:
-#    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
-#
-## Étape 2 : Rapport de vulnérabilités SonarQube
-#sonarqube_vulnerability_report:
-#  stage: code_quality
-#  image: curlimages/curl:latest
-#  script:
-#    - echo "Fetching SonarQube vulnerability report..."
-#    - curl -u "${SONAR_TOKEN}:" "${SONAR_HOST_URL}/api/issues/gitlab_sast_export?projectKey=$SONAR_PROJECT_KEY&branch=$CI_COMMIT_BRANCH" -o gl-sast-sonar-report.json
-#  allow_failure: true
-#  rules:
-#    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
-#    - if: $CI_COMMIT_BRANCH == 'master'
-#    - if: $CI_COMMIT_BRANCH == 'develop'
-#  artifacts:
-#    expire_in: 1 day
-#    reports:
-#      sast: gl-sast-sonar-report.json
-#
-## Étape 3 : Build
-#build:
-#  stage: build
-#  image: docker:stable
-#  services:
-#    - docker:dind
-#  before_script:
-#    - docker login -u "$DOCKER_USER" -p "$DOCKER_PASSWORD"
-#  script:
-#    - echo "Building Docker image..."
-#    - docker build -t $DOCKER_IMAGE:$DOCKER_TAG .
-#    - docker push $DOCKER_IMAGE:$DOCKER_TAG
-#    - tar -czf "$CI_COMMIT_SHA.tar.gz" --exclude=*.git --exclude=node_modules *
-#  artifacts:
-#    paths:
-#      - "$CI_COMMIT_SHA.tar.gz"
-#
-## Étape 4 : Tests unitaires
-#test_unit:
-#  stage: test
-#  image: node:18
-#  cache:
-#    key: $CI_COMMIT_REF_SLUG
-#    paths:
-#      - node_modules/
-#  script:
-#    - echo "Running unit tests..."
-#    - npm install # Installe les dépendances sans recréer le cache
-#    - npm install jest # Installe Jest si manquant
-#    - npm install supertest
-#    - npx jest --testTimeout=5000 # Lancer Jest avec un timeout spécifique
-#  allow_failure: true
-#
-## Étape 5 : Tests Postman
-#postman_tests:
-#  stage: postman_tests
-#  image: postman/newman:latest
-#  script:
-#    - echo "Running Postman tests..."
-#    - newman run XKORIN.postman-collection.json --environment XKORIN.postman-environment.json
+code_quality:
+  stage: code_quality
+  image:
+    name: sonarsource/sonar-scanner-cli:11
+    entrypoint: [""]
+  script:
+    - echo "Running SonarQube analysis..."
+    - sonar-scanner -Dsonar.projectKey=$SONAR_PROJECT_KEY -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_TOKEN
+  allow_failure: false
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
+
+# Étape 2 : Rapport de vulnérabilités SonarQube
+sonarqube_vulnerability_report:
+  stage: code_quality
+  image: curlimages/curl:latest
+  script:
+    - echo "Fetching SonarQube vulnerability report..."
+    - curl -u "${SONAR_TOKEN}:" "${SONAR_HOST_URL}/api/issues/gitlab_sast_export?projectKey=$SONAR_PROJECT_KEY&branch=$CI_COMMIT_BRANCH" -o gl-sast-sonar-report.json
+  allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH == 'master'
+    - if: $CI_COMMIT_BRANCH == 'develop'
+  artifacts:
+    expire_in: 1 day
+    reports:
+      sast: gl-sast-sonar-report.json
+
+# Étape 3 : Build
+build:
+  stage: build
+  image: docker:stable
+  services:
+    - docker:dind
+  before_script:
+    - docker login -u "$DOCKER_USER" -p "$DOCKER_PASSWORD"
+  script:
+    - echo "Building Docker image..."
+    - docker build -t $DOCKER_IMAGE:$DOCKER_TAG .
+    - docker push $DOCKER_IMAGE:$DOCKER_TAG
+    - tar -czf "$CI_COMMIT_SHA.tar.gz" --exclude=*.git --exclude=node_modules *
+  artifacts:
+    paths:
+      - "$CI_COMMIT_SHA.tar.gz"
+
+# Étape 4 : Tests unitaires
+test_unit:
+  stage: test
+  image: node:18
+  cache:
+    key: $CI_COMMIT_REF_SLUG
+    paths:
+      - node_modules/
+  script:
+    - echo "Running unit tests..."
+    - npm install # Installe les dépendances sans recréer le cache
+    - npm install jest # Installe Jest si manquant
+    - npm install supertest
+    - npx jest --testTimeout=5000 # Lancer Jest avec un timeout spécifique
+  allow_failure: true
+
+# Étape 5 : Tests Postman
+postman_tests:
+  stage: postman_tests
+  image: postman/newman:latest
+  script:
+    - echo "Running Postman tests..."
+    - newman run XKORIN.postman-collection.json --environment XKORIN.postman-environment.json
 
 # Étape 6 : Déploiement
 deploy:
