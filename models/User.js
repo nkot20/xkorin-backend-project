@@ -6,6 +6,7 @@ const { Schema } = require('mongoose');
 const Roles = require('../config/role');
 const logger = require('../logger');
 const config = require('dotenv').config();
+
 const UserSchema = new mongoose.Schema({
   name: {
     type: String,
@@ -51,7 +52,6 @@ const UserSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
-  // roles: { type: Schema.Types.ObjectId, ref: 'Roles' },
   user_address: {
     type: String,
   },
@@ -73,6 +73,11 @@ const UserSchema = new mongoose.Schema({
   },
   validationExpirationToken: {
     type: Date
+  },
+  keycloakId: { // Nouveau champ pour l'intégration avec Keycloak
+    type: String,
+    required: false,
+    unique: true,
   },
 }, { timestamps: true });
 

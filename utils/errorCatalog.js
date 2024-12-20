@@ -80,7 +80,7 @@ const ERROR_CATALOG = {
         code: "PASSWORD_RESET_USER_NOT_FOUND",
         status: 404,
         messages: {
-            en: "No account is associated with this email.",
+            en: "No account is associated with this emaill.",
             fr: "Aucun compte n'est associé à cet email.",
         },
     },
@@ -152,6 +152,62 @@ const ERROR_CATALOG = {
         messages: {
             en: "Service unavailable. Please try again later.",
             fr: "Service indisponible. Veuillez réessayer plus tard.",
+        },
+    },
+    KEYCLOAK_CREATION_FAILED: {
+        code: "KEYCLOAK_CREATION_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to create user in Keycloak.",
+            fr: "Échec de la création de l'utilisateur dans Keycloak.",
+        },
+    },
+    KEYCLOAK_USER_NOT_FOUND: {
+        code: "KEYCLOAK_USER_NOT_FOUND",
+        status: 404,
+        messages: {
+            en: "User not found in Keycloak.",
+            fr: "Utilisateur non trouvé dans Keycloak.",
+        },
+    },
+    KEYCLOAK_ROLE_ASSIGNMENT_FAILED: {
+        code: "KEYCLOAK_ROLE_ASSIGNMENT_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to assign roles in Keycloak.",
+            fr: "Échec de l'attribution des rôles dans Keycloak.",
+        },
+    },
+    KEYCLOAK_PASSWORD_UPDATE_FAILED: {
+        code: "KEYCLOAK_PASSWORD_UPDATE_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to update the password in Keycloak.",
+            fr: "Échec de la mise à jour du mot de passe dans Keycloak.",
+        },
+    },
+    KEYCLOAK_SERVICE_UNAVAILABLE: {
+        code: "KEYCLOAK_SERVICE_UNAVAILABLE",
+        status: 503,
+        messages: {
+            en: "Keycloak service is unavailable. Please try again later.",
+            fr: "Le service Keycloak est indisponible. Veuillez réessayer plus tard.",
+        },
+    },
+    AUTH_TOKEN_EXPIRED: {
+        code: "AUTH_TOKEN_EXPIRED",
+        status: 401,
+        messages: {
+            en: "The token has expired.",
+            fr: "Le jeton a expiré.",
+        },
+    },
+    AUTH_INVALID_REGISTRATION_TYPE: {
+        code: "AUTH_INVALID_REGISTRATION_TYPE",
+        status: 400,
+        messages: {
+            en: "Invalid registration type.",
+            fr: "Type d'inscription invalide.",
         },
     },
 };
