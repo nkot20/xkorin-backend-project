@@ -15,7 +15,6 @@ const authController = require('../controllers/auth/auth.controller');
 const validateSchema = require('../middlewares/validationSchema');
 const asyncHandler = require('../middlewares/asyncHandler');
 
-
 const router = express.Router();
 const timestamp = new Date();
 
@@ -41,6 +40,23 @@ const registerSchema = Joi.object({
   subcategory: Joi.string().required(),
   agreements: Joi.boolean().required(),
 });
+const signupSchema = Joi.object({
+  username: Joi.string().min(3).max(30).required(),
+  email: Joi.string().email().required(),
+  password: Joi.string().min(6).required(),
+  type: Joi.string().valid('company', 'institution').required(),
+  company: Joi.string().optional(),
+  agreements: Joi.array().items(Joi.string()).optional(),
+  profil: Joi.string().optional(),
+  subcategory: Joi.string().optional(),
+});
+
+const resetPasswordSchema = Joi.object({
+  resetToken: Joi.string().required(),
+  newPassword: Joi.string().min(6).required(),
+  confirmNewPassword: Joi.string().valid(Joi.ref('newPassword')).required()
+    .messages({ 'any.only': 'Les mots de passe ne correspondent pas' }),
+});
 
 /**
  * Validation schema for forgot password request
@@ -52,10 +68,7 @@ const forgotPasswordSchema = Joi.object({
 /**
  * Validation schema for reset password request
  */
-const resetPasswordSchema = Joi.object({
-  token: Joi.string().required(),
-  password: Joi.string().required(),
-});
+
 
 /**
  * Validation schema for email validation request
@@ -84,29 +97,20 @@ const generateRefreshToken = (user) => {
   return jwt.sign(payload, config.parsed.JWT_SECRET, { expiresIn: '7d' });
 };
 
-function hasRole(userRole, roleName) {
-  return Array.isArray(userRole) ? userRole.includes(roleName) : userRole === roleName;
-}
-
-
 /**
  * @route POST /sign-in
  * @desc Authenticate user and return access and refresh tokens
  * @access Public
  */
 
-
 router.post(
-  '/sign-in',
-  validateSchema(loginSchema), // Middleware to validate the request body
+  '/signin',
+  validateSchema(loginSchema), 
   asyncHandler(async (req, res) => {
-    const { email, password } = req.body;
-
-    // Delegate to AuthController
-    const response = await authController.signIn(email, password);
-    res.status(200).json(response);
+    await authController.signin(req, res);
   })
 );
+
 
 
 /**
@@ -114,17 +118,25 @@ router.post(
  * @desc Register a new user
  * @access Public
  */
-router.post('/register', validateSchema(registerSchema), asyncHandler(async (req, res) => {
-  const { email, password, firstName, lastName } = req.body;
+// router.post('/register', validateSchema(registerSchema), asyncHandler(async (req, res) => {
+//   const { email, password, firstName, lastName } = req.body;
 
-  const newUser = new User({
-    email, password, firstName, lastName,
-  });
+//   const newUser = new User({
+//     email, password, firstName, lastName,
+//   });
 
-  await newUser.save();
-  logger.info(`Registration successful for user ${email}`, { user_email: email, timestamp });
-  res.json({ message: 'Registration successful' });
-}));
+//   await newUser.save();
+//   logger.info(`Registration successful for user ${email}`, { user_email: email, timestamp });
+//   res.json({ message: 'Registration successful' });
+// }));
+
+router.post(
+  '/signup',
+  validateSchema(signupSchema), // Middleware pour valider le corps de la requête
+  asyncHandler(async (req, res) => {
+    await authController.signup(req, res);
+  })
+);
 
 /**
  * @route POST /sign-up
@@ -241,20 +253,15 @@ router.post('/forgot-password', validateSchema(forgotPasswordSchema), asyncHandl
  * @desc Reset password using a token
  * @access Public
  */
-router.post('/reset-password', validateSchema(resetPasswordSchema), asyncHandler(async (req, res) => {
-  const { token, password } = req.body;
 
-  try {
-    const result = await authController.resetPassword(token, password);
-    logger.info('Password reset successful', { timestamp });
-    const accessToken = generateAccessToken(result);
-    const refreshToken = generateRefreshToken(result);
-    res.status(200).json({ message: 'Password reset successful', result, accessToken, refreshToken });
-  } catch (err) {
-    logger.error('Error resetting password', { error: err, timestamp });
-    res.status(500).json({ error: 'Internal server error' });
-  }
-}));
+
+router.post(
+  '/reset-password',
+  validateSchema(resetPasswordSchema),
+  asyncHandler(async (req, res) => {
+    await authController.resetPassword(req, res);
+  })
+);
 
 /**
  * @route POST /confirm-email

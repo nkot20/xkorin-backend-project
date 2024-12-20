@@ -1,123 +1,122 @@
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const emailService = require('../../common/NewServiceEmailSender');
 const User = require('../../models/User');
 const authService = require('../../services/AuthService');
 const logger = require('../../logger');
 const timestamp = new Date();
 
-const PasswordResetUserNotFoundError = require('../../exceptions/PasswordResetUserNotFoundError');
-const PasswordResetTooManyRequestsError = require('../../exceptions/PasswordResetTooManyRequestsError');
-const AuthInvalidCredentialsError = require('../../exceptions/AuthInvalidCredentialsError');
-const ProfileDatabaseError = require('../../exceptions/ProfileDatabaseError');
-const ROLE = require('../../config/role');
-
 class AuthController {
-  async signIn(email, password) {
-    const timestamp = new Date();
 
+  async resetPassword(resetToken, newPassword) {
     try {
-      // Find user by email
-      logger.debug(`Looking for user with email: ${email}`, { timestamp });
-      const user = await User.findOne({ email });
+      const decoded = this.verifyResetToken(resetToken);
+      const email = decoded.email;
 
+      const user = await User.findOne({ email: email.toLowerCase() });
       if (!user) {
-        logger.error(`Authentication failed. User ${email} not found`, {
-          user_email: email,
-          timestamp,
-        });
-        throw new AuthInvalidCredentialsError();
+        throw new Error('User not found.');
       }
 
-      logger.debug(`User found: ${user.email}`, { timestamp });
+      await this.updatePasswordInKeycloak(user, newPassword);
 
-      // Compare password
-      logger.debug(`Comparing password for user: ${email}`, { timestamp });
-      const isMatch = await user.comparePassword(password);
+      logger.info(`Password updated successfully for user ${user.email}`);
 
-      if (!isMatch) {
-        logger.error(`Authentication failed. Invalid password for user ${email}`, {
-          user_email: email,
-          timestamp,
-        });
-        throw new AuthInvalidCredentialsError();
-      }
-
-      logger.debug(`Password matched for user: ${email}`, { timestamp });
-
-      // Generate tokens
-      const accessToken = generateAccessToken(user);
-      const refreshToken = generateRefreshToken(user);
-
-      logger.info(`User ${user.email} logged in successfully`, {
-        pid: user.pid,
-        user_email: user.email,
-        timestamp,
-      });
-
-      let newUser = { ...user._doc }; // Clone user data to avoid mutation
-
-      // Role-specific data retrieval
-      try {
-        if (hasRole(user.role, ROLE.COMPANY_ADMIN)) {
-          logger.debug(`Fetching person for user ${user.email}`, { timestamp });
-          const person = await personRepository.findPersonByEmail(user.email);
-          logger.debug(`Person data: ${JSON.stringify(person)}`, { timestamp });
-
-          if (!person || !person.company_id || person.company_id.length === 0) {
-            logger.error(`No valid company_id found for person ${user.email}`, { timestamp });
-            // If no associated company is found, handle accordingly
-            return { message: 'Authentication successful', accessToken, user: newUser };
-          }
-
-          logger.debug(`Fetching company for company_id ${person.company_id[0]}`, { timestamp });
-          const company = await companyRepository.getCompany(person.company_id[0]);
-          logger.debug(`Company data: ${JSON.stringify(company)}`, { timestamp });
-
-          newUser = { ...newUser, company, person };
-          return { message: 'Authentication successful', accessToken, user: newUser };
-        }
-
-        if (hasRole(user.role, ROLE.INSTITUTION_ADMIN) || hasRole(user.role, ROLE.INSTITUTION_EMPLOYEE)) {
-          logger.debug(`Fetching institution for adminId ${user._id}`, { timestamp });
-          const institution = await institutionService.getInstitutionByAdminId(user._id);
-          logger.debug(`Institution data: ${JSON.stringify(institution)}`, { timestamp });
-
-          if (!institution) {
-            logger.error(`No institution found for user ${user.email}`, { timestamp });
-            // If no institution is found, handle accordingly
-            return { message: 'Authentication successful', accessToken, user: newUser };
-          }
-
-          newUser = { ...newUser, institution };
-          return { message: 'Authentication successful', accessToken, user: newUser };
-        }
-      } catch (err) {
-        logger.error('Error retrieving role-specific data', { error: err, timestamp });
-        throw new ProfileDatabaseError();
-      }
-
-      // Default response for other roles
-      return {
-        message: 'Authentication successful',
-        accessToken,
-        refreshToken,
-        user: newUser,
-      };
     } catch (error) {
-      logger.error('Error during authentication process', { error, timestamp });
-
-      // Re-throw the error to be handled by the global error handler
-      throw error;
+      logger.error('Erreur lors de la réinitialisation de mot de passe:', error.message);
+      throw new Error(error.message || 'Erreur lors de la réinitialisation de mot de passe.');
     }
   }
+  verifyResetToken(token) {
+    try {
+      return jwt.verify(token, process.env.RESET_PASSWORD_SECRET);
+    } catch (error) {
+      logger.error('Invalid or expired reset token:', error.message);
+      throw new Error('Invalid or expired reset token.');
+    }
+  }
+  async signup(req, res) {
+    const { username, email, password, type, company, agreements, profil, subcategory } = req.body;
 
-  async forgotPassword(email) {
+    if (!username || !email || !password || !type) {
+      return res.status(400).json({ message: 'Champs manquants' });
+    }
+
+    try {
+      // Appeler le service d'inscription avec toutes les données nécessaires
+      const result = await authService.signup({ username, email, password, type, company, agreements, profil, subcategory });
+
+      // Si l'inscription réussit via Keycloak et MongoDB
+      res.status(201).json({ message: 'Utilisateur créé avec succès', userId: result.userId });
+    } catch (error) {
+      logger.error('Erreur lors de l\'inscription de l\'utilisateur:', error.message, { timestamp: new Date() });
+      res.status(500).json({ message: error.message || 'Erreur lors de l\'inscription de l\'utilisateur' });
+    }
+  }
+  // async signin(req, res) {
+  //   const { email, password } = req.body;
+  
+  //   // Vérifier les champs requis
+  //   if (!email || !password) {
+  //     return res.status(400).json({ message: 'Champs manquants : email et mot de passe sont requis.' });
+  //   }
+  
+  //   try {
+  //     // Appeler le service d'authentification pour le processus de connexion
+  //     const result = await authService.signin({ email, password });
+  
+  //     // Si la connexion réussit, retourner les tokens et les informations utilisateur
+  //     res.status(200).json({
+  //       message: 'Connexion réussie',
+  //       tokens: {
+  //         access_token: result.access_token,
+  //         refresh_token: result.refresh_token,
+  //         id_token: result.id_token,
+  //         expires_in: result.expires_in,
+  //         refresh_expires_in: result.refresh_expires_in,
+  //         token_type: result.token_type,
+  //       },
+  //       user: result.user, // Informations supplémentaires sur l'utilisateur
+  //     });
+  //   } catch (error) {
+  //     logger.error('Erreur lors de la connexion de l\'utilisateur:', error.message, { timestamp: new Date() });
+  
+  //     // Gestion des erreurs spécifiques
+  //     if (error.message === 'Invalid email or password') {
+  //       return res.status(401).json({ message: 'Email ou mot de passe incorrect.' });
+  //     }
+  
+  //     res.status(500).json({ message: error.message || 'Erreur lors de la connexion de l\'utilisateur.' });
+  //   }
+  // }
+  async signin(req, res) {
+    const { email, password } = req.body;
+  
+    if (!email || !password) {
+      return res.status(400).json({ message: 'Champs manquants : email et mot de passe sont requis.' });
+    }
+  
+    try {
+      const lang = req.lang;
+      console.log("on a recuperer la lang", lang)
+        const credentials = req.body;
+        const result = await authService.signin(credentials, lang);
+      res.status(200).json(result);
+    } catch (error) {
+      logger.error('Erreur lors de la connexion de l\'utilisateur:', error.message, { timestamp: new Date() });
+      if (error.message.includes('Invalid email or password')) {
+        return res.status(401).json({ message: 'Email ou mot de passe incorrect.' });
+      }
+      res.status(500).json({ message: error.message || 'Erreur lors de la connexion de l\'utilisateur.' });
+    }
+  }
+  async forgotPassword(email, req) {
     try {
       const user = await User.findOne({ email });
 
       if (!user) {
         logger.error('No user found with the email ' + email);
-        throw new PasswordResetUserNotFoundError();
+        throw new Error('User not found');
       }
 
       logger.info('User with email ' + user.email + ' found', { timestamp: timestamp });
@@ -129,51 +128,67 @@ class AuthController {
 
       await emailService.sendResetPasswordEmail(user.email, resetToken);
     } catch (error) {
+      // console.log('Error sending reset password email', error);
       logger.error('Error sending reset password to email ' + email, { error: error, timestamp: timestamp });
-      if (!(error instanceof CustomError)) {
-        throw new ProfileDatabaseError();
-      }
       throw error;
     }
   }
 
-  async resetPassword(token, password) {
-    try {
-      const user = await User.findOne({
-        resetToken: token,
-        resetTokenExpiration: { $gt: Date.now() },
-      });
+  // async resetPassword(token, password) {
+  //   try {
+  //     const user = await User.findOne({
+  //       resetToken: token,
+  //       resetTokenExpiration: { $gt: Date.now() },
+  //     });
 
-      if (!user) {
-        logger.error('No user found with the token ' + token, { timestamp: timestamp });
-        throw new PasswordResetUserNotFoundError();
-      }
+  //     if (!user) {
+  //       logger.error('No user found with the email ' + email, { timestamp: timestamp });
+  //       throw new Error('User not found');
+  //     }
 
-      user.password = password;
-      user.resetToken = undefined;
-      user.resetTokenExpiration = undefined;
-      await user.save();
+  //     user.password = password;
+  //     user.resetToken = undefined;
+  //     user.resetTokenExpiration = undefined;
+  //     user.save((err) => {
+  //       if (err) {
+  //         logger.error('Unable to update paswword for user ' + user.email, { timestamp: timestamp });
+  //         throw new Error('Unable to update user password');
+  //       }
+  //     });
 
-      logger.info('Password reset successful for user ' + user.email, { timestamp: timestamp });
-      return user;
-    } catch (error) {
-      logger.error('Error resetting password', error, { timestamp: timestamp });
-      if (!(error instanceof CustomError)) {
-        throw new ProfileDatabaseError();
-      }
-      throw error;
-    }
-  }
+  //     logger.info('Password reset successful for user ' + user.email, { timestamp: timestamp });
+  //     return user;
+  //   } catch (error) {
+  //     logger.error('Error resetting password', error, { timestamp: timestamp });
+  //     throw error;
+  //   }
+  // }
+
+  // async resetPassword(req, res) {
+  //   const { resetToken, newPassword, confirmNewPassword } = req.body;
+
+  //   try {
+  //     // Appeler le service de réinitialisation de mot de passe
+  //     await authService.resetPassword(resetToken, newPassword);
+
+  //     res.status(200).json({ message: 'Mot de passe réinitialisé avec succès.' });
+  //   } catch (error) {
+  //     logger.error('Erreur lors de la réinitialisation de mot de passe:', error.message, { timestamp: new Date() });
+  //     res.status(500).json({ message: error.message || 'Erreur lors de la réinitialisation de mot de passe.' });
+  //   }
+  // }
+
+  
 
   async confirmEmail(token) {
     try {
       const user = await User.findOne({
         validationToken: token,
-      });
 
+      });
       if (!user) {
-        logger.error('No user found with the token ' + token, { timestamp: timestamp });
-        throw new AuthInvalidCredentialsError();
+        logger.error('No user found', { timestamp: timestamp });
+        throw new Error('User not found');
       }
 
       user.isValided = true;
@@ -184,24 +199,75 @@ class AuthController {
       user.resetToken = resetToken;
       user.resetTokenExpiration = Date.now() + 3600000;
 
-      const result = await user.save();
+      const result  = await user.save();
 
       if (!result) {
         logger.error('Unable to validate email for user ' + user.email, { timestamp: timestamp });
-        throw new ProfileDatabaseError();
+        throw new Error('Unable to validate user email');
       }
 
-      logger.info('Email validated successfully for user ' + user.email, { timestamp: timestamp });
+      logger.info('Email validate successful for user ' + user.email, { timestamp: timestamp });
+      console.log("finish ", result)
       return result;
     } catch (error) {
       logger.error('Error validating email', error, { timestamp: timestamp });
-      if (!(error instanceof CustomError)) {
-        throw new ProfileDatabaseError();
-      }
       throw error;
     }
   }
+
+
+  async updatePasswordInKeycloak(user, newPassword) {
+    try {
+      const KEYCLOAK_BASE_URL = keycloakConfig['auth-server-url'].replace(/\/$/, '');
+      const KEYCLOAK_REALM = keycloakConfig.realm;
+      const ADMIN_CLIENT_ID = keycloakConfig.admin_client_id;
+      const ADMIN_CLIENT_SECRET = keycloakConfig.admin_client_secret; 
+
+      // 1. Obtenir un token d'accès admin
+      const tokenResponse = await axios.post(
+        `${KEYCLOAK_BASE_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/token`,
+        new URLSearchParams({
+          grant_type: 'client_credentials',
+          client_id: ADMIN_CLIENT_ID,
+          client_secret: ADMIN_CLIENT_SECRET
+        }),
+        { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+      );
+
+      const adminAccessToken = tokenResponse.data.access_token;
+
+      // 2. Récupérer l'ID Keycloak de l'utilisateur
+      const getUserResponse = await axios.get(
+        `${KEYCLOAK_BASE_URL}/admin/realms/${KEYCLOAK_REALM}/users?email=${encodeURIComponent(user.email.toLowerCase())}`,
+        { headers: { 'Authorization': `Bearer ${adminAccessToken}` } }
+      );
+
+      const kcUser = getUserResponse.data.find(u => u.email.toLowerCase() === user.email.toLowerCase());
+      if (!kcUser) {
+        throw new Error('User not found in Keycloak');
+      }
+
+      // 3. Définir le nouveau mot de passe
+      await axios.put(
+        `${KEYCLOAK_BASE_URL}/admin/realms/${KEYCLOAK_REALM}/users/${kcUser.id}/reset-password`,
+        {
+          type: "password",
+          temporary: false,
+          value: newPassword
+        },
+        { headers: { 'Authorization': `Bearer ${adminAccessToken}`, 'Content-Type': 'application/json' } }
+      );
+
+      // Optionnel : vérifier que la réinitialisation a réussi
+
+    } catch (error) {
+      logger.error('Erreur lors de la mise à jour du mot de passe dans Keycloak:', error.response?.data || error.message);
+      throw new Error('Erreur lors de la mise à jour du mot de passe.');
+    }
+  }
+  
 }
 
 const authController = new AuthController();
+
 module.exports = authController;
