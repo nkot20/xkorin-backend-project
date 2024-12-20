@@ -9,8 +9,6 @@ const Helper = require('../common/Helper');
 const emailService = require('./emailService');
 const path = require('path');
 const axios = require('axios');
-
-// Import des erreurs personnalisées
 const AuthMissingFieldError = require('../exceptions/AuthMissingFieldError');
 const AuthUserExistsError = require('../exceptions/AuthUserExistsError');
 const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
@@ -20,6 +18,7 @@ const PasswordResetUserNotFoundError = require('../exceptions/PasswordResetUserN
 const KeycloakUserNotFoundError = require('../exceptions/KeycloakUserNotFoundError');
 const AuthInvalidRegistrationTypeError = require('../exceptions/AuthInvalidRegistrationTypeError');
 const AuthTokenExpiredError = require('../exceptions/AuthTokenExpiredError');
+const logger = require('../logger');
 
 class AuthService {
 
@@ -69,7 +68,7 @@ class AuthService {
       return { entityId };
     } catch (error) {
       if (error.code && error.status) throw error;
-      console.error("An error occurred during registration:", error);
+      logger.error("An error occurred during registration:", error);
       throw new GeneralInternalServerError();
     }
   }
@@ -133,7 +132,7 @@ class AuthService {
       return { message: 'User created', userId: kcUser.id };
 
     } catch (error) {
-      console.error('Error creating user:', error.response?.data || error.message);
+      logger.error('Error creating user:', error.response?.data || error.message);
 
       if (kcUser && kcUser.id && adminAccessToken) {
         try {
@@ -175,7 +174,6 @@ class AuthService {
     } catch (error) {
     
       if (error.code && error.status) throw error;
-      // Si pas d'erreur connue, on considère que ce sont des identifiants invalides
       throw new AuthInvalidCredentialsError(lang);
     }
   }
@@ -196,7 +194,7 @@ class AuthService {
       );
       return tokenResponse.data;
     } catch (error) {
-      console.log("error",error)
+      logger.log("error",error.message)
       throw new AuthInvalidCredentialsError();
     }
   }
@@ -228,7 +226,6 @@ class AuthService {
         throw new PasswordResetUserNotFoundError();
       }
       if (!user.validationToken || !user.validationExpirationToken) {
-        // Données invalides
         throw new ProfileInvalidInputError();
       }
 

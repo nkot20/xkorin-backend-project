@@ -65,14 +65,7 @@ const forgotPasswordSchema = Joi.object({
   email: Joi.string().email().required(),
 });
 
-/**
- * Validation schema for reset password request
- */
 
-
-/**
- * Validation schema for email validation request
- */
 const validateEmailSchema = Joi.object({
   token: Joi.string().required(),
 });
@@ -112,27 +105,9 @@ router.post(
 );
 
 
-
-/**
- * @route POST /register
- * @desc Register a new user
- * @access Public
- */
-// router.post('/register', validateSchema(registerSchema), asyncHandler(async (req, res) => {
-//   const { email, password, firstName, lastName } = req.body;
-
-//   const newUser = new User({
-//     email, password, firstName, lastName,
-//   });
-
-//   await newUser.save();
-//   logger.info(`Registration successful for user ${email}`, { user_email: email, timestamp });
-//   res.json({ message: 'Registration successful' });
-// }));
-
 router.post(
   '/signup',
-  validateSchema(signupSchema), // Middleware pour valider le corps de la requête
+  validateSchema(signupSchema), 
   asyncHandler(async (req, res) => {
     await authController.signup(req, res);
   })
