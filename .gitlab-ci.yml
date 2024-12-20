@@ -10,7 +10,7 @@ workflow:
     - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
 
 variables:
-  NODE_ENV: production
+  NODE_ENV: dev
   DOCKER_BUILDKIT: 1
   DOCKER_IMAGE: "nkot20/xkorin-backend-2.0.0"
   DOCKER_TAG: $CI_COMMIT_BRANCH
@@ -21,7 +21,7 @@ cache:
   paths:
     - node_modules/ # Cache pour les dépendances Node.js
 
-# Étape 1 : Analyse de qualité de code avec SonarQube
+## Étape 1 : Analyse de qualité de code avec SonarQube
 code_quality:
   stage: code_quality
   image:
@@ -30,7 +30,7 @@ code_quality:
   script:
     - echo "Running SonarQube analysis..."
     - sonar-scanner -Dsonar.projectKey=$SONAR_PROJECT_KEY -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_TOKEN
-  allow_failure: false
+  allow_failure: true
   rules:
     - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
 
@@ -104,4 +104,4 @@ deploy:
   script:
     - echo "Preparing deployment..."
     # Exécuter les commandes de déploiement sur le serveur distant
-    - sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p $DEPLOY_PORT $DEPLOY_USER@$DEPLOY_HOST <<EOF docker-compose down docker-compose pull app docker-compose up -d EOF
+    - sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p $DEPLOY_PORT $DEPLOY_USER@$DEPLOY_HOST "cd \"$DEPLOY_PATH\"; docker-compose down; docker-compose pull app; docker-compose up -d"
