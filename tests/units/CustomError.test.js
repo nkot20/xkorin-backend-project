@@ -1,6 +1,6 @@
 const express = require('express');
 const request = require('supertest');
-const errorHandler = require('../../middlewares/errorHandler'); // Update the path
+const errorHandler = require('../../middlewares/errorHandler');
 const AuthMissingFieldError = require('../../exceptions/AuthMissingFieldError');
 
 describe('errorHandler Middleware', () => {
@@ -67,5 +67,4 @@ describe('errorHandler Middleware', () => {
             },
         });
     });
-
 });

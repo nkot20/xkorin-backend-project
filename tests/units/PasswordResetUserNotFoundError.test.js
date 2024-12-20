@@ -1,5 +1,3 @@
-// tests/exceptions/PasswordResetUserNotFoundError.test.js
-
 const PasswordResetUserNotFoundError = require('../../exceptions/PasswordResetUserNotFoundError');
 const { ERROR_CATALOG } = require('../../utils/errorCatalog');
 const CustomError = require('../../exceptions/CustomError');
@@ -35,7 +33,6 @@ describe('PasswordResetUserNotFoundError', () => {
     test('should return correct message based on language', () => {
         expect(error.getMessage('en')).toBe(ERROR_CATALOG.PASSWORD_RESET_USER_NOT_FOUND.messages.en);
         expect(error.getMessage('fr')).toBe(ERROR_CATALOG.PASSWORD_RESET_USER_NOT_FOUND.messages.fr);
-        // Langue non supportée, retourne anglais
         expect(error.getMessage('es')).toBe(ERROR_CATALOG.PASSWORD_RESET_USER_NOT_FOUND.messages.en);
         console.log('PasswordResetUserNotFoundError getMessage works correctly for different languages.');
     });

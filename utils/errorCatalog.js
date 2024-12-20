@@ -80,9 +80,9 @@ const ERROR_CATALOG = {
         code: "PASSWORD_RESET_USER_NOT_FOUND",
         status: 404,
         messages: {
-            en: "No account is associated with this emaill.",
-            fr: "Aucun compte n'est associé à cet email.",
-        },
+            en: "No account is associated with this email.",
+            fr: "Aucun compte n'est associé à cet email."
+          }
     },
     PASSWORD_RESET_TOO_MANY_REQUESTS: {
         code: "PASSWORD_RESET_TOO_MANY_REQUESTS",

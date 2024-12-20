@@ -1,4 +1,4 @@
-const logger = require('../logger'); // Import Winston configuration
+const logger = require('../../logger');
 const { join } = require('path');
 const { existsSync, readFileSync } = require('fs');
 const { ensureDirSync } = require('fs-extra');

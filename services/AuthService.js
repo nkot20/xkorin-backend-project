@@ -76,28 +76,33 @@ class AuthService {
   async signup(userData) {
     let kcUser = null;
     let adminAccessToken = null;
-
+  
     try {
       const { username, email, password, type } = userData;
+  
       if (!username || !email || !password || !type) {
         throw new AuthMissingFieldError();
       }
-
+  
       const { entityId } = await this.register(userData);
-
+  
       adminAccessToken = await KeycloakService.getAdminAccessToken();
+  
       await KeycloakService.createUserInKeycloak(email, password, adminAccessToken);
-
+  
       kcUser = await KeycloakService.findKeycloakUserByEmail(email, adminAccessToken);
-
+      if (!kcUser || !kcUser.id) {
+        throw new GeneralInternalServerError('Keycloak user not found after creation.');
+      }
+  
       const assignedRoles = await KeycloakService.assignRolesToUser(kcUser.id, ['user'], adminAccessToken);
-
+  
       const existingUser = await User.findOne({ email: email.toLowerCase() });
       if (existingUser) {
         await KeycloakService.deleteUserFromKeycloak(kcUser.id, adminAccessToken);
         throw new AuthUserExistsError();
       }
-
+  
       const newUser = new User({
         name: username,
         email: email.toLowerCase(),
@@ -111,15 +116,15 @@ class AuthService {
         company_id: type === 'company' ? entityId : undefined,
         institution_id: type === 'institution' ? entityId : undefined,
       });
-
+  
       await newUser.save();
-
+  
       const token = generateAccessToken(newUser);
       newUser.validationExpirationToken = new Date(Date.now() + 3600000);
       newUser.validationToken = token;
       newUser.validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${token}`;
       await userRepository.updateUser(newUser._id, newUser);
-
+  
       const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
       const base64String = await Helper.imageToBase64(imagePath);
       await emailService.sendMailForValidateEmail({
@@ -128,39 +133,38 @@ class AuthService {
         validLink: newUser.validLink,
         logoXkorin: base64String,
       });
-
+  
       return { message: 'User created', userId: kcUser.id };
-
+  
     } catch (error) {
       logger.error('Error creating user:', error.response?.data || error.message);
-
+  
       if (kcUser && kcUser.id && adminAccessToken) {
         try {
           await KeycloakService.deleteUserFromKeycloak(kcUser.id, adminAccessToken);
-          console.log(`User with ID ${kcUser.id} deleted from Keycloak due to failure in MongoDB creation.`);
+          console.log(`User with ID ${kcUser.id} deleted from Keycloak due to failure during the process.`);
         } catch (deleteError) {
           console.error(`Failed to delete user from Keycloak:`, deleteError.response?.data || deleteError.message);
         }
       }
-
-      if (error.code && error.status) throw error;
+      if (error.code && error.status) {
+        throw error;
+      }
       throw new GeneralInternalServerError();
     }
   }
+  
 
   async signin(credentials,lang) {
     try {
       const { email, password } = credentials;
-      console.log("credential",credentials)
    
-      const tokens = await this.authenticateUserWithKeycloak(email, password);
-     
       const user = await userRepository.getUserByEmail(email.toLowerCase());
       
       if (!user) {
         throw new PasswordResetUserNotFoundError(lang);
       }
-
+      const tokens = await this.authenticateUserWithKeycloak(email, password);
       return {
         ...tokens,
         user: {
@@ -172,8 +176,6 @@ class AuthService {
       };
 
     } catch (error) {
-    
-      if (error.code && error.status) throw error;
       throw new AuthInvalidCredentialsError(lang);
     }
   }
@@ -194,7 +196,6 @@ class AuthService {
       );
       return tokenResponse.data;
     } catch (error) {
-      logger.log("error",error.message)
       throw new AuthInvalidCredentialsError();
     }
   }
@@ -213,7 +214,6 @@ class AuthService {
       logger.info(`Password updated successfully for user ${user.email}`);
 
     } catch (error) {
-      if (error.code && error.status) throw error;
       logger.error('Error resetting password:', error.message);
       throw new GeneralInternalServerError();
     }
@@ -241,7 +241,6 @@ class AuthService {
       }
     } catch (err) {
       if (err.code && err.status) throw err;
-      console.error('Error checking token validity:', err);
       throw new GeneralInternalServerError();
     }
   }

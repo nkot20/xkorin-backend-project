@@ -5,7 +5,7 @@ const User = require('../../models/User');
 const authService = require('../../services/AuthService');
 const logger = require('../../logger');
 const timestamp = new Date();
-
+const CustomError = require('../../exceptions/CustomError')
 class AuthController {
 
   async resetPassword(resetToken, newPassword) {
@@ -39,42 +39,43 @@ class AuthController {
 
   async signup(req, res) {
     const { username, email, password, type, company, agreements, profil, subcategory } = req.body;
-
-    if (!username || !email || !password || !type) {
-      return res.status(400).json({ message: 'Missing fields' });
-    }
-
     try {
       const result = await authService.signup({ username, email, password, type, company, agreements, profil, subcategory });
 
       res.status(201).json({ message: 'User successfully created', userId: result.userId });
     } catch (error) {
       logger.error('Error during user signup:', error.message, { timestamp: new Date() });
-      res.status(500).json({ message: error.message || 'Error during user signup' });
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error.message || 'Error during user signin.' });
+      }
     }
   }
 
   async signin(req, res) {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({ message: 'Missing fields: email and password are required.' });
-    }
-
     try {
       const lang = req.lang;
-      logger.info("Retrieved language:", lang);
       const credentials = req.body;
       const result = await authService.signin(credentials, lang);
       res.status(200).json(result);
     } catch (error) {
       logger.error('Error during user signin:', error.message, { timestamp: new Date() });
-      if (error.message.includes('Invalid email or password')) {
-        return res.status(401).json({ message: 'Incorrect email or password.' });
+      
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error.message || 'Error during user signin.' });
       }
-      res.status(500).json({ message: error.message || 'Error during user signin.' });
     }
   }
+  
 
   async forgotPassword(email, req) {
     try {

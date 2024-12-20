@@ -1,17 +1,25 @@
 const winston = require('winston');
 const { createLogger, format, transports } = winston;
-const { combine, timestamp, printf } = format;
+const { combine, timestamp, printf, colorize } = format;
 const { join } = require('path');
 const { existsSync, mkdirSync } = require('fs');
 require('winston-daily-rotate-file');
 
-// Path to the logs directory
-const logDir = join(__dirname, '/logs');
+// Path to the logs directory at the project root
+const logDir = join(process.cwd(), 'logs');
 
-// Check if the logs directory exists, create it if it doesn't
+// Ensure the main logs directory exists
 if (!existsSync(logDir)) {
   mkdirSync(logDir);
 }
+
+// Ensure subdirectories exist
+['error', 'warn', 'info', 'debug'].forEach((level) => {
+  const subDir = join(logDir, level);
+  if (!existsSync(subDir)) {
+    mkdirSync(subDir);
+  }
+});
 
 // Custom format for logs
 const logFormat = printf(({ level, message, timestamp }) => {
@@ -27,7 +35,7 @@ const logger = createLogger({
   transports: [
     new transports.DailyRotateFile({
       level: 'error',
-      dirname: join(logDir, '/error'), // Directory for error logs
+      dirname: join(logDir, 'error'), // Directory for error logs
       filename: '%DATE%.log',
       datePattern: 'YYYY-MM-DD',
       zippedArchive: true,
@@ -36,7 +44,7 @@ const logger = createLogger({
     }),
     new transports.DailyRotateFile({
       level: 'warn',
-      dirname: join(logDir, '/warn'), // Directory for warning logs
+      dirname: join(logDir, 'warn'), // Directory for warning logs
       filename: '%DATE%.log',
       datePattern: 'YYYY-MM-DD',
       zippedArchive: true,
@@ -45,7 +53,7 @@ const logger = createLogger({
     }),
     new transports.DailyRotateFile({
       level: 'info',
-      dirname: join(logDir, '/info'), // Directory for info logs
+      dirname: join(logDir, 'info'), // Directory for info logs
       filename: '%DATE%.log',
       datePattern: 'YYYY-MM-DD',
       zippedArchive: true,
@@ -54,7 +62,7 @@ const logger = createLogger({
     }),
     new transports.DailyRotateFile({
       level: 'debug',
-      dirname: join(logDir, '/debug'), // Directory for debug logs
+      dirname: join(logDir, 'debug'), // Directory for debug logs
       filename: '%DATE%.log',
       datePattern: 'YYYY-MM-DD',
       zippedArchive: true,
@@ -63,8 +71,8 @@ const logger = createLogger({
     }),
     // Add console transport for development
     new transports.Console({
-      format: format.combine(
-        format.colorize(),
+      format: combine(
+        colorize(),
         logFormat
       )
     })
