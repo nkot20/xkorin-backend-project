@@ -47,7 +47,7 @@ class CompanyRegistrationStrategy {
     // Envoi du mail de validation
     const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
     const base64String = await Helper.imageToBase64(imagePath);
-    await emailService.sendMailForValidateEmail({
+    emailService.sendMailForValidateEmail({
       name: datas.name,
       email: datas.email,
       validLink: user.validLink,

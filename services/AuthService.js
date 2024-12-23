@@ -90,6 +90,10 @@ class AuthService {
 
       kcUser = await KeycloakService.findKeycloakUserByEmail(email, adminAccessToken);
 
+      if (!kcUser?.id) {
+        throw new GeneralInternalServerError('Keycloak user not found after creation.');
+      }
+
       const assignedRoles = await KeycloakService.assignRolesToUser(kcUser.id, ['user'], adminAccessToken);
 
       const existingUser = await User.findOne({ email: email.toLowerCase() });
@@ -122,7 +126,7 @@ class AuthService {
 
       const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
       const base64String = await Helper.imageToBase64(imagePath);
-      await emailService.sendMailForValidateEmail({
+      emailService.sendMailForValidateEmail({
         name: username,
         email: email,
         validLink: newUser.validLink,
