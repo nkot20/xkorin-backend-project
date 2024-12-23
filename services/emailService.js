@@ -19,13 +19,16 @@ class EmailService {
 
     //Configuration de nodemailer pour l'envoi d'e-mails
     transporter = nodemailer.createTransport({
-        service: process.env.MAIL_SERVICE,
+        // service: process.env.MAIL_SERVICE,
         host: process.env.MAIL_HOST,
         port: process.env.MAIL_PORT,
-        secure: true,
+        secure: false,
         auth: {
             user: process.env.MAIL_SOURCE,
-            pass: process.env.MAIL_KEY
+            pass: process.env.MAIL_PASSWORD
+        },
+        tls: {
+            rejectUnauthorized: false // Désactive la vérification stricte
         }
     });
 /*
