@@ -6,6 +6,7 @@ const logger = require('../../../logger');
 const authMiddleware = require('../../../middlewares/authenticate.middleware');
 const validateSchema = require("../../../middlewares/validationSchema");
 const asyncHandler = require('../../../middlewares/asyncHandler');
+const categoryController = require('../../../controllers/category.controller');
 
 
 /**
@@ -16,12 +17,9 @@ const asyncHandler = require('../../../middlewares/asyncHandler');
  */
 router.get(
     '/',
-    asyncHandler(async (req, res) => {
-      const isoCode = req.lang; 
-      const response = await categoryService.getAllCategoriesByLanguage(isoCode);
-      res.status(200).send(response);
-    })
+    asyncHandler(categoryController.getAllCategories.bind(categoryController))
   );
+  
   
 
 module.exports = router;
