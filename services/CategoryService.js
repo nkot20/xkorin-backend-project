@@ -64,25 +64,24 @@ class CategoryService {
 
     async getAllCategoriesByLanguage(isoCode) {
         try {
-            const language = await LanguageRepository.findLanguageByIsoCode(isoCode);
-            if (!language) {
-                throw new Error('Language not found');
-            }
-
-            const categories = await CategoryRepository.findAllCategories();
-            const response = [];
-
-            await Promise.all(categories.map(async (category) => {
-                const categoryTranslation = await CategoryTranslationRepository.findCategoryTranslationByCategoryIdAndLanguageId(category._id, language._id);
-                category.label = categoryTranslation ? categoryTranslation.label : category.label;
-                response.push(category);
-            }));
-
-            return response;
+          const categories = await CategoryRepository.findAllCategories();
+      
+          const response = categories.map((category) => {
+            const doc = category.toObject ? category.toObject() : category;
+            const { fr, en, ...rest } = doc;
+      
+            return isoCode === 'fr'
+              ? { ...rest, label: fr }
+              : { ...rest, label: en };
+          });
+      
+          return response;
         } catch (error) {
-            throw error;
+          throw error;
         }
-    }
+      }
+      
+      
 
     /**
      * get category with them translation

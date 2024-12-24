@@ -49,27 +49,25 @@ class ProfilService {
 
     async getAllProfilsByLanguage(isoCode) {
         try {
-            const language = await ProfilRepository.findLanguageByIsoCode(isoCode);
-            if (!language) {
-                throw new Error('Language not found');
-            }
-
-            const profils = await ProfilRepository.findAllProfils();
-            const response = [];
-
-            await Promise.all(profils.map(async (profil) => {
-                const profilTranslation = await ProfilRepository.findProfilTranslationByLanguage(profil._id, language._id);
-                profil.label = profilTranslation ? profilTranslation.label : profil.label;
-                response.push(profil);
-            }));
-
-            return response;
+          const profils = await ProfilRepository.findAllProfils();
+      
+          const response = profils.map((profil) => {
+            const doc = profil.toObject ? profil.toObject() : profil;
+            const { fr, en, ...rest } = doc;
+      
+            return isoCode === 'fr'
+              ? { ...rest, label: fr }
+              : { ...rest, label: en };
+          });
+      
+          return response;
         } catch (error) {
-            console.error("Error getting all profils by language: ", error);
-            throw error;
+          console.error("Error getting all profils by language:", error);
+          throw error;
         }
-    }
-
+      }
+      
+      
     async getProfilById(id) {
         try {
             return await ProfilRepository.findProfilById(id);

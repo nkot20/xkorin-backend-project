@@ -7,13 +7,17 @@ const authMiddleware = require('../../../middlewares/authenticate.middleware');
 const validateSchema = require("../../../middlewares/validationSchema");
 
 //get all by language isoCode
-router.get('/:idCategory/:isoCode', async (req, res) => {
+router.get('/:idCategory', async (req, res) => {
     try {
-        console.log(req.params)
-        const response = await subCategoryService.getAllSubCategoriesByLanguageAndCategory(req.params.isoCode, req.params.idCategory);
-        res.status(201).send(response);
+        const isoCode = req.lang;
+
+        const { idCategory } = req.params;
+
+        const response = await subCategoryService.getAllSubCategoriesByLanguageAndCategory(isoCode, idCategory);
+
+        res.status(200).send(response);
     } catch (error) {
-        logger.error("Error when getting categories by language isoCode and her translations", error);
+        logger.error("Error when getting subcategories", error);
         res.status(500).json({ message: 'Internal server error' });
     }
 });
