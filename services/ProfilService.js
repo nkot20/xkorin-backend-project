@@ -1,6 +1,6 @@
-// services/ProfilService.js
 const ProfilRepository = require('../repositories/ProfilRepository');
-
+const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
+const logger = require('../logger');
 class ProfilService {
     async createProfilWithTranslations(translations) {
         try {
@@ -24,8 +24,8 @@ class ProfilService {
 
             return newProfil;
         } catch (error) {
-            console.error("Error creating profil with translations: ", error);
-            throw error;
+            logger.error("Error creating profil with translations: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -42,40 +42,38 @@ class ProfilService {
 
             return response;
         } catch (error) {
-            console.error("Error getting all profils with translations: ", error);
-            throw error;
+            logger.error("Error getting all profils with translations: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
     async getAllProfilsByLanguage(isoCode) {
         try {
-            const language = await ProfilRepository.findLanguageByIsoCode(isoCode);
-            if (!language) {
-                throw new Error('Language not found');
-            }
-
-            const profils = await ProfilRepository.findAllProfils();
-            const response = [];
-
-            await Promise.all(profils.map(async (profil) => {
-                const profilTranslation = await ProfilRepository.findProfilTranslationByLanguage(profil._id, language._id);
-                profil.label = profilTranslation ? profilTranslation.label : profil.label;
-                response.push(profil);
-            }));
-
-            return response;
+          const profils = await ProfilRepository.findAllProfils();
+      
+          const response = profils.map((profil) => {
+            const doc = profil.toObject ? profil.toObject() : profil;
+            const { fr, en, ...rest } = doc;
+      
+            return isoCode === 'fr'
+              ? { ...rest, label: fr }
+              : { ...rest, label: en };
+          });
+      
+          return response;
         } catch (error) {
-            console.error("Error getting all profils by language: ", error);
-            throw error;
+          logger.error("Error getting all profils by language:", error);
+          throw new GeneralInternalServerError();
         }
-    }
-
+      }
+      
+      
     async getProfilById(id) {
         try {
             return await ProfilRepository.findProfilById(id);
         } catch (error) {
-            console.error("Error getting profil by ID: ", error);
-            throw error;
+            logger.error("Error getting profil by ID: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 }

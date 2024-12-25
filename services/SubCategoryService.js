@@ -1,69 +1,85 @@
-// services/SubCategoryService.js
+const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
+const logger = require('../logger');
 const SubCategoryRepository = require('../repositories/SubCategoryRepository');
 
 class SubCategoryService {
     async createSubCategoryWithTranslations(payload, translations) {
         try {
-            const englishCategory = translations.find(translation => translation.isoCode === 'en');
-            if (!englishCategory) {
-                throw new Error('English translation is required');
+          const englishCategory = translations.find(translation => translation.isoCode === 'en');
+          if (!englishCategory) {
+            throw new Error('English translation is required');
+          }
+      
+          const subCategory = await SubCategoryRepository.createSubCategory({
+            label: englishCategory.label,
+            categoryId: payload.categoryId
+          });
+      
+          await Promise.all(translations.map(async (subCategoryTranslation) => {
+            const language = await SubCategoryRepository.findLanguageByIsoCode(subCategoryTranslation.isoCode);
+            if (language) {
+              await SubCategoryRepository.createSubCategoryTranslation({
+                label: subCategoryTranslation.label,
+                languageId: language._id,
+                subcategoryId: subCategory._id
+              });
             }
-
-            const subCategory = await SubCategoryRepository.createSubCategory({
-                label: englishCategory.label,
-                categoryId: payload.categoryId
-            });
-
-            await Promise.all(translations.map(async (subCategoryTranslation) => {
-                const language = await SubCategoryRepository.findLanguageByIsoCode(subCategoryTranslation.isoCode);
-                if (language) {
-                    await SubCategoryRepository.createSubCategoryTranslation({
-                        label: subCategoryTranslation.label,
-                        languageId: language._id,
-                        subcategoryId: subCategory._id
-                    });
-                }
-            }));
-
-            return subCategory;
+          }));
+      
+          return subCategory;
         } catch (error) {
-            console.error("Error creating subcategory with translations: ", error);
-            throw error;
+          logger.error("Error creating subcategory with translations: ", error);
+          throw new GeneralInternalServerError();
         }
-    }
+      }
+      
 
-    async getAllSubCategoriesWithTranslations() {
+      async getAllSubCategoriesWithTranslations(isoCode) {
         try {
-            const subCategories = await SubCategoryRepository.findAllSubCategories();
-            const response = await Promise.all(subCategories.map(async (subCategory) => {
-                const subCategoryTranslations = await SubCategoryRepository.findSubCategoryTranslations(subCategory._id);
-                const translation = subCategoryTranslations.map(value => value.label).join(' / ');
-                return { subCategory, translation };
-            }));
-
-            return response;
+          const subCategories = await SubCategoryRepository.findAllSubCategories();
+      
+          const response = subCategories.map((subCategory) => {
+            const doc = subCategory.toObject ? subCategory.toObject() : subCategory;
+      
+            const label = doc[isoCode] || doc.en; // Fallback to 'en' if the specified language is not available
+      
+            // Return the subCategory with the dynamic label
+            return {
+              ...doc,
+              label,
+            };
+          });
+      
+          return response;
         } catch (error) {
-            console.error("Error getting all subcategories with translations: ", error);
-            throw error;
+          logger.error("Error getting all subcategories by language: ", error);
+          throw new GeneralInternalServerError();
         }
-    }
+      }
+      
 
-    async getAllSubCategoriesByLanguageAndCategory(isoCode, idCategory) {
+      async getAllSubCategoriesByLanguageAndCategory(isoCode, idCategory) {
         try {
-            const language = await SubCategoryRepository.findLanguageByIsoCode(isoCode);
-            const subCategories = await SubCategoryRepository.findSubCategoriesByCategoryId(idCategory);
-            const response = await Promise.all(subCategories.map(async (subCategory) => {
-                const subCategoryTranslation = await SubCategoryRepository.findSubCategoryTranslation(subCategory._id, language._id);
-                subCategory.label = subCategoryTranslation ? subCategoryTranslation.label : subCategory.label;
-                return subCategory;
-            }));
-
-            return response;
+          const subCategories = await SubCategoryRepository.findSubCategoriesByCategoryId(idCategory);
+      
+          const response = subCategories.map((subCategory) => {
+            const doc = subCategory.toObject ? subCategory.toObject() : subCategory;
+      
+            const { fr, en, ...rest } = doc;
+      
+            return isoCode === 'fr'
+              ? { ...rest, label: fr }
+              : { ...rest, label: en };
+          });
+      
+          return response;
         } catch (error) {
-            console.error("Error getting subcategories by language and category: ", error);
-            throw error;
+          logger.error("Error getting subcategories by language and category:", error);
+          throw new GeneralInternalServerError();
         }
-    }
+      }
+      
+    
 }
 
 module.exports = new SubCategoryService();

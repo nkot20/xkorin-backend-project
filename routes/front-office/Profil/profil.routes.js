@@ -2,8 +2,8 @@ const Joi = require('joi');
 const express = require('express');
 const router = express.Router();
 const asyncHandler = require('../../../middlewares/asyncHandler');
-const profilService = require('../../../services/ProfilService');
 const logger = require('../../../logger');
+const profilController = require('../../../controllers/profil.controller');
 
 /**
  * @route GET /:isoCode
@@ -11,12 +11,10 @@ const logger = require('../../../logger');
  * @access Public
  * @param {string} isoCode - The ISO code for the language
  */
-router.get(
-    '/:isoCode',
-    asyncHandler(async (req, res) => {
-        const profils = await profilService.getAllProfilsByLanguage(req.params.isoCode);
-        return res.status(200).send(profils);
-    })
-);
+
+  router.get(
+    '/',
+    asyncHandler(profilController.getAllProfils.bind(profilController))
+  );
 
 module.exports = router;
