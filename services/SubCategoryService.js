@@ -1,4 +1,5 @@
-// services/SubCategoryService.js
+const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
+const logger = require('../logger');
 const SubCategoryRepository = require('../repositories/SubCategoryRepository');
 
 class SubCategoryService {
@@ -27,32 +28,32 @@ class SubCategoryService {
       
           return subCategory;
         } catch (error) {
-          console.error("Error creating subcategory with translations: ", error);
-          throw error;
+          logger.error("Error creating subcategory with translations: ", error);
+          throw new GeneralInternalServerError();
         }
       }
       
 
-      async getAllSubCategoriesWithTranslations() {
+      async getAllSubCategoriesWithTranslations(isoCode) {
         try {
           const subCategories = await SubCategoryRepository.findAllSubCategories();
       
           const response = subCategories.map((subCategory) => {
             const doc = subCategory.toObject ? subCategory.toObject() : subCategory;
-            const translationsArr = [];
-            if (doc.fr) translationsArr.push(doc.fr);
-            if (doc.en) translationsArr.push(doc.en);
-            const translation = translationsArr.join(' / ');
+      
+            const label = doc[isoCode] || doc.en; // Fallback to 'en' if the specified language is not available
+      
+            // Return the subCategory with the dynamic label
             return {
-              subCategory: doc,
-              translation
+              ...doc,
+              label,
             };
           });
       
           return response;
         } catch (error) {
-          console.error("Error getting all subcategories with translations: ", error);
-          throw error;
+          logger.error("Error getting all subcategories by language: ", error);
+          throw new GeneralInternalServerError();
         }
       }
       
@@ -73,8 +74,8 @@ class SubCategoryService {
       
           return response;
         } catch (error) {
-          console.error("Error getting subcategories by language and category:", error);
-          throw error;
+          logger.error("Error getting subcategories by language and category:", error);
+          throw new GeneralInternalServerError();
         }
       }
       

@@ -1,6 +1,6 @@
-// services/ProfilService.js
 const ProfilRepository = require('../repositories/ProfilRepository');
-
+const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
+const logger = require('../logger');
 class ProfilService {
     async createProfilWithTranslations(translations) {
         try {
@@ -24,8 +24,8 @@ class ProfilService {
 
             return newProfil;
         } catch (error) {
-            console.error("Error creating profil with translations: ", error);
-            throw error;
+            logger.error("Error creating profil with translations: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -42,8 +42,8 @@ class ProfilService {
 
             return response;
         } catch (error) {
-            console.error("Error getting all profils with translations: ", error);
-            throw error;
+            logger.error("Error getting all profils with translations: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -62,8 +62,8 @@ class ProfilService {
       
           return response;
         } catch (error) {
-          console.error("Error getting all profils by language:", error);
-          throw error;
+          logger.error("Error getting all profils by language:", error);
+          throw new GeneralInternalServerError();
         }
       }
       
@@ -72,8 +72,8 @@ class ProfilService {
         try {
             return await ProfilRepository.findProfilById(id);
         } catch (error) {
-            console.error("Error getting profil by ID: ", error);
-            throw error;
+            logger.error("Error getting profil by ID: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 }

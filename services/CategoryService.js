@@ -2,7 +2,8 @@ require('dotenv').config();
 const CategoryRepository = require('../repositories/CategoryRepository');
 const CategoryTranslationRepository = require('../repositories/CategoryTranslationRepository');
 const LanguageRepository = require('../repositories/LanguageRepository');
-
+const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
+const logger = require('../logger');
 class CategoryService {
     async createCategoryWithTranslations(payload, translations) {
         try {
@@ -31,8 +32,8 @@ class CategoryService {
 
             return category;
         } catch (error) {
-            console.error("Error creating category: ", error);
-            throw error;
+            logger.error("Error creating category: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -40,8 +41,8 @@ class CategoryService {
         try {
             return await CategoryRepository.findAllCategories();
         } catch (error) {
-            console.error("Error creating category: ", error);
-            throw error;
+            logger.error("Error creating category: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -58,7 +59,8 @@ class CategoryService {
 
             return response;
         } catch (error) {
-            throw error;
+            logger.error("Error during list category: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -77,7 +79,8 @@ class CategoryService {
       
           return response;
         } catch (error) {
-          throw error;
+          logger.error("Error during list category: ", error);  
+          throw new GeneralInternalServerError();;
         }
       }
       
@@ -94,7 +97,8 @@ class CategoryService {
             const categoryTranslations = await CategoryTranslationRepository.findCategoryTranslationsByCategoryId(category._id);
             return { category, translations: categoryTranslations };
         } catch (error) {
-            throw error;
+            logger.error("Error during list category: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 }
