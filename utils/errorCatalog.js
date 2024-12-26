@@ -210,6 +210,107 @@ const ERROR_CATALOG = {
             fr: "Type d'inscription invalide.",
         },
     },
+     // Category Errors
+     CATEGORY_NOT_FOUND: {
+        code: "CATEGORY_NOT_FOUND",
+        status: 404,
+        messages: {
+            en: "The requested category was not found.",
+            fr: "La catégorie demandée est introuvable.",
+        },
+    },
+    CATEGORY_CREATION_FAILED: {
+        code: "CATEGORY_CREATION_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to create the category.",
+            fr: "Échec de la création de la catégorie.",
+        },
+    },
+    CATEGORY_UPDATE_FAILED: {
+        code: "CATEGORY_UPDATE_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to update the category.",
+            fr: "Échec de la mise à jour de la catégorie.",
+        },
+    },
+    CATEGORY_DELETE_FAILED: {
+        code: "CATEGORY_DELETE_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to delete the category.",
+            fr: "Échec de la suppression de la catégorie.",
+        },
+    },
+
+    // Subcategory Errors
+    SUBCATEGORY_NOT_FOUND: {
+        code: "SUBCATEGORY_NOT_FOUND",
+        status: 404,
+        messages: {
+            en: "The requested subcategory was not found.",
+            fr: "La sous-catégorie demandée est introuvable.",
+        },
+    },
+    SUBCATEGORY_CREATION_FAILED: {
+        code: "SUBCATEGORY_CREATION_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to create the subcategory.",
+            fr: "Échec de la création de la sous-catégorie.",
+        },
+    },
+    SUBCATEGORY_UPDATE_FAILED: {
+        code: "SUBCATEGORY_UPDATE_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to update the subcategory.",
+            fr: "Échec de la mise à jour de la sous-catégorie.",
+        },
+    },
+    SUBCATEGORY_DELETE_FAILED: {
+        code: "SUBCATEGORY_DELETE_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to delete the subcategory.",
+            fr: "Échec de la suppression de la sous-catégorie.",
+        },
+    },
+
+    // Profile Errors
+    PROFIL_NOT_FOUND: {
+        code: "PROFIL_NOT_FOUND",
+        status: 404,
+        messages: {
+            en: "The requested profile was not found.",
+            fr: "Le profil demandé est introuvable.",
+        },
+    },
+    PROFIL_CREATION_FAILED: {
+        code: "PROFIL_CREATION_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to create the profile.",
+            fr: "Échec de la création du profil.",
+        },
+    },
+    PROFIL_UPDATE_FAILED: {
+        code: "PROFIL_UPDATE_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to update the profile.",
+            fr: "Échec de la mise à jour du profil.",
+        },
+    },
+    PROFIL_DELETE_FAILED: {
+        code: "PROFIL_DELETE_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to delete the profile.",
+            fr: "Échec de la suppression du profil.",
+        },
+    },
 };
 
 module.exports = { ERROR_CATALOG };

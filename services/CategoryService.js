@@ -2,7 +2,8 @@ require('dotenv').config();
 const CategoryRepository = require('../repositories/CategoryRepository');
 const CategoryTranslationRepository = require('../repositories/CategoryTranslationRepository');
 const LanguageRepository = require('../repositories/LanguageRepository');
-
+const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
+const logger = require('../logger');
 class CategoryService {
     async createCategoryWithTranslations(payload, translations) {
         try {
@@ -31,8 +32,8 @@ class CategoryService {
 
             return category;
         } catch (error) {
-            console.error("Error creating category: ", error);
-            throw error;
+            logger.error("Error creating category: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -40,8 +41,8 @@ class CategoryService {
         try {
             return await CategoryRepository.findAllCategories();
         } catch (error) {
-            console.error("Error creating category: ", error);
-            throw error;
+            logger.error("Error creating category: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -58,31 +59,32 @@ class CategoryService {
 
             return response;
         } catch (error) {
-            throw error;
+            logger.error("Error during list category: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
     async getAllCategoriesByLanguage(isoCode) {
         try {
-            const language = await LanguageRepository.findLanguageByIsoCode(isoCode);
-            if (!language) {
-                throw new Error('Language not found');
-            }
-
-            const categories = await CategoryRepository.findAllCategories();
-            const response = [];
-
-            await Promise.all(categories.map(async (category) => {
-                const categoryTranslation = await CategoryTranslationRepository.findCategoryTranslationByCategoryIdAndLanguageId(category._id, language._id);
-                category.label = categoryTranslation ? categoryTranslation.label : category.label;
-                response.push(category);
-            }));
-
-            return response;
+          const categories = await CategoryRepository.findAllCategories();
+      
+          const response = categories.map((category) => {
+            const doc = category.toObject ? category.toObject() : category;
+            const { fr, en, ...rest } = doc;
+      
+            return isoCode === 'fr'
+              ? { ...rest, label: fr }
+              : { ...rest, label: en };
+          });
+      
+          return response;
         } catch (error) {
-            throw error;
+          logger.error("Error during list category: ", error);  
+          throw new GeneralInternalServerError();;
         }
-    }
+      }
+      
+      
 
     /**
      * get category with them translation
@@ -95,7 +97,8 @@ class CategoryService {
             const categoryTranslations = await CategoryTranslationRepository.findCategoryTranslationsByCategoryId(category._id);
             return { category, translations: categoryTranslations };
         } catch (error) {
-            throw error;
+            logger.error("Error during list category: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 }
