@@ -1,4 +1,4 @@
-const userRepository = require('../repositories/UserRepository');
+const UserRepository = require('../repositories/userRepository');
 const companyRepository = require('../repositories/CompanyRepository');
 const institutionService = require('../services/InstitutionService');
 const KeycloakService = require('../services/keycloakService');
@@ -36,7 +36,7 @@ class AuthService {
 
   async register(datas) {
     try {
-      const oldUser = await userRepository.getUserByEmail(datas.email);
+      const oldUser = await UserRepository.getUserByEmail(datas.email);
       if (oldUser) {
         throw new AuthUserExistsError();
       }
@@ -124,7 +124,7 @@ class AuthService {
       newUser.validationExpirationToken = new Date(Date.now() + 3600000);
       newUser.validationToken = token;
       newUser.validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${token}`;
-      await userRepository.updateUser(newUser._id, newUser);
+      await UserRepository.updateUser(newUser._id, newUser);
   
       const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
       const base64String = await Helper.imageToBase64(imagePath);
@@ -160,7 +160,7 @@ class AuthService {
     try {
       const { email, password } = credentials;
    
-      const user = await userRepository.getUserByEmail(email.toLowerCase());
+      const user = await UserRepository.getUserByEmail(email.toLowerCase());
       
       if (!user) {
         throw new PasswordResetUserNotFoundError(lang);

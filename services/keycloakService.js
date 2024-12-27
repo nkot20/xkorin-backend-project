@@ -4,6 +4,8 @@ const KeycloakUserNotFoundError = require('../exceptions/KeycloakUserNotFoundErr
 const KeycloakRoleAssignmentFailedError = require('../exceptions/KeycloakRoleAssignmentFailedError');
 const KeycloakPasswordUpdateFailedError = require('../exceptions/KeycloakPasswordUpdateFailedError');
 const KeycloakServiceUnavailableError = require('../exceptions/KeycloakServiceUnavailableError');
+const logger = require('../logger');
+const KeycloakUpdateError = require('../exceptions/KeycloakUpdateError');
 
 class KeycloakService {
   constructor() {
@@ -117,7 +119,25 @@ class KeycloakService {
         { headers: { 'Authorization': `Bearer ${adminAccessToken}` } }
       );
     } catch (error) {
-      console.error('Failed to delete user from Keycloak:', error.response?.data || error.message);
+      logger.error('Failed to delete user from Keycloak:', error.response?.data || error.message);
+    }
+  }
+
+  async updateUserInKeycloak(keycloakId, dataKeycloak, adminAccessToken) {
+    try {
+      await axios.put(
+        `${this.baseUrl}/admin/realms/${this.realm}/users/${keycloakId}`,
+        dataKeycloak,
+        {
+          headers: {
+            Authorization: `Bearer ${adminAccessToken}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+    } catch (error) {
+      logger.error("Erreur lors de la mise à jour de l'utilisateur dans Keycloak :", error.response?.data || error.message);
+      throw new KeycloakUpdateError();
     }
   }
 }

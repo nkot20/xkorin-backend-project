@@ -194,6 +194,22 @@ const ERROR_CATALOG = {
             fr: "Le service Keycloak est indisponible. Veuillez réessayer plus tard.",
         },
     },
+    USER_NOT_FOUND: {
+        code: 'USER_NOT_FOUND',
+        status: 404,
+        messages: {
+          en: 'User not found.',
+          fr: 'Utilisateur non trouvé.',
+        },
+      },
+      KEYCLOAK_UPDATE_FAILED: {
+        code: 'KEYCLOAK_UPDATE_FAILED',
+        status: 500,
+        messages: {
+          en: 'Failed to update user in Keycloak.',
+          fr: 'Échec de la mise à jour de l\'utilisateur dans Keycloak.',
+        },
+      },
     AUTH_TOKEN_EXPIRED: {
         code: "AUTH_TOKEN_EXPIRED",
         status: 401,
