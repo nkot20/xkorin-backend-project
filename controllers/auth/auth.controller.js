@@ -9,6 +9,9 @@ const CustomError = require('../../exceptions/CustomError');
 const KeycloakService = require('../../services/keycloakService');
 const UserService = require('../../services/UserService');
 const userRepository = require('../../repositories/userRepository');
+const GeneralInternalServerError = require('../../exceptions/GeneralInternalServerError');
+const AuthInvalidTokenError = require('../../exceptions/AuthInvalidTokenError');
+const UserNotFoundError = require('../../exceptions/UserNotFoundError');
 class AuthController {
 
   verifyResetToken(token) {
@@ -59,29 +62,6 @@ class AuthController {
     }
   }
   
-
-  async forgotPassword(email, req) {
-    try {
-      const user = await User.findOne({ email });
-
-      if (!user) {
-        logger.error('No user found with the email ' + email);
-        throw new Error('User not found');
-      }
-
-      logger.info('User with email ' + user.email + ' found', { timestamp: timestamp });
-
-      const resetToken = crypto.randomBytes(20).toString('hex');
-      user.resetToken = resetToken;
-      user.resetTokenExpiration = Date.now() + 3600000;
-      await user.save();
-
-      await emailService.sendResetPasswordEmail(user.email, resetToken);
-    } catch (error) {
-      logger.error('Error sending reset password to email ' + email, { error: error, timestamp: timestamp });
-      throw error;
-    }
-  }
 
   async confirmEmail(token) {
     try {
@@ -166,7 +146,6 @@ class AuthController {
       const { email } = req.body;
 
       const user = await userRepository.getUserByEmail(email);
-      console.log("user",user)
       if (!user) {
         return res.status(404).json({ message: 'User not found.' });
       }
@@ -181,11 +160,19 @@ class AuthController {
       return res.status(200).json({ message: 'Reset password email sent successfully.' });
     } catch (error) {
       logger.error('Error in forgotPassword:', error);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error.message || 'Error in forgotPassword' });
+      }
       next(error);
     }
   }
 
-  async logout(req, res) {
+  async logout(req, res,next) {
     try {
       const refreshToken = req.headers['x-refresh-token'];
       if (!refreshToken) {
@@ -197,7 +184,14 @@ class AuthController {
       return res.status(200).json({ message: 'Logout successful.' });
     } catch (error) {
       logger.error('Error during logout:', error.message || error);
-      return res.status(500).json({ message: 'Failed to logout.' });
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error.message || 'Failed to logout.' });
+      }
     }
   }
 
@@ -208,7 +202,44 @@ class AuthController {
       return res.status(200).json(response);
     } catch (error) {
       logger.error('Error during password reset:', error);
-      return res.status(500).json({ message: 'Failed to reset password.' });
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error.message || 'Failed to reset password.' });
+      }
+    }
+  }
+
+  async isTokenValid(req, res) {
+    try {
+      const accessToken = req.headers['x-access-token'];
+      if (!accessToken) {
+        logger.warn('Access token not provided in headers');
+        return res.status(400).json({ message: 'Access token is required in x-access-token header' });
+      }
+
+      // Validate the token and retrieve the user
+      const user = await authService.isTokenValid(accessToken);
+
+      // Respond with user information
+      return res.status(200).json({
+        message: 'Token is valid',
+        user
+      });
+    } catch (error) {
+      logger.error('Error validating token:', error);
+
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error.message || 'Error during validation.' });
+      }
     }
   }
 

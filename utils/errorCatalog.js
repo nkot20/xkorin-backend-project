@@ -16,6 +16,14 @@ const ERROR_CATALOG = {
             fr: "Le format de l'email est invalide.",
         },
     },
+    AUTH_INVALID_TOKEN: {
+        code: "AUTH_INVALID_TOKEN",
+        status: 401,
+        messages: {
+            en: "The provided token is invalid or has expired.",
+            fr: "Le token fourni est invalide ou a expiré.",
+        },
+    },
     AUTH_WEAK_PASSWORD: {
         code: "AUTH_WEAK_PASSWORD",
         status: 400,

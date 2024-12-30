@@ -20,6 +20,7 @@ const AuthInvalidRegistrationTypeError = require('../exceptions/AuthInvalidRegis
 const AuthTokenExpiredError = require('../exceptions/AuthTokenExpiredError');
 const logger = require('../logger');
 const UserNotFoundError = require('../exceptions/UserNotFoundError');
+const AuthInvalidTokenError = require('../exceptions/AuthInvalidTokenError');
 
 class AuthService {
 
@@ -199,32 +200,66 @@ class AuthService {
     }
   }
 
-  async isTokenValid(validationToken) {
+  // async isTokenValid(validationToken) {
+  //   try {
+  //     const user = await User.findOne({ validationToken });
+  //     if (!user) {
+  //       throw new PasswordResetUserNotFoundError();
+  //     }
+  //     if (!user.validationToken || !user.validationExpirationToken) {
+  //       throw new ProfileInvalidInputError();
+  //     }
+
+  //     const now = new Date();
+  //     if (user.validationToken === validationToken && user.validationExpirationToken > now) {
+  //       user.isValided = true;
+  //       user.validationToken = '';
+  //       user.validationExpirationToken = '';
+  //       await User.updateOne({ _id: user._id }, user);
+  //       return user;
+  //     } else {
+  //       throw new AuthTokenExpiredError();
+  //     }
+  //   } catch (err) {
+  //     if (err.code && err.status) throw err;
+  //     throw new GeneralInternalServerError();
+  //   }
+  // }
+  
+  // services/AuthService.js
+
+  async isTokenValid(accessToken) {
     try {
-      const user = await User.findOne({ validationToken });
-      if (!user) {
-        throw new PasswordResetUserNotFoundError();
-      }
-      if (!user.validationToken || !user.validationExpirationToken) {
-        throw new ProfileInvalidInputError();
+      const introspectResult = await KeycloakService.introspectToken(accessToken);
+
+      if (!introspectResult.active) {
+        logger.warn('Token is inactive or expired');
+        throw new AuthInvalidTokenError();
       }
 
-      const now = new Date();
-      if (user.validationToken === validationToken && user.validationExpirationToken > now) {
-        user.isValided = true;
-        user.validationToken = '';
-        user.validationExpirationToken = '';
-        await User.updateOne({ _id: user._id }, user);
-        return user;
-      } else {
-        throw new AuthTokenExpiredError();
+      const keycloakId = introspectResult.sub;
+      if (!keycloakId) {
+        logger.error('No subject (sub) found in token introspection');
+        throw new GeneralInternalServerError();
       }
+
+      const user = await User.findOne({ keycloakId: keycloakId });
+      if (!user) {
+        logger.warn(`No user found in MongoDB for keycloakId: ${keycloakId}`);
+        throw new UserNotFoundError();
+      }
+
+      logger.info(`User ${user.email} validated successfully via Keycloak introspection`);
+      return user;
     } catch (err) {
-      if (err.code && err.status) throw err;
+      if (err instanceof AuthInvalidTokenError || err instanceof UserNotFoundError) {
+        throw err; // Re-throw known errors
+      }
+      logger.error('Error validating token with Keycloak:', err);
       throw new GeneralInternalServerError();
     }
   }
-  
+
   async logout(refreshToken) {
     try {
       await KeycloakService.logoutUser(refreshToken);

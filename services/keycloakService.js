@@ -213,6 +213,29 @@ class KeycloakService {
       throw new Error('Failed to logout from Keycloak.');
     }
   }
+  
+  async introspectToken(accessToken) {
+    try {
+      const params = new URLSearchParams();
+      params.append('token', accessToken);
+      params.append('client_id', this.clientId);
+      params.append('client_secret', this.clientSecret);
+
+      const response = await axios.post(
+        `${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/token/introspect`,
+        params,
+        {
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+        }
+      );
+      return response.data;
+    } catch (error) {
+      logger.error('Error during token introspection:', error.response?.data || error.message);
+      throw new Error('Failed to introspect token');
+    }
+  }
 }
 
 module.exports = new KeycloakService();

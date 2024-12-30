@@ -334,19 +334,7 @@ router.post(
  */
 router.post(
   '/confirm-email',
-  validateSchema(validateEmailSchema),
-  asyncHandler(async (req, res) => {
-    const { token } = req.body;
-
-    try {
-      const result = await authService.isTokenValid(token);
-      logger.info('Email confirmed successfully', { timestamp });
-      res.json({ message: 'Email confirmed successfully', user: result });
-    } catch (err) {
-      logger.error('Error confirming email', { error: err, timestamp });
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  })
+  authController.isTokenValid
 );
 
 // =====================
