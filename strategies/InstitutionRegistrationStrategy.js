@@ -1,5 +1,5 @@
 const User = require('../models/User');
-const userRepository = require('../repositories/UserRepository');
+const UserRepository = require('../repositories/userRepository');
 const institutionService = require('../services/InstitutionService');
 const { generateAccessToken } = require('../utils/jwtUtil');
 const Helper = require('../common/Helper');
@@ -22,7 +22,7 @@ class InstitutionRegistrationStrategy {
     user.validationExpirationToken = new Date(Date.now() + 3600000);
     user.validationToken = token;
     user.validLink = `${confirmAccountLink}/${token}`;
-    await userRepository.updateUser(user._id, user);
+    await UserRepository.updateUser(user._id, user);
 
     const institution = await institutionService.create({
       name: datas.company,

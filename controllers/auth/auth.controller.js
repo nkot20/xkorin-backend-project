@@ -5,28 +5,14 @@ const User = require('../../models/User');
 const authService = require('../../services/AuthService');
 const logger = require('../../logger');
 const timestamp = new Date();
-const CustomError = require('../../exceptions/CustomError')
+const CustomError = require('../../exceptions/CustomError');
+const KeycloakService = require('../../services/keycloakService');
+const UserService = require('../../services/UserService');
+const userRepository = require('../../repositories/userRepository');
+const GeneralInternalServerError = require('../../exceptions/GeneralInternalServerError');
+const AuthInvalidTokenError = require('../../exceptions/AuthInvalidTokenError');
+const UserNotFoundError = require('../../exceptions/UserNotFoundError');
 class AuthController {
-
-  async resetPassword(resetToken, newPassword) {
-    try {
-      const decoded = this.verifyResetToken(resetToken);
-      const email = decoded.email;
-
-      const user = await User.findOne({ email: email.toLowerCase() });
-      if (!user) {
-        throw new Error('User not found.');
-      }
-
-      await this.updatePasswordInKeycloak(user, newPassword);
-
-      logger.info(`Password updated successfully for user ${user.email}`);
-
-    } catch (error) {
-      logger.error('Error during password reset:', error.message);
-      throw new Error(error.message || 'Error during password reset.');
-    }
-  }
 
   verifyResetToken(token) {
     try {
@@ -76,29 +62,6 @@ class AuthController {
     }
   }
   
-
-  async forgotPassword(email, req) {
-    try {
-      const user = await User.findOne({ email });
-
-      if (!user) {
-        logger.error('No user found with the email ' + email);
-        throw new Error('User not found');
-      }
-
-      logger.info('User with email ' + user.email + ' found', { timestamp: timestamp });
-
-      const resetToken = crypto.randomBytes(20).toString('hex');
-      user.resetToken = resetToken;
-      user.resetTokenExpiration = Date.now() + 3600000;
-      await user.save();
-
-      await emailService.sendResetPasswordEmail(user.email, resetToken);
-    } catch (error) {
-      logger.error('Error sending reset password to email ' + email, { error: error, timestamp: timestamp });
-      throw error;
-    }
-  }
 
   async confirmEmail(token) {
     try {
@@ -175,6 +138,108 @@ class AuthController {
     } catch (error) {
       logger.error('Error updating password in Keycloak:', error.response?.data || error.message);
       throw new Error('Error updating password.');
+    }
+  }
+
+  async forgotPassword(req, res, next) {
+    try {
+      const { email } = req.body;
+
+      const user = await userRepository.getUserByEmail(email);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found.' });
+      }
+
+      const { keycloakId } = user;
+      if (!keycloakId) {
+        return res.status(404).json({ message: 'Keycloak ID not found for this user.' });
+      }
+
+      await KeycloakService.sendResetPasswordEmail(keycloakId);
+
+      return res.status(200).json({ message: 'Reset password email sent successfully.' });
+    } catch (error) {
+      logger.error('Error in forgotPassword:', error);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error.message || 'Error in forgotPassword' });
+      }
+      next(error);
+    }
+  }
+
+  async logout(req, res,next) {
+    try {
+      const refreshToken = req.headers['x-refresh-token'];
+      if (!refreshToken) {
+        return res.status(400).json({ message: 'Missing refresh token.' });
+      }
+
+      await authService.logout(refreshToken);
+
+      return res.status(200).json({ message: 'Logout successful.' });
+    } catch (error) {
+      logger.error('Error during logout:', error.message || error);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error.message || 'Failed to logout.' });
+      }
+    }
+  }
+
+  async resetPassword(req, res) {
+    try {
+      const { email, oldPassword, newPassword } = req.body;
+      const response = await authService.resetPassword(email, oldPassword, newPassword);
+      return res.status(200).json(response);
+    } catch (error) {
+      logger.error('Error during password reset:', error);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error.message || 'Failed to reset password.' });
+      }
+    }
+  }
+
+  async isTokenValid(req, res) {
+    try {
+      const accessToken = req.headers['x-access-token'];
+      if (!accessToken) {
+        logger.warn('Access token not provided in headers');
+        return res.status(400).json({ message: 'Access token is required in x-access-token header' });
+      }
+
+      // Validate the token and retrieve the user
+      const user = await authService.isTokenValid(accessToken);
+
+      // Respond with user information
+      return res.status(200).json({
+        message: 'Token is valid',
+        user
+      });
+    } catch (error) {
+      logger.error('Error validating token:', error);
+
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error.message || 'Error during validation.' });
+      }
     }
   }
 

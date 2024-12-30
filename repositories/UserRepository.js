@@ -1,16 +1,25 @@
+
+const logger = require('../logger');
 const User = require('../models/User');
-
-//const logger = require('../logger');
-
 const timestamp = new Date();
 
 const userRepository = {
+
+  async getUserByKeycloakId(keycloakId) {
+    try {
+      return await User.findOne({ keycloakId });
+    } catch (error) {
+      logger.error(error);
+      throw new UserNotFoundError();
+    }
+  },
+
   async getUserByEmail(email) {
     try {
       return await User.findOne({email});
     } catch (error) {
-      console.error(error);
-      throw error;
+      logger.error(error);
+      throw new GeneralInternalServerError();
     }
   },
 
@@ -23,8 +32,8 @@ const userRepository = {
     try {
       return await User.findOne({[type]: handle});
     } catch (error) {
-      console.error(error);
-      throw error;
+      logger.error(error);
+      throw new GeneralInternalServerError();
     }
   },
 
@@ -32,8 +41,8 @@ const userRepository = {
     try {
       return await User.findOne({mobile_no: phone});
     } catch (error) {
-      console.error(error);
-      throw error;
+      logger.error(error);
+      throw new GeneralInternalServerError();
     }
   },
 
@@ -41,8 +50,8 @@ const userRepository = {
     try {
       return await User.findOne({_id: userId});
     } catch (error) {
-      console.error(error);
-      throw error;
+      logger.error(error);
+      throw new GeneralInternalServerError();
     }
   },
 
@@ -53,8 +62,8 @@ const userRepository = {
       return await newUser.save();
     } catch (error) {
       //logger.error('Error creating user', { error });
-      console.error(error);
-      throw error;
+      logger.error(error);
+      throw new GeneralInternalServerError();
     }
   },
 
@@ -62,8 +71,8 @@ const userRepository = {
     try {
       return await User.findOneAndUpdate({_id: userId}, data, {new: true});
     } catch (error) {
-      console.error(error);
-      throw error;
+      logger.error(error);
+      throw new GeneralInternalServerError();
     }
   },
 
@@ -71,8 +80,8 @@ const userRepository = {
     try {
       return await User.find({company_id: companyId});
     } catch (error) {
-      console.error(error);
-      throw error;
+      logger.error(error);
+      throw new GeneralInternalServerError();
     }
   },
 
@@ -107,8 +116,8 @@ const userRepository = {
 
       return await User.aggregatePaginate(aggregate, options);
     } catch (error) {
-      console.log('List Individual User error', error);
-      throw error;
+      logger.info('List Individual User error', error);
+      throw new GeneralInternalServerError();
     }
   },
 };

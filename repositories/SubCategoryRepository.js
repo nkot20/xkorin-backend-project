@@ -2,14 +2,16 @@
 const SubCategory = require('../models/SubCategory');
 const SubCategoryTranslation = require('../models/SubCategoryTranslation');
 const Language = require('../models/Language');
+const logger = require('../logger');
+const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
 
 class SubCategoryRepository {
     async createSubCategory(subCategoryData) {
         try {
             return await SubCategory.create(subCategoryData);
         } catch (error) {
-            console.error("Error creating subcategory: ", error);
-            throw error;
+            logger.error("Error creating subcategory: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -17,8 +19,8 @@ class SubCategoryRepository {
         try {
             return await SubCategoryTranslation.create(translationData);
         } catch (error) {
-            console.error("Error creating subcategory translation: ", error);
-            throw error;
+            logger.error("Error creating subcategory translation: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -26,8 +28,8 @@ class SubCategoryRepository {
         try {
             return await Language.findOne({ isoCode });
         } catch (error) {
-            console.error("Error finding language: ", error);
-            throw error;
+            logger.error("Error finding language: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -35,8 +37,8 @@ class SubCategoryRepository {
         try {
             return await SubCategory.find();
         } catch (error) {
-            console.error("Error finding subcategories: ", error);
-            throw error;
+            logger.error("Error finding subcategories: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -44,8 +46,8 @@ class SubCategoryRepository {
         try {
             return await SubCategoryTranslation.find({ subcategoryId: subCategoryId });
         } catch (error) {
-            console.error("Error finding subcategory translations: ", error);
-            throw error;
+            logger.error("Error finding subcategory translations: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -53,8 +55,8 @@ class SubCategoryRepository {
         try {
             return await SubCategory.find({ categoryId });
         } catch (error) {
-            console.error("Error finding subcategories by category: ", error);
-            throw error;
+            logger.error("Error finding subcategories by category: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -62,7 +64,7 @@ class SubCategoryRepository {
         try {
             return await SubCategoryTranslation.findOne({ subCategoryId, languageId });
         } catch (error) {
-            console.error("Error finding subcategory translation: ", error);
+            logger.error("Error finding subcategory translation: ", error);
             throw error;
         }
     }

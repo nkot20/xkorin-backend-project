@@ -2,15 +2,16 @@ const Profil = require('../../models/Profil');
 const ProfilTranslation = require('../../models/ProfilTranslation');
 const Language = require('../../models/Language');
 const profilService = require('../../services/ProfilService');
+const GeneralInternalServerError = require('../../exceptions/GeneralInternalServerError');
+const ServerInternalError = require('../../exceptions/ServerInternalError');
 
 jest.mock('../../models/Profil');
 jest.mock('../../models/ProfilTranslation');
 jest.mock('../../models/Language');
 
 describe('ProfilService', () => {
-
     afterEach(() => {
-        jest.clearAllMocks(); // Nettoie les mocks après chaque test
+        jest.clearAllMocks(); 
     });
 
     describe('create', () => {
@@ -19,8 +20,7 @@ describe('ProfilService', () => {
                 { isoCode: 'en', label: 'English Label' },
                 { isoCode: 'fr', label: 'French Label' }
             ];
-            const englishProfil = { label: 'English Label' };
-            const newProfil = { _id: '1', ...englishProfil };
+            const newProfil = { _id: '1', label: 'English Label' };
 
             Profil.create.mockResolvedValue(newProfil);
             Language.findOne.mockResolvedValue({ _id: '123' });
@@ -33,11 +33,22 @@ describe('ProfilService', () => {
             expect(result).toEqual(newProfil);
         });
 
-        it('should throw an error if creation fails', async () => {
+        it('should throw a GeneralInternalServerError if creation fails', async () => {
             const error = new Error('Creation failed');
             Profil.create.mockRejectedValue(error);
 
-            await expect(profilService.createProfilWithTranslations([{ isoCode: 'en', label: 'Label' }])).rejects.toThrow('Creation failed');
+            await expect(
+                profilService.createProfilWithTranslations([{ isoCode: 'en', label: 'Label' }])
+            ).rejects.toThrow(ServerInternalError);
+
+            try {
+                await profilService.createProfilWithTranslations([{ isoCode: 'en', label: 'Label' }]);
+            } catch (err) {
+                expect(err).toBeInstanceOf(ServerInternalError);
+                expect(err.code).toBe('INTERNAL_SERVER_ERROR');
+                expect(err.status).toBe(500);
+                expect(err.messages.en).toBe('An internal server error occurred.');
+            }
         });
     });
 
@@ -51,16 +62,27 @@ describe('ProfilService', () => {
             ProfilTranslation.find.mockResolvedValue(translations);
 
             const result = await profilService.getAllProfilsWithTranslations();
+
             expect(Profil.find).toHaveBeenCalled();
             expect(ProfilTranslation.find).toHaveBeenCalled();
             expect(result).toEqual(expectedResponse);
         });
 
-        it('should throw an error if fetching fails', async () => {
+        it('should throw a GeneralInternalServerError if fetching fails', async () => {
             const error = new Error('Fetching failed');
             Profil.find.mockRejectedValue(error);
 
-            await expect(profilService.getAllProfilsWithTranslations()).rejects.toThrow('Fetching failed');
+            await expect(profilService.getAllProfilsWithTranslations())
+                .rejects.toThrow(ServerInternalError);
+
+            try {
+                await profilService.getAllProfilsWithTranslations();
+            } catch (err) {
+                expect(err).toBeInstanceOf(ServerInternalError);
+                expect(err.code).toBe('INTERNAL_SERVER_ERROR');
+                expect(err.status).toBe(500);
+                expect(err.messages.en).toBe('An internal server error occurred.');
+            }
         });
     });
 
@@ -83,11 +105,21 @@ describe('ProfilService', () => {
             expect(result).toEqual([{ _id: '1', label: 'English Label' }]);
         });
 
-        it('should throw an error if fetching fails', async () => {
+        it('should throw a GeneralInternalServerError if fetching fails', async () => {
             const error = new Error('Fetching failed');
             Language.findOne.mockRejectedValue(error);
 
-            await expect(profilService.getAllProfilsByLanguage('en')).rejects.toThrow('Fetching failed');
+            await expect(profilService.getAllProfilsByLanguage('en'))
+                .rejects.toThrow(ServerInternalError);
+
+            try {
+                await profilService.getAllProfilsByLanguage('en');
+            } catch (err) {
+                expect(err).toBeInstanceOf(ServerInternalError);
+                expect(err.code).toBe('INTERNAL_SERVER_ERROR');
+                expect(err.status).toBe(500);
+                expect(err.messages.en).toBe('An internal server error occurred.');
+            }
         });
     });
 
@@ -104,12 +136,21 @@ describe('ProfilService', () => {
             expect(result).toEqual(profil);
         });
 
-        it('should throw an error if fetching fails', async () => {
+        it('should throw a GeneralInternalServerError if fetching fails', async () => {
             const error = new Error('Fetching failed');
             Profil.findById.mockRejectedValue(error);
 
-            await expect(profilService.getProfilById('1')).rejects.toThrow('Fetching failed');
+            await expect(profilService.getProfilById('1'))
+                .rejects.toThrow(ServerInternalError);
+
+            try {
+                await profilService.getProfilById('1');
+            } catch (err) {
+                expect(err).toBeInstanceOf(ServerInternalError);
+                expect(err.code).toBe('INTERNAL_SERVER_ERROR');
+                expect(err.status).toBe(500);
+                expect(err.messages.en).toBe('An internal server error occurred.');
+            }
         });
     });
-
 });
