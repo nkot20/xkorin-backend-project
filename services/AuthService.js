@@ -200,34 +200,6 @@ class AuthService {
     }
   }
 
-  // async isTokenValid(validationToken) {
-  //   try {
-  //     const user = await User.findOne({ validationToken });
-  //     if (!user) {
-  //       throw new PasswordResetUserNotFoundError();
-  //     }
-  //     if (!user.validationToken || !user.validationExpirationToken) {
-  //       throw new ProfileInvalidInputError();
-  //     }
-
-  //     const now = new Date();
-  //     if (user.validationToken === validationToken && user.validationExpirationToken > now) {
-  //       user.isValided = true;
-  //       user.validationToken = '';
-  //       user.validationExpirationToken = '';
-  //       await User.updateOne({ _id: user._id }, user);
-  //       return user;
-  //     } else {
-  //       throw new AuthTokenExpiredError();
-  //     }
-  //   } catch (err) {
-  //     if (err.code && err.status) throw err;
-  //     throw new GeneralInternalServerError();
-  //   }
-  // }
-  
-  // services/AuthService.js
-
   async isTokenValid(accessToken) {
     try {
       const introspectResult = await KeycloakService.introspectToken(accessToken);
