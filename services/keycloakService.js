@@ -18,6 +18,29 @@ class KeycloakService {
     this.adminClientSecret = keycloak.adminClientSecret;
   }
 
+  // Verify Information (old Password)
+  async authenticateUser(email, password) {
+    try {
+      const response = await axios.post(
+        `${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/token`,
+        new URLSearchParams({
+          grant_type: 'password',
+          client_id: this.clientId,
+          client_secret: this.clientSecret,
+          username: email,
+          password: password,
+        }),
+        { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+      );
+
+      logger.info(`User ${email} authenticated successfully.`);
+      return response.data;
+    } catch (error) {
+      logger.error('Invalid credentials provided:', error.response?.data || error.message);
+      throw new Error('Invalid credentials');
+    }
+  }
+
   async getAdminAccessToken() {
     try {
       const tokenResponse = await axios.post(
@@ -93,22 +116,53 @@ class KeycloakService {
     }
   }
 
-  async updatePasswordInKeycloak(email, newPassword) {
+  async updatePassword(userId, newPassword, adminAccessToken) {
+    try {
+      await axios.put(
+        `${this.baseUrl}/admin/realms/${this.realm}/users/${userId}/reset-password`,
+        {
+          type: 'password',
+          temporary: false,
+          value: newPassword,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${adminAccessToken}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+
+      logger.info(`Password updated successfully for user ${userId}`);
+    } catch (error) {
+      logger.error('Error updating password:', error.response?.data || error.message);
+      throw new Error('Failed to update password');
+    }
+  }
+
+  async sendResetPasswordEmail(keycloakId) {
     try {
       const adminAccessToken = await this.getAdminAccessToken();
-      const kcUser = await this.findKeycloakUserByEmail(email, adminAccessToken);
+
+      const actions = ['UPDATE_PASSWORD'];
+
       await axios.put(
-        `${this.baseUrl}/admin/realms/${this.realm}/users/${kcUser.id}/reset-password`,
+        `${this.baseUrl}/admin/realms/${this.realm}/users/${keycloakId}/execute-actions-email`,
+        actions,
         {
-          type: "client_credentials",
-          temporary: false,
-          value: newPassword
-        },
-        { headers: { 'Authorization': `Bearer ${adminAccessToken}`, 'Content-Type': 'application/json' } }
+          headers: {
+            Authorization: `Bearer ${adminAccessToken}`,
+            'Content-Type': 'application/json',
+          },
+          params: {
+            client_id: this.clientId, // Keycloak requiert parfois ce paramètre
+          },
+        }
       );
+
     } catch (error) {
-      if (error instanceof KeycloakServiceUnavailableError || error instanceof KeycloakUserNotFoundError) throw error;
-      throw new KeycloakPasswordUpdateFailedError();
+      logger.error('Error sending reset password email from Keycloak:', error.response?.data || error.message);
+      throw new Error('Failed to send reset password email');
     }
   }
 
@@ -138,6 +192,25 @@ class KeycloakService {
     } catch (error) {
       logger.error("Erreur lors de la mise à jour de l'utilisateur dans Keycloak :", error.response?.data || error.message);
       throw new KeycloakUpdateError();
+    }
+  }
+  async logoutUser(refreshToken) {
+    try {
+      const params = new URLSearchParams();
+      params.append('client_id', this.clientId);
+      params.append('client_secret', this.clientSecret);
+      params.append('refresh_token', refreshToken);
+
+      await axios.post(
+        `${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/logout`,
+        params,
+        { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+      );
+
+      logger.info('User successfully logged out from Keycloak.');
+    } catch (error) {
+      logger.error('Error while logging out from Keycloak:', error.response?.data || error.message);
+      throw new Error('Failed to logout from Keycloak.');
     }
   }
 }

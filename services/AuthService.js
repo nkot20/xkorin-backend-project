@@ -19,6 +19,7 @@ const KeycloakUserNotFoundError = require('../exceptions/KeycloakUserNotFoundErr
 const AuthInvalidRegistrationTypeError = require('../exceptions/AuthInvalidRegistrationTypeError');
 const AuthTokenExpiredError = require('../exceptions/AuthTokenExpiredError');
 const logger = require('../logger');
+const UserNotFoundError = require('../exceptions/UserNotFoundError');
 
 class AuthService {
 
@@ -148,9 +149,6 @@ class AuthService {
           console.error(`Failed to delete user from Keycloak:`, deleteError.response?.data || deleteError.message);
         }
       }
-      if (error.code && error.status) {
-        throw error;
-      }
       throw new GeneralInternalServerError();
     }
   }
@@ -201,25 +199,6 @@ class AuthService {
     }
   }
 
-  async resetPassword(resetToken, newPassword) {
-    try {
-      const decoded = verifyToken(resetToken);
-      const email = decoded.sub;
-
-      const user = await User.findOne({ email: email.toLowerCase() });
-      if (!user) {
-        throw new PasswordResetUserNotFoundError();
-      }
-
-      await this.updatePasswordInKeycloak(user, newPassword);
-      logger.info(`Password updated successfully for user ${user.email}`);
-
-    } catch (error) {
-      logger.error('Error resetting password:', error.message);
-      throw new GeneralInternalServerError();
-    }
-  }
-
   async isTokenValid(validationToken) {
     try {
       const user = await User.findOne({ validationToken });
@@ -242,6 +221,52 @@ class AuthService {
       }
     } catch (err) {
       if (err.code && err.status) throw err;
+      throw new GeneralInternalServerError();
+    }
+  }
+  
+  async logout(refreshToken) {
+    try {
+      await KeycloakService.logoutUser(refreshToken);
+    } catch (error) {
+      logger.error('Error during logout:', error.message || error);
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  async requestPasswordReset(email) {
+    try {
+      const user = await UserRepository.getUserByEmail(email.toLowerCase());
+      if (!user) {
+        throw new PasswordResetUserNotFoundError();
+      }
+      await KeycloakService.sendResetPasswordEmail(user.keycloakId);
+
+      logger.info(`Password reset requested for user: ${email}`);
+      return { message: 'Password reset email sent.' };
+    } catch (error) {
+      logger.error('Error during password reset request:', error.message);
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  async resetPassword(email, oldPassword, newPassword) {
+    try {
+      await KeycloakService.authenticateUser(email, oldPassword);
+
+      const user = await UserRepository.getUserByEmail(email.toLowerCase());
+      if (!user) {
+        throw new UserNotFoundError();
+      }
+
+      const adminAccessToken = await KeycloakService.getAdminAccessToken();
+
+      await KeycloakService.updatePassword(user.keycloakId, newPassword, adminAccessToken);
+
+      logger.info(`Password reset successfully for user: ${email}`);
+      return { message: 'Password reset successfully' };
+    } catch (error) {
+      logger.error('Error during password reset:', error);
       throw new GeneralInternalServerError();
     }
   }
