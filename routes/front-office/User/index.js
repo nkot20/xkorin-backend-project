@@ -3,7 +3,7 @@ const router = express.Router();
 const userRouter = require('./user.routes');
 const authMiddleware = require('../../../middlewares/authenticate.middleware');
 
-router.use('/', authMiddleware.authenticate, userRouter);
+router.use('/', userRouter);
 
 
 

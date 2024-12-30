@@ -1,7 +1,7 @@
 // services/InstitutionService.js
 const InstitutionRepository = require('../repositories/InstitutionRepository');
 const ProgramService = require('../services/ProgramService');
-const UserRepository = require('../repositories/UserRepository');
+const UserRepository = require('../repositories/userRepository');
 
 class InstitutionService {
     async createInstitution(payload) {

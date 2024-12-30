@@ -1,44 +1,73 @@
-<html lang="">
+<!DOCTYPE html>
+<html lang="fr">
 <head>
+    <meta charset="UTF-8">
+    <title>Confirmation d'inscription</title>
     <style>
-        /* Ajoutez vos styles CSS ici */
-        .primary {
+        body {
+            font-family: 'Roboto', Arial, sans-serif;
+            background-color: #f4f4f4;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
             color: #1b1b98;
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+        p {
+            color: #333333;
+            font-size: 16px;
+            line-height: 1.5;
         }
         .btn {
             display: inline-block;
-            padding: 10px 20px;
+            padding: 12px 24px;
             background-color: #1b1b98;
-            color: white!important;
+            color: #ffffff;
             text-decoration: none;
-            border-radius: 10px;
+            border-radius: 5px;
+            font-size: 16px;
+            margin-top: 20px;
         }
-        /*a {
-           color: white!important;
-        }*/
+        .footer {
+            margin-top: 30px;
+            border-top: 1px solid #dddddd;
+            padding-top: 20px;
+            text-align: center;
+            color: #777777;
+            font-size: 14px;
+        }
+        .logo {
+            display: block;
+            margin: 20px auto;
+            max-width: 150px;
+        }
     </style>
-    <title></title>
 </head>
 <body>
-
-<p>Bonjour <b>{{name}}</b>,</p>
-<p>Vous venez de vous inscrire sur notre plateforme. Pour poursuivre votre inscription
-    <br>Bien vouloir cliquer sur le lien ci-après afin de valider votre email:</p>
-<p><a href="{{validLink}}" class="btn">Valider</a></p>
-<p><br>Ce Lien expirera dans <b class="primary">1 heure.</b></p>
-<p>Cordialement, Votre équipe de support</p>
-
-<hr>
-
-<p>Hello <b>{{name}}</b>,</p>
-<p>You have just registered on our platform. To continue your registration
-    <br>Please click on the link below to validate your email:</p>
-<p><a href="{{validLink}}" class="btn">Confirm</a></p>
-<p><br>This Link will expire in <b class="primary">1 hour.</b></p>
-<p>Sincerely, Your support team</p>
-
-<img src="data:image/png;base64,{{logoXkorin}}" alt="logo Xkorin">
-
+    <div class="container">
+        <h1>Bonjour <b>{{name}}</b>,</h1>
+        <p>Vous venez de vous inscrire sur notre plateforme. Pour poursuivre votre inscription, veuillez cliquer sur le lien ci-après afin de valider votre email :</p>
+        <p><a href="{{validLink}}" class="btn">Valider</a></p>
+        <p>Ce lien expirera dans <b>1 heure</b>.</p>
+        <p>Cordialement,<br>L'équipe de support</p>
+        <hr>
+        <h1>Hello <b>{{name}}</b>,</h1>
+        <p>You have just registered on our platform. To continue your registration, please click on the link below to validate your email:</p>
+        <p><a href="{{validLink}}" class="btn">Confirm</a></p>
+        <p>This link will expire in <b>1 hour</b>.</p>
+        <p>Sincerely,<br>Your support team</p>
+        <img src="data:image/png;base64,{{logoXkorin}}" alt="Logo Xkorin" class="logo">
+    </div>
 </body>
 </html>
-

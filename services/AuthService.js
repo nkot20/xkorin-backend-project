@@ -1,4 +1,4 @@
-const userRepository = require('../repositories/UserRepository');
+const UserRepository = require('../repositories/userRepository');
 const companyRepository = require('../repositories/CompanyRepository');
 const institutionService = require('../services/InstitutionService');
 const KeycloakService = require('../services/keycloakService');
@@ -19,6 +19,8 @@ const KeycloakUserNotFoundError = require('../exceptions/KeycloakUserNotFoundErr
 const AuthInvalidRegistrationTypeError = require('../exceptions/AuthInvalidRegistrationTypeError');
 const AuthTokenExpiredError = require('../exceptions/AuthTokenExpiredError');
 const logger = require('../logger');
+const UserNotFoundError = require('../exceptions/UserNotFoundError');
+const AuthInvalidTokenError = require('../exceptions/AuthInvalidTokenError');
 
 class AuthService {
 
@@ -36,7 +38,7 @@ class AuthService {
 
   async register(datas) {
     try {
-      const oldUser = await userRepository.getUserByEmail(datas.email);
+      const oldUser = await UserRepository.getUserByEmail(datas.email);
       if (oldUser) {
         throw new AuthUserExistsError();
       }
@@ -124,7 +126,7 @@ class AuthService {
       newUser.validationExpirationToken = new Date(Date.now() + 3600000);
       newUser.validationToken = token;
       newUser.validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${token}`;
-      await userRepository.updateUser(newUser._id, newUser);
+      await UserRepository.updateUser(newUser._id, newUser);
   
       const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
       const base64String = await Helper.imageToBase64(imagePath);
@@ -148,9 +150,6 @@ class AuthService {
           console.error(`Failed to delete user from Keycloak:`, deleteError.response?.data || deleteError.message);
         }
       }
-      if (error.code && error.status) {
-        throw error;
-      }
       throw new GeneralInternalServerError();
     }
   }
@@ -160,7 +159,7 @@ class AuthService {
     try {
       const { email, password } = credentials;
    
-      const user = await userRepository.getUserByEmail(email.toLowerCase());
+      const user = await UserRepository.getUserByEmail(email.toLowerCase());
       
       if (!user) {
         throw new PasswordResetUserNotFoundError(lang);
@@ -201,47 +200,80 @@ class AuthService {
     }
   }
 
-  async resetPassword(resetToken, newPassword) {
+  async isTokenValid(accessToken) {
     try {
-      const decoded = verifyToken(resetToken);
-      const email = decoded.sub;
+      const introspectResult = await KeycloakService.introspectToken(accessToken);
 
-      const user = await User.findOne({ email: email.toLowerCase() });
-      if (!user) {
-        throw new PasswordResetUserNotFoundError();
+      if (!introspectResult.active) {
+        logger.warn('Token is inactive or expired');
+        throw new AuthInvalidTokenError();
       }
 
-      await this.updatePasswordInKeycloak(user, newPassword);
-      logger.info(`Password updated successfully for user ${user.email}`);
+      const keycloakId = introspectResult.sub;
+      if (!keycloakId) {
+        logger.error('No subject (sub) found in token introspection');
+        throw new GeneralInternalServerError();
+      }
 
-    } catch (error) {
-      logger.error('Error resetting password:', error.message);
+      const user = await User.findOne({ keycloakId: keycloakId });
+      if (!user) {
+        logger.warn(`No user found in MongoDB for keycloakId: ${keycloakId}`);
+        throw new UserNotFoundError();
+      }
+
+      logger.info(`User ${user.email} validated successfully via Keycloak introspection`);
+      return user;
+    } catch (err) {
+      if (err instanceof AuthInvalidTokenError || err instanceof UserNotFoundError) {
+        throw err; // Re-throw known errors
+      }
+      logger.error('Error validating token with Keycloak:', err);
       throw new GeneralInternalServerError();
     }
   }
 
-  async isTokenValid(validationToken) {
+  async logout(refreshToken) {
     try {
-      const user = await User.findOne({ validationToken });
+      await KeycloakService.logoutUser(refreshToken);
+    } catch (error) {
+      logger.error('Error during logout:', error.message || error);
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  async requestPasswordReset(email) {
+    try {
+      const user = await UserRepository.getUserByEmail(email.toLowerCase());
       if (!user) {
         throw new PasswordResetUserNotFoundError();
       }
-      if (!user.validationToken || !user.validationExpirationToken) {
-        throw new ProfileInvalidInputError();
+      await KeycloakService.sendResetPasswordEmail(user.keycloakId);
+
+      logger.info(`Password reset requested for user: ${email}`);
+      return { message: 'Password reset email sent.' };
+    } catch (error) {
+      logger.error('Error during password reset request:', error.message);
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  async resetPassword(email, oldPassword, newPassword) {
+    try {
+      await KeycloakService.authenticateUser(email, oldPassword);
+
+      const user = await UserRepository.getUserByEmail(email.toLowerCase());
+      if (!user) {
+        throw new UserNotFoundError();
       }
 
-      const now = new Date();
-      if (user.validationToken === validationToken && user.validationExpirationToken > now) {
-        user.isValided = true;
-        user.validationToken = '';
-        user.validationExpirationToken = '';
-        await User.updateOne({ _id: user._id }, user);
-        return user;
-      } else {
-        throw new AuthTokenExpiredError();
-      }
-    } catch (err) {
-      if (err.code && err.status) throw err;
+      const adminAccessToken = await KeycloakService.getAdminAccessToken();
+
+      await KeycloakService.updatePassword(user.keycloakId, newPassword, adminAccessToken);
+
+      logger.info(`Password reset successfully for user: ${email}`);
+      return { message: 'Password reset successfully' };
+    } catch (error) {
+      logger.error('Error during password reset:', error);
       throw new GeneralInternalServerError();
     }
   }
