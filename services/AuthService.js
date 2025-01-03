@@ -1,4 +1,4 @@
-const UserRepository = require('../repositories/userRepository');
+const UserRepository = require('../repositories/UserRepository');
 const companyRepository = require('../repositories/CompanyRepository');
 const institutionService = require('../services/InstitutionService');
 const KeycloakService = require('../services/keycloakService');

@@ -1,5 +1,5 @@
 const User = require('../models/User');
-const userRepository = require('../repositories/userRepository');
+const userRepository = require('../repositories/UserRepository');
 const companyRepository = require('../repositories/CompanyRepository');
 const personRepository = require('../repositories/PersonRepository');
 const { generateAccessToken } = require('../utils/jwtUtil');

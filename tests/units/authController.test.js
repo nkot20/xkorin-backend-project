@@ -1,6 +1,6 @@
 const AuthController = require('../../controllers/auth/auth.controller');
 const authService = require('../../services/AuthService');
-const userRepository = require('../../repositories/userRepository');
+const userRepository = require('../../repositories/UserRepository');
 const KeycloakService = require('../../services/keycloakService');
 const AuthInvalidCredentialsError = require('../../exceptions/AuthInvalidCredentialsError');
 const AuthInvalidTokenError = require('../../exceptions/AuthInvalidTokenError');
@@ -10,7 +10,7 @@ jest.mock('../../services/AuthService', () => ({
   resetPassword: jest.fn(),
   isTokenValid: jest.fn(),
 }));
-jest.mock('../../repositories/userRepository', () => ({
+jest.mock('../../repositories/UserRepository', () => ({
   getUserByEmail: jest.fn(),
 }));
 jest.mock('../../services/KeycloakService', () => ({

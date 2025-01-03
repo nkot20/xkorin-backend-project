@@ -1,4 +1,4 @@
-const userRepository = require('../repositories/userRepository');
+const userRepository = require('../repositories/UserRepository');
 const KeycloakService = require('./keycloakService');
 const UserNotFoundError = require('../exceptions/UserNotFoundError');
 const ServerInternalError = require('../exceptions/ServerInternalError');

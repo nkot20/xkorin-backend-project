@@ -1,7 +1,7 @@
 // tests/services/userService.test.js
 
 const UserService = require('../../services/UserService'); 
-const UserRepository = require('../../repositories/userRepository')
+const UserRepository = require('../../repositories/UserRepository')
 const KeycloakService = require('../../services/keycloakService');
 
 // Importer les exceptions individuellement
