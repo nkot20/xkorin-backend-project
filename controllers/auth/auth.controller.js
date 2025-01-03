@@ -12,6 +12,10 @@ const userRepository = require('../../repositories/userRepository');
 const GeneralInternalServerError = require('../../exceptions/GeneralInternalServerError');
 const AuthInvalidTokenError = require('../../exceptions/AuthInvalidTokenError');
 const UserNotFoundError = require('../../exceptions/UserNotFoundError');
+const personRepository = require('../../repositories/PersonRepository');
+const CompanyRepository = require('../../repositories/CompanyRepository');
+const InstitutionService = require('../../services/InstitutionService');
+const RefreshTokenNotProvidedError = require('../../exceptions/RefreshTokenNotProvidedError');
 class AuthController {
 
   verifyResetToken(token) {
@@ -238,10 +242,91 @@ class AuthController {
           message: error.getMessage(req.lang) 
         });
       } else {
-        res.status(500).json({ message: error.message || 'Error during validation.' });
+        res.status(500).json({ message: error || 'Error during validation.' });
       }
     }
   }
+
+  async refreshToken(req, res) {
+    try {
+      const refreshToken = req.headers['x-refresh-token'];
+  
+      if (!refreshToken) {
+        throw new RefreshTokenNotProvidedError()
+      }
+  
+      const tokens = await authService.refreshToken(refreshToken);
+  
+      return res.status(200).json({
+        message: 'Access token refreshed successfully',
+        ...tokens, 
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+         res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      }
+      else {
+        logger.error('Error while refreshing token:', error);
+        throw new RefreshTokenNotProvidedError()
+      }
+    }
+  }
+  
+
+  async signInWithToken(req, res,next) {
+    try {
+      const authHeader = req.headers.authorization || '';
+      const accessToken = authHeader.split(' ')[1]; 
+  
+      if (!accessToken) {
+        logger.warn('Missing access token in headers');
+        return res.status(401).json({ message: 'Missing or invalid access token.' });
+      }
+  
+      const { user } = await authService.signInWithToken(accessToken);
+  
+      if (user.role && user.role.includes('COMPANY_ADMIN')) {
+        const person = await personRepository.findPersonByEmail(user.email);
+        const company = await CompanyRepository.getCompany(person.company_id[0]);
+        const newUser = { ...user.toObject(), company, person };
+        return res.json({
+          message: 'Authentication with token successful',
+          accessToken, 
+          user: newUser,
+        });
+      }
+  
+      if (user.role && (user.role.includes('INSTITUTION_ADMIN') || user.role.includes('INSTITUTION_EMPLOYEE'))) {
+        const institution = await InstitutionService.getInstitutionByAdminId(user._id);
+        const newUser = { ...user.toObject(), institution };
+        return res.json({
+          message: 'Authentication with token successful',
+          accessToken,
+          user: newUser,
+        });
+      }
+  
+      return res.json({
+        message: 'Authentication with token successful',
+        accessToken,
+        user,
+      });
+    } catch (error) {
+      logger.error('Error in signInWithToken:', error.message || error);
+  
+      if (error instanceof AuthInvalidTokenError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      }
+      throw GeneralInternalServerError()
+    }
+  }
+  
 
 }
 

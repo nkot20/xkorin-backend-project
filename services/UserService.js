@@ -1,5 +1,5 @@
 const userRepository = require('../repositories/userRepository');
-const KeycloakService = require('./KeycloakService');
+const KeycloakService = require('./keycloakService');
 const UserNotFoundError = require('../exceptions/UserNotFoundError');
 const ServerInternalError = require('../exceptions/ServerInternalError');
 const ValidationError = require('../exceptions/ValidationError'); // Custom error for invalid data

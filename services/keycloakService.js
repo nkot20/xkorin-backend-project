@@ -236,6 +236,29 @@ class KeycloakService {
       throw new Error('Failed to introspect token');
     }
   }
+
+  async refreshToken(refreshToken) {
+    try {
+      const data = new URLSearchParams();
+      data.append('grant_type', 'refresh_token');
+      data.append('client_id', this.clientId);
+      data.append('client_secret', this.clientSecret);
+      data.append('refresh_token', refreshToken);
+
+      const response = await axios.post(
+        `${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/token`,
+        data,
+        {
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        }
+      );
+      return response.data; 
+    } catch (error) {
+        logger.error('Error while refreshing token Service:', error);
+        throw new KeycloakServiceUnavailableError(); 
+    }
+  }
+
 }
 
 module.exports = new KeycloakService();
