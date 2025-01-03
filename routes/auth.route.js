@@ -219,47 +219,7 @@ router.get(
  * @desc Authenticate user with JWT token
  * @access Private
  */
-// router.post(
-//   '/sign-in-with-token',
-//   passport.authenticate('jwt', { session: false }),
-//   asyncHandler(async (req, res) => {
-//     const accessToken = generateAccessToken(req.user);
-//     const user = req.user;
-//     logger.info('Authentication with token successful', { timestamp });
 
-//     // Check user roles and enrich user data accordingly
-//     if (hasRole(user.role, ROLE.COMPANY_ADMIN)) {
-//       const person = await personRepository.findPersonByEmail(user.email);
-//       const company = await companyRepository.getCompany(person.company_id[0]);
-//       const newUser = { ...user, company, person };
-//       return res.json({
-//         message: 'Authentication successful',
-//         accessToken,
-//         user: newUser,
-//       });
-//     }
-
-//     if (
-//       hasRole(user.role, ROLE.INSTITUTION_ADMIN) ||
-//       hasRole(user.role, ROLE.INSTITUTION_EMPLOYEE)
-//     ) {
-//       const institution = await institutionService.getInstitutionByAdminId(user._id);
-//       const newUser = { ...user, institution };
-//       return res.json({
-//         message: 'Authentication successful',
-//         accessToken,
-//         user: newUser,
-//       });
-//     }
-
-//     // Default response for other roles
-//     res.json({
-//       message: 'Authentication successful',
-//       accessToken,
-//       user,
-//     });
-//   })
-// );
 
 router.post('/sign-in-with-token', asyncHandler(authController.signInWithToken));
 

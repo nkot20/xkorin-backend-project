@@ -15,6 +15,7 @@ const UserNotFoundError = require('../../exceptions/UserNotFoundError');
 const personRepository = require('../../repositories/PersonRepository');
 const CompanyRepository = require('../../repositories/CompanyRepository');
 const InstitutionService = require('../../services/InstitutionService');
+const RefreshTokenNotProvidedError = require('../../exceptions/RefreshTokenNotProvidedError');
 class AuthController {
 
   verifyResetToken(token) {
@@ -241,18 +242,17 @@ class AuthController {
           message: error.getMessage(req.lang) 
         });
       } else {
-        res.status(500).json({ message: error.message || 'Error during validation.' });
+        res.status(500).json({ message: error || 'Error during validation.' });
       }
     }
   }
 
   async refreshToken(req, res) {
     try {
-      console.log("req.lang",req.lang)
       const refreshToken = req.headers['x-refresh-token'];
   
       if (!refreshToken) {
-        return res.status(400).json({ message: 'Refresh token not provided.' });
+        throw new RefreshTokenNotProvidedError()
       }
   
       const tokens = await authService.refreshToken(refreshToken);
@@ -269,8 +269,8 @@ class AuthController {
         });
       }
       else {
-        logger.error('Error while refreshing token:', error.message);
-        res.status(500).json({ message: error.message || 'Error while refreshing token' });
+        logger.error('Error while refreshing token:', error);
+        throw new RefreshTokenNotProvidedError()
       }
     }
   }
