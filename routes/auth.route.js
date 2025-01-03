@@ -219,81 +219,57 @@ router.get(
  * @desc Authenticate user with JWT token
  * @access Private
  */
-router.post(
-  '/sign-in-with-token',
-  passport.authenticate('jwt', { session: false }),
-  asyncHandler(async (req, res) => {
-    const accessToken = generateAccessToken(req.user);
-    const user = req.user;
-    logger.info('Authentication with token successful', { timestamp });
+// router.post(
+//   '/sign-in-with-token',
+//   passport.authenticate('jwt', { session: false }),
+//   asyncHandler(async (req, res) => {
+//     const accessToken = generateAccessToken(req.user);
+//     const user = req.user;
+//     logger.info('Authentication with token successful', { timestamp });
 
-    // Check user roles and enrich user data accordingly
-    if (hasRole(user.role, ROLE.COMPANY_ADMIN)) {
-      const person = await personRepository.findPersonByEmail(user.email);
-      const company = await companyRepository.getCompany(person.company_id[0]);
-      const newUser = { ...user, company, person };
-      return res.json({
-        message: 'Authentication successful',
-        accessToken,
-        user: newUser,
-      });
-    }
+//     // Check user roles and enrich user data accordingly
+//     if (hasRole(user.role, ROLE.COMPANY_ADMIN)) {
+//       const person = await personRepository.findPersonByEmail(user.email);
+//       const company = await companyRepository.getCompany(person.company_id[0]);
+//       const newUser = { ...user, company, person };
+//       return res.json({
+//         message: 'Authentication successful',
+//         accessToken,
+//         user: newUser,
+//       });
+//     }
 
-    if (
-      hasRole(user.role, ROLE.INSTITUTION_ADMIN) ||
-      hasRole(user.role, ROLE.INSTITUTION_EMPLOYEE)
-    ) {
-      const institution = await institutionService.getInstitutionByAdminId(user._id);
-      const newUser = { ...user, institution };
-      return res.json({
-        message: 'Authentication successful',
-        accessToken,
-        user: newUser,
-      });
-    }
+//     if (
+//       hasRole(user.role, ROLE.INSTITUTION_ADMIN) ||
+//       hasRole(user.role, ROLE.INSTITUTION_EMPLOYEE)
+//     ) {
+//       const institution = await institutionService.getInstitutionByAdminId(user._id);
+//       const newUser = { ...user, institution };
+//       return res.json({
+//         message: 'Authentication successful',
+//         accessToken,
+//         user: newUser,
+//       });
+//     }
 
-    // Default response for other roles
-    res.json({
-      message: 'Authentication successful',
-      accessToken,
-      user,
-    });
-  })
-);
+//     // Default response for other roles
+//     res.json({
+//       message: 'Authentication successful',
+//       accessToken,
+//       user,
+//     });
+//   })
+// );
+
+router.post('/sign-in-with-token', asyncHandler(authController.signInWithToken));
 
 /**
  * @route POST /token/refresh
  * @desc Refresh the access token using the refresh token
  * @access Public
  */
-router.post(
-  '/token/refresh',
-  asyncHandler(async (req, res) => {
-    const { refreshToken } = req.body;
 
-    if (!refreshToken) {
-      logger.error('Refresh token not provided');
-      return res.status(400).json({ message: 'Refresh token not provided.' });
-    }
-
-    jwt.verify(refreshToken, process.env.JWT_SECRET, async (err, payload) => {
-      if (err) {
-        logger.error('Invalid refresh token.');
-        return res.status(401).json({ message: 'Invalid refresh token.' });
-      }
-
-      const user = await User.findById(payload.sub);
-      if (!user) {
-        logger.error('Authentication failed. User not found');
-        return res.status(401).json({ message: 'Authentication failed. User not found.' });
-      }
-
-      const accessToken = generateAccessToken(user);
-      logger.info('Access token refreshed successfully', { timestamp });
-      res.json({ message: 'Access token refreshed successfully', accessToken });
-    });
-  })
-);
+router.post('/token/refresh',  asyncHandler(authController.refreshToken.bind(authController)));
 
 /**
  * @route POST /forgot-password
