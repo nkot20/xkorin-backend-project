@@ -2,7 +2,7 @@
 
 const UserService = require('../../services/UserService'); 
 const UserRepository = require('../../repositories/userRepository')
-const KeycloakService = require('../../services/KeycloakService');
+const KeycloakService = require('../../services/keycloakService');
 
 // Importer les exceptions individuellement
 const UserNotFoundError = require('../../exceptions/UserNotFoundError'); 

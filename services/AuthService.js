@@ -21,7 +21,9 @@ const AuthTokenExpiredError = require('../exceptions/AuthTokenExpiredError');
 const logger = require('../logger');
 const UserNotFoundError = require('../exceptions/UserNotFoundError');
 const AuthInvalidTokenError = require('../exceptions/AuthInvalidTokenError');
-
+const jwtDecode = require('jwt-decode');
+const KeycloakServiceUnavailableError = require('../exceptions/KeycloakServiceUnavailableError');
+const RefreshTokenNotProvidedError = require('../exceptions/RefreshTokenNotProvidedError');
 class AuthService {
 
   async updatePasswordInKeycloak(user, newPassword) {
@@ -140,7 +142,7 @@ class AuthService {
       return { message: 'User created', userId: kcUser.id };
   
     } catch (error) {
-      logger.error('Error creating user:', error.response?.data || error.message);
+      logger.error('Error creating user:', error.response?.data || error);
   
       if (kcUser && kcUser.id && adminAccessToken) {
         try {
@@ -150,7 +152,7 @@ class AuthService {
           console.error(`Failed to delete user from Keycloak:`, deleteError.response?.data || deleteError.message);
         }
       }
-      throw new GeneralInternalServerError();
+      throw new AuthUserExistsError();
     }
   }
   
@@ -275,6 +277,62 @@ class AuthService {
     } catch (error) {
       logger.error('Error during password reset:', error);
       throw new GeneralInternalServerError();
+    }
+  }
+  async refreshToken(refreshToken) {
+    try {
+      if (!refreshToken) {
+        throw new RefreshTokenNotProvidedError();
+      }
+  
+      const responseData = await KeycloakService.refreshToken(refreshToken);
+      const { access_token, refresh_token } = responseData;
+  
+      return {
+        access_token,
+        refresh_token,
+      };
+    } catch (error) {
+      logger.error('Error while refreshing token Service:', error);
+  
+      if (error instanceof RefreshTokenNotProvidedError || error instanceof KeycloakServiceUnavailableError) {
+        throw error;
+      }
+  
+      throw new KeycloakServiceUnavailableError();
+    }
+  }
+  
+  
+
+  async signInWithToken(accessToken) {
+    try {
+      const introspectResult = await KeycloakService.introspectToken(accessToken);
+
+      if (!introspectResult.active) {
+        logger.warn('Token is inactive or expired in Keycloak introspection');
+        throw new AuthInvalidTokenError();
+      }
+
+      const keycloakId = introspectResult.sub;
+      if (!keycloakId) {
+        logger.error('No sub in Keycloak introspection');
+        throw new GeneralInternalServerError('No keycloakId found in token');
+      }
+
+      const user = await User.findOne({ keycloakId });
+      if (!user) {
+        logger.warn(`User with keycloakId ${keycloakId} not found in DB`);
+        throw new GeneralInternalServerError('User not found in DB');
+      }
+
+      return { user };
+    } catch (error) {
+      logger.error('Error in AuthService.signInWithToken:', error.message);
+      if (error instanceof AuthInvalidTokenError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError(error.message);
     }
   }
 

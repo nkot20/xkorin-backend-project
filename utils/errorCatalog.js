@@ -226,6 +226,14 @@ const ERROR_CATALOG = {
             fr: "Le jeton a expiré.",
         },
     },
+    REFRESH_TOKEN_NOT_PROVIDED: {
+        code: "REFRESH_TOKEN_NOT_PROVIDED",
+        status: 401,
+        messages: {
+            en: "Refresh token not provided",
+            fr: "Jeton d'actualisation non fourni",
+        },
+    },
     AUTH_INVALID_REGISTRATION_TYPE: {
         code: "AUTH_INVALID_REGISTRATION_TYPE",
         status: 400,
