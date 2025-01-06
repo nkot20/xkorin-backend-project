@@ -93,9 +93,9 @@ class AuthService {
       adminAccessToken = await KeycloakService.getAdminAccessToken();
   
       await KeycloakService.createUserInKeycloak(email, password, adminAccessToken);
-  
+      
       kcUser = await KeycloakService.findKeycloakUserByEmail(email, adminAccessToken);
-
+      
       if (!kcUser?.id) {
         throw new GeneralInternalServerError('Keycloak user not found after creation.');
       }
@@ -124,9 +124,10 @@ class AuthService {
   
       await newUser.save();
   
-      const token = generateAccessToken(newUser);
+      const userTokenData = await KeycloakService.authenticateUser(email, password);
+      const token = userTokenData.access_token;
       newUser.validationExpirationToken = new Date(Date.now() + 3600000);
-      newUser.validationToken = token;
+      newUser.validationToken = token ;
       newUser.validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${token}`;
       await UserRepository.updateUser(newUser._id, newUser);
   

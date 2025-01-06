@@ -3,7 +3,7 @@ const logger = require('../logger');
 const User = require('../models/User');
 const timestamp = new Date();
 
-const userRepository = {
+const UserRepository = {
 
   async getUserByKeycloakId(keycloakId) {
     try {
@@ -122,4 +122,4 @@ const userRepository = {
   },
 };
 
-module.exports = userRepository;
+module.exports = UserRepository;
