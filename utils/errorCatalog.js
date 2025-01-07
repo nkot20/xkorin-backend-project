@@ -343,6 +343,284 @@ const ERROR_CATALOG = {
             fr: "Échec de la suppression du profil.",
         },
     },
+
+    // Imprints Errors
+    IMPRINT_CALCULATION_FAILED: {
+        code: "IMPRINT_CALCULATION_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to calculate imprint value",
+            fr: "Échec du calcul de l'empreinte"
+        }
+    },
+ 
+    IMPRINT_VARIABLE_NOT_FOUND: {
+        code: "IMPRINT_VARIABLE_NOT_FOUND", 
+        status: 404,
+        messages: {
+            en: "Required variables not found for imprint calculation",
+            fr: "Variables requises non trouvées pour le calcul de l'empreinte"
+        }
+    },
+ 
+    EXAM_NOT_FOUND: {
+        code: "EXAM_NOT_FOUND",
+        status: 404, 
+        messages: {
+            en: "Exam not found",
+            fr: "Examen non trouvé"
+        }
+    },
+ 
+    STATISTICS_CALCULATION_ERROR: {
+        code: "STATISTICS_CALCULATION_ERROR",
+        status: 500,
+        messages: {
+            en: "Error calculating imprint statistics",
+            fr: "Erreur lors du calcul des statistiques d'empreinte"
+        }
+    },
+ 
+    INSTITUTION_NOT_FOUND: {
+        code: "INSTITUTION_NOT_FOUND",
+        status: 404,
+        messages: {
+            en: "Institution not found",
+            fr: "Institution non trouvée"
+        }
+    },
+ 
+    PERSON_NOT_FOUND: {
+        code: "PERSON_NOT_FOUND",
+        status: 404,
+        messages: {
+            en: "Person not found",
+            fr: "Personne non trouvée"
+        }
+    },
+ 
+    FILE_GENERATION_ERROR: {
+        code: "FILE_GENERATION_ERROR",
+        status: 500,
+        messages: {
+            en: "Error generating certificate or dashboard file",
+            fr: "Erreur lors de la génération du certificat ou du tableau de bord"
+        }
+    },
+
+    PROFILE_NOT_FOUND: {
+        code: "PROFILE_NOT_FOUND",
+        status: 404,
+        messages: {
+            en: "Profile not found",
+            fr: "Profil non trouvé"
+        }
+    },
+
+    SUBCATEGORY_NOT_FOUND: {
+        code: "SUBCATEGORY_NOT_FOUND",
+        status: 404,
+        messages: {
+            en: "Subcategory not found",
+            fr: "Sous-catégorie non trouvée"
+        }
+    },
+
+    INVALID_ISO_CODE: {
+        code: "INVALID_ISO_CODE",
+        status: 400,
+        messages: {
+            en: "Invalid language ISO code",
+            fr: "Code ISO de langue invalide"
+        }
+    },
+
+    VARIABLES_FETCH_ERROR: {
+        code: "VARIABLES_FETCH_ERROR",
+        status: 500,
+        messages: {
+            en: "Error retrieving variables",
+            fr: "Erreur lors de la récupération des variables"
+        }
+    },
+
+    LIST_FETCH_ERROR: {
+        code: "LIST_FETCH_ERROR",
+        status: 500,
+        messages: {
+            en: "Error retrieving imprints list",
+            fr: "Erreur lors de la récupération de la liste des empreintes"
+        }
+    },
+
+    IMPRINT_NOT_FOUND: {
+        code: "IMPRINT_NOT_FOUND",
+        status: 404,
+        messages: {
+            en: "Imprint not found",
+            fr: "Empreinte non trouvée"
+        }
+    },
+
+    VARIABLE_TREE_BUILD_ERROR: {
+        code: "VARIABLE_TREE_BUILD_ERROR",
+        status: 500,
+        messages: {
+            en: "Error building variable tree",
+            fr: "Erreur lors de la construction de l'arbre des variables"
+        }
+    },
+
+    EXAM_INCOMPLETE: {
+        code: "EXAM_INCOMPLETE",
+        status: 400,
+        messages: {
+            en: "Cannot generate files for incomplete exam",
+            fr: "Impossible de générer les fichiers pour un examen incomplet"
+        }
+    },
+
+    NO_DATA_AVAILABLE: {
+        code: "NO_DATA_AVAILABLE",
+        status: 404,
+        messages: {
+            en: "No exam data available for statistics",
+            fr: "Aucune donnée d'examen disponible pour les statistiques"
+        }
+    },
+
+    INSTITUTION_NOT_FOUND: {
+        code: "INSTITUTION_NOT_FOUND",
+        status: 404,
+        messages: {
+            en: "Institution not found",
+            fr: "Institution non trouvée"
+        }
+    },
+
+    PERSON_NOT_FOUND: {
+        code: "PERSON_NOT_FOUND",
+        status: 404,
+        messages: {
+            en: "Person not found",
+            fr: "Personne non trouvée"
+        }
+    },
+
+    NO_EXAMS_FOUND: {
+        code: "NO_EXAMS_FOUND",
+        status: 404,
+        messages: {
+            en: "No exams found for this person in this institution",
+            fr: "Aucun examen trouvé pour cette personne dans cette institution"
+        }
+    },
+
+    UNAUTHORIZED_ACCESS_EXAM: {
+        code: "UNAUTHORIZED_ACCESS_EXAM",
+        status: 403,
+        messages: {
+            en: "Unauthorized access to exam data",
+            fr: "Accès non autorisé aux données de l'examen"
+        }
+    },
+
+    UNAUTHORIZED_ACCESS_INSTITUTION: {
+        code: "UNAUTHORIZED_ACCESS_INSTITUTION",
+        status: 403,
+        messages: {
+            en: "Unauthorized access to institution data",
+            fr: "Accès non autorisé aux données de l'institution"
+        }
+    },
+
+    INVALID_PARAMETER_FORMAT: {
+        code: "INVALID_PARAMETER_FORMAT",
+        status: 400,
+        messages: {
+            en: "Invalid parameter format",
+            fr: "Format de paramètre invalide"
+        }
+    },
+
+    INVALID_ID_FORMAT: {
+        code: "INVALID_ID_FORMAT",
+        status: 400,
+        messages: {
+            en: "Invalid ID format",
+            fr: "Format d'identifiant invalide"
+        }
+    },
+
+    RATE_LIMIT_EXCEEDED: {
+        code: "RATE_LIMIT_EXCEEDED",
+        status: 429,
+        messages: {
+            en: "Too many requests, please try again later",
+            fr: "Trop de requêtes, veuillez réessayer plus tard"
+        }
+    },
+
+    QUOTA_EXCEEDED: {
+        code: "QUOTA_EXCEEDED",
+        status: 429,
+        messages: {
+            en: "Monthly quota exceeded",
+            fr: "Quota mensuel dépassé"
+        }
+    },
+
+    CORRUPTED_DATA: {
+        code: "CORRUPTED_DATA",
+        status: 500,
+        messages: {
+            en: "Data corruption detected",
+            fr: "Corruption de données détectée"
+        }
+    },
+
+    INCOMPLETE_CALCULATION_DATA: {
+        code: "INCOMPLETE_CALCULATION_DATA",
+        status: 400,
+        messages: {
+            en: "Insufficient data for calculation",
+            fr: "Données insuffisantes pour le calcul"
+        }
+    },
+    CII_CALCULATION_ERROR: {
+        code: "CII_CALCULATION_ERROR",
+        status: 500,
+        messages: {
+            en: "Error calculating Confidence Inclusive Index",
+            fr: "Erreur lors du calcul de l'Indice de Confiance Inclusif"
+        }
+    },
+    INSUFFICIENT_DATA: {
+        code: "INSUFFICIENT_DATA",
+        status: 400,
+        messages: {
+            en: "Insufficient data to calculate CII",
+            fr: "Données insuffisantes pour calculer l'ICC"
+        }
+    },
+    IMPRINT_VALUES_NOT_FOUND: {
+        code: "IMPRINT_VALUES_NOT_FOUND",
+        status: 404,
+        messages: {
+            en: "Imprint values not found for this exam",
+            fr: "Valeurs d'empreinte non trouvées pour cet examen"
+        }
+    },
+    
+
+    CALCULATION_ERROR: {
+        code: "CALCULATION_ERROR",
+        status: 500,
+        messages: {
+            en: "Error calculating imprint values",
+            fr: "Erreur lors du calcul des valeurs d'empreinte"
+        }
+    },
 };
 
 module.exports = { ERROR_CATALOG };
