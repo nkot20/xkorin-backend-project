@@ -48,7 +48,7 @@ const signupSchema = Joi.object({
   password: Joi.string().min(6).required(),
   type: Joi.string().valid('company', 'institution').required(),
   company: Joi.string().optional(),
-  agreements: Joi.array().items(Joi.string()).optional(),
+  agreements: Joi.boolean().required(),
   profil: Joi.string().optional(),
   subcategory: Joi.string().optional(),
 });
