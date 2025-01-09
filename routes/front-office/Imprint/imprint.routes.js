@@ -36,7 +36,7 @@ router.get(
  * @access Public
  */
 router.get(
-    '/remaining-variables/:profilId/:subcategoryId/:isoCode/:examId',
+    '/remaining-variables/:profilId/:subcategoryId/:examId',
     asyncHandler(imprintController.getRemainingVariables)
   );
   
