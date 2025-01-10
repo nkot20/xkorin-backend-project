@@ -1,0 +1,11 @@
+version: 2
+updates:
+  - package-ecosystem: "npm" # Écosystème (par ex. npm, pip, maven, etc.)
+    directory: "/"           # Répertoire contenant `package.json` 
+    schedule:
+      interval: "weekly"      # Fréquence de vérification (daily, weekly, monthly)
+    open-pull-requests-limit: 5 # Nombre maximum de PR ouvertes
+    ignore:
+      - dependency-name: "lodash"
+        versions: ["<4.17.0"] # Ignore certaines versions spécifiques
+#[fix]XKOR-68-Update-backend-packages
