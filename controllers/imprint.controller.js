@@ -104,9 +104,10 @@ async getVariableQuestions(req, res) {
   }
 
   async getDashboardData(req, res, next) {
+    const isoCode = req.lang;
     try {
       const { examId } = req.params;
-      const dashboardData = await imprintService.buildDashboardData(examId);
+      const dashboardData = await imprintService.buildDashboardData(examId,isoCode);
       return res.status(200).json(dashboardData);
     } catch (error) {
       if (error instanceof CustomError) {
@@ -121,9 +122,10 @@ async getVariableQuestions(req, res) {
   }
 
   async getCertificateAndDashboard(req, res, next) {
+    const isoCode = req.lang;
     try {
       const { examId } = req.params;
-      const files = await imprintService.getCertificateAndDashboard(examId);
+      const files = await imprintService.getCertificateAndDashboard(examId,isoCode);
       return res.status(200).json(files);
     } catch (error) {
       if (error instanceof CustomError) {

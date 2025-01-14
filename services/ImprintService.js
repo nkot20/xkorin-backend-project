@@ -1,6 +1,8 @@
 const imprintRepository = require('../repositories/ImprintRepository');
 const VariableTranslation = require("../models/VariableTranslation");
 const Variable = require('../models/Variable');
+const FileGenerationError = require('../exceptions/imprints/FileGenerationError');
+const CustomError = require('../exceptions/CustomError');
 class ImprintService {
 
   async getListImprint() {
@@ -244,9 +246,9 @@ calculateFinalScore(leafVariables, totalWeight) {
    * @param {string} examId 
    * @returns {Promise<Object>}
    */
-  async buildDashboardData(examId) {
+  async buildDashboardData(examId,isoCode) {
     try {
-      const dashboardData = await imprintRepository.buildVariableTree(examId);
+      const dashboardData = await imprintRepository.buildVariableTree(examId,isoCode);
       return dashboardData;
     } catch (error) {
       throw error;
@@ -258,12 +260,15 @@ calculateFinalScore(leafVariables, totalWeight) {
    * @param {string} examId 
    * @returns {Promise<any>} - The structure depends on your repository’s implementation
    */
-  async getCertificateAndDashboard(examId) {
+  async getCertificateAndDashboard(examId,isoCode) {
     try {
-      const files = await imprintRepository.getFiles(examId);
+      const files = await imprintRepository.getFiles(examId,isoCode);
       return files;
     } catch (error) {
-      throw error;
+      if (error instanceof CustomError) {
+        throw error; // Re-throw custom errors to propagate them
+    }
+    throw FileGenerationError()
     }
   }
 

@@ -3,6 +3,7 @@ const personRepository = require('../repositories/PersonRepository');
 const companyRepository = require('../repositories/CompanyRepository');
 const programService = require('../services/ProgramService');
 const institutionService = require('../services/InstitutionService');
+const logger = require('../logger');
 
 class ExamService {
 
@@ -91,7 +92,7 @@ class ExamService {
 
             return await examRepository.findOneByPersonIdAndProgramIds(personId, programIds);
         } catch (error) {
-            console.error(error);
+            logger.error(error);
             throw error;
         }
     }
