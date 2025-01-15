@@ -10,7 +10,7 @@ const UserRepository = {
         const user = await User.findOne(filter).exec();
         return user;
     } catch (error) {
-        console.error('Erreur dans UserRepository.findOne:', error);
+        logger.error(error);
         throw error; 
     }
 },

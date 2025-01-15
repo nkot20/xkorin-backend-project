@@ -308,7 +308,7 @@ class AuthController {
         await authService.requestPasswordReset(email);
 
         logger.info(`Password reset email sent to ${email}`, { timestamp });
-        return res.status(200).json({ message: 'A password reset email has been sent.' });
+        return res.status(200).json({ message: 'An email for reseting the password have been sent.' });
     } catch (error) {
       logger.error('Error in forgotPassword:', error);
           if (error instanceof CustomError) {
