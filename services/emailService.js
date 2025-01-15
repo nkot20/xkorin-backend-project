@@ -14,6 +14,9 @@ const templateValidate = Handlebars.compile(sourceValidate);
 const sourceNotification = fs.readFileSync('templates/notification-template.hbs', 'utf8');
 const templateNotification = Handlebars.compile(sourceNotification);
 
+const sourceForgot = fs.readFileSync('templates/Forgot_password-template.hbs', 'utf8');
+const templateForgot = Handlebars.compile(sourceForgot);
+
 
 class EmailService {
     transporter = nodemailer.createTransport({
@@ -39,7 +42,6 @@ class EmailService {
     sendMailForConnection = (data) => {
 
         const emailContent = templateConnexion(data);
-        // Définition des options de l'e-mail
         const mailOptions = {
             from: process.env.MAIL_SOURCE,
             to: data.email,
@@ -58,7 +60,6 @@ class EmailService {
 
     sendMailForResetPassword = (data) => {
         const emailContent = templateReset(data);
-        // Définition des options de l'e-mail
         const mailOptions = {
             from: process.env.MAIL_SOURCE,
             to: data.email,
@@ -77,24 +78,44 @@ class EmailService {
         });
     }
 
+    sendMailForgotPassword = (data) => {
+        const emailContent = templateForgot(data);
+        // Definition of e-mail options
+        const mailOptions = {
+            from: process.env.MAIL_SOURCE,
+            to: data.email,
+            subject: 'Forgot Password',
+            html: emailContent
+        };
+    
+        this.transporter.sendMail(mailOptions, (error, info) => {
+            if (error) {
+                console.error('Error while sending the e-mail:', error);
+                throw error;
+            } else {
+                console.log('E-mail sent:', info.response);
+            }
+        });
+    }
+    
     sendMailForValidateEmail = (data) => {
         const emailContent = templateValidate(data);
-        // Définition des options de l'e-mail
         const mailOptions = {
             from: process.env.MAIL_SOURCE,
             to: data.email,
             subject: 'Confirm your e-mail address, Xkorin',
             html: emailContent
         };
-
+    
         this.transporter.sendMail(mailOptions, (error, info) => {
             if (error) {
-                console.error('Erreur lors de l\'envoi de l\'e-mail :', error);
+                console.error('Error while sending the e-mail:', error);
             } else {
-                console.log('E-mail envoyé :', info.response);
+                console.log('E-mail sent:', info.response);
             }
         });
     }
+    
 
 }
 

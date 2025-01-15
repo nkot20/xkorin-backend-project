@@ -86,6 +86,11 @@ const resetPasswordSchema = Joi.object({
  
 });
 
+const confirmPasswordSchema = Joi.object({
+  token: Joi.string().required(),
+  newPassword: Joi.string().min(6).required(),
+ 
+});
 /**
  * Validation schema for forgot password request
  */
@@ -240,6 +245,17 @@ router.post(
   '/forgot-password',
   validateSchema(forgotPasswordSchema),
   authController.forgotPassword
+);
+
+/**
+ * @route POST /forgot-password
+ * @desc Initiate forgot password process
+ * @access Public
+ */
+router.post(
+  '/confirm-password-reset',
+  validateSchema(confirmPasswordSchema),
+  authController.confirmPasswordReset
 );
 
 /**

@@ -244,21 +244,6 @@ class AuthService {
     }
   }
 
-  async requestPasswordReset(email) {
-    try {
-      const user = await UserRepository.getUserByEmail(email.toLowerCase());
-      if (!user) {
-        throw new PasswordResetUserNotFoundError();
-      }
-      await KeycloakService.sendResetPasswordEmail(user.keycloakId);
-
-      logger.info(`Password reset requested for user: ${email}`);
-      return { message: 'Password reset email sent.' };
-    } catch (error) {
-      logger.error('Error during password reset request:', error.message);
-      throw new GeneralInternalServerError();
-    }
-  }
 
   async resetPassword(email, oldPassword, newPassword) {
     try {
@@ -336,6 +321,85 @@ class AuthService {
       throw new GeneralInternalServerError(error.message);
     }
   }
+
+
+
+  async requestPasswordReset(email) {
+    try {
+        const user = await UserRepository.getUserByEmail(email.toLowerCase());
+        if (!user) {
+            logger.warn('No user found or token expired for password reset');
+            throw new PasswordResetUserNotFoundError(); 
+        }
+
+        // 1. Generate a random token (non-Keycloak)
+        const resetToken = crypto.randomUUID(32).toString('hex');
+        // 2. Set token expiration to 1 hour
+        const resetTokenExpires = Date.now() + 3600000; 
+
+        // 3. Store the token and expiration in the database
+        user.resetPasswordToken = resetToken;
+        user.resetPasswordExpires = resetTokenExpires;
+        await user.save();
+
+        // 4. Generate the reset link containing the token
+        const resetLink = `${process.env.FORGOT_PASSWORD_LINK}/${resetToken}`;
+
+        // 5. Send a personalized email
+        const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
+        const base64Logo = await require('../common/Helper').imageToBase64(imagePath);
+
+        await emailService.sendMailForgotPassword({
+            name: user.name,
+            email: user.email,
+            resetLink,
+            logoXkorin: base64Logo,
+        });
+
+        logger.info(`Password reset requested for user: ${email}`);
+        return { message: 'Password reset email sent.' };
+
+    } catch (error) {
+        logger.error('Error during password reset request:', error.message || error);
+        throw new GeneralInternalServerError();
+    }
+}
+
+
+async confirmPasswordReset(token, newPassword) {
+  try {
+      const user = await UserRepository.findOne({
+          resetPasswordToken: token,
+          resetPasswordExpires: { $gt: Date.now() },
+      });
+
+      if (!user) {
+          logger.warn('No user found or token expired for password reset');
+          throw new PasswordResetUserNotFoundError();
+      }
+
+      const adminAccessToken = await KeycloakService.getAdminAccessToken();
+      await KeycloakService.updatePassword(user.keycloakId, newPassword, adminAccessToken);
+
+      user.resetPasswordToken = undefined;
+      user.resetPasswordExpires = undefined;
+      await user.save();
+
+      logger.info(`Password reset successfully for user: ${user.email}`);
+      return { message: 'Password reset successfully' };
+  } catch (error) {
+      logger.error('Error during password reset confirmation:', error);
+
+      if (error instanceof PasswordResetUserNotFoundError) {
+          throw error;
+      }
+
+      throw new GeneralInternalServerError();
+  }
+}
+
+
+
 
 }
 
