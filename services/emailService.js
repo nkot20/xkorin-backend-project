@@ -14,6 +14,9 @@ const templateValidate = Handlebars.compile(sourceValidate);
 const sourceNotification = fs.readFileSync('templates/notification-template.hbs', 'utf8');
 const templateNotification = Handlebars.compile(sourceNotification);
 
+const sourceForgot = fs.readFileSync('templates/Forgot_password-template.hbs', 'utf8');
+const templateForgot = Handlebars.compile(sourceForgot);
+
 
 class EmailService {
     transporter = nodemailer.createTransport({
@@ -63,6 +66,27 @@ class EmailService {
             from: process.env.MAIL_SOURCE,
             to: data.email,
             subject: 'Réinitialisation mot de passe',
+            html: emailContent
+        };
+
+        this.transporter.sendMail(mailOptions, (error, info) => {
+            if (error) {
+                console.error('Erreur lors de l\'envoi de l\'e-mail :', error);
+                throw error;
+            } else {
+                console.log('E-mail envoyé :', info.response);
+
+            }
+        });
+    }
+
+    sendMailForgotPassword = (data) => {
+        const emailContent = templateForgot(data);
+        // Définition des options de l'e-mail
+        const mailOptions = {
+            from: process.env.MAIL_SOURCE,
+            to: data.email,
+            subject: 'Forgot Password',
             html: emailContent
         };
 
