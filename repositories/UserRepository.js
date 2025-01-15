@@ -5,6 +5,17 @@ const timestamp = new Date();
 
 const UserRepository = {
 
+  async findOne(filter) {
+    try {
+        const user = await User.findOne(filter).exec();
+        return user;
+    } catch (error) {
+        console.error('Erreur dans UserRepository.findOne:', error);
+        throw error; 
+    }
+},
+
+
   async getUserByKeycloakId(keycloakId) {
     try {
       return await User.findOne({ keycloakId });
