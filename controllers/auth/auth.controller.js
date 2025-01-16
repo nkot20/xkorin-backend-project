@@ -16,6 +16,7 @@ const personRepository = require('../../repositories/PersonRepository');
 const CompanyRepository = require('../../repositories/CompanyRepository');
 const InstitutionService = require('../../services/InstitutionService');
 const RefreshTokenNotProvidedError = require('../../exceptions/RefreshTokenNotProvidedError');
+const EmailSendingFailedError = require('../../exceptions/EmailSendingFailedError');
 class AuthController {
 
   verifyResetToken(token) {
@@ -45,7 +46,6 @@ class AuthController {
       }
     }
   }
-
   async signin(req, res) {
     try {
       const lang = req.lang;
@@ -53,7 +53,7 @@ class AuthController {
       const result = await authService.signin(credentials, lang);
       res.status(200).json(result);
     } catch (error) {
-      logger.error('Error during user signin:', error.message, { timestamp: new Date() });
+      logger.error('Error during user signin:', error, { timestamp: new Date() });
       
       if (error instanceof CustomError) {
         res.status(error.status).json({ 
@@ -61,7 +61,7 @@ class AuthController {
           message: error.getMessage(req.lang) 
         });
       } else {
-        res.status(500).json({ message: error.message || 'Error during user signin.' });
+        res.status(500).json({ message: error || 'Error during user signin.' });
       }
     }
   }
@@ -343,7 +343,24 @@ async confirmPasswordReset(req, res) {
 }
 
 
+
+  async resendConfirmationEmail(req, res) {
+    try {
+      const { email } = req.body;
+      const resultMessage = await authService.resendConfirmationEmail(email);
+  
+      return res.status(200).json({ message: "Email resend",resultMessage });
+    } catch (error) {
+      if (error instanceof EmailSendingFailedError) {
+        throw error;
+    }
+       logger.error('Error resend mail:', error);
+    }
+  }
+
 }
 
 
-module.exports = new AuthController();
+
+
+module.exports =new AuthController();
