@@ -259,6 +259,51 @@ class KeycloakService {
     }
   }
 
+
+  async getUserIdByEmail(email, adminAccessToken) {
+    try {
+      const response = await axios.get(
+        `${this.baseUrl}/admin/realms/${this.realm}/users`,
+        {
+          params: { email },
+          headers: { Authorization: `Bearer ${adminAccessToken}` },
+        }
+      );
+      if (response.data.length === 0) {
+        throw new Error('User not found');
+      }
+      return response.data[0].id; // On suppose que l'email est unique
+    } catch (error) {
+      throw new Error('Failed to retrieve user ID by email');
+    }
+  }
+
+  async generateNewAccessTokenForUser(keycloakId) {
+    try {
+      const tokenResponse = await axios.post(
+        `${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/token`,
+        new URLSearchParams({
+          grant_type: 'client_credentials',
+          client_id: this.clientId,
+          client_secret: this.clientSecret,
+        }),
+        { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+      );
+      return tokenResponse.data.access_token;
+    } catch (error) {
+      throw new Error(`Failed to generate new access token for user ID ${keycloakId}`);
+    }
+  }
+
+  async getUserAccessTokenById(keycloakId) {
+    try {
+      const newAccessToken = await this.generateNewAccessTokenForUser(keycloakId);
+      return newAccessToken;
+    } catch (error) {
+      throw new Error(`Failed to process token for Keycloak ID ${keycloakId}: ${error.message}`);
+    }
+  }
+
 }
 
 module.exports = new KeycloakService();

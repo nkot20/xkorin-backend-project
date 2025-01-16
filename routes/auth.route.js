@@ -48,7 +48,7 @@ const signupSchema = Joi.object({
   password: Joi.string().min(6).required(),
   type: Joi.string().valid('company', 'institution').required(),
   company: Joi.string().optional(),
-  agreements: Joi.array().items(Joi.string()).optional(),
+  agreements: Joi.boolean().optional().default(false),
   profil: Joi.string().optional(),
   subcategory: Joi.string().optional(),
 });
@@ -272,6 +272,8 @@ router.post(
   '/confirm-email',
   authController.isTokenValid
 );
+
+router.post('/resend-confirmation', authController.resendConfirmationEmail);
 
 // =====================
 // Export Router

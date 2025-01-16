@@ -45,7 +45,6 @@ class AuthController {
       }
     }
   }
-
   async signin(req, res) {
     try {
       const lang = req.lang;
@@ -53,7 +52,7 @@ class AuthController {
       const result = await authService.signin(credentials, lang);
       res.status(200).json(result);
     } catch (error) {
-      logger.error('Error during user signin:', error.message, { timestamp: new Date() });
+      logger.error('Error during user signin:', error, { timestamp: new Date() });
       
       if (error instanceof CustomError) {
         res.status(error.status).json({ 
@@ -61,7 +60,7 @@ class AuthController {
           message: error.getMessage(req.lang) 
         });
       } else {
-        res.status(500).json({ message: error.message || 'Error during user signin.' });
+        res.status(500).json({ message: error || 'Error during user signin.' });
       }
     }
   }
@@ -327,9 +326,28 @@ class AuthController {
     }
   }
   
+  async resendConfirmationEmail(req, res) {
+    try {
+      const { email } = req.body;
+      const resultMessage = await authService.resendConfirmationEmail(email);
+  
+      return res.status(200).json({ message: resultMessage });
+    } catch (error) {
+      // if (error.message === 'USER_NOT_FOUND') {
+      //   return res.status(404).json({ message: 'Utilisateur introuvable.' });
+      // }
+      // if (error.message === 'ALREADY_VALIDATED') {
+      //   return res.status(400).json({ message: 'Votre compte est déjà validé.' });
+      // }
+  
+      // Sinon, renvoyer une 500
+      return res.status(500).json({ message: 'Erreur lors de l’envoi de l’e-mail.' });
+    }
+  }
 
 }
 
-const authController = new AuthController();
 
-module.exports = authController;
+
+
+module.exports =new AuthController();
