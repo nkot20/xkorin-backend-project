@@ -16,6 +16,7 @@ const personRepository = require('../../repositories/PersonRepository');
 const CompanyRepository = require('../../repositories/CompanyRepository');
 const InstitutionService = require('../../services/InstitutionService');
 const RefreshTokenNotProvidedError = require('../../exceptions/RefreshTokenNotProvidedError');
+const EmailSendingFailedError = require('../../exceptions/EmailSendingFailedError');
 class AuthController {
 
   verifyResetToken(token) {
@@ -144,37 +145,7 @@ class AuthController {
     }
   }
 
-  async forgotPassword(req, res, next) {
-    try {
-      const { email } = req.body;
-
-      const user = await userRepository.getUserByEmail(email);
-      if (!user) {
-        return res.status(404).json({ message: 'User not found.' });
-      }
-
-      const { keycloakId } = user;
-      if (!keycloakId) {
-        return res.status(404).json({ message: 'Keycloak ID not found for this user.' });
-      }
-
-      await KeycloakService.sendResetPasswordEmail(keycloakId);
-
-      return res.status(200).json({ message: 'Reset password email sent successfully.' });
-    } catch (error) {
-      logger.error('Error in forgotPassword:', error);
-      if (error instanceof CustomError) {
-        res.status(error.status).json({ 
-          code: error.code, 
-          message: error.getMessage(req.lang) 
-        });
-      } else {
-        res.status(500).json({ message: error.message || 'Error in forgotPassword' });
-      }
-      next(error);
-    }
-  }
-
+  
   async logout(req, res,next) {
     try {
       const refreshToken = req.headers['x-refresh-token'];
@@ -326,22 +297,64 @@ class AuthController {
     }
   }
   
+
+
+  async forgotPassword(req, res) {
+    const timestamp = new Date().toISOString();
+    try {
+        const { email } = req.body;
+        
+        // Call the service to request password reset
+        await authService.requestPasswordReset(email);
+
+        logger.info(`Password reset email sent to ${email}`, { timestamp });
+        return res.status(200).json({ message: 'An email for reseting the password have been sent.' });
+    } catch (error) {
+      logger.error('Error in forgotPassword:', error);
+          if (error instanceof CustomError) {
+            res.status(error.status).json({ 
+              code: error.code, 
+              message: error.getMessage(req.lang) 
+            });
+          }
+    }
+}
+
+async confirmPasswordReset(req, res) {
+    const timestamp = new Date().toISOString();
+    try {
+        const { token, newPassword } = req.body;
+        
+        // Call the service to confirm password reset
+        await authService.confirmPasswordReset(token, newPassword);
+
+        logger.info(`Password successfully reset for token: ${token}`, { timestamp });
+        return res.status(200).json({ message: 'Password successfully reset.' });
+    } catch (error) {
+        if (error instanceof AuthInvalidTokenError) {
+            res.status(error.status).json({ 
+                code: error.code, 
+                message: error.getMessage(req.lang) 
+            });
+        }
+        logger.error('Error in confirmPasswordReset:', error);
+        // Pass the error to the global error-handling middleware
+    }
+}
+
+
+
   async resendConfirmationEmail(req, res) {
     try {
       const { email } = req.body;
       const resultMessage = await authService.resendConfirmationEmail(email);
   
-      return res.status(200).json({ message: resultMessage });
+      return res.status(200).json({ message: "Email resend",resultMessage });
     } catch (error) {
-      // if (error.message === 'USER_NOT_FOUND') {
-      //   return res.status(404).json({ message: 'Utilisateur introuvable.' });
-      // }
-      // if (error.message === 'ALREADY_VALIDATED') {
-      //   return res.status(400).json({ message: 'Votre compte est déjà validé.' });
-      // }
-  
-      // Sinon, renvoyer une 500
-      return res.status(500).json({ message: 'Erreur lors de l’envoi de l’e-mail.' });
+      if (error instanceof EmailSendingFailedError) {
+        throw error;
+    }
+       logger.error('Error resend mail:', error);
     }
   }
 

@@ -78,86 +78,8 @@ class AuthService {
     }
   }
 
-  // async signup(userData) {
-  //   let kcUser = null;
-  //   let adminAccessToken = null;
-  
-  //   try {
-  //     const { username, email, password, type } = userData;
-  
-  //     if (!username || !email || !password || !type) {
-  //       throw new AuthMissingFieldError();
-  //     }
-  
-  //     const { entityId } = await this.register(userData);
-  
-  //     adminAccessToken = await KeycloakService.getAdminAccessToken();
-  
-  //     await KeycloakService.createUserInKeycloak(email, password, adminAccessToken);
-      
-  //     kcUser = await KeycloakService.findKeycloakUserByEmail(email, adminAccessToken);
-      
-  //     if (!kcUser?.id) {
-  //       throw new GeneralInternalServerError('Keycloak user not found after creation.');
-  //     }
-
-  //     const assignedRoles = await KeycloakService.assignRolesToUser(kcUser.id, ['user'], adminAccessToken);
-  
-  //     const existingUser = await User.findOne({ email: email.toLowerCase() });
-  //     if (existingUser) {
-  //       await KeycloakService.deleteUserFromKeycloak(kcUser.id, adminAccessToken);
-  //       throw new AuthUserExistsError();
-  //     }
-  
-  //     const newUser = new User({
-  //       name: username,
-  //       email: email.toLowerCase(),
-  //       keycloakId: kcUser.id,
-  //       role: assignedRoles,
-  //       status: 'Active',
-  //       otp: '0',
-  //       avatar: '',
-  //       isValided: false,
-  //       alreadyLogin: false,
-  //       company_id: type === 'company' ? entityId : undefined,
-  //       institution_id: type === 'institution' ? entityId : undefined,
-  //     });
-  
-  //     await newUser.save();
-  
-  //     const userTokenData = await KeycloakService.authenticateUser(email, password);
-  //     const token = userTokenData.access_token;
-  //     newUser.validationExpirationToken = new Date(Date.now() + 3600000);
-  //     newUser.validationToken = token ;
-  //     newUser.validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${token}`;
-  //     await UserRepository.updateUser(newUser._id, newUser);
-  
-  //     const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
-  //     const base64String = await Helper.imageToBase64(imagePath);
-  //     emailService.sendMailForValidateEmail({
-  //       name: username,
-  //       email: email,
-  //       validLink: newUser.validLink,
-  //       logoXkorin: base64String,
-  //     });
-  
-  //     return { message: 'User created', userId: kcUser.id };
-  
-  //   } catch (error) {
-  //     logger.error('Error creating user:', error.response?.data || error);
-  
-  //     if (kcUser && kcUser.id && adminAccessToken) {
-  //       try {
-  //         await KeycloakService.deleteUserFromKeycloak(kcUser.id, adminAccessToken);
-  //         console.log(`User with ID ${kcUser.id} deleted from Keycloak due to failure during the process.`);
-  //       } catch (deleteError) {
-  //         console.error(`Failed to delete user from Keycloak:`, deleteError.response?.data || deleteError.message);
-  //       }
-  //     }
-  //     throw new AuthUserExistsError();
-  //   }
-  // }
-  
+ 
+ 
   async signup(userData) {
     let kcUser = null;
     let adminAccessToken = null;
@@ -169,39 +91,29 @@ class AuthService {
         throw new AuthMissingFieldError();
       }
   
-      // 1) Logique métier : création de l'entité (société, institution) 
-      //    et récupération de l'id correspondant
       const { entityId } = await this.register(userData);
   
-      // 2) Récupération d'un token "admin" pour Keycloak
       adminAccessToken = await KeycloakService.getAdminAccessToken();
   
-      // 3) Création de l'utilisateur dans Keycloak
       await KeycloakService.createUserInKeycloak(email, password, adminAccessToken);
   
-      // 4) Récupération de l'utilisateur créé dans Keycloak
       kcUser = await KeycloakService.findKeycloakUserByEmail(email, adminAccessToken);
       if (!kcUser?.id) {
         throw new GeneralInternalServerError('Keycloak user not found after creation.');
       }
   
-      // 5) Assignation de rôles Keycloak (par exemple "user")
       const assignedRoles = await KeycloakService.assignRolesToUser(
         kcUser.id,
         ['user'],
         adminAccessToken
       );
   
-      // 6) Vérifier si l'utilisateur existe déjà dans votre DB
-      //    (ex: cas où l'e-mail est déjà utilisé)
       const existingUser = await User.findOne({ email: email.toLowerCase() });
       if (existingUser) {
-        // S'il existe déjà, on supprime l'utilisateur de Keycloak
         await KeycloakService.deleteUserFromKeycloak(kcUser.id, adminAccessToken);
         throw new AuthUserExistsError();
       }
   
-      // 7) Créer l'utilisateur dans la DB locale
       const newUser = new User({
         name: username,
         email: email.toLowerCase(),
@@ -218,18 +130,14 @@ class AuthService {
   
       await newUser.save();
   
-      // 8) Générez un token d’authentification Keycloak
-      //    (ici vous faites un authenticateUser via KeycloakService)
       const userTokenData = await KeycloakService.authenticateUser(email, password);
       const token = userTokenData.access_token;
   
-      // 9) Stockez la date d'expiration et la valeur du token de validation
-      newUser.validationExpirationToken = new Date(Date.now() + 3600000); // valable 1h
+      newUser.validationExpirationToken = new Date(Date.now() + 3600000); 
       newUser.validationToken = token; // votre token
       newUser.validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${token}`;
       await UserRepository.updateUser(newUser._id, newUser);
   
-      // 10) Envoyer l'e-mail de validation
       const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
       console.log("imagePath",imagePath)
       const base64String = await Helper.imageToBase64(imagePath);
@@ -245,7 +153,6 @@ class AuthService {
     } catch (error) {
       logger.error('Error creating user:', error.response?.data || error);
   
-      // En cas d'erreur, supprimer l'utilisateur de Keycloak pour éviter les incohérences
       if (kcUser && kcUser.id && adminAccessToken) {
         try {
           await KeycloakService.deleteUserFromKeycloak(kcUser.id, adminAccessToken);
@@ -269,7 +176,7 @@ class AuthService {
         throw new PasswordResetUserNotFoundError(lang);
       }
       if (!user.isValided) {
-        throw new AuthUserNotConfirmedError(lang); // Ajoutez 'lang' si nécessaire
+        throw new AuthUserNotConfirmedError(lang); 
       }
       const tokens = await this.authenticateUserWithKeycloak(email, password);
       return {
@@ -320,7 +227,7 @@ async isTokenValid(accessToken) {
 
     if (!introspectResult.active) {
       logger.warn('Token is inactive or expired');
-      throw new AuthInvalidTokenError(); // Ou votre custom error
+      throw new AuthInvalidTokenError(); 
     }
 
     const keycloakId = introspectResult.sub;
@@ -358,7 +265,7 @@ async resendConfirmationEmail(email) {
 
     const user = await User.findOne({ email: email.toLowerCase() });
     if (!user) {
-      logger.warn(`No user found in MongoDB for keycloakId: ${keycloakId}`);
+      logger.warn(`No user found in MongoDB for keycloakId: ${email}`);
       throw new UserNotFoundError();
     }
 
@@ -369,16 +276,15 @@ async resendConfirmationEmail(email) {
     const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
     console.log("imagePath",imagePath)
     const base64String = await Helper.imageToBase64(imagePath);
-    // Générer un nouveau token, expirer l’ancien
     
     console.log("keycloakId",user.keycloakId)
-    const newToken = await KeycloakService.getUserAccessTokenById(user.keycloakId); // ou bien ré-authentifier Keycloak
+    const newToken = await KeycloakService.getUserAccessTokenById(user.keycloakId); 
     user.validationToken = newToken;
     user.validationExpirationToken = new Date(Date.now() + 3600000); // 1h
     await user.save();
     const update_user = await User.findOne({ email: email.toLowerCase() });
     console.log("username",update_user)
-    const validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${newToken}`;
+    const validLink = `${process.env.RECONFIRM_ACCOUNT_LINK}/${newToken}`;
     // Envoyer le mail
     emailService.sendMailForValidateEmail({
       name: update_user.name,
@@ -401,21 +307,6 @@ async resendConfirmationEmail(email) {
     }
   }
 
-  async requestPasswordReset(email) {
-    try {
-      const user = await UserRepository.getUserByEmail(email.toLowerCase());
-      if (!user) {
-        throw new PasswordResetUserNotFoundError();
-      }
-      await KeycloakService.sendResetPasswordEmail(user.keycloakId);
-
-      logger.info(`Password reset requested for user: ${email}`);
-      return { message: 'Password reset email sent.' };
-    } catch (error) {
-      logger.error('Error during password reset request:', error.message);
-      throw new GeneralInternalServerError();
-    }
-  }
 
   async resetPassword(email, oldPassword, newPassword) {
     try {
@@ -493,6 +384,85 @@ async resendConfirmationEmail(email) {
       throw new GeneralInternalServerError(error.message);
     }
   }
+
+
+
+  async requestPasswordReset(email) {
+    try {
+        const user = await UserRepository.getUserByEmail(email.toLowerCase());
+        if (!user) {
+            logger.warn('No user found or token expired for password reset');
+            throw new PasswordResetUserNotFoundError(); 
+        }
+
+        // 1. Generate a random token (non-Keycloak)
+        const resetToken = crypto.randomUUID(32).toString('hex');
+        // 2. Set token expiration to 1 hour
+        const resetTokenExpires = Date.now() + 3600000; 
+
+        // 3. Store the token and expiration in the database
+        user.resetPasswordToken = resetToken;
+        user.resetPasswordExpires = resetTokenExpires;
+        await user.save();
+
+        // 4. Generate the reset link containing the token
+        const resetLink = `${process.env.FORGOT_PASSWORD_LINK}/${resetToken}`;
+
+        // 5. Send a personalized email
+        const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
+        const base64Logo = await require('../common/Helper').imageToBase64(imagePath);
+
+        await emailService.sendMailForgotPassword({
+            name: user.name,
+            email: user.email,
+            resetLink,
+            logoXkorin: base64Logo,
+        });
+
+        logger.info(`Password reset requested for user: ${email}`);
+        return { message: 'Password reset email sent.' };
+
+    } catch (error) {
+        logger.error('Error during password reset request:', error.message || error);
+        throw new GeneralInternalServerError();
+    }
+}
+
+
+async confirmPasswordReset(token, newPassword) {
+  try {
+      const user = await UserRepository.findOne({
+          resetPasswordToken: token,
+          resetPasswordExpires: { $gt: Date.now() },
+      });
+
+      if (!user) {
+          logger.warn('No user found or token expired for password reset');
+          throw new PasswordResetUserNotFoundError();
+      }
+
+      const adminAccessToken = await KeycloakService.getAdminAccessToken();
+      await KeycloakService.updatePassword(user.keycloakId, newPassword, adminAccessToken);
+
+      user.resetPasswordToken = undefined;
+      user.resetPasswordExpires = undefined;
+      await user.save();
+
+      logger.info(`Password reset successfully for user: ${user.email}`);
+      return { message: 'Password reset successfully' };
+  } catch (error) {
+      logger.error('Error during password reset confirmation:', error);
+
+      if (error instanceof PasswordResetUserNotFoundError) {
+          throw error;
+      }
+
+      throw new GeneralInternalServerError();
+  }
+}
+
+
+
 
 }
 
