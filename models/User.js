@@ -79,6 +79,12 @@ const UserSchema = new mongoose.Schema({
     required: false,
     unique: true,
   },
+  resetPasswordToken: {
+     type: String
+   },
+  resetPasswordExpires: { 
+    type: Date 
+  },
 }, { timestamps: true });
 
 // Fix the pre-save hook to correctly handle errors
