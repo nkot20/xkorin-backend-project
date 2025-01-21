@@ -1,60 +1,29 @@
-/*
-const { FirebaseScrypt } = require('firebase-scrypt');
-
 const mongoose = require('mongoose');
-const bcrypt = require('bcrypt');
 const aggregatePaginate = require('mongoose-aggregate-paginate-v2');
 const { Schema } = require('mongoose');
-const Roles = require('../config/role');
 
-const UsagerSchema = new mongoose.Schema({
-    first_name: {
+const UsagerSchema = new Schema({
+    profil_id: [{ type: Schema.Types.ObjectId, ref: 'profils' }],
+    user_id: [{ type: Schema.Types.ObjectId, ref: 'users' }],
+      matrimonial_status: {
         type: String,
-        // required: true,
-    },
-    last_name: {
+        enum: ['Single', 'Married', 'Others'],
+      },
+      level_of_education: {
         type: String,
-        // required: true,
-    },
-    email: {
-        type: String,
-        required: false,
-    },
-
-    age: {
-        type: Number,
-        required: false,
-    },
-    gender: {
-        type: String,
-    },
-    mobile_no: {
-        type: String,
-        required: false,
-    },
-    country_code: {
-        type: String,
-        required: false,
-    },
-    avatar: {
-        type: String,
-        default: '',
-    },
-
-    function: {
+        enum: ['Self-taugh', '1st School Living Certificate ', 'GCE O Level/ CAP', 'GCE A Level', '1st year Undergraduate', '2nd year undergraduate', '3rd year undergraduate', 'Postgraduate +1year', 'Masters', 'PhD', 'Other']
+      },
+      function: {
         type: String
-    },
-    company: {
-        type: String
-    },
-    profil: {
-        type: String
-    },
-    civilite: {
-        type: String
-    }
-
-
+      },
+      created_date: {
+        type: Date,
+        default: Date.now(),
+      },
+      updated_date: {
+        type: Date,
+        default: Date.now(),
+      },
 }, { timestamps: true });
 
 
@@ -62,4 +31,4 @@ UsagerSchema.plugin(aggregatePaginate);
 
 const usager = mongoose.model('usager', UsagerSchema);
 module.exports = usager;
-*/
+

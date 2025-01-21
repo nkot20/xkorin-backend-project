@@ -13,17 +13,18 @@ const AuthMissingFieldError = require('../exceptions/AuthMissingFieldError');
 const AuthUserExistsError = require('../exceptions/AuthUserExistsError');
 const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
 const AuthInvalidCredentialsError = require('../exceptions/AuthInvalidCredentialsError');
-const ProfileInvalidInputError = require('../exceptions/ProfileInvalidInputError');
 const PasswordResetUserNotFoundError = require('../exceptions/PasswordResetUserNotFoundError');
-const KeycloakUserNotFoundError = require('../exceptions/KeycloakUserNotFoundError');
 const AuthInvalidRegistrationTypeError = require('../exceptions/AuthInvalidRegistrationTypeError');
-const AuthTokenExpiredError = require('../exceptions/AuthTokenExpiredError');
 const logger = require('../logger');
 const UserNotFoundError = require('../exceptions/UserNotFoundError');
 const AuthInvalidTokenError = require('../exceptions/AuthInvalidTokenError');
-const jwtDecode = require('jwt-decode');
 const KeycloakServiceUnavailableError = require('../exceptions/KeycloakServiceUnavailableError');
 const RefreshTokenNotProvidedError = require('../exceptions/RefreshTokenNotProvidedError');
+const UserCompanyRepository = require('../repositories/UsagerCompanyRepository');
+const UsagerRepository = require('../repositories/UsagerRepository');
+const Roles = require('../config/role');
+const UsagerCompany = require('../models/Usager_compagny');
+const UsagerCompanyRepository = require('../repositories/UsagerCompanyRepository');
 class AuthService {
 
   async updatePasswordInKeycloak(user, newPassword) {
@@ -38,99 +39,134 @@ class AuthService {
     }
   }
 
-  async register(datas) {
+  async register(datas,userId) {
+    
     try {
-      const oldUser = await UserRepository.getUserByEmail(datas.email);
-      if (oldUser) {
-        throw new AuthUserExistsError();
-      }
+  
 
       let entityId;
-
+      let companyExists = false;
+  
       if (datas.type === 'company') {
         const existingCompany = await companyRepository.getCompanyByName(datas.company);
         if (existingCompany) {
           entityId = existingCompany._id;
+          companyExists = true;  // la compagnie existe déjà
         } else {
           const registrationStrategy = RegistrationFactory.getRegistrationStrategy(datas.type);
-          const result = await registrationStrategy.register(datas);
+          const result = await registrationStrategy.register(datas,userId);
           entityId = result._id;
         }
       } else if (datas.type === 'institution') {
+        // idem pour l'institution si tu veux un fonctionnement équivalent
         const existingInstitution = await institutionService.getByName(datas.company);
         if (existingInstitution) {
           entityId = existingInstitution._id;
+          companyExists = true;
         } else {
           const registrationStrategy = RegistrationFactory.getRegistrationStrategy(datas.type);
-          const result = await registrationStrategy.register(datas);
+          const result = await registrationStrategy.register(datas,userId);
           entityId = result._id;
         }
       } else {
         throw new AuthInvalidRegistrationTypeError();
       }
-
-      return { entityId };
+  
+      // On renvoie l'ID de l'entité (company ou institution) et
+      // l'information sur l'existence
+      return { entityId, companyExists };
     } catch (error) {
       if (error.code && error.status) throw error;
       logger.error("An error occurred during registration:", error);
       throw new GeneralInternalServerError();
     }
   }
+  
+
 
   async signup(userData) {
     let kcUser = null;
     let adminAccessToken = null;
   
     try {
-      const { username, email, password, type } = userData;
+      const { username, email, password, type, profil } = userData;
   
       if (!username || !email || !password || !type) {
         throw new AuthMissingFieldError();
       }
   
-      const { entityId } = await this.register(userData);
-  
-      adminAccessToken = await KeycloakService.getAdminAccessToken();
-  
-      await KeycloakService.createUserInKeycloak(email, password, adminAccessToken);
-      
-      kcUser = await KeycloakService.findKeycloakUserByEmail(email, adminAccessToken);
-      
-      if (!kcUser?.id) {
-        throw new GeneralInternalServerError('Keycloak user not found after creation.');
-      }
-
-      const assignedRoles = await KeycloakService.assignRolesToUser(kcUser.id, ['user'], adminAccessToken);
-  
-      const existingUser = await User.findOne({ email: email.toLowerCase() });
+      const existingUser = await UserRepository.getUserByEmail(email);
       if (existingUser) {
-        await KeycloakService.deleteUserFromKeycloak(kcUser.id, adminAccessToken);
         throw new AuthUserExistsError();
       }
   
-      const newUser = new User({
+      // 1. Obtenir un token admin pour Keycloak
+      adminAccessToken = await KeycloakService.getAdminAccessToken();
+  
+      // 2. Créer l'utilisateur dans Keycloak
+      await KeycloakService.createUserInKeycloak(email, password, adminAccessToken);
+  
+      // 3. Récupérer l'utilisateur Keycloak
+      kcUser = await KeycloakService.findKeycloakUserByEmail(email, adminAccessToken);
+      if (!kcUser?.id) {
+        throw new GeneralInternalServerError('Keycloak user not found after creation.');
+      }
+  
+      // 4. Assigner un rôle "user" par défaut dans Keycloak (si nécessaire)
+      await KeycloakService.assignRolesToUser(kcUser.id, ['user'], adminAccessToken);
+  
+      // 5. Créer l'utilisateur dans MongoDB
+      const newUser = await UserRepository.createUser({
         name: username,
         email: email.toLowerCase(),
         keycloakId: kcUser.id,
-        role: assignedRoles,
+        role: [Roles.USER], // rôle par défaut si besoin
         status: 'Active',
-        otp: '0',
-        avatar: '',
         isValided: false,
         alreadyLogin: false,
-        company_id: type === 'company' ? entityId : undefined,
-        institution_id: type === 'institution' ? entityId : undefined,
       });
   
-      await newUser.save();
+      // 6. Créer l'usager
+      const newUsager = await UsagerRepository.createUsager({
+        user_id: [newUser._id],
+        profil_id: [profil],
+      });
   
+      // 7. Vérifier si la compagnie existe (companyExists) et récupérer entityId
+      const { entityId, companyExists } = await this.register(userData, newUsager._id);
+  
+      // 8. Mettre à jour le rôle en fonction de companyExists
+      if (type === 'company') {
+       
+        const newRole = companyExists
+          ? Roles.COMPANY_EMPLOYEE
+          : Roles.COMPANY_ADMIN;
+        
+        
+          // Appel au repository
+        newUser.role = [newRole];
+        await UserRepository.updateUser(newUser._id, newUser);
+  
+        // Mettre à jour également dans Keycloak si vous gérez les rôles côté Keycloak
+        const kcRole = companyExists ? 'company_employee' : 'company_admin';
+        await KeycloakService.assignRolesToUser(kcUser.id, [kcRole], adminAccessToken);
+  
+        // 9. Créer la relation user -> company
+        const isPromoter = companyExists ? false : true;
+        await UsagerCompanyRepository.createOrUpdateUsagerCompany(newUsager._id, entityId, isPromoter)
+      }
+  
+      // 10. Authentifier l’utilisateur pour récupérer le token Keycloak
       const userTokenData = await KeycloakService.authenticateUser(email, password);
       const token = userTokenData.access_token;
+  
+      // 11. Stocker le token de validation (facultatif, selon votre logique)
       newUser.validationExpirationToken = new Date(Date.now() + 3600000);
-      newUser.validationToken = token ;
+      newUser.validationToken = token;
       newUser.validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${token}`;
       await UserRepository.updateUser(newUser._id, newUser);
   
+      // 12. Envoi d’un email avec un lien de validation, si nécessaire
       const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
       const base64String = await Helper.imageToBase64(imagePath);
       emailService.sendMailForValidateEmail({
@@ -141,21 +177,41 @@ class AuthService {
       });
   
       return { message: 'User created', userId: kcUser.id };
-  
     } catch (error) {
       logger.error('Error creating user:', error.response?.data || error);
   
-      if (kcUser && kcUser.id && adminAccessToken) {
-        try {
-          await KeycloakService.deleteUserFromKeycloak(kcUser.id, adminAccessToken);
-          console.log(`User with ID ${kcUser.id} deleted from Keycloak due to failure during the process.`);
-        } catch (deleteError) {
-          console.error(`Failed to delete user from Keycloak:`, deleteError.response?.data || deleteError.message);
-        }
+     // 1) ROLLBACK KEYCLOAK
+     if (kcUser && kcUser.id && adminAccessToken) {
+      try {
+        await KeycloakService.deleteUserFromKeycloak(kcUser.id, adminAccessToken);
+        logger.info(`User with ID ${kcUser.id} deleted from Keycloak due to failure during the process.`);
+      } catch (deleteError) {
+        logger.error(`Failed to delete user from Keycloak:`, deleteError.response?.data || deleteError.message);
       }
-      throw new AuthUserExistsError();
+    }
+
+    // 2) ROLLBACK MONGO
+    try {
+      if (newUsager && newUsager._id) {
+        await UsagerRepository.deleteUsager(newUsager._id);
+        logger.info(`Usager with ID ${newUsager._id} deleted from Mongo due to failure during the process.`);
+      }
+
+      if (newUser && newUser._id) {
+        await UserRepository.deleteUser(newUser._id);
+        logger.log(`User with ID ${newUser._id} deleted from Mongo due to failure during the process.`);
+      }
+    } catch (mongoDeleteError) {
+      logger.error(`Failed to delete user or usager from Mongo:`, mongoDeleteError.message);
+    }
+  
+      if (error instanceof AuthUserExistsError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
     }
   }
+  
   
 
   async signin(credentials,lang) {

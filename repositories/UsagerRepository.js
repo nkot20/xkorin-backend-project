@@ -108,6 +108,31 @@ class UsagerRepository {
     }
 
 }
+*/
 
-const usagerRepository = new UsagerRepository();
-module.exports = usagerRepository;*/
+
+const Usager = require('../models/Usager');
+class UsagerRepository {
+     async createUsager(data) {
+        const usager = new Usager(data);
+        return await usager.save();
+    }
+
+     async getUsagerById(id) {
+        return await Usager.findById(id).populate('profil_id user_id');
+    }
+
+     async updateUsager(id, data) {
+        return await Usager.findByIdAndUpdate(id, data, { new: true });
+    }
+
+     async deleteUsager(id) {
+        return await Usager.findByIdAndDelete(id);
+    }
+
+     async getPaginatedUsagers(aggregateQuery, options) {
+        return await Usager.aggregatePaginate(aggregateQuery, options);
+    }
+}
+
+module.exports =  new UsagerRepository();

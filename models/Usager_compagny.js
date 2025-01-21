@@ -2,10 +2,10 @@
 const mongoose = require('mongoose');
 const { Schema } = mongoose;
 
-const UserCompanySchema = new Schema({
+const UsagerCompanySchema = new Schema({
   user: {
     type: Schema.Types.ObjectId,
-    ref: 'users',    // Reference to the User model
+    ref: 'usager',    // Reference to the User model
     required: true
   },
   company: {
@@ -20,5 +20,5 @@ const UserCompanySchema = new Schema({
 }, { timestamps: true });
 
 // Create the model for User-Company relationships
-const UserCompany = mongoose.model('user_companies', UserCompanySchema);
-module.exports = UserCompany;
+const UsagerCompany = mongoose.model('usager_companies', UsagerCompanySchema);
+module.exports = UsagerCompany;

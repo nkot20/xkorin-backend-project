@@ -1,4 +1,5 @@
 
+const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
 const logger = require('../logger');
 const User = require('../models/User');
 const timestamp = new Date();
@@ -62,7 +63,6 @@ const UserRepository = {
       return await User.findOne({_id: userId});
     } catch (error) {
       logger.error(error);
-      throw new GeneralInternalServerError();
     }
   },
 

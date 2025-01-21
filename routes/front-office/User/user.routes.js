@@ -56,4 +56,6 @@ router.patch(
     validateSchema(updateUserSchema),
     asyncHandler(userController.updateUser.bind(userController))
   );
+
+router.get('/me/:userId', userController.getUserWithCompany);
 module.exports = router;
