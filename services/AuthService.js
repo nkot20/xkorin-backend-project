@@ -122,7 +122,7 @@ class AuthService {
         status: 'Active',
         otp: '0',
         avatar: '',
-        isValided: false,                     // 
+        isValided: false,                   
         alreadyLogin: false,
         company_id: type === 'company' ? entityId : undefined,
         institution_id: type === 'institution' ? entityId : undefined,
@@ -242,17 +242,13 @@ async isTokenValid(accessToken) {
       throw new UserNotFoundError();
     }
 
-    if (!user.isValided) {
-      logger.warn(`User ${user.email} has not yet confirmed email`);
-      throw new AuthUserNotConfirmedError();
-    }
-
+    await UserRepository.updateUser(user._id,{isValided:true})
+    await KeycloakService.setEmailVerified(keycloakId)
     logger.info(`User ${user.email} validated successfully via Keycloak introspection`);
     return user;
 
   } catch (err) {
     if (err instanceof AuthInvalidTokenError || err instanceof UserNotFoundError) {
-      // on relance telle quelle ces erreurs si besoin
       throw err;
     }
     logger.error('Error validating token with Keycloak:', err);
@@ -285,7 +281,7 @@ async resendConfirmationEmail(email) {
     const update_user = await User.findOne({ email: email.toLowerCase() });
     console.log("username",update_user)
     const validLink = `${process.env.RECONFIRM_ACCOUNT_LINK}/${newToken}`;
-    // Envoyer le mail
+  
     emailService.sendMailForValidateEmail({
       name: update_user.name,
       email: update_user.email,

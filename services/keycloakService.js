@@ -304,6 +304,31 @@ class KeycloakService {
     }
   }
 
+  async setEmailVerified(keycloakId) {
+    try {
+      const adminAccessToken = await this.getAdminAccessToken();
+      await axios.put(
+        `${this.baseUrl}/admin/realms/${this.realm}/users/${keycloakId}`,
+        { emailVerified: true }, 
+        {
+          headers: {
+            Authorization: `Bearer ${adminAccessToken}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+  
+      logger.info(`Email verified for user ID ${keycloakId}`);
+    } catch (error) {
+      logger.error(
+        `Failed to set email verified for user ID ${keycloakId}:`,
+        error.response?.data || error.message
+      );
+      throw new KeycloakUpdateError(`Unable to verify email for user ID ${keycloakId}`);
+    }
+  }
+
+
 }
 
 module.exports = new KeycloakService();
