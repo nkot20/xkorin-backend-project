@@ -630,6 +630,15 @@ const ERROR_CATALOG = {
             fr: "Erreur lors du calcul des valeurs d'empreinte"
         }
     },
+    
+    USER_COMPANY_NOT_FOUND: {
+        code: "USER_COMPANY_NOT_FOUND",
+        status: 404,
+        messages: {
+            en: "No company associated with this user.",
+            fr: "Aucune compagnie associée à cet utilisateur."
+        }
+    }
 };
 
 module.exports = { ERROR_CATALOG };
