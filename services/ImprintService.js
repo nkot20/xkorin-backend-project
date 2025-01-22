@@ -32,6 +32,7 @@ async getVariablesForImprints(isoCode, profilId, imprintId) {
 
       return imprints;
   } catch (error) {
+    console.log("Error",error)
       if (error instanceof CustomError) {
           throw error; // Re-throw custom errors to propagate them
       }

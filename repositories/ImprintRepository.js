@@ -71,6 +71,7 @@ class ImprintRepository {
     }
 
     selectLabel(obj, isoCode) {
+      console.log("le select")
         if (!obj) return obj;
     
         const { fr, en, ...rest } = obj; // Exclure fr et en
@@ -88,165 +89,146 @@ class ImprintRepository {
  * for each leaf variable, using the `label` field.
  */
 
-async getVariablesForImprints(isoCode, profilId, imprintId) { 
-    try {
-        // 1. Fetch the imprint
-        const imprint = await Imprint.findById(imprintId).lean();
-        if (!imprint) {
-            throw new ImprintNotFoundError(isoCode); // Imprint not found
-        }
-
-        // 2. Retrieve root variables (those without a parent)
-        const variables = await Variable.find({
-            imprintId: imprint._id,
-            parent: null
-        }).lean();
-
-        if (!variables || variables.length === 0) {
-            throw new NoDataAvailableError(isoCode); // No variables found
-        }
-
-        // 3. Build the list of variables with their children (up to leaf nodes)
-        const variablesWithFirstChild = await Promise.all(
-            variables.map(async (variable) => {
-                // Fetch direct children
-                const firstsChild = await Variable.find({ parent: variable._id }).lean();
-
-                // Fetch leaf children
-                const orphanVariables = await this.getLastChildrenForOrphans(firstsChild, isoCode);
-
-                return {
-                    variable: this.selectLabel(variable, isoCode),
-                    children: orphanVariables,
-                };
-            })
-        );
-
-        // 4. Function to fetch translated question(s) for a variable
-        const getTranslatedQuestionForVariable = async (variableId) => {
-            const questions = await Question.find({ variableId, profilId }).lean();
-
-            // Transform each question using `selectLabel`
-            return questions.map((question) => this.selectLabel(question, isoCode));
-        };
-
-        // 5. Iterate through orphan variables to inject translations
-        const updatedOrphanVariables = await Promise.all(
-            variablesWithFirstChild.map(async (variableObj) => {
-                // Translate the main variable label
-                // (Already done during the creation of `variablesWithFirstChild`)
-
-                // For each child
-                const updatedChildren = await Promise.all(
-                    variableObj.children.map(async (child) => {
-                        // Translate the child's label
-                        const translatedChild = this.selectLabel(child, isoCode);
-
-                        // For each `lastChildren`
-                        const updatedLastChildren = await Promise.all(
-                            translatedChild.lastChildren.map(async (leaf) => {
-                                // Translate the leaf's label
-                                const translatedLeaf = this.selectLabel(leaf, isoCode);
-
-                                // Fetch and transform questions
-                                const questions = await getTranslatedQuestionForVariable(leaf._id);
-                                return {
-                                    ...translatedLeaf,
-                                    questions,
-                                };
-                            })
-                        );
-
-                        return {
-                            ...translatedChild,
-                            lastChildren: updatedLastChildren,
-                        };
-                    })
-                );
-
-                return {
-                    ...variableObj,
-                    children: updatedChildren,
-                };
-            })
-        );
-
-        // 6. Translate the imprint if necessary (optional)
-        // If the imprint contains `fr` and `en` fields, apply `selectLabel`.
-        // Otherwise, leave it as is or add a label based on `imprint.name`.
-        const transformedImprint = this.selectLabel(imprint, isoCode);
-
-        // 7. Return the final result
-        return {
-            imprint: transformedImprint,
-            variables: updatedOrphanVariables,
-        };
-    } catch (error) {
-        console.error("Error fetching variables for imprints:", error);
-        if (error instanceof CustomError) {
-            throw error;
-        }
-        throw new VariableTreeBuildError(isoCode); // Wrap unexpected errors
+async getVariablesForImprints(imprintId, isoCode, profilId) { 
+  try {
+    console.log("Fetching imprint with ID:", imprintId);
+    const imprint = await Imprint.findById(imprintId);
+    if (!imprint) {
+      throw new Error('Imprint not found.');
     }
+    console.log("Imprint trouvé:", imprint);
+
+    console.log("Fetching root variables...");
+    const variables = await Variable.find({
+      imprintId: imprint._id,
+      parent: null
+    });
+    console.log("Variables racines:", variables);
+
+    const variablesWithFirstChild = [];
+    for (const variable of variables) {
+      console.log(`Fetching first children for variable ID: ${variable._id}`);
+      const firstChildren = await Variable.find({ parent: variable._id });
+      console.log("First children:", firstChildren);
+
+      const orphanVariables = await this.getLastChildrenForOrphans(firstChildren, isoCode);
+      console.log("Orphan variables:", orphanVariables);
+
+      variablesWithFirstChild.push({
+        variable,
+        children: orphanVariables
+      });
+    }
+
+    console.log("Variables avec premiers enfants:", variablesWithFirstChild);
+
+    const getTranslatedQuestionForVariable = async (variableId) => {
+      console.log("Translation pour variable ID:", variableId);
+      const questions = await Question.find({ variableId, profilId });
+      console.log(`Questions trouvées pour variable ID ${variableId}:`, questions);
+      for (const question of questions) {
+        question.label = this.selectLabel(question, isoCode);
+      }
+      return questions;
+    };
+
+    const updatedOrphanVariables = [];
+    for (const item of variablesWithFirstChild) {
+      const updatedChildren = [];
+      for (const child of item.children) {
+        console.log("Fetching updated child for ID:", child._id);
+        const newChild = await Variable.findById(child._id);
+        const lastChildren = [];
+
+        for (const lastChild of child.lastChildren) {
+          const questions = await getTranslatedQuestionForVariable(lastChild._id);
+          lastChildren.push({
+            ...lastChild,
+            questions
+          });
+        }
+
+        updatedChildren.push({
+          ...child,
+          name: newChild?.name,
+          lastChildren
+        });
+      }
+
+      updatedOrphanVariables.push({
+        variable: item.variable,
+        children: updatedChildren
+      });
+    }
+
+    console.log("Variables mises à jour avec questions:", updatedOrphanVariables);
+
+    return {
+      imprint,
+      variables: updatedOrphanVariables
+    };
+  } catch (error) {
+    console.error("Erreur dans getVariablesForImprints:", error);
+    throw new Error('An error occurred while fetching the variables.');
+  }
 }
+
+
 
 /**
  * Retrieve the last children (leaf variables) for an array of orphan variables.
  * Uses the `label` field according to `isoCode`.
  */
 async getLastChildrenForOrphans(orphanVariables, isoCode) {
-    try {
-        // Recursive function to find leaf variables
-        const findLastChildrenWithoutChildren = async (variableId) => {
-            const children = await Variable.find({ parent: variableId }).lean();
+  try {
+      // Fonction récursive pour trouver les derniers fils sans fils
+      const findLastChildrenWithoutChildren = async (variableId) => {
+          const children = await Variable.find({ parent: variableId });
+          if (children.length === 0) {
+              const variable = await Variable.findById(variableId);
+              const translatedName = await getVariableTranslation(variable, isoCode);
+              return [{
+                  _id: variable._id,
+                  name: translatedName,
+              }];
+          }
 
-            if (!children) {
-                throw new VariablesFetchError(); // Throw if fetching children fails
-            }
+          // Utiliser `Promise.all` pour éviter les boucles async
+          const lastChildrenPromises = children.map(child => findLastChildrenWithoutChildren(child._id));
+          const lastChildrenArrays = await Promise.all(lastChildrenPromises);
+          return lastChildrenArrays.flat();
+      };
 
-            // If no children, it's a leaf node
-            if (children.length === 0) {
-                const variable = await Variable.findById(variableId).lean();
-                if (!variable) {
-                    throw new ImprintNotFoundError(); // Throw if variable not found
-                }
+      // Fonction pour récupérer la traduction d'une variable
+      const getVariableTranslation = async (variable, isoCode) => {
+          const translation = await VariableTranslation.findOne({
+              variableId: variable._id,
+              isoCode // Utilisation de isoCode au lieu de languageId
+          });
 
-                // Transform the variable using `selectLabel`
-                return [
-                    this.selectLabel(variable, isoCode)
-                ];
-            }
+          return translation ? translation.label : variable.name;
+      };
 
-            // Otherwise, go deeper
-            const lastChildrenPromises = children.map((child) =>
-                findLastChildrenWithoutChildren(child._id)
-            );
-            const lastChildrenArrays = await Promise.all(lastChildrenPromises);
-            return lastChildrenArrays.flat();
-        };
+      // Utiliser `Promise.all` pour exécuter les recherches en parallèle pour chaque variable sans père
+      const responsePromises = orphanVariables.map(async (variable) => {
+          const lastChildren = await findLastChildrenWithoutChildren(variable._id);
+          const translatedName = await getVariableTranslation(variable, isoCode);
 
-        // Iterate through each orphan variable
-        const responsePromises = orphanVariables.map(async (variable) => {
-            const lastChildren = await findLastChildrenWithoutChildren(variable._id);
+          return {
+              _id: variable._id,
+              name: translatedName,
+              lastChildren
+          };
+      });
 
-            // Transform the orphan variable using `selectLabel`
-            const transformedVariable = this.selectLabel(variable, isoCode);
-
-            return {
-                ...transformedVariable,
-                lastChildren,
-            };
-        });
-
-        return await Promise.all(responsePromises);
-    } catch (error) {
-        console.error("Error fetching last children for orphans:", error);
-        if (error instanceof CustomError) {
-            throw error;
-        }
-        throw new VariableTreeBuildError();
-    }
+      // Retourner un tableau d'objets comme requis
+      return await Promise.all(responsePromises);
+  } catch (error) {
+      console.error(error);
+      throw new Error('An error occurred while fetching the variables.');
+  }
 }
+
 
 getVariableLabelByIsoCode(variable, isoCode) {
     if (!variable) return '';

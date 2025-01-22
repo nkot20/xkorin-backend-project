@@ -28,12 +28,12 @@ async getVariableQuestions(req, res) {
   const isoCode = req.lang;
   const { profilId, imprintId } = req.params;
   try {
-      const response = await imprintService.getVariablesForImprints(isoCode, profilId, imprintId);
+      const response = await imprintService.getVariablesForImprints(imprintId, isoCode, profilId);
 
       // Send the response to the client
       return res.status(200).send(response);
   } catch (error) {
-      logger.error("Error when getting variable questions:", error.message, { timestamp: new Date() });
+      logger.error("Error when getting variable questions:", error, { timestamp: new Date() });
 
       if (error instanceof CustomError) {
           res.status(error.status).json({
