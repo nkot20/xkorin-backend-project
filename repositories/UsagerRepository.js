@@ -111,7 +111,9 @@ class UsagerRepository {
 */
 
 
+const logger = require('../logger');
 const Usager = require('../models/Usager');
+const User = require('../models/User');
 class UsagerRepository {
      async createUsager(data) {
         const usager = new Usager(data);
@@ -122,10 +124,6 @@ class UsagerRepository {
         return await Usager.findById(id).populate('profil_id user_id');
     }
 
-     async updateUsager(id, data) {
-        return await Usager.findByIdAndUpdate(id, data, { new: true });
-    }
-
      async deleteUsager(id) {
         return await Usager.findByIdAndDelete(id);
     }
@@ -133,6 +131,34 @@ class UsagerRepository {
      async getPaginatedUsagers(aggregateQuery, options) {
         return await Usager.aggregatePaginate(aggregateQuery, options);
     }
+    
+    async updateUsager(usagerId, updates) {
+        try {
+          return await Usager.findByIdAndUpdate(usagerId, updates, { new: true });
+        } catch (error) {
+          logger.error('Error in UsagerRepository.updateUsager:', error);
+          throw error;
+        }
+      }
+
+      async getUserByKeycloakId(keycloakId) {
+        try {
+          return await User.findOne({ keycloakId });
+        } catch (error) {
+          logger.error('Error in UsagerRepository.getUserByKeycloakId:', error);
+          throw error;
+        }
+      }
+
+      async getUsagerByUserId(userId) {
+        try {
+          return await Usager.findOne({ user_id: userId }).populate('profil_id');
+        } catch (error) {
+          logger.error('Error in UsagerRepository.getUsagerByUserId:', error);
+          throw error;
+        }
+      }
+
 }
 
 module.exports =  new UsagerRepository();

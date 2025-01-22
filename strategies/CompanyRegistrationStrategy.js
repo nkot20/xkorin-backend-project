@@ -10,12 +10,12 @@ const emailService = require('../services/emailService');
 const { confirmAccountLink } = require('../config/config');
 
 class CompanyRegistrationStrategy {
-  async register(datas,userId) {
+  async register(datas,usagerId) {
     console.log("company")
     // Créer la company
     const company = await companyRepository.createCompany({
       name: datas.company,
-      adminId: userId,
+      adminId: usagerId,
       agreements: datas.agreements,
     });
 

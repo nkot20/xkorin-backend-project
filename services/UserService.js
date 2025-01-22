@@ -3,6 +3,9 @@ const KeycloakService = require('./keycloakService');
 const UserNotFoundError = require('../exceptions/UserNotFoundError');
 const ServerInternalError = require('../exceptions/ServerInternalError');
 const ValidationError = require('../exceptions/ValidationError'); // Custom error for invalid data
+const UserRepository = require('../repositories/UserRepository');
+const UsagerRepository = require('../repositories/UsagerRepository');
+const logger = require('../logger');
 
 class UserService {
   async updateUser(keycloakId, updates) {
@@ -52,6 +55,84 @@ class UserService {
       throw new ServerInternalError('Failed to update user in the database.');
     }
   }
+
+
+  async updateUserAndUsager(keycloakId, updates,userId) {
+    if (!keycloakId) {
+      throw new Error('Keycloak ID is required.');
+    }
+  
+    try {
+      // Retrieve user and usager in parallel
+      const [user, usager] = await Promise.all([
+        UsagerRepository.getUserByKeycloakId(keycloakId),
+        UsagerRepository.getUsagerByUserId(userId) // Assuming updates.userId holds the user reference
+      ]);
+  
+      if (!user) {
+        throw new UserNotFoundError();
+      }
+  
+      // Filter updates for user and usager
+      const allowedFields = {
+        user: ['email', 'name', 'status', 'avatar', 'role', 'isValided', 'alreadyLogin'],
+        usager: ['matrimonial_status', 'level_of_education', 'function']
+      };
+  
+      const filteredUpdates = {
+        user: this.filterAllowedFields(updates, allowedFields.user),
+        usager: this.filterAllowedFields(updates, allowedFields.usager)
+      };
+  
+      // Update Keycloak if required
+      if (filteredUpdates.user.email || filteredUpdates.user.name) {
+        await this.updateKeycloak(keycloakId, {
+          email: filteredUpdates.user.email,
+          firstName: filteredUpdates.user.name
+        });
+      }
+  
+      // Update user and usager in parallel
+      const [updatedUser, updatedUsager] = await Promise.all([
+        userRepository.updateUser(user._id, filteredUpdates.user),
+        usager ? UsagerRepository.updateUsager(usager._id, filteredUpdates.usager) : null
+      ]);
+  
+      // Return updated data
+      return {
+        user: updatedUser,
+        usager: updatedUsager
+      };
+    } catch (error) {
+      throw error;
+    }
+  }
+  
+  // Helper method to filter allowed fields
+  filterAllowedFields(updates, allowedFields) {
+    return Object.keys(updates).reduce((filtered, field) => {
+      if (allowedFields.includes(field) && updates[field] !== undefined) {
+        filtered[field] = updates[field];
+      }
+      return filtered;
+    }, {});
+  }
+  
+  // Helper method to update Keycloak
+  async updateKeycloak(keycloakId, data) {
+    if (Object.keys(data).length > 0) {
+      try {
+        const adminAccessToken = await KeycloakService.getAdminAccessToken();
+        await KeycloakService.updateUserInKeycloak(keycloakId, data, adminAccessToken);
+      } catch (error) {
+        throw new ServerInternalError('Failed to update Keycloak.');
+      }
+    }
+  }
+  
+  
+
+  
 }
 
 module.exports = new UserService();

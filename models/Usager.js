@@ -3,7 +3,7 @@ const aggregatePaginate = require('mongoose-aggregate-paginate-v2');
 const { Schema } = require('mongoose');
 
 const UsagerSchema = new Schema({
-    profil_id: [{ type: Schema.Types.ObjectId, ref: 'profils' }],
+    profil_id: [{ type: Schema.Types.ObjectId, ref: 'profil' }],
     user_id: [{ type: Schema.Types.ObjectId, ref: 'users' }],
       matrimonial_status: {
         type: String,

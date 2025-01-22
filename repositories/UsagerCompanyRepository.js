@@ -3,20 +3,29 @@ const UsagerCompany = require('../models/Usager_compagny');
 class UsagerCompanyRepository {
 
   async createOrUpdateUsagerCompany(usagerId, companyId, isPromoter) {
-    let usagerCompany = await UsagerCompany.findOne({ usager: usagerId, company: companyId });
+    try {
+        let usagerCompany = await UsagerCompany.findOne({ usager: usagerId, company: companyId });
 
-    if (!usagerCompany) {
-      usagerCompany = new UsagerCompany({
-        usager: usagerId,
-        company: companyId,
-        isPromoter
-      });
-    } else {
-      usagerCompany.isPromoter = isPromoter;
+        if (!usagerCompany) {
+            usagerCompany = new UsagerCompany({
+                usager: usagerId,
+                company: companyId,
+                isPromoter
+            });
+        } else {
+            usagerCompany.isPromoter = isPromoter;
+        }
+
+        const savedUsagerCompany = await usagerCompany.save();
+        if (!savedUsagerCompany) {
+            throw new Error('Failed to save UsagerCompany.');
+        }
+
+        return savedUsagerCompany;
+    } catch (error) {
+        throw new Error(`Error creating or updating UsagerCompany: ${error.message}`);
     }
-
-    return usagerCompany.save();
-  }
+}
 
 
   async getUsagerCompanyByUsagerAndCompany(usagerId, companyId) {
@@ -48,6 +57,11 @@ class UsagerCompanyRepository {
       throw error;
     }
   }
+
+  getByUsagerId(usagerId) {
+    return UsagerCompany.findOne({ usager: usagerId }).populate('company');
+}
+
 }
 
 

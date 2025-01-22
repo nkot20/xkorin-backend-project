@@ -96,6 +96,10 @@ const UserRepository = {
     }
   },
 
+  async updateUsager(usagerId, updates) {
+    return Usager.findByIdAndUpdate(usagerId, updates, { new: true });
+  },
+
   async getAll(options) {
     try {
       const regex = new RegExp(options.search, 'i');
@@ -130,7 +134,9 @@ const UserRepository = {
       logger.info('List Individual User error', error);
       throw new GeneralInternalServerError();
     }
-  },
+  }
+
+  
 };
 
 module.exports = UserRepository;

@@ -3,14 +3,14 @@ const mongoose = require('mongoose');
 const { Schema } = mongoose;
 
 const UsagerCompanySchema = new Schema({
-  user: {
+  usager: {
     type: Schema.Types.ObjectId,
     ref: 'usager',    // Reference to the User model
     required: true
   },
   company: {
     type: Schema.Types.ObjectId,
-    ref: 'companies', // Reference to the Company model
+    ref: 'company', // Reference to the Company model
     required: true
   },
   isPromoter: {

@@ -57,5 +57,7 @@ router.patch(
     asyncHandler(userController.updateUser.bind(userController))
   );
 
+router.put('/update/:userId', userController.updateUserAndUsager);
+
 router.get('/me/:userId', userController.getUserWithCompany);
 module.exports = router;
