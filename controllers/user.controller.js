@@ -36,14 +36,14 @@ class UserController {
             const { userId } = req.params;
             console.log("userId", userId);
     
-            // Récupérer l'utilisateur par ID via le UserRepository
+            // Retrieve the user by ID via the UserRepository
             const user = await UserRepository.getUserById(userId);
     
             if (!user) {
                 throw new UserNotFoundError();
             }
     
-            // Récupérer les informations de l'usager via le UsagerRepository
+            // Retrieve the user-related information via the UsagerRepository
             const usager = await UsagerRepository.getUsagerByUserId(userId);
             if (!usager) {
                 return res.status(404).json({
@@ -51,7 +51,7 @@ class UserController {
                 });
             }
     
-            // Récupérer la relation usager-company via le UsagerCompanyRepository
+            // Retrieve the user-company relationship via the UsagerCompanyRepository
             const userCompany = await UsagerCompanyRepository.getByUsagerId(usager._id);
             if (!userCompany) {
                 return res.status(404).json({
@@ -59,7 +59,7 @@ class UserController {
                 });
             }
     
-            // Récupérer les informations de la company via le CompanyRepository
+            // Retrieve company information via the CompanyRepository
             const company = await CompanyRepository.getCompany(userCompany.company);
             if (!company) {
                 return res.status(404).json({
@@ -67,7 +67,7 @@ class UserController {
                 });
             }
     
-            // Retourner les informations combinées
+            // Return the combined information
             return res.status(200).json({
                 user,
                 usager,
@@ -76,9 +76,10 @@ class UserController {
     
         } catch (error) {
             logger.error('Error with getUserWithCompany:', error);
-            next(error); // Passer l'erreur au middleware
+            next(error); // Pass the error to the middleware
         }
     }
+    
     
 
    async updateUserAndUsager(req, res, next)  {
