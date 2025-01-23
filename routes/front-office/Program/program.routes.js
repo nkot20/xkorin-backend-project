@@ -5,6 +5,7 @@ const asyncHandler = require('../../../middlewares/asyncHandler');
 const programService = require('../../../services/ProgramService');
 const logger = require('../../../logger');
 const validateSchema = require("../../../middlewares/validationSchema");
+const ProgramController = require('../../../controllers/program.controller');
 
 
 const programCreateSchema = Joi.object({
@@ -36,11 +37,8 @@ const programUpdateSchema = Joi.object({
 router.post(
     '/create',
     validateSchema(programCreateSchema),
-    asyncHandler(async (req, res) => {
-        const program = await programService.create(req.body);
-        return res.status(200).send(program);
-    })
-);
+    asyncHandler(ProgramController.create)
+  );
 
 /**
  * @route PATCH /update/:id
@@ -52,11 +50,8 @@ router.post(
 router.patch(
     '/update/:id',
     validateSchema(programUpdateSchema),
-    asyncHandler(async (req, res) => {
-        const program = await programService.update(req.params.id, req.body);
-        return res.status(200).send(program);
-    })
-);
+    asyncHandler(ProgramController.update)
+  );
 
 
 /**
@@ -67,12 +62,8 @@ router.patch(
  */
 router.get(
     '/:institutionId/no-pagination/',
-    asyncHandler(async (req, res) => {
-        const response = await programService.listProgramsByInstitutionWithoutPagination(req.params.institutionId);
-        res.status(200).send(response);
-    })
-);
-
+    asyncHandler(ProgramController.listWithoutPagination)
+  );
 /**
  * @route GET /:institutionId
  * @desc List programs by institution with pagination
@@ -84,30 +75,10 @@ router.get(
  * @param {string} [order='asc'] - Sorting order
  * @param {string} [sort='createdAt'] - Field to sort by
  */
+
 router.get(
     '/:institutionId',
-    asyncHandler(async (req, res) => {
-        const options = {
-            page: parseInt(req.query.page) || 1,
-            limit: parseInt(req.query.limit) || 10,
-            search: req.query.search || '',
-            sortDirection: req.query.order === 'asc' ? -1 : 1,
-            sortBy: req.query.sort || 'createdAt',
-        };
-        const response = await programService.listProgramsByInstitution(req.params.institutionId, options);
-        const pagination = {
-            hasNextPage: response.pagination.hasNextPage,
-            hasPrevPage: response.pagination.hasPrevPage,
-            limit: response.pagination.limit,
-            nextPage: response.pagination.nextPage,
-            page: response.pagination.page - 1,
-            pagingCounter: response.pagination.pagingCounter,
-            prevPage: response.pagination.prevPage,
-            totalDocs: response.pagination.totalDocs,
-            totalPages: response.pagination.totalPages,
-        };
-        res.status(200).send({ programs: response.programs, pagination });
-    })
+    asyncHandler(ProgramController.listProgramsByInstitution)
 );
 
 /**
@@ -117,13 +88,9 @@ router.get(
  * @param {string} id - The ID of the program to archive
  */
 router.patch(
-    '/archived/:id',
-    asyncHandler(async (req, res) => {
-        const program = await programService.archivedProgram(req.params.id);
-        return res.status(200).send(program);
-    })
+  '/archived/:id',
+  asyncHandler(ProgramController.archive)
 );
-
 /**
  * @route GET /
  * @desc Get all programs
@@ -131,11 +98,8 @@ router.patch(
  */
 router.get(
     '/',
-    asyncHandler(async (req, res) => {
-        const programs = await programService.getAll();
-        return res.status(200).send(programs);
-    })
-);
+    asyncHandler( ProgramController.getAll)
+  );
 
 /**
  * @route GET /details/:id
@@ -145,11 +109,13 @@ router.get(
  */
 router.get(
     '/details/:id',
-    asyncHandler(async (req, res) => {
-        const program = await programService.getById(req.params.id);
-        return res.status(200).send(program);
-    })
-);
+    asyncHandler(ProgramController.getDetails)
+  );
+
+  router.get(
+    '/detailsByCode/:code',
+    asyncHandler(ProgramController.getDetailsByCode)
+  );
 
 
 

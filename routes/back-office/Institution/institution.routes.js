@@ -4,33 +4,16 @@ const router = express.Router();
 const institutionService = require('../../../services/InstitutionService');
 const logger = require("../../../logger");
 const asyncHandler = require('../../../middlewares/asyncHandler');
+const institutionController = require('../../../controllers/institution.controller');
 
-// Création d'une nouvelle institution
-router.post(
-    '/create',
-    asyncHandler(async (req, res) => {
-        const response = await institutionService.createInstitution(req.body);
-        res.status(200).json({ message: 'Institution saved successfully', response });
-    })
-);
 
-// Récupération de toutes les institutions
-router.get(
-    '/',
-    asyncHandler(async (req, res) => {
-        const response = await institutionService.getAllInstitutions();
-        res.status(200).send(response);
-    })
-);
+// Create a new institution
+router.post('/create', asyncHandler(institutionController.createInstitution));
 
-/**
- * get institution infos
- */
-router.get(
-    '/:id',
-    asyncHandler(async (req, res) => {
-        const response = await institutionService.getInstitutionById(req.params.id);
-        res.status(200).send(response);
-    })
-);
+// Retrieve all institutions
+router.get('/', asyncHandler(institutionController.getAllInstitutions));
+
+// Retrieve a single institution by ID
+router.get('/:id', asyncHandler(institutionController.getInstitutionById));
+
 module.exports = router;

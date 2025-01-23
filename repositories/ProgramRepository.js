@@ -43,6 +43,22 @@ class ProgramRepository {
         }
     }
 
+    async findByCode(code) {
+        try {
+            const program = await Program.findOne({ code });
+    
+            if (!program) {
+                throw new Error(`Program with code "${code}" not found`);
+            }
+    
+            return program;
+        } catch (error) {
+            console.error(`Error finding program by code "${code}":`, error.message);
+            throw new Error('An error occurred while fetching the program by code. Please try again.');
+        }
+    }
+    
+
     async findByInstitutionWithoutPagination(institutionId) {
         try {
             return await Program.find({ institutionId });

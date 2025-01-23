@@ -147,9 +147,18 @@ class ProgramService {
         }
     }
 
+    async getDetailsByCode(codeId) {
+        try {
+            return await programRepository.findByCode(codeId);
+        } catch (error) {
+            throw error;
+        }
+    }
+
+
     async getDetails(programId, options) {
         try {
-            return await programImprintService.getParticipantsAndCompaniesByProgram(programId, options);
+            return await programRepository.get;
         } catch (error) {
             throw error;
         }

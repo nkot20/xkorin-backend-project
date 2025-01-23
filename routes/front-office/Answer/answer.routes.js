@@ -6,6 +6,7 @@ const logger = require('../../../logger');
 const authMiddleware = require('../../../middlewares/authenticate.middleware');
 const validateSchema = require('../../../middlewares/validationSchema');
 const asyncHandler = require('../../../middlewares/asyncHandler');
+const answerController = require('../../../controllers/answer.controller');
 
 const questionOptionSchema = Joi.object({
     questionId: Joi.string().required(),
@@ -23,11 +24,8 @@ const schemaAnswer = Joi.array().items(questionOptionSchema);
  */
 router.post(
     '/create',
-    validateSchema(schemaAnswer),
-    asyncHandler(async (req, res) => {
-        const response = await answerService.create(req.body);
-        res.status(201).send(response);
-    })
+    validateSchema(schemaAnswer), 
+    asyncHandler(answerController.create)
 );
 
 module.exports = router;

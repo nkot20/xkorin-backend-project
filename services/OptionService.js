@@ -13,30 +13,37 @@ class OptionService {
 
     async getAllOptionsByLanguage(isoCode) {
         try {
+          
             const options = await OptionRepository.findAllSortedByDate();
-            const language = await Language.findOne({ isoCode });
-
-            if (!language) {
-                throw new Error('Language not found');
-            }
-
-            let response = [];
-            await Promise.all(options.map(async (option) => {
-                const optionTranslation = await OptionRepository.findTranslation(option._id, language._id);
-                if (optionTranslation) {
-                    option.label = optionTranslation.label;
+    
+            const response = options.map((option) => {
+                const optionObject = option.toObject();
+                const label = optionObject[isoCode];
+                
+                if (!label) {
+                    throw new Error(`Label not available for language code: ${isoCode}`);
                 }
-                response.push(option);
-            }));
-
-            const optionsImportant = response.filter(option => option.isItImportant).reverse();
-            const optionsNotImportant = response.filter(option => !option.isItImportant).reverse();
-
+    
+                delete optionObject.en;
+                delete optionObject.fr;
+    
+                return {
+                    ...optionObject,
+                    label,
+                };
+            });
+    
+            const optionsImportant = response.filter((option) => option.isItImportant).reverse();
+            const optionsNotImportant = response.filter((option) => !option.isItImportant).reverse();
+    
             return { optionsImportant, optionsNotImportant };
         } catch (error) {
-            throw error;
+            console.error('Error in getAllOptionsByLanguage:', error.message);
+            throw new Error('An error occurred while processing options by language');
         }
     }
+    
+    
 }
 
 module.exports = new OptionService();
