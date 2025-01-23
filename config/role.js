@@ -6,5 +6,4 @@ module.exports = {
     INSTITUTION_ADMIN: 5,
     INSTITUTION_EMPLOYEE: 6,
     AUDITOR: 7,
-
 };
