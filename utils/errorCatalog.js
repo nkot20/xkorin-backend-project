@@ -16,6 +16,15 @@ const ERROR_CATALOG = {
             fr: "Le format de l'email est invalide.",
         },
     },
+   
+    AUT_USER_NOTCONFIRMED :{
+        code: "AUT_USER_NOTCONFIRMED",
+        status: 400,
+        messages: {
+            en: "L'email de l'utilisateur n'est pas confirme",
+            fr: " User email is not confirmed",
+        },
+    },
     AUTH_INVALID_TOKEN: {
         code: "AUTH_INVALID_TOKEN",
         status: 401,

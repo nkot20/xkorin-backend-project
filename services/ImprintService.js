@@ -22,9 +22,9 @@ class ImprintService {
     }
 }
 
-async getVariablesForImprints(isoCode, profilId, imprintId) {
+async getVariablesForImprints(imprintId, isoCode, profilId) {
   try {
-      const imprints = await imprintRepository.getVariablesForImprints(isoCode, profilId, imprintId);
+      const imprints = await imprintRepository.getVariablesForImprints(imprintId, isoCode, profilId);
 
       if (!imprints || !imprints.variables || imprints.variables.length === 0) {
           throw new NoDataAvailableError(isoCode);

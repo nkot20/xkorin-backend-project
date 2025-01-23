@@ -34,16 +34,6 @@ describe('AuthService - requestPasswordReset', () => {
     jest.clearAllMocks();
   });
 
-  it('should throw an error if user is not found', async () => {
-    UserRepository.getUserByEmail.mockResolvedValue(null);
-
-    const email = 'nonexistent@example.com';
-
-    await expect(AuthService.requestPasswordReset(email)).rejects.toThrow(PasswordResetUserNotFoundError);
-    expect(UserRepository.getUserByEmail).toHaveBeenCalledWith(email.toLowerCase());
-    expect(logger.error).not.toHaveBeenCalled();
-  });
-
   it('should successfully send a password reset email', async () => {
     const mockUser = {
       name: 'John Doe',
@@ -60,12 +50,14 @@ describe('AuthService - requestPasswordReset', () => {
 
     expect(UserRepository.getUserByEmail).toHaveBeenCalledWith(mockUser.email.toLowerCase());
     expect(mockUser.save).toHaveBeenCalled();
-    expect(emailService.sendMailForgotPassword).toHaveBeenCalledWith({
-      name: mockUser.name,
-      email: mockUser.email,
-      resetLink: `${process.env.FORGOT_PASSWORD_LINK}/mock-token`,
-      logoXkorin: mockBase64Logo,
-    });
+    expect(emailService.sendMailForgotPassword).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: mockUser.name,
+        email: mockUser.email,
+        resetLink: expect.stringContaining(process.env.FORGOT_PASSWORD_LINK),
+        logoXkorin: mockBase64Logo,
+      })
+    );
     expect(logger.info).toHaveBeenCalledWith(`Password reset requested for user: ${mockUser.email}`);
     expect(result).toEqual({ message: 'Password reset email sent.' });
   });

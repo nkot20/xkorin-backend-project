@@ -48,7 +48,7 @@ const signupSchema = Joi.object({
   password: Joi.string().min(6).required(),
   type: Joi.string().valid('company', 'institution').required(),
   company: Joi.string().optional(),
-  agreements: Joi.boolean().required(),
+  agreements: Joi.boolean().optional().default(false),
   profil: Joi.string().optional(),
   subcategory: Joi.string().optional(),
 });
@@ -86,6 +86,11 @@ const resetPasswordSchema = Joi.object({
  
 });
 
+const confirmPasswordSchema = Joi.object({
+  token: Joi.string().required(),
+  newPassword: Joi.string().min(6).required(),
+ 
+});
 /**
  * Validation schema for forgot password request
  */
@@ -246,6 +251,17 @@ router.post('/forgot-password', validateSchema(forgotPasswordSchema), authContro
 // Route pour confirmer la réinitialisation de mot de passe
 router.post('/confirm-password-reset', authController.confirmPasswordReset);
 /**
+ * @route POST /forgot-password
+ * @desc Initiate forgot password process
+ * @access Public
+ */
+router.post(
+  '/confirm-password-reset',
+  validateSchema(confirmPasswordSchema),
+  authController.confirmPasswordReset
+);
+
+/**
  * @route POST /logout
  * @desc Logout the user
  * @access Public
@@ -275,6 +291,8 @@ router.post(
   '/confirm-email',
   authController.isTokenValid
 );
+
+router.post('/resend-confirmation', authController.resendConfirmationEmail);
 
 // =====================
 // Export Router

@@ -61,7 +61,6 @@ expect(logger.error).toHaveBeenCalledWith('Error during password reset request:'
         expect(UserRepository.getUserByEmail).toHaveBeenCalledWith(mockUser.email.toLowerCase());
         expect(mockUser.save).toHaveBeenCalled();
         
-        // Vérification plus flexible grâce à expect.objectContaining
         expect(emailService.sendMailForgotPassword).toHaveBeenCalledWith(
             expect.objectContaining({
               name: mockUser.name,

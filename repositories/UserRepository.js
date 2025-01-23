@@ -5,22 +5,15 @@ const timestamp = new Date();
 
 const UserRepository = {
 
-    /**
-     * Trouve un utilisateur dans la base de données en fonction d'un filtre.
-     * 
-     * @param {Object} filter - Le filtre de recherche (ex: { email: 'user@example.com' })
-     * @returns {Promise<Object|null>} - Retourne l'utilisateur trouvé ou null si aucun utilisateur ne correspond.
-     */
-    async findOne(filter) {
-      try {
-          const user = await User.findOne(filter).exec();
-          return user;
-      } catch (error) {
-          // Log l'erreur pour débogage
-          console.error('Erreur dans UserRepository.findOne:', error);
-          throw error; // Propager l'erreur pour qu'elle soit gérée par le contrôleur ou un middleware
-      }
-  },
+  async findOne(filter) {
+    try {
+        const user = await User.findOne(filter).exec();
+        return user;
+    } catch (error) {
+        logger.error(error);
+        throw error; 
+    }
+},
 
 
   async getUserByKeycloakId(keycloakId) {
