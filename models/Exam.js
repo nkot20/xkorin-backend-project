@@ -6,7 +6,7 @@ const aggregatePaginate = require('mongoose-aggregate-paginate-v2');
 
 const examSchema = Schema({
     programId: { type: Schema.Types.ObjectId, ref: 'program' },
-    personId: { type: Schema.Types.ObjectId, ref: 'person' },
+    usagerId: { type: Schema.Types.ObjectId, ref: 'usager' },
     aim: {
         type: String,
         enum: ['Financing', 'Upgrading', 'Support']

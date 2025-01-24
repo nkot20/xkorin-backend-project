@@ -25,6 +25,8 @@ const UsagerRepository = require('../repositories/UsagerRepository');
 const Roles = require('../config/role');
 const UsagerCompany = require('../models/Usager_compagny');
 const UsagerCompanyRepository = require('../repositories/UsagerCompanyRepository');
+const AuthUserNotConfirmedError = require('../exceptions/AuthUserNotConfirmedError');
+const crypto = require('crypto');
 class AuthService {
 
   async updatePasswordInKeycloak(user, newPassword) {
@@ -229,7 +231,7 @@ class AuthService {
       const { email, password } = credentials;
   
       const user = await UserRepository.getUserByEmail(email.toLowerCase());
-  
+      console.log('user',user)
       if (!user) {
         throw new PasswordResetUserNotFoundError(lang);
       }
@@ -249,11 +251,13 @@ class AuthService {
   
     } catch (error) {
       if (error instanceof PasswordResetUserNotFoundError) {
-        throw error; 
+        throw error;
       } else if (error instanceof AuthUserNotConfirmedError) {
         throw error;
+      } else if (error instanceof AuthInvalidCredentialsError) {
+        throw error;
       } else {
-        throw new AuthInvalidCredentialsError(lang);
+        throw new GeneralInternalServerError(lang); 
       }
     }
   }
@@ -275,7 +279,12 @@ class AuthService {
       );
       return tokenResponse.data;
     } catch (error) {
-      throw new AuthInvalidCredentialsError();
+
+      if (error.response && error.response.status === 400) {
+        throw new AuthInvalidCredentialsError();
+      }
+
+      throw error;
     }
   }
 
@@ -330,16 +339,13 @@ async resendConfirmationEmail(email) {
     }
 
     const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
-    console.log("imagePath",imagePath)
     const base64String = await Helper.imageToBase64(imagePath);
     
-    console.log("keycloakId",user.keycloakId)
     const newToken = await KeycloakService.getUserAccessTokenById(user.keycloakId); 
     user.validationToken = newToken;
     user.validationExpirationToken = new Date(Date.now() + 3600000); // 1h
     await user.save();
     const update_user = await User.findOne({ email: email.toLowerCase() });
-    console.log("username",update_user)
     const validLink = `${process.env.RECONFIRM_ACCOUNT_LINK}/${newToken}`;
   
     emailService.sendMailForValidateEmail({
@@ -454,20 +460,17 @@ async resendConfirmationEmail(email) {
             logger.warn('No user found or token expired for password reset');
             throw new PasswordResetUserNotFoundError(); 
         }
-
         // 1. Generate a random token (non-Keycloak)
-        const resetToken = crypto.randomUUID(32).toString('hex');
+        const resetToken = crypto.randomBytes(32).toString('hex');
         // 2. Set token expiration to 1 hour
         const resetTokenExpires = Date.now() + 3600000; 
-
         // 3. Store the token and expiration in the database
         user.resetPasswordToken = resetToken;
         user.resetPasswordExpires = resetTokenExpires;
         await user.save();
-
+       
         // 4. Generate the reset link containing the token
         const resetLink = `${process.env.FORGOT_PASSWORD_LINK}/${resetToken}`;
-
         // 5. Send a personalized email
         const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
         const base64Logo = await require('../common/Helper').imageToBase64(imagePath);
@@ -483,7 +486,7 @@ async resendConfirmationEmail(email) {
         return { message: 'Password reset email sent.' };
 
     } catch (error) {
-        logger.error('Error during password reset request:', error.message || error);
+        logger.error('Error during password reset request:', error || error);
         throw new GeneralInternalServerError();
     }
 }

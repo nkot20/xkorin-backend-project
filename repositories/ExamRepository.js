@@ -5,6 +5,7 @@ const Company = require('../models/Company');
 const Program = require('../models/Program');
 const Institution = require('../models/Institution');
 const mongoose = require('mongoose');
+const { logger } = require('express-winston');
 
 class ExamRepository {
 
@@ -51,35 +52,36 @@ class ExamRepository {
         }).sort({ createdAt: -1 }).exec();
     }
 
-    async aggregatePersonProfile(examId) {
+    async aggregateUsagerProfile(examId) {
         return await Exam.aggregate([
             { $match: { _id: mongoose.Types.ObjectId(examId) } },
             {
                 $lookup: {
-                    from: 'persons',
-                    localField: 'personId',
+                    from: 'usagers',
+                    localField: 'usagerId',
                     foreignField: '_id',
-                    as: 'personProfile'
+                    as: 'usagerProfile'
                 }
             },
-            { $unwind: '$personProfile' },
+            { $unwind: '$usagerProfile' },
             {
                 $project: {
                     _id: 0,
-                    'personProfile._id': 1,
-                    'personProfile.name': 1,
-                    'personProfile.email': 1,
-                    'personProfile.birthdate': 1,
-                    'personProfile.gender': 1,
-                    'personProfile.mobile_no': 1,
-                    'personProfile.matrimonial_status': 1,
-                    'personProfile.level_of_education': 1,
-                    'personProfile.role': 1,
-                    'personProfile.profil_id': 1
+                    'usagerProfile._id': 1,
+                    'usagerProfile.name': 1,
+                    'usagerProfile.email': 1,
+                    'usagerProfile.birthdate': 1,
+                    'usagerProfile.gender': 1,
+                    'usagerProfile.mobile_no': 1,
+                    'usagerProfile.matrimonial_status': 1,
+                    'usagerProfile.level_of_education': 1,
+                    'usagerProfile.role': 1,
+                    'usagerProfile.profil_id': 1
                 }
             }
         ]);
     }
+    
 
     async aggregateInstitution(examId) {
         return await Exam.aggregate([
@@ -117,6 +119,15 @@ class ExamRepository {
             }
         ]);
     }
+
+    async findByUsagerId(usagerId) {
+        try {
+          return await Exam.find({ usagerId });
+        } catch (error) {
+          logger.error('Error in ExamRepository.findByUsagerId:', error.message);
+          throw error;
+        }
+      }
 }
 
 module.exports = new ExamRepository();

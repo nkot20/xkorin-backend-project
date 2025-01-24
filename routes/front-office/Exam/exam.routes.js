@@ -7,12 +7,13 @@ const logger = require('../../../logger');
 const authMiddleware = require('../../../middlewares/authenticate.middleware');
 const validateSchema = require('../../../middlewares/validationSchema');
 const asyncHandler = require('../../../middlewares/asyncHandler');
+const examController = require('../../../controllers/exam.controller');
 
 const examCreateSchema = Joi.object({
-    personId: Joi.string().required(),
+    usagerId: Joi.string().optional(),
     aim: Joi.string().required(),
-    amount: Joi.number().required(),
-    programId: Joi.string().required(),
+    amount: Joi.number().optional(),
+    programId: Joi.string().optional(),
 });
 
 /**
@@ -23,79 +24,48 @@ const examCreateSchema = Joi.object({
  */
 router.post(
     '/create',
-    validateSchema(examCreateSchema),
-    asyncHandler(async (req, res) => {
-        const exam = {
-            personId: req.body.personId,
-            aim: req.body.aim,
-            amount: req.body.amount,
-            programId: req.body.programId
-        };
-        const response = await examService.createExam(exam);
-        res.status(201).send(response);
-    })
+    validateSchema(examCreateSchema), // Middleware de validation
+    asyncHandler(examController.createExam)
 );
 
 /**
  * @route GET /:personId
  * @desc Get all exams for a specific person
  * @access Public
- * @param {string} personId - The ID of the person
  */
 router.get(
-    '/:personId',
-    asyncHandler(async (req, res) => {
-        const exams = await examService.getExamByPersonId(req.params.personId);
-        let response = [];
-
-        await Promise.all(
-            exams.map(async (exam) => {
-                const indiceAvailable = await imprintRepository.getAvailableExam(exam.exam._id);
-                response.push({ exam: exam.exam, indiceAvailable });
-            })
-        );
-        return res.status(200).send(response);
-    })
+    '/:usagerId/usager',
+    asyncHandler(examController.getExamsByUsagerId)
 );
 
 /**
  * @route GET /details/:examId
  * @desc Get details of an exam by ID
  * @access Public
- * @param {string} examId - The ID of the exam
  */
 router.get(
     '/details/:examId',
-    asyncHandler(async (req, res) => {
-        const response = await examService.getExamById(req.params.examId);
-        res.status(200).send(response);
-    })
+    asyncHandler(examController.getExamDetailsById)
 );
 
 /**
- * @route GET /all/
+ * @route GET /all/exams
  * @desc Get all exams
  * @access Public
  */
 router.get(
     '/all/exams',
-    asyncHandler(async (req, res) => {
-        const response = await examService.getAllExams();
-        res.status(200).send(response);
-    })
+    asyncHandler(examController.getAllExams)
 );
 
 /**
- * @route GET /all/
- * @desc Get all exams that concerne an institution
+ * @route GET /all/:institutionId
+ * @desc Get all exams related to an institution
  * @access Public
  */
 router.get(
     '/all/:institutionId',
-    asyncHandler(async (req, res) => {
-        const response = await examService.getExamByInstitution(req.params.institutionId);
-        res.status(200).send(response);
-    })
-);
+    asyncHandler(examController.getExamsByInstitution)
+)
 
 module.exports = router;
