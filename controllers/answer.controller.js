@@ -1,3 +1,4 @@
+const CustomError = require("../exceptions/CustomError");
 const AnswerService = require("../services/AnswerService");
 
 
@@ -8,8 +9,13 @@ class AnswersController {
             const response = await AnswerService.create(req.body);
             res.status(201).json(response);
         } catch (error) {
-            console.error('Error in create controller:', error.message);
-            res.status(400).json({ message: error.message });
+            if (error instanceof CustomError) {
+                return res.status(error.status).json({
+                  code: error.code,
+                  message: error.getMessage()
+                });
+              }
+              return res.status(500).json({ message: 'An unexpected error occurred.' });
         }
     }
 }

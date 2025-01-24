@@ -76,7 +76,7 @@ class UserController {
     
         } catch (error) {
             logger.error('Error with getUserWithCompany:', error);
-            next(error); // Pass the error to the middleware
+            next(new GeneralInternalServerError());
         }
     }
     

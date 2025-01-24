@@ -7,15 +7,15 @@ const Role = require('../config/role');
 const path = require('path');
 const emailService = require('../services/emailService');
 const { confirmAccountLink } = require('../config/config');
+const { InstitutionStatus } = require('../utils/enum');
 
 class InstitutionRegistrationStrategy {
   async register(datas,userId) {
    
-    console.log("institution")
     const institution = await institutionService.create({
       name: datas.company,
       adminId:userId,
-      status: "Active",
+      status: InstitutionStatus.ACTIVE,
       agreements: datas.agreements,
       subcategory_id: datas.subcategory,
     });

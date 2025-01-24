@@ -1,3 +1,5 @@
+const CustomError = require('../exceptions/CustomError');
+const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
 const logger = require('../logger');
 const InstitutionService = require('../services/InstitutionService');
 
@@ -6,11 +8,20 @@ class InstitutionController {
 
     async getAllActiveInstitutions(req, res, next) {
         try {
+            logger.info('getAllActiveInstitutions called');
             const status = "Active";
             const response = await InstitutionService.getAllInstitutionsByStatuts(status);
             res.status(200).json(response);
         } catch (error) {
-            next(error);
+            logger.error(`Error in getAllActiveInstitutions: ${error.message}`);
+            if (error instanceof CustomError) {
+                res.status(error.status).json({ 
+                  code: error.code, 
+                  message: error.getMessage(req.lang) 
+                });
+              } else {
+                throw new GeneralInternalServerError()
+              }
         }
     }
 
@@ -27,7 +38,15 @@ class InstitutionController {
             const response = await InstitutionService.createInstitution(payload);
             res.status(201).json({ message: 'Institution saved successfully', response });
         } catch (error) {
-            next(error);
+            logger.error(`Error in createInstitution: ${error.message}`);
+            if (error instanceof CustomError) {
+                res.status(error.status).json({ 
+                  code: error.code, 
+                  message: error.getMessage(req.lang) 
+                });
+              } else {
+                throw new GeneralInternalServerError()
+              }
         }
     }
 
@@ -43,7 +62,15 @@ class InstitutionController {
             const institutions = await InstitutionService.getAllInstitutionsByStatus(status);
             res.status(200).json(institutions);
         } catch (error) {
-            next(error);
+            logger.error(`Error in getAllInstitutions: ${error.message}`);
+            if (error instanceof CustomError) {
+                res.status(error.status).json({ 
+                  code: error.code, 
+                  message: error.getMessage(req.lang) 
+                });
+              } else {
+                throw new GeneralInternalServerError()
+              }
         }
     }
 
@@ -64,7 +91,15 @@ class InstitutionController {
 
             res.status(200).json(institution);
         } catch (error) {
-            next(error);
+            logger.error(`Error in getInstitutionById: ${error.message}`);
+            if (error instanceof CustomError) {
+                res.status(error.status).json({ 
+                  code: error.code, 
+                  message: error.getMessage(req.lang) 
+                });
+              } else {
+                throw new GeneralInternalServerError()
+              }
         }
     }
 
@@ -80,7 +115,15 @@ class InstitutionController {
             const institutions = await InstitutionService.getInstitutionsByType(type);
             res.status(200).json(institutions);
         } catch (error) {
-            next(error);
+            logger.error(`Error in getInstitutionsByType: ${error.message}`);
+            if (error instanceof CustomError) {
+                res.status(error.status).json({ 
+                  code: error.code, 
+                  message: error.getMessage(req.lang) 
+                });
+              } else {
+                throw new GeneralInternalServerError()
+              }
         }
     }
 
@@ -97,7 +140,15 @@ class InstitutionController {
             const updatedInstitution = await InstitutionService.updateAfterFirstInscription(userId, institutionId, payload);
             res.status(200).json({ message: 'Institution updated successfully', updatedInstitution });
         } catch (error) {
-            next(error);
+            logger.error(`Error in updateAfterFirstLogin: ${error.message}`);
+            if (error instanceof CustomError) {
+                res.status(error.status).json({ 
+                  code: error.code, 
+                  message: error.getMessage(req.lang) 
+                });
+              } else {
+                throw new GeneralInternalServerError()
+              }
         }
     }
 

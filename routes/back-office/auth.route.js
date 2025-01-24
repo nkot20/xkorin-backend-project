@@ -176,12 +176,10 @@ router.post('/forgot-password', authMiddleware.authenticate, validateSchema(forg
       res.json({ message: 'Email sent', result });
     }).catch((err) => {
       logger.error(`Error sending email to ${email}`, { error: err, timestamp });
-      // console.log('Error sending email', err);
       res.status(500).json({ error: 'Internal server error' });
     });
   } catch (err) {
     logger.error('Internal server error', { error: err, timestamp });
-    // console.error(err);
 
     res.status(500).json({ error: 'Internal server error' });
   }
@@ -197,12 +195,10 @@ router.post('/reset-password', validateSchema(resetPasswordSchema), (req, res) =
       res.status(200).json({ message: 'Password reset successful', result, accessToken, refreshToken });
     }).catch((err) => {
       logger.error('Error resetting password', { error: err, timestamp });
-      // console.log('Error resetting password', err);
       res.status(500).json({ error: 'Internal server error' });
     });
   } catch (err) {
     logger.error('Internal server error', { error: err, timestamp });
-    // console.error(err);
 
     res.status(500).json({ error: 'Internal server error' });
   }
@@ -218,12 +214,10 @@ router.post('/confirm-email', validateSchema(validateEmailSchema), (req, res) =>
       res.json({ message: 'Email confirmed successful', user: result });
     }).catch((err) => {
       logger.error('Error confriming Email', { error: err, timestamp });
-      // console.log('Error resetting password', err);
       res.status(500).json({ error: 'Internal server error' });
     });
   } catch (err) {
     logger.error('Internal server error', { error: err, timestamp });
-    // console.error(err);
 
     res.status(500).json({ error: 'Internal server error' });
   }

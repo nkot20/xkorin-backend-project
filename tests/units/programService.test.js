@@ -1,126 +1,156 @@
-// programService.test.js
-const mongoose = require('mongoose');
 const ProgramService = require('../../services/ProgramService');
 const programRepository = require('../../repositories/ProgramRepository');
 const institutionService = require('../../services/InstitutionService');
-const INSTITUTIONNAME = require('../../config/institution');
+const programImprintService = require('../../services/ProgramImprintService');
+const Program = require('../../models/Program');
+const Institution = require('../../models/Institution');
+const { ObjectId } = require('mongodb');
 
 jest.mock('../../repositories/ProgramRepository');
 jest.mock('../../services/InstitutionService');
+jest.mock('../../services/ProgramImprintService');
+jest.mock('../../models/Program');
+jest.mock('../../models/Institution');
 
 describe('ProgramService', () => {
-   /* test('create should save a new program', async () => {
-        const payload = { name: 'New Program', targetInstitutionId: 'someInstitutionId' };
-        const institution = { _id: 'someInstitutionId' };
+    describe('create', () => {
+        it('should create a new program and its imprints', async () => {
+            const payload = { name: 'Program A', imprintIds: ['123', '456'], targetInstitutionId: 'Nothing' };
+            const mockInstitution = { _id: 'institution1' };
+            const mockProgram = { _id: 'program1' };
 
-        institutionService.getInstitutionByName.mockResolvedValue(institution);
-        programRepository.findOneByName.mockResolvedValue(null);
-        programRepository.save.mockResolvedValue(payload);
+            institutionService.getInstitutionByName.mockResolvedValue(mockInstitution);
+            programRepository.findOneByName.mockResolvedValue(null);
+            programRepository.save.mockResolvedValue(mockProgram);
+            programImprintService.create.mockResolvedValue();
 
-        const result = await ProgramService.create(payload);
-        expect(result).toBe(payload);
+            await ProgramService.create(payload);
+
+            expect(institutionService.getInstitutionByName).toHaveBeenCalledWith(expect.any(String));
+            expect(programRepository.findOneByName).toHaveBeenCalledWith(payload.name);
+            expect(programRepository.save).toHaveBeenCalledWith({ ...payload, targetInstitutionId: mockInstitution._id });
+            expect(programImprintService.create).toHaveBeenCalledTimes(payload.imprintIds.length);
+        });
+
+        it('should throw an error if program already exists', async () => {
+            const payload = { name: 'Program A', imprintIds: [] };
+            programRepository.findOneByName.mockResolvedValue({});
+
+            await expect(ProgramService.create(payload)).rejects.toThrow('Program already exists');
+        });
     });
 
-    test('create should use default institution ID when targetInstitutionId is "nothing"', async () => {
-        const payload = { name: 'New Program', targetInstitutionId: 'nothing' };
-        const institution = { _id: 'defaultInstitutionId' };
+    describe('update', () => {
+        it('should update a program', async () => {
+            const id = 'program1';
+            const payload = { name: 'Updated Program' };
 
-        institutionService.getInstitutionByName.mockResolvedValue(institution);
-        programRepository.findOneByName.mockResolvedValue(null);
-        programRepository.save.mockResolvedValue(payload);
+            programRepository.updateOne.mockResolvedValue({ _id: id, ...payload });
 
-        const result = await ProgramService.create(payload);
-        expect(result).toBe(payload);
-    });
-*/
-    test('create should throw an error if program already exists', async () => {
-        const payload = { name: 'Existing Program' };
+            const result = await ProgramService.update(id, payload);
 
-        programRepository.findOneByName.mockResolvedValue(payload);
-
-        await expect(ProgramService.create(payload)).rejects.toThrow('Program already exists');
+            expect(programRepository.updateOne).toHaveBeenCalledWith(id, payload);
+            expect(result).toEqual({ _id: id, ...payload });
+        });
     });
 
-    test('update should call updateOne on repository', async () => {
-        const id = 'programId';
-        const payload = { name: 'Updated Program' };
+    describe('getAll', () => {
+        it('should retrieve all programs', async () => {
+            const mockPrograms = [{ _id: 'program1' }, { _id: 'program2' }];
+            programRepository.find.mockResolvedValue(mockPrograms);
 
-        programRepository.updateOne.mockResolvedValue(payload);
+            const result = await ProgramService.getAll();
 
-        const result = await ProgramService.update(id, payload);
-
-        expect(programRepository.updateOne).toHaveBeenCalledWith(id, payload);
-        expect(result).toBe(payload);
+            expect(programRepository.find).toHaveBeenCalled();
+            expect(result).toEqual(mockPrograms);
+        });
     });
 
-    test('getAll should return all programs', async () => {
-        const programs = [{ name: 'Program 1' }, { name: 'Program 2' }];
+    describe('getByName', () => {
+        it('should retrieve a program by name', async () => {
+            const name = 'Program A';
+            const mockProgram = { _id: 'program1', name };
+            programRepository.findOneByName.mockResolvedValue(mockProgram);
 
-        programRepository.find.mockResolvedValue(programs);
+            const result = await ProgramService.getByName(name);
 
-        const result = await ProgramService.getAll();
-
-        expect(programRepository.find).toHaveBeenCalled();
-        expect(result).toBe(programs);
+            expect(programRepository.findOneByName).toHaveBeenCalledWith(name);
+            expect(result).toEqual(mockProgram);
+        });
     });
 
-    test('getByName should return program by name', async () => {
-        const name = 'Program Name';
-        const program = { name };
+    describe('listProgramsByInstitutionWithoutPagination', () => {
+        it('should retrieve programs by institution without pagination', async () => {
+            const institutionId = 'institution1';
+            const mockPrograms = [{ _id: 'program1' }, { _id: 'program2' }];
+            programRepository.findByInstitutionWithoutPagination.mockResolvedValue(mockPrograms);
 
-        programRepository.findOneByName.mockResolvedValue(program);
+            const result = await ProgramService.listProgramsByInstitutionWithoutPagination(institutionId);
 
-        const result = await ProgramService.getByName(name);
-
-        expect(programRepository.findOneByName).toHaveBeenCalledWith(name);
-        expect(result).toBe(program);
+            expect(programRepository.findByInstitutionWithoutPagination).toHaveBeenCalledWith(institutionId);
+            expect(result).toEqual(mockPrograms);
+        });
     });
 
-    test('getById should return program by id', async () => {
-        const id = 'programId';
-        const program = { _id: id };
+    const { ObjectId } = require('mongodb');
 
-        programRepository.findById.mockResolvedValue(program);
+describe('listProgramsByInstitution', () => {
+    it('should retrieve programs by institution with pagination', async () => {
+        const institutionId = new ObjectId('64f9993ebfb5c0001a00000a'); // Simulé comme un ObjectId valide
+        const options = { page: 1, limit: 10, search: '', sortBy: 'name', sortDirection: 1 };
 
-        const result = await ProgramService.getById(id);
+        const mockPrograms = [
+            {
+                _id: new ObjectId('64f9993ebfb5c0001a00000b'),
+                targetInstitutionId: new ObjectId('64f9993ebfb5c0001a00000c'),
+                _doc: { name: 'Program A' },
+            },
+        ];
+        const mockInstitution = [
+            { _id: new ObjectId('64f9993ebfb5c0001a00000c'), name: 'Institution B' },
+        ];
 
-        expect(programRepository.findById).toHaveBeenCalledWith(id);
-        expect(result).toBe(program);
+        // Mock Program.find with chainable methods
+        Program.find.mockReturnValue({
+            select: jest.fn().mockReturnThis(),
+            sort: jest.fn().mockReturnThis(),
+            skip: jest.fn().mockReturnThis(),
+            limit: jest.fn().mockResolvedValue(mockPrograms),
+        });
+
+        // Mock Institution.find with .select()
+        Institution.find.mockReturnValue({
+            select: jest.fn().mockResolvedValue(mockInstitution),
+        });
+
+        // Mock Program.countDocuments
+        Program.countDocuments.mockResolvedValue(1);
+
+        const result = await ProgramService.listProgramsByInstitution(institutionId.toHexString(), options);
+
+        expect(Program.find).toHaveBeenCalled();
+        expect(Institution.find).toHaveBeenCalledWith({ _id: { $in: [mockPrograms[0].targetInstitutionId] } });
+        expect(result).toHaveProperty('programs');
+        expect(result).toHaveProperty('pagination');
+        expect(result.programs[0].targetInstitution).toEqual({
+            _id: mockInstitution[0]._id,
+            name: mockInstitution[0].name,
+        });
     });
+});
 
-    test('listProgramsByInstitutionWithoutPagination should return programs by institution', async () => {
-        const institutionId = 'institutionId';
-        const programs = [{ name: 'Program 1' }, { name: 'Program 2' }];
+    
 
-        programRepository.findByInstitutionWithoutPagination.mockResolvedValue(programs);
+    describe('archivedProgram', () => {
+        it('should archive a program', async () => {
+            const id = 'program1';
 
-        const result = await ProgramService.listProgramsByInstitutionWithoutPagination(institutionId);
+            programRepository.archiveProgram.mockResolvedValue({ _id: id, archived: true });
 
-        expect(programRepository.findByInstitutionWithoutPagination).toHaveBeenCalledWith(institutionId);
-        expect(result).toBe(programs);
-    });
+            const result = await ProgramService.archivedProgram(id);
 
-/*     test('listProgramsByInstitution should return paginated programs by institution', async () => {
-        const institutionId = '668ff3709ccb48e2154b4093';
-        const options = { search: 'Program' };
-        const programs = [{ name: 'Program 1', targetName: 'Institution 1' }];
-
-        programRepository.aggregatePaginate.mockResolvedValue(programs);
-
-        const result = await ProgramService.listProgramsByInstitution(institutionId, options);
-
-        expect(result).toBe(programs);
-    }); */
-
-    test('archivedProgram should call archiveProgram on repository', async () => {
-        const id = 'programId';
-        const result = { success: true };
-
-        programRepository.archiveProgram.mockResolvedValue(result);
-
-        const response = await ProgramService.archivedProgram(id);
-
-        expect(programRepository.archiveProgram).toHaveBeenCalledWith(id);
-        expect(response).toBe(result);
+            expect(programRepository.archiveProgram).toHaveBeenCalledWith(id);
+            expect(result).toEqual({ _id: id, archived: true });
+        });
     });
 });

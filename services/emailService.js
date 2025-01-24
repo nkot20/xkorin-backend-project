@@ -1,6 +1,7 @@
 const nodemailer = require('nodemailer');
 const Handlebars = require('handlebars');
 const fs = require('fs');
+const logger = require('../logger');
 // Charge le modèle Handlebars depuis un fichier
 const sourceConnexion = fs.readFileSync('templates/connexion_respo-template.hbs', 'utf8');
 const templateConnexion = Handlebars.compile(sourceConnexion);
@@ -51,9 +52,9 @@ class EmailService {
 
         this.transporter.sendMail(mailOptions, (error, info) => {
             if (error) {
-                console.error('Erreur lors de l\'envoi de l\'e-mail :', error);
+                logger.error('Erreur lors de l\'envoi de l\'e-mail :', error);
             } else {
-                console.log('E-mail envoyé :', info.response);
+                logger.info('E-mail envoyé :', info.response);
             }
         });
     }
@@ -72,7 +73,7 @@ class EmailService {
                 console.error('Erreur lors de l\'envoi de l\'e-mail :', error);
                 throw error;
             } else {
-                console.log('E-mail envoyé :', info.response);
+                logger.info('E-mail envoyé :', info.response);
 
             }
         });
@@ -93,7 +94,7 @@ class EmailService {
                 console.error('Error while sending the e-mail:', error);
                 throw error;
             } else {
-                console.log('E-mail sent:', info.response);
+                logger.info('E-mail sent:', info.response);
             }
         });
     }
@@ -111,7 +112,7 @@ class EmailService {
             if (error) {
                 console.error('Error while sending the e-mail:', error);
             } else {
-                console.log('E-mail sent:', info.response);
+                logger.info('E-mail sent:', info.response);
             }
         });
     }

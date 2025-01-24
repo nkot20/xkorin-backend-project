@@ -1,27 +1,34 @@
 require('dotenv').config();
 const AnswerRepository = require('../repositories/AnswerRepository');
 const ExamState = require('../models/ExamState');
+const logger = require('../logger');
+const AnswersInvalidArrayError = require('../exceptions/answer/AnswersInvalidArrayError');
+const ExamNotFoundError = require('../exceptions/exam/ExamNotFoundError');
+const QuestionNotFoundError = require('../exceptions/question/QuestionNotFoundError');
+const ExamStateError = require('../exceptions/exam/ExamStateError');
+const AnswerCreationFailedError = require('../exceptions/answer/AnswerCreationFailedError');
 
 class AnswerService {
     async create(answers) {
         try {
             // Ensure the answers array is not empty and contains a valid examId
             if (answers.length === 0 || !answers[0].examId) {
-                throw new Error('Invalid answers array!');
-            }
+                throw new AnswersInvalidArrayError();
+              }
 
             // Verify the existence of the exam
             const exam = await AnswerRepository.findExamById(answers[0].examId);
             if (!exam) {
-                throw new Error('Exam doesn\'t exist!');
-            }
+                throw new ExamNotFoundError();
+              }
+        
 
             // Process each answer to update the exam state
             await Promise.all(answers.map(async (answer) => {
                 // Find the question to obtain the variableId
                 const question = await AnswerRepository.findQuestionById(answer.questionId);
                 if (!question) {
-                    throw new Error(`Question with ID ${answer.questionId} not found!`);
+                    throw new QuestionNotFoundError();
                 }
 
                 // Check if the exam state for this variable already exists
@@ -33,15 +40,25 @@ class AnswerService {
                         variableId: question.variableId,
                         examId: answer.examId,
                     });
-                    await AnswerRepository.saveExamState(newExamState);
+                    try {
+                        await AnswerRepository.saveExamState(newExamState);
+                      } catch (err) {
+                        logger.error(`Error saving new exam state: ${err.message}`);
+                        throw new ExamStateError();
+                      }
                 }
             }));
 
             // Insert all the answers
-            return await AnswerRepository.insertManyAnswers(answers);
+            try {
+                return await AnswerRepository.insertManyAnswers(answers);
+              } catch (err) {
+                logger.error(`Error inserting answers: ${err.message}`);
+                throw new AnswerCreationFailedError();
+              }
         } catch (error) {
-            console.error('Error creating answers:', error);
-            throw error;
+            logger.error(`Error creating answers: ${error.message}`);
+            throw error; 
         }
     }
 

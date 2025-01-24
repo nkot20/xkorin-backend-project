@@ -25,7 +25,7 @@ const schemaAnswer = Joi.array().items(questionOptionSchema);
 router.post(
     '/create',
     validateSchema(schemaAnswer), 
-    asyncHandler(answerController.create)
+    asyncHandler(answerController.Create)
 );
 
 module.exports = router;
