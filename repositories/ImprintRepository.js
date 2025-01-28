@@ -495,11 +495,11 @@ class ImprintRepository {
     async buildVariableTreeForImprint(imprintId, examId) {
         try {
             const imprint = await Imprint.findById(imprintId);
-            // Étape 1 : Récupérer toutes les variables associées à l'empreinte
+            // Step 1: Retrieve all variables associated with the imprint
             const variables = await Variable.find({ imprintId }).lean();
             const variableMap = new Map();
-
-            // Créer une map pour un accès rapide par ID
+    
+            // Create a map for quick access by ID
             variables.forEach(variable => {
                 variableMap.set(variable._id.toString(), {
                     ...variable,
@@ -507,8 +507,8 @@ class ImprintRepository {
                     value: 0
                 });
             });
-
-            // Étape 2 : Construire la structure de l'arbre
+    
+            // Step 2: Build the tree structure
             const rootVariables = [];
             variables.forEach(variable => {
                 if (variable.parent) {
@@ -520,20 +520,20 @@ class ImprintRepository {
                     rootVariables.push(variableMap.get(variable._id.toString()));
                 }
             });
-
-            const profilId = await examService.getPersonProfileByExamId(examId)
-            // Étape 3 : Récupérer toutes les questions et réponses en une seule requête
+    
+            const profilId = await examService.getUsagerProfileByExamId(examId);
+            // Step 3: Retrieve all questions and answers in a single query
             const questions = await Question.find({ variableId: { $in: variables.map(v => v._id) }, weighting: false, profilId }).lean();
             const answers = await Answer.find({ questionId: { $in: questions.map(q => q._id) }, examId }).lean();
-
-            // Créer une map pour les options par ID
+    
+            // Create a map for options by ID
             const options = await Option.find({ _id: { $in: answers.map(a => a.optionId) } }).lean();
             const optionMap = new Map(options.map(option => [option._id.toString(), option]));
-
-            // Étape 4 : Calculer les valeurs des variables feuilles
+    
+            // Step 4: Calculate values for leaf variables
             let countAnswer = 0;
             const leafVariables = variables.filter(variable => !variable.children.length);
-
+    
             leafVariables.forEach(variable => {
                 const variableQuestions = questions.filter(q => q.variableId.toString() === variable._id.toString());
                 const variableAnswers = variableQuestions.map(q => answers.find(a => a.questionId.toString() === q._id.toString()));
@@ -545,48 +545,47 @@ class ImprintRepository {
                     }
                     return 0;
                 });
-
-                // Calcul de la valeur de la variable feuille
+    
+                // Calculate the value of the leaf variable
                 variableMap.get(variable._id.toString()).value = Math.ceil(values.reduce((sum, val) => sum + val, 0) / values.length);
             });
-
+    
             if (countAnswer === leafVariables.length) {
                 console.log("Completed");
             }
-
-            // Étape 5 : Calculer les valeurs des variables parentales
+    
+            // Step 5: Calculate values for parent variables
             function calculateParentValues(variable) {
                 if (variable.children.length > 0) {
                     variable.children.forEach(calculateParentValues);
-
+    
                     const totalValue = variable.children.reduce((sum, child) => sum + child.value, 0);
                     variable.value = Math.ceil(totalValue / variable.children.length);
                 }
             }
             rootVariables.forEach(calculateParentValues);
-
-            // Étape 6 : Construire le sous-arbre avec les variables racines et leurs feuilles
+    
+            // Step 6: Build the subtree with root variables and their children
             function getRootWithFirstChildren(variable) {
                 return {
                     ...variable,
                     children: variable.children
                 };
             }
-            const variablesResponse = rootVariables.map(getRootWithFirstChildren)
-            // Retourner les variables racines avec uniquement leurs feuilles
+            const variablesResponse = rootVariables.map(getRootWithFirstChildren);
+    
+            // Return the root variables with only their children
             if (variablesResponse.length > 0) {
                 Helper.exportDashboardExamAsPdf({
                     date: Helper.formatDate(new Date()),
                     dateExpiration: Helper.formatDate(Helper.addYearsToDate(new Date(), 1)),
                     imprintName: imprint.name + ' imprint',
                     variables: variablesResponse,
-                    //diamantlogo: this.imageFileToBase64('./public/logos/diamant_logo.jpg'),
+                    // diamantlogo: this.imageFileToBase64('./public/logos/diamant_logo.jpg'),
                     imprintIsAvailable: ((countAnswer === leafVariables.length) && leafVariables.length > 0)
-                }, examId, imprint.name).then(() => {
-                })
+                }, examId, imprint.name).then(() => { });
             }
-
-
+    
             return {
                 isAvailable: ((countAnswer === leafVariables.length) && leafVariables.length > 0),
                 variables: variablesResponse
@@ -596,6 +595,7 @@ class ImprintRepository {
             throw error;
         }
     }
+    
 
     /**
      * calculate imprint for each exam

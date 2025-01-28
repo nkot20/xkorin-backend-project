@@ -26,9 +26,9 @@ class InstitutionRepository {
 
     async findAll() {
         try {
-            return await Institution.find();
+          return await Institution.find();
         } catch (error) {
-            throw error;
+          throw error;
         }
     }
 

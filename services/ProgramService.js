@@ -7,6 +7,7 @@ const Program = require("../models/Program");
 const Institution = require("../models/Institution");
 const programImprintService = require("../services/ProgramImprintService");
 const {ObjectId} = require("mongodb");
+const logger = require('../logger');
 
 class ProgramService {
     async create(payload) {
@@ -73,11 +74,11 @@ class ProgramService {
     async listProgramsByInstitution(institutionId, options) {
         try {
             const searchRegex = new RegExp(options.search, 'i');
-
-            // Calcul du nombre de documents à sauter pour la pagination
+    
+            // Calculate the number of documents to skip for pagination
             const skip = (options.page - 1) * options.limit;
-
-            // Rechercher les programmes par institutionId et nom avec pagination et tri
+    
+            // Search for programs by institutionId and name with pagination and sorting
             const programs = await Program.find({
                 institutionId: new ObjectId(institutionId),
                 $or: [
@@ -86,18 +87,18 @@ class ProgramService {
                 ]
             })
                 .select('code name archived createdAt updatedAt targetInstitutionId numberOfParticipants amount')
-                .sort({ [options.sortBy]: options.sortDirection }) // Tri selon les options
-                .skip(skip) // Sauter les documents pour la pagination
-                .limit(options.limit); // Limiter les résultats
-
-            // Si des programmes sont trouvés, récupérer les informations des institutions cibles
+                .sort({ [options.sortBy]: options.sortDirection }) // Sort based on options
+                .skip(skip) // Skip documents for pagination
+                .limit(options.limit); // Limit the results
+    
+            // If programs are found, fetch target institution information
             const institutionIds = programs.map(program => program.targetInstitutionId).filter(id => id);
-
-            // Rechercher les institutions correspondantes
+    
+            // Find the corresponding institutions
             const institutions = await Institution.find({ _id: { $in: institutionIds } })
                 .select('name _id');
-
-            // Associer les données des institutions aux programmes
+    
+            // Associate institution data with programs
             const programsWithInstitutionData = programs.map(program => {
                 const targetInstitution = institutions.find(inst => inst._id.equals(program.targetInstitutionId));
                 return {
@@ -105,8 +106,8 @@ class ProgramService {
                     targetInstitution: targetInstitution ? { _id: targetInstitution._id, name: targetInstitution.name } : null
                 };
             });
-
-            // Calculer le total des programmes pour la pagination
+    
+            // Calculate the total number of programs for pagination
             const totalPrograms = await Program.countDocuments({
                 institutionId: new ObjectId(institutionId),
                 $or: [
@@ -114,19 +115,19 @@ class ProgramService {
                     { targetName: { $regex: searchRegex } }
                 ]
             });
-
-            // Calculer le nombre total de pages
+    
+            // Calculate the total number of pages
             const totalPages = Math.ceil(totalPrograms / options.limit);
-
-            // Déterminer si une page suivante ou précédente existe
+    
+            // Determine if there is a next or previous page
             const hasNextPage = options.page < totalPages;
             const hasPrevPage = options.page > 1;
-
-            // Déterminer les pages suivantes et précédentes
+    
+            // Determine the next and previous pages
             const nextPage = hasNextPage ? options.page + 1 : null;
             const prevPage = hasPrevPage ? options.page - 1 : null;
-
-            // Retourner les résultats avec pagination
+    
+            // Return the results with pagination
             return {
                 programs: programsWithInstitutionData,
                 pagination: {
@@ -134,22 +135,31 @@ class ProgramService {
                     hasPrevPage,
                     limit: options.limit,
                     nextPage,
-                    page: options.page, // Page actuelle
-                    pagingCounter: skip + 1, // Compteur de pagination
+                    page: options.page, // Current page
+                    pagingCounter: skip + 1, // Pagination counter
                     prevPage,
-                    totalDocs: totalPrograms, // Nombre total de documents
+                    totalDocs: totalPrograms, // Total number of documents
                     totalPages
                 }
             };
         } catch (error) {
-            console.error('Error listing programs:', error);
+            logger.error('Error listing programs:', error);
+            throw error;
+        }
+    }
+    
+    async getDetailsByCode(codeId) {
+        try {
+            return await programRepository.findByCode(codeId);
+        } catch (error) {
             throw error;
         }
     }
 
+
     async getDetails(programId, options) {
         try {
-            return await programImprintService.getParticipantsAndCompaniesByProgram(programId, options);
+            return await programRepository.get;
         } catch (error) {
             throw error;
         }
