@@ -31,6 +31,7 @@ const { ERROR_CATALOG } = require('../utils/errorCatalog');
 const CompanyService = require('./CompanyService');
 const InstitutionRepository = require('../repositories/InstitutionRepository');
 const UserService = require('./UserService');
+const Institution = require('../models/Institution');
 
 class AuthService {
 
@@ -316,14 +317,11 @@ class AuthService {
     try {
       const { email, password } = credentials;
   
-      // 1. Retrieve the user from MongoDB by email
-      const user = await UserRepository.getUserByEmail(email.toLowerCase());
+      const user = await User.findOne({ email: email.toLowerCase() });
       if (!user) {
-        // User not found
-        throw new PasswordResetUserNotFoundError(lang);
+        throw new  UserNotFoundError();
       }
   
-      // 2. Check if the user has validated their email
       if (!user.isValided) {
         await this.resendConfirmationEmail(email);
         const errorDetails = ERROR_CATALOG.EMAIL_CONFIRMATION_SENT;
@@ -331,30 +329,39 @@ class AuthService {
           message: errorDetails.messages[lang] || errorDetails.messages.en,
         };
       }
-  
-      // 3. Authenticate the user with Keycloak
+
       const tokens = await this.authenticateUserWithKeycloak(email, password);
   
-      // 4. Return the tokens and MongoDB user information
-      return {
-        ...tokens,
-        user: {
-          ...user._doc, 
-        },
-      };
-    } catch (error) {
-      // 5. Handle exceptions
-      if (error instanceof PasswordResetUserNotFoundError) {
-        throw error;
-      } else if (error instanceof AuthUserNotConfirmedError) {
-        throw error;
-      } else if (error instanceof AuthInvalidCredentialsError) {
-        throw error;
-      } else {
-        throw new GeneralInternalServerError(lang);
+      let responseData = { ...tokens, user: { ...user._doc } };
+  
+      if (
+        user.role.includes(Roles.INSTITUTION_ADMIN) ||
+        user.role.includes(Roles.INSTITUTION_EMPLOYEE)
+      ) {
+        const institution = await InstitutionRepository.findByAdminId(user._id );
+        if (institution) {
+          responseData.user.institutionId = institution._id;
+        }
       }
+  
+      else if (
+        user.role.includes(Roles.COMPANY_ADMIN) ||
+        user.role.includes(Roles.COMPANY_EMPLOYEE)
+      ) {
+        const usagerCompany = await UsagerCompanyRepository.getCompanyByUserId(user._id)
+        if (usagerCompany && usagerCompany.company) {
+          responseData.user.companyId = usagerCompany.company._id;
+        }
+      }
+  
+      return responseData;
+  
+    } catch (error) {
+      throw new GeneralInternalServerError(lang);
     }
   }
+  
+  
   
   
   
