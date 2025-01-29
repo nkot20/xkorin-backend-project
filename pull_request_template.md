@@ -6,12 +6,12 @@ Please include a summary of the changes and the related issue. Please also inclu
 
 # What type of PR is this? (check all applicable)
 * [ ] 🍕 Feature
-* [ ] 🐛 Bug Fix
+* [*] 🐛 Bug Fix
 * [ ] 🔥 Breaking change
 * [ ] 📝 Documentation Update
 * [ ] 🧑‍💻 Code Refactor
 * [ ] 🔥 Performance Improvements
-* [ ] ✅ Test
+* [*] ✅ Test
 * [ ] 🤖 Build
 * [ ] 🔁 CI
 * [ ] 📦 Chore (Release)
@@ -27,7 +27,7 @@ Screenshot of succesfull testing:
 and steps how the task was tested
 
 ## Checklist:
-* [ ] My code follows the style guidelines of this project
+* [*] My code follows the style guidelines of this project
 * [ ] I have performed a self-review of my code
 * [ ] My changes generate no new warnings
 * [ ] New and existing unit tests pass locally with my changes
