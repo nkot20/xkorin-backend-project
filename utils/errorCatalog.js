@@ -818,6 +818,15 @@ const ERROR_CATALOG = {
           fr: "Échec de la suppression de l'usager.",
         },
       },
+
+    EMAIL_CONFIRMATION_SENT: {
+        code: "EMAIL_CONFIRMATION_SENT",
+        status: 200,
+        messages: {
+            en: "A confirmation email has been sent to your email address. Please confirm your account.",
+            fr: "Un email de confirmation a été envoyé à votre adresse email. Veuillez confirmer votre compte.",
+        },
+    },
 };
 
 module.exports = { ERROR_CATALOG };
