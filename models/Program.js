@@ -31,10 +31,11 @@ const programSchema = Schema({
         enum: Object.values(AimStatus),
         required: true, 
     },
-    code: {
+    code: { 
         type: String,
+         unique: true 
     },
-    Acronym: { 
+    acronym: { 
         type: String 
     },
     startDate: { 
@@ -46,10 +47,10 @@ const programSchema = Schema({
     logoProgram: { 
         type: String
      },
-    CoordinatorName: { 
+    coordinatorName: { 
         type: String
      },
-    Description: {
+    description: {
          type: String
      },
 

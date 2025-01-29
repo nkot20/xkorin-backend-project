@@ -335,7 +335,7 @@ async resendConfirmationEmail(email) {
     }
 
     if (user.isValided) {
-      return res.status(400).json({ message: 'Votre compte est déjà validé.' });
+      return res.status(400).json({ message: 'Compte already validate' });
     }
 
     const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');

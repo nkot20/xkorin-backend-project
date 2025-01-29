@@ -41,13 +41,21 @@ class ProgramController {
      */
     async create(req, res, next) {
       try {
-        const payload = req.body;
-        const program = await ProgramService.create(payload);
-        res.status(200).json({ message: 'Program created successfully', program });
+          const { institutionId } = req.params; 
+          const payload = { ...req.body, institutionId };
+          const program = await ProgramService.create(payload);
+          res.status(200).json({ message: 'Program created successfully', program });
       } catch (error) {
-        next(error);
+        if (error instanceof CustomError) {
+          res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+          });
+        } else {
+          res.status(500).json({ message: error || 'Error during user signin.' });
+        }
       }
-    }
+  }
   
     /**
      * Update an existing program.

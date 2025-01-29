@@ -13,33 +13,67 @@ jest.mock('../../models/Program');
 jest.mock('../../models/Institution');
 
 describe('ProgramService', () => {
-    describe('create', () => {
-        it('should create a new program and its imprints', async () => {
-            const payload = { name: 'Program A', imprintIds: ['123', '456'], targetInstitutionId: 'Nothing' };
-            const mockInstitution = { _id: 'institution1' };
-            const mockProgram = { _id: 'program1' };
-
+    describe('ProgramService - create', () => {
+        const mockInstitution = { _id: '6675cc8228464981b4cbc539' };
+        
+        beforeEach(() => {
+            // Simule que l'institution existe
+            institutionService.getInstitutionById.mockResolvedValue(mockInstitution);
+        });
+    
+        afterEach(() => {
+            jest.clearAllMocks(); // Nettoie les mocks après chaque test
+        });
+    
+        it('✅ Devrait créer un programme avec succès', async () => {
+            const payload = { 
+                name: 'Program A', 
+                institutionId: mockInstitution._id, 
+                imprintIds: ['123', '456'], 
+                targetInstitutionId: 'Nothing' 
+            };
+            
+            const mockProgram = { _id: 'program1', ...payload };
+            
             institutionService.getInstitutionByName.mockResolvedValue(mockInstitution);
             programRepository.findOneByName.mockResolvedValue(null);
             programRepository.save.mockResolvedValue(mockProgram);
             programImprintService.create.mockResolvedValue();
-
-            await ProgramService.create(payload);
-
+    
+            const result = await ProgramService.create(payload);
+    
+            expect(result).toEqual(mockProgram);
+            expect(institutionService.getInstitutionById).toHaveBeenCalledWith(payload.institutionId);
             expect(institutionService.getInstitutionByName).toHaveBeenCalledWith(expect.any(String));
             expect(programRepository.findOneByName).toHaveBeenCalledWith(payload.name);
             expect(programRepository.save).toHaveBeenCalledWith({ ...payload, targetInstitutionId: mockInstitution._id });
             expect(programImprintService.create).toHaveBeenCalledTimes(payload.imprintIds.length);
         });
-
-        it('should throw an error if program already exists', async () => {
-            const payload = { name: 'Program A', imprintIds: [] };
+    
+        it('❌ Devrait échouer si le programme existe déjà', async () => {
+            const payload = { 
+                name: 'Program A', 
+                institutionId: mockInstitution._id, 
+                imprintIds: [] 
+            };
+    
             programRepository.findOneByName.mockResolvedValue({});
-
+    
             await expect(ProgramService.create(payload)).rejects.toThrow('Program already exists');
         });
+    
+        it('❌ Devrait échouer si l’institution n’existe pas', async () => {
+            const payload = { name: 'Program A', institutionId: 'invalid_id', imprintIds: [] };
+    
+            institutionService.getInstitutionById.mockResolvedValue(null);
+    
+            await expect(ProgramService.create(payload)).rejects.toThrow('Institution not found');
+            expect(institutionService.getInstitutionById).toHaveBeenCalledWith(payload.institutionId);
+            expect(programRepository.findOneByName).not.toHaveBeenCalled();
+        });
+    
     });
-
+    
     describe('update', () => {
         it('should update a program', async () => {
             const id = 'program1';
