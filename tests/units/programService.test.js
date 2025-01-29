@@ -22,10 +22,10 @@ describe('ProgramService', () => {
         });
     
         afterEach(() => {
-            jest.clearAllMocks(); // Nettoie les mocks après chaque test
+            jest.clearAllMocks();
         });
     
-        it('✅ Devrait créer un programme avec succès', async () => {
+        it('create program success', async () => {
             const payload = { 
                 name: 'Program A', 
                 institutionId: mockInstitution._id, 
@@ -50,7 +50,7 @@ describe('ProgramService', () => {
             expect(programImprintService.create).toHaveBeenCalledTimes(payload.imprintIds.length);
         });
     
-        it('❌ Devrait échouer si le programme existe déjà', async () => {
+        it('Not program Exist', async () => {
             const payload = { 
                 name: 'Program A', 
                 institutionId: mockInstitution._id, 
@@ -62,7 +62,7 @@ describe('ProgramService', () => {
             await expect(ProgramService.create(payload)).rejects.toThrow('Program already exists');
         });
     
-        it('❌ Devrait échouer si l’institution n’existe pas', async () => {
+        it('Not Institution Existe', async () => {
             const payload = { name: 'Program A', institutionId: 'invalid_id', imprintIds: [] };
     
             institutionService.getInstitutionById.mockResolvedValue(null);
