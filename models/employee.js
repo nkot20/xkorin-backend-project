@@ -1,16 +1,19 @@
 const mongoose = require('mongoose');
-const user = require('./User'); // Import the User model
-
+const { Schema } = mongoose;
 // Define the Employee schema extending the User schema
 const EmployeeSchema = new mongoose.Schema({
-  post: {
-    type: String,
-    required: true, // Post is mandatory for employees
+  userId: {
+    type: Schema.Types.ObjectId,
+    ref: 'users',    // Reference to the User model
+    required: true
   },
-  // Add other employee-specific fields if needed
-}, { discriminatorKey: 'kind' });
+  isAdmin: {
+    type: Boolean,
+    default: false,
+  },
+  institutionId: { type: mongoose.Schema.Types.ObjectId, ref: 'institutions' },
+},{ timestamps: true })
 
 // Create the Employee model using the discriminator
-const Employee = user.discriminator('employees', EmployeeSchema);
-
+const Employee =  mongoose.model('employees', EmployeeSchema);
 module.exports = Employee;

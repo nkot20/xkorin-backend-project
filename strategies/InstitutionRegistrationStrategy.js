@@ -14,7 +14,6 @@ class InstitutionRegistrationStrategy {
    
     const institution = await institutionService.createInstitution({
       name: datas.company,
-      adminId:userId,
       status: InstitutionStatus.ACTIVE,
       agreements: datas.agreements,
       subcategory_id: datas.subcategory,

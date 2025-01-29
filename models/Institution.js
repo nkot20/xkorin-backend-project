@@ -7,7 +7,6 @@ const { InstitutionStatus, InstitutionType } = require('../utils/enum');
 
 const institutionSchema = new mongoose.Schema(
   {
-    adminId: { type: mongoose.Schema.Types.ObjectId, ref: "users" },
     subCategoryId: { type: mongoose.Schema.Types.ObjectId, ref: "subcategories" },
     name: {
       type: String,

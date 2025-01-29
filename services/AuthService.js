@@ -32,6 +32,7 @@ const CompanyService = require('./CompanyService');
 const InstitutionRepository = require('../repositories/InstitutionRepository');
 const UserService = require('./UserService');
 const Institution = require('../models/Institution');
+const EmployeeRepository = require('../repositories/EmployeeRepository');
 
 class AuthService {
 
@@ -135,7 +136,6 @@ class AuthService {
           adminAccessToken,
           entityExists,
           entityId,
-          ownerId // Here, it's the User's ID
         );
       }
   
@@ -266,9 +266,9 @@ class AuthService {
     kcUserId,
     adminAccessToken,
     entityExists,
-    entityId,
-    ownerId //IS userId
+    entityId
   ) {
+
     const newRole = entityExists 
       ? Roles.INSTITUTION_EMPLOYEE 
       : Roles.INSTITUTION_ADMIN;
@@ -282,10 +282,13 @@ class AuthService {
   
     await KeycloakService.assignRolesToUser(kcUserId, [kcRole], adminAccessToken);
   
-    await UserRepository.createOrUpdateUser(
-      ownerId,     // ← IS userId
-      entityId,
-    );
+    const isAdmin = !entityExists; // si l'institution N'EXISTE PAS => c'est un admin
+    await EmployeeRepository.createOrUpdateEmployee({
+      userId: newUser._id,
+      institutionId: entityId,
+      isAdmin
+    });
+  
   }
   
   
