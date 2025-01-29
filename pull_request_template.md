@@ -11,7 +11,7 @@ Please include a summary of the changes and the related issue. Please also inclu
 * [ ] 📝 Documentation Update
 * [ ] 🧑‍💻 Code Refactor
 * [ ] 🔥 Performance Improvements
-* [ ] ✅ Test
+* [*] ✅ Test
 * [ ] 🤖 Build
 * [ ] 🔁 CI
 * [ ] 📦 Chore (Release)
