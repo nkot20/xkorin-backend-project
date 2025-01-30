@@ -7,27 +7,14 @@ const Role = require('../config/role');
 const path = require('path');
 const emailService = require('../services/emailService');
 const { confirmAccountLink } = require('../config/config');
+const { InstitutionStatus } = require('../utils/enum');
 
 class InstitutionRegistrationStrategy {
-  async register(datas) {
-    const user = new User({
-      name: datas.name,
-      email: datas.email.toLowerCase(),
-      password: datas.password,
-      role: [Role.INSTITUTION_ADMIN],
-    });
-    await user.save();
-
-    const token = generateAccessToken(user);
-    user.validationExpirationToken = new Date(Date.now() + 3600000);
-    user.validationToken = token;
-    user.validLink = `${confirmAccountLink}/${token}`;
-    await UserRepository.updateUser(user._id, user);
-
-    const institution = await institutionService.create({
+  async register(datas,userId) {
+   
+    const institution = await institutionService.createInstitution({
       name: datas.company,
-      adminId: user._id,
-      status: "Active",
+      status: InstitutionStatus.ACTIVE,
       agreements: datas.agreements,
       subcategory_id: datas.subcategory,
     });
@@ -37,7 +24,7 @@ class InstitutionRegistrationStrategy {
     await emailService.sendMailForValidateEmail({
       name: datas.name,
       email: datas.email,
-      validLink: user.validLink,
+      // validLink: user.validLink,
       logoXkorin: base64String,
     });
 

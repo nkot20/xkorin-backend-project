@@ -3,6 +3,6 @@ const router = express.Router();
 const examRouter = require('./exam.routes');
 const authMiddleware = require('../../../middlewares/authenticate.middleware');
 
-router.use('/', authMiddleware.authenticate, examRouter);
+router.use('/', examRouter);
 
 module.exports = router

@@ -3,54 +3,58 @@ const crypto = require('crypto');
 
 const { Schema } = mongoose;
 const aggregatePaginate = require('mongoose-aggregate-paginate-v2');
+const { InstitutionStatus, InstitutionType } = require('../utils/enum');
 
-const institutionSchema = Schema({
-  adminId: { type: Schema.Types.ObjectId, ref: 'users' },
-  subCategoryId: { type: Schema.Types.ObjectId, ref: 'subcategories' },
-  name: {
-    type: String,
-    required: true,
-  },
-  email: {
-    type: String,
-  },
-  status: {
-    type: String,
-    enum: ['Active', 'Inactive'],
-    default: 'Inactive',
-    required: true,
-  },
-  type: {
-    type: String,
-    enum: ['Financing', 'Grant', 'Support'],
-  },
-  phoneNumber: {
-    type: String,
-  },
-  address: {
-    rue: { type: String},
-    city: { type: String},
-    country: { type: String}
-  },
-  customization: {
-    logo: {
+const institutionSchema = new mongoose.Schema(
+  {
+    subCategoryId: { type: mongoose.Schema.Types.ObjectId, ref: "subcategories" },
+    name: {
       type: String,
-      default: '',
+      required: true,
     },
-    signature:  {
+    email: {
       type: String,
-    }
+    },
+    status: {
+      type: String,
+      enum: Object.values(InstitutionStatus),
+      default: InstitutionStatus.INACTIVE,
+      required: true,
+    },
+    type: {
+      type: String,
+      enum: Object.values(InstitutionType),
+    },
+    phoneNumber: {
+      type: String,
+    },
+    address: {
+      rue: { type: String },
+      city: { type: String },
+      country: { type: String },
+    },
+    customization: {
+      logo: {
+        type: String,
+        default: "",
+      },
+      signature: {
+        type: String,
+      },
+    },
+    agreements: {
+      type: Boolean,
+    },
+    description: {
+      type: String,
+    },
+    business_code: {
+      type: String,
+    },
   },
-  agreements: {
-    type: Boolean,
-  },
-  description: {
-    type: String,
-  },
-  business_code: {
-    type: String,
-  }
-}, { timestamps: true });
+  { timestamps: true }
+);
+
 
 // Function to generate a random alphanumeric string of a given length
 function generateRandomString(length) {

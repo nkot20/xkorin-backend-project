@@ -32,7 +32,6 @@ async getVariablesForImprints(imprintId, isoCode, profilId) {
 
       return imprints;
   } catch (error) {
-    console.log("Error",error)
       if (error instanceof CustomError) {
           throw error; // Re-throw custom errors to propagate them
       }
@@ -382,5 +381,6 @@ formatDate(date) {
 }
   
 }
+
 
 module.exports = new ImprintService();

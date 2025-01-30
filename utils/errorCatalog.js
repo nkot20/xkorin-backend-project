@@ -426,15 +426,6 @@ const ERROR_CATALOG = {
         }
     },
 
-    SUBCATEGORY_NOT_FOUND: {
-        code: "SUBCATEGORY_NOT_FOUND",
-        status: 404,
-        messages: {
-            en: "Subcategory not found",
-            fr: "Sous-catégorie non trouvée"
-        }
-    },
-
     INVALID_ISO_CODE: {
         code: "INVALID_ISO_CODE",
         status: 400,
@@ -495,24 +486,6 @@ const ERROR_CATALOG = {
         messages: {
             en: "No exam data available for statistics",
             fr: "Aucune donnée d'examen disponible pour les statistiques"
-        }
-    },
-
-    INSTITUTION_NOT_FOUND: {
-        code: "INSTITUTION_NOT_FOUND",
-        status: 404,
-        messages: {
-            en: "Institution not found",
-            fr: "Institution non trouvée"
-        }
-    },
-
-    PERSON_NOT_FOUND: {
-        code: "PERSON_NOT_FOUND",
-        status: 404,
-        messages: {
-            en: "Person not found",
-            fr: "Personne non trouvée"
         }
     },
 
@@ -629,6 +602,230 @@ const ERROR_CATALOG = {
             en: "Error calculating imprint values",
             fr: "Erreur lors du calcul des valeurs d'empreinte"
         }
+    },
+    
+    USER_COMPANY_NOT_FOUND: {
+        code: "USER_COMPANY_NOT_FOUND",
+        status: 404,
+        messages: {
+            en: "No company associated with this user.",
+            fr: "Aucune compagnie associée à cet utilisateur."
+        }
+    },
+
+    INSTITUTION_CREATION_FAILED: {
+        code: "INSTITUTION_CREATION_FAILED",
+        status: 500,
+        messages: {
+          en: "Failed to create institution.",
+          fr: "Échec de la création de l'institution.",
+        },
+      },
+      INSTITUTION_UPDATE_FAILED: {
+        code: "INSTITUTION_UPDATE_FAILED",
+        status: 500,
+        messages: {
+          en: "Failed to update institution.",
+          fr: "Échec de la mise à jour de l'institution.",
+        },
+      },
+   
+      INSTITUTION_FETCH_FAILED: {
+        code: "INSTITUTION_FETCH_FAILED",
+        status: 500,
+        messages: {
+          en: "Failed to fetch institutions.",
+          fr: "Échec de la récupération des institutions.",
+        },
+      },
+
+      OPTION_CREATION_FAILED: {
+        code: "OPTION_CREATION_FAILED",
+        status: 500,
+        messages: {
+          en: "Failed to create the option.",
+          fr: "Échec de la création de l'option.",
+        },
+      },
+      OPTION_LABEL_NOT_AVAILABLE: {
+        code: "OPTION_LABEL_NOT_AVAILABLE",
+        status: 400,
+        messages: {
+          en: "Label not available for the requested language.",
+          fr: "Label non disponible pour la langue demandée.",
+        },
+      },
+      OPTION_PROCESSING_FAILED: {
+        code: "OPTION_PROCESSING_FAILED",
+        status: 500,
+        messages: {
+          en: "An error occurred while processing options.",
+          fr: "Une erreur s'est produite lors du traitement des options.",
+        },
+      },
+      ANSWERS_INVALID_ARRAY: {
+        code: "ANSWERS_INVALID_ARRAY",
+        status: 400,
+        messages: {
+          en: "Invalid answers array: either empty or missing examId.",
+          fr: "Tableau de réponses invalide : vide ou examId manquant.",
+        },
+      },
+    
+      QUESTION_NOT_FOUND: {
+        code: "QUESTION_NOT_FOUND",
+        status: 404,
+        messages: {
+          en: "Question not found.",
+          fr: "Question introuvable.",
+        },
+      },
+      EXAM_STATE_ERROR: {
+        code: "EXAM_STATE_ERROR",
+        status: 500,
+        messages: {
+          en: "Error while updating or creating exam state.",
+          fr: "Erreur lors de la mise à jour ou la création de l'état de l'examen.",
+        },
+      },
+      ANSWER_CREATION_FAILED: {
+        code: "ANSWER_CREATION_FAILED",
+        status: 500,
+        messages: {
+          en: "Error creating answers.",
+          fr: "Erreur lors de la création des réponses.",
+        },
+      },
+
+
+      EXAM_CREATION_FAILED: {
+        code: "EXAM_CREATION_FAILED",
+        status: 500,
+        messages: {
+          en: "Failed to create the exam.",
+          fr: "Échec de la création de l'examen.",
+        },
+      },
+ 
+    
+      PROGRAM_NOT_FOUND: {
+        code: "PROGRAM_NOT_FOUND",
+        status: 404,
+        messages: {
+          en: "Program not found.",
+          fr: "Programme introuvable.",
+        },
+      },
+    
+      COMPANY_NOT_FOUND: {
+        code: "COMPANY_NOT_FOUND",
+        status: 404,
+        messages: {
+          en: "Company not found.",
+          fr: "Entreprise introuvable.",
+        },
+      },
+    
+      USAGER_NOT_FOUND: {
+        code: "USAGER_NOT_FOUND",
+        status: 404,
+        messages: {
+          en: "This usager doesn't exist.",
+          fr: "Cet usager n'existe pas.",
+        },
+      },
+    
+      EXAM_PROFILE_NOT_FOUND: {
+        code: "EXAM_PROFILE_NOT_FOUND",
+        status: 404,
+        messages: {
+          en: "Exam or person profile not found.",
+          fr: "Examen ou profil de la personne introuvable.",
+        },
+      },
+
+      USAGER_COMPANY_CREATION_FAILED: {
+        code: "USAGER_COMPANY_CREATION_FAILED",
+        status: 500,
+        messages: {
+          en: "Failed to create or update UsagerCompany.",
+          fr: "Échec de la création ou de la mise à jour de UsagerCompany.",
+        },
+      },
+      USAGER_COMPANY_NOT_FOUND: {
+        code: "USAGER_COMPANY_NOT_FOUND",
+        status: 404,
+        messages: {
+          en: "UsagerCompany not found.",
+          fr: "UsagerCompany introuvable.",
+        },
+      },
+      USAGER_COMPANY_DELETE_FAILED: {
+        code: "USAGER_COMPANY_DELETE_FAILED",
+        status: 500,
+        messages: {
+          en: "Failed to delete UsagerCompany.",
+          fr: "Échec de la suppression de UsagerCompany.",
+        },
+      },
+      USAGER_COMPANY_FETCH_FAILED: {
+        code: "USAGER_COMPANY_FETCH_FAILED",
+        status: 500,
+        messages: {
+          en: "Failed to fetch UsagerCompany data.",
+          fr: "Échec de la récupération des données de UsagerCompany.",
+        },
+      },
+     
+      USAGER_CREATION_FAILED: {
+        code: "USAGER_CREATION_FAILED",
+        status: 500,
+        messages: {
+          en: "Failed to create the usager.",
+          fr: "Échec de la création de l'usager.",
+        },
+      },
+      USAGER_INVALID_DATA: {
+        code: "USAGER_INVALID_DATA",
+        status: 400,
+        messages: {
+          en: "Invalid data provided for usager.",
+          fr: "Données fournies invalides pour l'usager.",
+        },
+      },
+    
+      USAGER_FETCH_FAILED: {
+        code: "USAGER_FETCH_FAILED",
+        status: 500,
+        messages: {
+          en: "Failed to fetch usager data.",
+          fr: "Échec de la récupération des données de l'usager.",
+        },
+      },
+      USAGER_UPDATE_FAILED: {
+        code: "USAGER_UPDATE_FAILED",
+        status: 500,
+        messages: {
+          en: "Failed to update the usager.",
+          fr: "Échec de la mise à jour de l'usager.",
+        },
+      },
+      USAGER_DELETE_FAILED: {
+        code: "USAGER_DELETE_FAILED",
+        status: 500,
+        messages: {
+          en: "Failed to delete the usager.",
+          fr: "Échec de la suppression de l'usager.",
+        },
+      },
+
+    EMAIL_CONFIRMATION_SENT: {
+        code: "EMAIL_CONFIRMATION_SENT",
+        status: 200,
+        messages: {
+            en: "A confirmation email has been sent to your email address. Please confirm your account.",
+            fr: "Un email de confirmation a été envoyé à votre adresse email. Veuillez confirmer votre compte.",
+        },
     },
 };
 

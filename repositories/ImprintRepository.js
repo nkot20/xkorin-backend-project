@@ -72,7 +72,7 @@ class ImprintRepository {
     }
 
     selectLabel(obj, isoCode) {
-      console.log("le select")
+      logger.info("le select")
         if (!obj) return obj;
     
         const { fr, en, ...rest } = obj; // Exclure fr et en
@@ -134,47 +134,46 @@ async getVariablesForImprints(imprintId, isoCode, profilId) {
 
       // 5. Iterate through orphan variables to inject translations
       const updatedOrphanVariables = await Promise.all(
-          variablesWithFirstChild.map(async (variableObj) => {
-              // Translate the main variable label
-              // (Already done during the creation of `variablesWithFirstChild`)
-
-              // For each child
-              console.log("les questions")
-              const updatedChildren = await Promise.all(
-                   variableObj.children.map(async (child) => {
-                      // Translate the child's label
-                      console.log("le debut")
-                      const translatedChild = this.selectLabel(child, isoCode);
-                      console.log("les translatedChild",translatedChild)
-                      // For each `lastChildren`
-                      const updatedLastChildren = await Promise.all(
-                          translatedChild.lastChildren.map(async (leaf) => {
-                              // Translate the leaf's label
-                              const translatedLeaf = this.selectLabel(leaf, isoCode);
-                            
-                              // Fetch and transform questions
-                              const questions = await getTranslatedQuestionForVariable(leaf._id);
-                           
-                              return {
-                                  ...translatedLeaf,
-                                  questions,
-                              };
-                          })
-                      );
-                      return {
-                          ...translatedChild,
-                          lastChildren: updatedLastChildren,
-                      };
-                  })
+        variablesWithFirstChild.map(async (variableObj) => {
+          const updatedChildren = await Promise.all(
+            variableObj.children.map(async (child) => {
+              const translatedChild = this.selectLabel(child, isoCode);
+      
+              // `child.leaves` contains all the leaves
+              // Retrieve their questions:
+              const updatedLeaves = await Promise.all(
+                (child.leaves || []).map(async (leaf) => {
+                  const translatedLeaf = this.selectLabel(leaf, isoCode);
+                  const questions = await getTranslatedQuestionForVariable(leaf._id);
+                  return { ...translatedLeaf, questions };
+                })
               );
-
+      
+              // Also retrieve possible questions on `child` itself
+              const childQuestions = await getTranslatedQuestionForVariable(child._id);
+      
+              // Merge questions (child + leaves)
+              const allQuestions = [
+                ...childQuestions,
+                ...updatedLeaves.flatMap((leafObj) => leafObj.questions)
+              ];
+      
+              // Do not return `leaves` or `lastChildren` ⇒ remove them
               return {
-                  ...variableObj,
-                  children: updatedChildren,
+                ...translatedChild,
+                questions: allQuestions
               };
-          })
+            })
+          );
+      
+          // Replace `children` with `updatedChildren`
+          return {
+            ...variableObj,
+            children: updatedChildren
+          };
+        })
       );
-
+      
       // 6. Translate the imprint if necessary (optional)
       // If the imprint contains `fr` and `en` fields, apply `selectLabel`.
       // Otherwise, leave it as is or add a label based on `imprint.name`.
@@ -194,67 +193,53 @@ async getVariablesForImprints(imprintId, isoCode, profilId) {
   }
 }
 
-
-
-
-
 /**
  * Retrieve the last children (leaf variables) for an array of orphan variables.
  * Uses the `label` field according to `isoCode`.
  */
 async getLastChildrenForOrphans(orphanVariables, isoCode) {
   try {
-      // Recursive function to find leaf variables
-      const findLastChildrenWithoutChildren = async (variableId) => {
-          const children = await Variable.find({ parent: variableId }).lean();
+    // Recursive function to find the leaf nodes
+    const findLastChildrenWithoutChildren = async (variableId) => {
+      const children = await Variable.find({ parent: variableId }).lean();
+      if (!children) throw new VariablesFetchError();
 
-          if (!children) {
-              throw new VariablesFetchError(); // Throw if fetching children fails
-          }
-
-          // If no children, it's a leaf node
-          if (children.length === 0) {
-              const variable = await Variable.findById(variableId).lean();
-              if (!variable) {
-                  throw new ImprintNotFoundError(); // Throw if variable not found
-              }
-
-              // Transform the variable using `selectLabel`
-              return [
-                  this.selectLabel(variable, isoCode)
-              ];
-          }
-
-          // Otherwise, go deeper
-          const lastChildrenPromises = children.map((child) =>
-              findLastChildrenWithoutChildren(child._id)
-          );
-          const lastChildrenArrays = await Promise.all(lastChildrenPromises);
-          return lastChildrenArrays.flat();
-      };
-
-      // Iterate through each orphan variable
-      const responsePromises = orphanVariables.map(async (variable) => {
-          const lastChildren = await findLastChildrenWithoutChildren(variable._id);
-
-          // Transform the orphan variable using `selectLabel`
-          const transformedVariable = this.selectLabel(variable, isoCode);
-
-          return {
-              ...transformedVariable,
-              lastChildren,
-          };
-      });
-
-      return await Promise.all(responsePromises);
-  } catch (error) {
-      console.error("Error fetching last children for orphans:", error);
-      if (error instanceof CustomError) {
-          throw error;
+      if (children.length === 0) {
+        // It is a leaf node
+        const variable = await Variable.findById(variableId).lean();
+        if (!variable) throw new ImprintNotFoundError();
+        return [ this.selectLabel(variable, isoCode) ];
       }
-      throw new VariableTreeBuildError();
+
+      // Otherwise, go deeper
+      const lastChildrenArrays = await Promise.all(
+        children.map((child) => findLastChildrenWithoutChildren(child._id))
+      );
+      return lastChildrenArrays.flat();
+    };
+
+    // Iterate through each orphan variable
+    const responsePromises = orphanVariables.map(async (variable) => {
+      const leaves = await findLastChildrenWithoutChildren(variable._id);
+      const transformedVariable = this.selectLabel(variable, isoCode);
+
+      // **Here**, we DO NOT return `lastChildren`,
+      // we return `leaves` or another suitable structure
+      return {
+        ...transformedVariable
+      };
+    });
+
+    return await Promise.all(responsePromises);
+  } catch (error) {
+    console.error("Error fetching last children for orphans:", error);
+    if (error instanceof CustomError) {
+      throw error;
+    }
+    throw new VariableTreeBuildError();
   }
 }
+
 
 
 
@@ -574,7 +559,7 @@ getVariableLabelByIsoCode(variable, isoCode) {
         try {
           // Fetch all imprints at once
           const imprints = await Imprint.find().lean();
-          console.log("id imprint",imprints)
+          logger.info("id imprint",imprints)
           // Map imprints to variable trees
           return await Promise.all(
             imprints.map((imprint) =>
@@ -907,12 +892,12 @@ getVariableLabelByIsoCode(variable, isoCode) {
                 else
                     return -1;
             })
-            console.log("Imprint sorted" ,imprints)
+            logger.info("Imprint sorted" ,imprints)
             let response = [];
 
             await Promise.all(imprints.map(async (imprint) => {
                 const exam = await Exam.findById(examId);
-                console.log('Exam find out/////////////////////////////////////////////////////', exam,)
+                logger.info('Exam find out/////////////////////////////////////////////////////', exam,)
                 const person = await Person.findById(exam.personId);
                 await this.calculateImprintValue(imprint.id, examId).then(value => {
                     response.push({imprint, value});
@@ -933,7 +918,7 @@ getVariableLabelByIsoCode(variable, isoCode) {
             });
              return imprintsValues;
         } catch (error) {
-            console.log(error)
+            logger.info(error)
             throw new VariablesFetchError();
         }
     }
@@ -952,7 +937,7 @@ getVariableLabelByIsoCode(variable, isoCode) {
               else
                   return -1;
           })
-          console.log("Imprint sorted" ,imprints)
+          logger.info("Imprint sorted" ,imprints)
           let response = [];
 
           await Promise.all(imprints.map(async (imprint) => {
@@ -977,7 +962,7 @@ getVariableLabelByIsoCode(variable, isoCode) {
                       gradeLogo = basePathGrades + '/6.PNG';
                   if(value >= 1215 && value < 1217)
                       gradeLogo = basePathGrades + '/7.PNG';
-                  console.log(gradeLogo, value)
+                  logger.info(gradeLogo, value)
                   Helper.exportCertificatExamAsPdf({
                    date: Helper.formatDate(new Date()),
                    dateExpiration: Helper.formatDate(Helper.addYearsToDate(new Date(),1)),
@@ -1048,7 +1033,7 @@ getVariableLabelByIsoCode(variable, isoCode) {
         try {
             const exams = await examService.getExamsByPersonAndInstitution(personId, institutionId);
             const companyInfos = await companyService.getCompanyByPersonId(personId)
-            console.log("exam",exams)
+            logger.info("exam",exams)
             const evolution = [];
             const indexValues = [];
             let imprintsData = [];
@@ -1071,7 +1056,7 @@ getVariableLabelByIsoCode(variable, isoCode) {
             })
            logger.info(personId, institutionId)
             const latestExam = await examService.getLatestExamByPersonAndInstitution(personId, institutionId);
-            console.log("last exam", latestExam)
+            logger.info("last exam", latestExam)
             const examDetails = await examService.getExamById(latestExam._id);
             examDetails.company = companyInfos.name;
             const imprintValue = await this.getValueToEachImprint(latestExam._id);
@@ -1184,20 +1169,13 @@ getVariableLabelByIsoCode(variable, isoCode) {
         return subcategoryImprintRepository.getImprintIdBySubcategoryId(subcategoryId);
     }
 
-    // Fetch imprints by their IDs
-    // async findImprintsByIds(imprintIds) {
-    //     return Imprint.find({ _id: { $in: imprintIds } }).sort({ number: 1 });
-    // }
-
+ 
     // Fetch root variables for a specific imprint
     async findRootVariablesByImprint(imprintId) {
         return Variable.find({ imprintId, parent: null });
     }
 
-    // Fetch child variables of a parent variable
-    // async findChildVariables(parentId) {
-    //     return Variable.find({ parent: ObjectId(parentId) });
-    // }
+
 
     // Fetch children for a variable (leaf nodes)
     async findLastChildrenWithoutChildren(variableId) {
@@ -1267,116 +1245,11 @@ getVariableLabelByIsoCode(variable, isoCode) {
         return Imprint.find().sort({ number: 1 }).lean();
     }
 
-    // Fetch an exam by ID
-    // async getExamById(examId) {
-    //     return Exam.findById(examId).lean();
-    // }
-
+   
     // Fetch person by ID
     async getPersonById(personId) {
         return Person.findById(personId).lean();
     }
-
-  //   async buildVariableTreeForImprint(imprintId, examId, isoCode) {
-  //     try {
-  //         const variables = await Variable.find({ imprintId }).lean();
-  //         const answers = await Answer.find({ examId }).lean();
-  
-  //         Log les réponses sans variableId
-  //         const invalidAnswers = answers.filter(answer => !answer.variableId);
-  //         if (invalidAnswers.length > 0) {
-  //             console.warn('Réponses avec variableId undefined:', invalidAnswers);
-  //         }
-  
-  //         return {
-  //             isAvailable: answers.length > 0,
-  //             variables: variables.map(variable => ({
-  //                 ...this.selectLabel(variable, isoCode),
-  //                 answers: answers.filter(answer => 
-  //                     answer.variableId && answer.variableId.toString() === variable._id.toString()
-  //                 ),
-  //             })),
-  //         };
-  //     } catch (error) {
-  //         logger.error("Error during buildVariableTreeForImprint:", error);
-  //         throw new VariablesFetchError();
-  //     }
-  // }
-  
-  
-  
-
-//   async calculateImprintValue(imprintId, examId) {
-//     const cacheKey = `${examId}_${imprintId}`;
-
-//     Vérifier le cache
-//     const cachedData = await getCache(cacheKey);
-//     if (cachedData) {
-//         return cachedData;
-//     }
-
-//     Étape 1 : Récupérer toutes les variables associées à l'empreinte
-//     const variables = await Variable.find({ imprintId }).lean();
-
-//     const variableMap = new Map();
-//     variables.forEach(variable => {
-//         variableMap.set(variable._id.toString(), {
-//             ...variable,
-//             children: [],
-//             weight: variable.defaultWeight || 0,
-//             value: 0
-//         });
-//     });
-
-//     Étape 3 : Récupérer les poids des variables feuilles
-//     const leafVariables = variables.filter(variable => variable.children.length === 0);
-
-//     Récupérer toutes les questions pour les variables feuilles
-//     const questionIds = leafVariables.map(v => v._id);
-//     const questions = await Question.find({ variableId: { $in: questionIds } }).lean();
-
-//     Récupérer toutes les réponses pour les questions du même examen
-//     const answerIds = questions.map(q => q._id);
-//     const answers = await Answer.find({ questionId: { $in: answerIds }, examId }).lean();
-
-//     Récupérer toutes les options pour les réponses trouvées
-//     const optionIds = answers.map(a => a.optionId);
-//     const options = await Option.find({ _id: { $in: optionIds } }).lean();
-
-//     Créer une map pour les options afin de les récupérer rapidement
-//     const optionMap = new Map(options.map(option => [option._id.toString(), option]));
-
-//     Calculer le poids et la valeur de chaque variable feuille
-//     leafVariables.forEach(variable => {
-//         const variableQuestions = questions.filter(q => q.variableId.toString() === variable._id.toString());
-//         const variableAnswers = variableQuestions.map(q => answers.find(a => a.questionId.toString() === q._id.toString()));
-
-//         variableAnswers.forEach(answer => {
-//             if (answer) {
-//                 const option = optionMap.get(answer.optionId.toString());
-//                 if (option) {
-//                     if (questions.find(q => q._id.toString() === answer.questionId.toString()).weighting) {
-//                         variable.weight = option.value;
-//                     } else {
-//                         variable.value = option.value;
-//                     }
-//                 }
-//             }
-//         });
-//     });
-
-//     const totalWeight = leafVariables.reduce((sum, variable) => sum + variable.weight, 0);
-
-//     Calculer le score final
-//     let score = Math.ceil((leafVariables.reduce((sum, variable) => sum + (variable.weight / totalWeight) * variable.value, 0) / 7) * 1216);
-//     if (isNaN(score)) score = 0;
-
-//     Stocker les données calculées dans le cache
-//     await setCache(cacheKey, score);
-//     return score;
-// }
-
-
   
 }
 
