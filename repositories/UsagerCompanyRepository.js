@@ -128,6 +128,16 @@ class UsagerCompanyRepository {
     }
   }
 
+  async getCompanyByUserId(userId) {
+    try{
+      return await UsagerCompany.findOne({ user_id: userId }).populate('company');
+    } catch(error){
+      logger.error(`Error in findPromoterByUsagerId: ${error}`);
+      throw new UsagerCompanyFetchFailedError();
+    }
+  
+  }
+
 }
 
 

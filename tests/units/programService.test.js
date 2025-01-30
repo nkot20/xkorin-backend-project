@@ -17,7 +17,6 @@ describe('ProgramService', () => {
         const mockInstitution = { _id: '6675cc8228464981b4cbc539' };
         
         beforeEach(() => {
-            // Simule que l'institution existe
             institutionService.getInstitutionById.mockResolvedValue(mockInstitution);
         });
     

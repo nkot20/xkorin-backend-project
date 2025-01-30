@@ -819,6 +819,15 @@ const ERROR_CATALOG = {
         },
       },
 
+    EMAIL_CONFIRMATION_SENT: {
+        code: "EMAIL_CONFIRMATION_SENT",
+        status: 200,
+        messages: {
+            en: "A confirmation email has been sent to your email address. Please confirm your account.",
+            fr: "Un email de confirmation a été envoyé à votre adresse email. Veuillez confirmer votre compte.",
+        },
+    },
+
     PROGRAM_CREATION_FAILED: {
         code: "PROGRAM_CREATION_FAILED",
         status: 500,

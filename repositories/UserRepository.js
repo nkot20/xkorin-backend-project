@@ -1,5 +1,6 @@
 
 const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
+const UserNotFoundError = require('../exceptions/UserNotFoundError');
 const logger = require('../logger');
 const User = require('../models/User');
 const timestamp = new Date();
@@ -15,6 +16,33 @@ const UserRepository = {
         throw error; 
     }
 },
+
+async deleteUser(userId) {
+  try {
+    // Find the user by ID
+    const user = await User.findById(userId);
+
+    if (!user) {
+      // If the user doesn't exist, log and throw an error
+      logger.error(`User with ID ${userId} not found.`);
+      throw new UserNotFoundError()
+    }
+
+    // Delete the user
+    const deletedUser = await User.deleteOne({ _id: userId });
+    if (deletedUser.deletedCount === 0) {
+      logger.error(`Failed to delete user with ID ${userId}.`);
+      throw new GeneralInternalServerError();
+    }
+
+    logger.info(`User with ID ${userId} deleted successfully.`);
+    return { message: `User with ID ${userId} deleted successfully.` };
+  } catch (error) {
+    logger.error(`Error while deleting user with ID ${userId}:`, error);
+    throw new GeneralInternalServerError();
+  }
+},
+
 
 
   async getUserByKeycloakId(keycloakId) {
@@ -77,6 +105,28 @@ const UserRepository = {
       throw new GeneralInternalServerError();
     }
   },
+
+  async createOrUpdateUser(userId, data) {
+    try {
+      let user = await User.findById(userId);
+  
+      if (!user) {
+        user = new User(data);
+      } else {
+        Object.assign(user, data);
+      }
+  
+      const savedUser = await user.save();
+      if (!savedUser) {
+        logger.error('Failed to save User.');
+      }
+  
+      return savedUser;
+    } catch (error) {
+      logger.error(`Error in createOrUpdateUser: ${error}`);
+    }
+  },
+  
 
   async updateUser(userId, data) {
     try {

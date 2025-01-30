@@ -12,9 +12,8 @@ const { InstitutionStatus } = require('../utils/enum');
 class InstitutionRegistrationStrategy {
   async register(datas,userId) {
    
-    const institution = await institutionService.create({
+    const institution = await institutionService.createInstitution({
       name: datas.company,
-      adminId:userId,
       status: InstitutionStatus.ACTIVE,
       agreements: datas.agreements,
       subcategory_id: datas.subcategory,
@@ -25,7 +24,7 @@ class InstitutionRegistrationStrategy {
     await emailService.sendMailForValidateEmail({
       name: datas.name,
       email: datas.email,
-      validLink: user.validLink,
+      // validLink: user.validLink,
       logoXkorin: base64String,
     });
 
