@@ -241,12 +241,15 @@ router.post('/token/refresh',  asyncHandler(authController.refreshToken.bind(aut
  * @desc Initiate forgot password process
  * @access Public
  */
-router.post(
-  '/forgot-password',
-  validateSchema(forgotPasswordSchema),
-  authController.forgotPassword
-);
+// router.post(
+//   '/forgot-password',
+//   validateSchema(forgotPasswordSchema),
+//   authController.forgotPassword
+// );
+router.post('/forgot-password', validateSchema(forgotPasswordSchema), authController.forgotPassword);
 
+// Route pour confirmer la réinitialisation de mot de passe
+router.post('/confirm-password-reset', authController.confirmPasswordReset);
 /**
  * @route POST /forgot-password
  * @desc Initiate forgot password process
