@@ -12,8 +12,10 @@ const subCategoryRouter = require('./SubCategory');
 const institutionRouter = require('./Institution');
 const optionRouter = require('./Option');
 const programRouter = require('./Program');
+const imprintNoProgramRouter = require('./ImprintNoProgram');
 
 router.use('/imprints', imprintRouter);
+router.use('/imprints-no-program', imprintNoProgramRouter);
 router.use('/variable', variableRouter);
 router.use('/auth', authRouter);
 router.use('/language', languageRouter);

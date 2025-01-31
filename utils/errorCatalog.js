@@ -125,8 +125,8 @@ const ERROR_CATALOG = {
         code: "PROFILE_INVALID_INPUT",
         status: 400,
         messages: {
-            en: "Invalid data provided.",
-            fr: "Données invalides fournies.",
+            en: "Invalid data provided for the program imprint.",
+            fr: "Données invalides fournies pour l'empreinte du programme.",
         },
     },
     PROFILE_UNAUTHORIZED: {
@@ -826,6 +826,49 @@ const ERROR_CATALOG = {
             en: "A confirmation email has been sent to your email address. Please confirm your account.",
             fr: "Un email de confirmation a été envoyé à votre adresse email. Veuillez confirmer votre compte.",
         },
+    },
+
+    // Program Imprint Errors
+    PROGRAM_CREATION_FAILED: {
+        code: "PROGRAM_CREATION_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to create the program imprint.",
+            fr: "Échec de la création de l'empreinte du programme.",
+        },
+    },
+    PROGRAM_PARTICIPANTS_FETCH_FAILED: {
+        code: "PROGRAM_PARTICIPANTS_FETCH_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to fetch participants for the program imprint.",
+            fr: "Échec de la récupération des participants pour l'empreinte du programme.",
+        },
+    },
+    PROGRAM_COMPANIES_FETCH_FAILED: {
+        code: "PROGRAM_COMPANIES_FETCH_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to fetch companies for the program imprint.",
+            fr: "Échec de la récupération des entreprises pour l'empreinte du programme.",
+        },
+    },
+    IMPRINT_NO_PROGRAM_CREATION_FAILED: {
+        code: "IMPRINT_NO_PROGRAM_CREATION_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to create imprint without a program.",
+            fr: "Échec de la création de l'empreinte sans programme."
+        }
+    },
+    
+    IMPRINT_NO_PROGRAM_INVALID_DATA: {
+        code: "IMPRINT_NO_PROGRAM_INVALID_DATA",
+        status: 400,
+        messages: {
+            en: "Invalid data provided for imprint without a program.",
+            fr: "Données invalides fournies pour l'empreinte sans programme."
+        }
     },
 };
 

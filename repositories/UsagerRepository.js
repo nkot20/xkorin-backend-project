@@ -124,6 +124,16 @@ class UsagerRepository {
         return await Usager.findById(id).populate('profil_id user_id');
     }
 
+    async getUsagerByIds(ids) {
+        if (!Array.isArray(ids) || ids.length === 0) {
+            return [];
+        }
+
+        return await Usager.find({ _id: { $in: ids } })
+            .populate('profil_id user_id')
+            .lean(); // Convert documents to plain JSON objects
+    }
+
      async deleteUsager(id) {
         return await Usager.findByIdAndDelete(id);
     }

@@ -9,8 +9,15 @@ const InstitutionStatus = Object.freeze({
     GRANT: "Grant",
     SUPPORT: "Support",
   });
+
+  const AimType = Object.freeze({
+    FINANCING: "Financing",
+    GRANT: "Grant",
+    SUPPORT: "Support",
+  });
   
   module.exports = {
     InstitutionStatus,
     InstitutionType,
+    AimType
   };

@@ -3,13 +3,14 @@ const crypto = require('crypto');
 
 const { Schema } = mongoose;
 const aggregatePaginate = require('mongoose-aggregate-paginate-v2');
+const { AimType } = require('../utils/enum');
 
 const examSchema = Schema({
     programId: { type: Schema.Types.ObjectId, ref: 'program' },
     usagerId: { type: Schema.Types.ObjectId, ref: 'usager' },
     aim: {
         type: String,
-        enum: ['Financing', 'Upgrading', 'Support']
+        enum: Object.values(AimType),
     },
     amount : {
         type: Number,
