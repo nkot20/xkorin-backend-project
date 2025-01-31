@@ -1,0 +1,227 @@
+const CustomError = require('../exceptions/CustomError');
+const imprintService = require('../services/ImprintService');
+
+class ImprintController {
+  async getListImprint(req, res) {
+    try {
+        const imprints = await imprintService.getListImprint();
+
+        if (!imprints || imprints.length === 0) {
+            throw new ImprintNotFoundError(req.lang); 
+        }
+
+        return res.status(200).json(imprints);
+    } catch (error) {
+        if (error instanceof CustomError) {
+            res.status(error.status).json({ 
+                code: error.code, 
+                message: error.getMessage(req.lang) 
+            });
+        } else {
+            res.status(500).json({ message: error.message || 'An unexpected error occurred.' });
+        }
+    }
+}
+
+
+async getVariableQuestions(req, res) {
+  const isoCode = req.lang;
+  const { profilId, imprintId } = req.params;
+  try {
+      const response = await imprintService.getVariablesForImprints(imprintId, isoCode, profilId);
+
+      // Send the response to the client
+      return res.status(200).send(response);
+  } catch (error) {
+      logger.error("Error when getting variable questions:", error, { timestamp: new Date() });
+
+      if (error instanceof CustomError) {
+          res.status(error.status).json({
+              code: error.code,
+              message: error.getMessage(isoCode),
+          });
+      } else {
+          res.status(500).json({
+              message: error.message || 'An error occurred while fetching the variable questions.',
+          });
+      }
+  }
+}
+
+
+  async getRemainingVariables(req, res) {
+    const isoCode = req.lang;
+    try {
+      const { profilId, subcategoryId, examId } = req.params;
+      const remainingVariables = await imprintService.getRemainingVariables(subcategoryId, isoCode, profilId, examId);
+      return res.status(200).json(remainingVariables);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+        });
+    } else {
+        res.status(500).json({ message: error.message || 'An unexpected error occurred.' });
+    }
+    }
+  }
+
+
+  async checkExamComplete(req, res) {
+    const isoCode = req.lang;
+    try {
+      const { subcategoryId, examId } = req.params;
+      const isComplete = await imprintService.isExamComplete(subcategoryId, examId,isoCode);
+      return res.status(200).json({ isComplete });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+        });
+    } else {
+        res.status(500).json({ message: error.message || 'An error occurred while checking if the exam is complete.' });
+    }
+    }
+  }
+
+  async calculateImprintScore(req, res, next) {
+    try {
+      const { id } = req.params;
+      const score = await imprintService.calculateImprintScore(id);
+      return res.status(200).json({ score });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+        });
+    } else {
+        res.status(500).json({ message: error.message || 'An error occurred while checking if the exam is complete.' });
+    }
+    }
+  }
+
+  async getDashboardData(req, res, next) {
+    const isoCode = req.lang;
+    try {
+      const { examId } = req.params;
+      const dashboardData = await imprintService.buildDashboardData(examId,isoCode);
+      return res.status(200).json(dashboardData);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+        });
+    } else {
+        res.status(500).json({ message: error.message || 'An error occurred while checking if the exam is complete.' });
+    }
+    }
+  }
+
+  async getCertificateAndDashboard(req, res, next) {
+    const isoCode = req.lang;
+    try {
+      const { examId } = req.params;
+      const files = await imprintService.getCertificateAndDashboard(examId,isoCode);
+      return res.status(200).json(files);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+        });
+    } else {
+        res.status(500).json({ message: error.message || 'An error occurred while checking if the exam is complete.' });
+    }
+    }
+  }
+
+  async getConfidenceIndex(req, res, next) {
+    try {
+      const { examId } = req.params;
+      const score = await imprintService.getConfidenceIndex(examId);
+      return res.status(200).json({ score });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+        });
+    } else {
+        res.status(500).json({ message: error.message || 'An error occurred while checking if the exam is complete.' });
+    }
+    }
+  }
+
+  async getImprintStatistics(req, res, next) {
+    try {
+      const statistics = await imprintService.getImprintStatistics();
+      return res.status(200).json(statistics);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+        });
+    } else {
+        res.status(500).json({ message: error.message || 'An error occurred while checking if the exam is complete.' });
+    }
+    }
+  }
+
+  async getImprintsValues(req, res, next) {
+    try {
+      const { examId } = req.params;
+      const values = await imprintService.getImprintsValues(examId);
+      return res.status(200).json(values);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+        });
+    } else {
+        res.status(500).json({ message: error.message || 'An error occurred while checking if the exam is complete.' });
+    }
+    }
+  }
+
+  async getEvolutionForInstitution(req, res, next) {
+    try {
+      const { institutionId, personId } = req.params;
+      const data = await imprintService.getEvolutionForInstitution(institutionId, personId);
+      return res.status(200).json(data);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+        });
+    } else {
+        res.status(500).json({ message: error.message || 'An error occurred while checking if the exam is complete.' });
+    }
+    }
+  }
+
+  async getEvolutionForPerson(req, res, next) {
+    try {
+      const { personId } = req.params;
+      const data = await imprintService.getEvolutionForPerson(personId);
+      return res.status(200).json(data);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+        });
+    } else {
+        res.status(500).json({ message: error.message || 'An error occurred while checking if the exam is complete.' });
+    }
+    }
+  }
+}
+
+module.exports = new ImprintController();
