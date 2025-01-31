@@ -1,7 +1,7 @@
 const CustomError = require('../CustomError');
 const { ERROR_CATALOG } = require('../../utils/errorCatalog');
 
-class CiiCalculation extends CustomError {
+class CiiCalculationError extends CustomError {
     constructor(lang = 'en') {
         const errorDetails = ERROR_CATALOG.CII_CALCULATION_ERROR;
         super(errorDetails.code, errorDetails.status, errorDetails.messages);
@@ -13,4 +13,4 @@ class CiiCalculation extends CustomError {
 
 }
 
-module.exports = CiiCalculation;
+module.exports = CiiCalculationError;

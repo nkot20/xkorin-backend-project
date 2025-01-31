@@ -12,6 +12,7 @@ const QRCode = require('qrcode');
 const mustache = require('mustache')
 const puppeteer = require('puppeteer');
 const { PDFDocument } = require('pdf-lib');
+const logger = require('../logger.js');
 
 module.exports = class Helper {
   static async apiSuccessResponse(data, message = '') {
@@ -179,7 +180,7 @@ module.exports = class Helper {
       height: 150
     }, function(err) {
       if (err) throw err;
-      console.log('QR code saved!');
+      logger.info('QR code saved!');
     });
   }
 
@@ -414,16 +415,16 @@ module.exports = class Helper {
 
   static imageFileToBase64(filePath) {
     try {
-      // Lire le fichier image depuis le chemin relatif
+      logger.info(`Conversion de l'image en base64 depuis le chemin : ${filePath}`);
       const imageData = fs.readFileSync(filePath);
-
-      // Convertir les données en base64
       return Buffer.from(imageData).toString('base64');
     } catch (error) {
-      console.error('Erreur lors de la conversion de l\'image en base64 :', error.message);
+      logger.error('Erreur lors de la conversion de l\'image en base64 :', error.message);
       return null;
     }
   }
+  
+  
 
   static formatDate(date) {
     const day = String(date.getDate()).padStart(2, '0');
