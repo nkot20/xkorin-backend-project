@@ -37,12 +37,9 @@ class ExamController {
 
         async getExamsByUsagerId(req, res) {
             try {
-              // Récupérer l'ID de l'usager depuis les paramètres de la route
               const usagerId = req.params.usagerId;
         
-              // Appeler le service pour récupérer les exams
               const exams = await ExamService.getExamByUsagerId(usagerId);
-              // Construire la réponse en ajoutant l'indice si nécessaire
               const response = [];
               await Promise.all(
                 exams.map(async (examObj) => {

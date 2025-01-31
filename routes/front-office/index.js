@@ -14,11 +14,13 @@ const programRouter = require('./Program');
 const variableRouter = require('./Variable');
 const weightRouter = require('./Weight');
 const imprintInstitutionRouter = require('./ImprintInstitution');
+const imprintProgramRouter = require('./ImprintProgram');
 
 router.use('/category', categoryRouter);
 router.use('/sub-category', subCategoryRouter);
 router.use('/profil', profilRouter);
 router.use('/imprint', imprintRouter);
+router.use('/imprint-program', imprintProgramRouter);
 router.use('/institution', institutionRouter);
 router.use('/exam', examRouter);
 router.use('/option', optionRouter);
