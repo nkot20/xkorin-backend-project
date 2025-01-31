@@ -10,7 +10,7 @@ const examSchema = Schema({
     usagerId: { type: Schema.Types.ObjectId, ref: 'usager' },
     aim: {
         type: String,
-        enum: Object.values(AimType),
+        enum: Object.values(Status),
     },
     amount : {
         type: Number,

@@ -1,4 +1,5 @@
 stages:
+  - docker_cleanup
   - code_quality
   - build
   - test
@@ -14,14 +15,29 @@ variables:
   DOCKER_BUILDKIT: 1
   DOCKER_IMAGE: "nkot20/xkorin-backend-2.0.0"
   DOCKER_TAG: $CI_COMMIT_BRANCH
-  SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar" # Cache pour SonarQube
-  GIT_DEPTH: "0" # Nécessaire pour récupérer toutes les branches pour l'analyse
+  SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar" # Cache for SonarQube
+  GIT_DEPTH: "0" # Required to fetch all branches for analysis
 
 cache:
   paths:
-    - node_modules/ # Cache pour les dépendances Node.js
+    - node_modules/ # Cache for Node.js dependencies
 
-## Étape 1 : Analyse de qualité de code avec SonarQube
+# Step 1: Docker Cleanup to Free Up Space
+docker_cleanup:
+  stage: docker_cleanup
+  image: docker:stable
+  services:
+    - docker:dind
+  before_script:
+    - docker login -u "$DOCKER_USER" -p "$DOCKER_PASSWORD"
+  script:
+    - echo "Cleaning up Docker to free up space..."
+    - docker system prune -a --volumes -f
+  only:
+    - develop
+    - master
+
+# Step 2: Code Quality Analysis with SonarQube
 code_quality:
   stage: code_quality
   image:
@@ -34,7 +50,7 @@ code_quality:
   rules:
     - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
 
-# Étape 2 : Rapport de vulnérabilités SonarQube
+# Step 3: SonarQube Vulnerability Report
 sonarqube_vulnerability_report:
   stage: code_quality
   image: curlimages/curl:latest
@@ -51,7 +67,7 @@ sonarqube_vulnerability_report:
     reports:
       sast: gl-sast-sonar-report.json
 
-# Étape 3 : Build
+# Step 4: Build Docker Image
 build:
   stage: build
   image: docker:stable
@@ -68,7 +84,7 @@ build:
     paths:
       - "$CI_COMMIT_SHA.tar.gz"
 
-# Étape 4 : Tests unitaires
+# Step 5: Unit Tests
 test_unit:
   stage: test
   image: node:18
@@ -78,13 +94,13 @@ test_unit:
       - node_modules/
   script:
     - echo "Running unit tests..."
-    - npm install # Installe les dépendances sans recréer le cache
-    - npm install jest # Installe Jest si manquant
+    - npm install # Install dependencies without recreating the cache
+    - npm install jest # Ensure Jest is installed
     - npm install supertest
-    - npx jest --testTimeout=5000 # Lancer Jest avec un timeout spécifique
+    - npx jest --testTimeout=5000 # Run Jest with a specific timeout
   allow_failure: true
 
-# Étape 5 : Tests Postman
+# Step 6: Postman API Tests
 postman_tests:
   stage: postman_tests
   image: postman/newman:latest
@@ -92,7 +108,7 @@ postman_tests:
     - echo "Running Postman tests..."
     - newman run XKORIN.postman-collection.json --environment XKORIN.postman-environment.json
 
-# Étape 6 : Déploiement
+# Step 7: Deployment
 deploy:
   stage: deploy
   image: alpine:latest
@@ -103,5 +119,5 @@ deploy:
     - apk add --no-cache sshpass openssh
   script:
     - echo "Preparing deployment..."
-    # Exécuter les commandes de déploiement sur le serveur distant
+    # Execute deployment commands on the remote server
     - sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p $DEPLOY_PORT $DEPLOY_USER@$DEPLOY_HOST "cd \"$DEPLOY_PATH\"; docker-compose down; docker-compose pull app; docker-compose up -d"

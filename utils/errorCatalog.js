@@ -828,7 +828,6 @@ const ERROR_CATALOG = {
         },
     },
 
-    // Program Imprint Errors
     PROGRAM_CREATION_FAILED: {
         code: "PROGRAM_CREATION_FAILED",
         status: 500,
@@ -869,6 +868,31 @@ const ERROR_CATALOG = {
             en: "Invalid data provided for imprint without a program.",
             fr: "Données invalides fournies pour l'empreinte sans programme."
         }
+        },
+    PROGRAM_UPDATE_FAILED: {
+        code: "PROGRAM_UPDATE_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to update the program.",
+            fr: "Échec de la mise à jour du programme.",
+        },
+    },
+    PROGRAM_DELETE_FAILED: {
+        code: "PROGRAM_DELETE_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to delete the program.",
+            fr: "Échec de la suppression du programme.",
+        },
+    },
+
+    PROGRAM_ALREADY_EXISTS: {
+        code: "PROGRAM_ALREADY_EXISTS",
+        status: 409,
+        messages: {
+            en: "Program already exists.",
+            fr: "Le programme existe déjà.",
+        },
     },
 };
 

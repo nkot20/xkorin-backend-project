@@ -9,12 +9,19 @@ const ProgramController = require('../../../controllers/program.controller');
 
 
 const programCreateSchema = Joi.object({
-    name: Joi.string().required(),
-    institutionId: Joi.string().required(),
-    targetInstitutionId: Joi.string().required(),
-    numberOfParticipants: Joi.number(),
-    amount: Joi.number(),
-    imprintIds: Joi.array()
+  name: Joi.string().trim().min(3).max(255).required(),
+  targetInstitutionId: Joi.string().length(24),
+  numberOfParticipants: Joi.number().integer().min(1),
+  amount: Joi.number().positive(),
+  status: Joi.string().required(),
+  aim: Joi.string().required(),
+  acronym: Joi.string().trim().uppercase().min(2).max(10),
+  startDate: Joi.date().iso(),
+  endDate: Joi.date().iso().greater(Joi.ref('startDate')),
+  logoProgram: Joi.string().uri(),
+  coordinatorName: Joi.string().trim().min(3).max(100),
+  description: Joi.string().trim().max(500),
+  imprintIds: Joi.array().items(Joi.string().length(24)).unique()
 });
 
 const programUpdateSchema = Joi.object({
@@ -35,7 +42,7 @@ const programUpdateSchema = Joi.object({
  * @param {string} targetInstitutionId - The ID of the target institution
  */
 router.post(
-    '/create',
+    '/create/:institutionId',
     validateSchema(programCreateSchema),
     asyncHandler(ProgramController.create)
   );

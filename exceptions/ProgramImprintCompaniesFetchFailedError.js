@@ -3,7 +3,7 @@ const { ERROR_CATALOG } = require('../utils/errorCatalog');
 
 class ProgramImprintCompaniesFetchFailedError extends CustomError {
     constructor() {
-        const errorDetails = ERROR_CATALOG.PROGRAM_COMPANIES_FETCH_FAILED; // Assurez-vous que cette entrée existe dans errorCatalog
+        const errorDetails = ERROR_CATALOG.PROGRAM_COMPANIES_FETCH_FAILED;
         super(errorDetails.code, errorDetails.status, errorDetails.messages);
     }
 }

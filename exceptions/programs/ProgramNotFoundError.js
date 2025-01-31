@@ -1,11 +1,11 @@
-const CustomError = require('../../exceptions/CustomError');
+const CustomError = require('../CustomError');
 const { ERROR_CATALOG } = require('../../utils/errorCatalog');
 
 class ProgramNotFoundError extends CustomError {
     constructor() {
-      const errorDetails = ERROR_CATALOG.PROGRAM_NOT_FOUND;
-      super(errorDetails.code, errorDetails.status, errorDetails.messages);
+        const errorDetails = ERROR_CATALOG.PROGRAM_NOT_FOUND;
+        super(errorDetails.code, errorDetails.status, errorDetails.messages);
     }
-  }
-  
-  module.exports = ProgramNotFoundError;
+}
+
+module.exports = ProgramNotFoundError; 
