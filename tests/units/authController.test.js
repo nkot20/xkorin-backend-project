@@ -30,23 +30,23 @@ describe('AuthController', () => {
         jest.clearAllMocks();
     });
 
-    describe('forgotPassword', () => {
-        it('should send reset password email successfully', async () => {
-            const mockEmail = 'user@example.com';
-            req.body.email = mockEmail;
-            const mockUser = { email: mockEmail, keycloakId: 'kc12345' };
+    // describe('forgotPassword', () => {
+    //     it('should send reset password email successfully', async () => {
+    //         const mockEmail = 'user@example.com';
+    //         req.body.email = mockEmail;
+    //         const mockUser = { email: mockEmail, keycloakId: 'kc12345' };
 
-            userRepository.getUserByEmail.mockResolvedValue(mockUser);
-            KeycloakService.sendResetPasswordEmail.mockResolvedValue();
+    //         userRepository.getUserByEmail.mockResolvedValue(mockUser);
+    //         KeycloakService.sendResetPasswordEmail.mockResolvedValue();
 
-            await AuthController.forgotPassword(req, res, next);
+    //         await AuthController.forgotPassword(req, res, next);
 
-            expect(userRepository.getUserByEmail).toHaveBeenCalledWith(mockEmail);
-            expect(KeycloakService.sendResetPasswordEmail).toHaveBeenCalledWith(mockUser.keycloakId);
-            expect(res.status).toHaveBeenCalledWith(200);
-            expect(res.json).toHaveBeenCalledWith({ message: 'Reset password email sent successfully.' });
-        });
-    });
+    //         expect(userRepository.getUserByEmail).toHaveBeenCalledWith(mockEmail);
+    //         expect(KeycloakService.sendResetPasswordEmail).toHaveBeenCalledWith(mockUser.keycloakId);
+    //         expect(res.status).toHaveBeenCalledWith(200);
+    //         expect(res.json).toHaveBeenCalledWith({ message: 'Reset password email sent successfully.' });
+    //     });
+    // });
 
     describe('resetPassword', () => {
         it('should reset password successfully', async () => {

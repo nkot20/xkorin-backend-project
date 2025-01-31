@@ -14,7 +14,6 @@ const templateValidate = Handlebars.compile(sourceValidate);
 
 const sourceNotification = fs.readFileSync('templates/notification-template.hbs', 'utf8');
 const templateNotification = Handlebars.compile(sourceNotification);
-
 const sourceForgot = fs.readFileSync('templates/Forgot_password-template.hbs', 'utf8');
 const templateForgot = Handlebars.compile(sourceForgot);
 

@@ -15,6 +15,7 @@ class CategoryController {
   
       res.status(200).json(categories);
     }
+    
   }
 
 module.exports = new CategoryController();
