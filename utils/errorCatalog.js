@@ -827,6 +827,40 @@ const ERROR_CATALOG = {
             fr: "Un email de confirmation a été envoyé à votre adresse email. Veuillez confirmer votre compte.",
         },
     },
+
+    PROGRAM_CREATION_FAILED: {
+        code: "PROGRAM_CREATION_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to create the program.",
+            fr: "Échec de la création du programme.",
+        },
+    },
+    PROGRAM_UPDATE_FAILED: {
+        code: "PROGRAM_UPDATE_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to update the program.",
+            fr: "Échec de la mise à jour du programme.",
+        },
+    },
+    PROGRAM_DELETE_FAILED: {
+        code: "PROGRAM_DELETE_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to delete the program.",
+            fr: "Échec de la suppression du programme.",
+        },
+    },
+
+    PROGRAM_ALREADY_EXISTS: {
+        code: "PROGRAM_ALREADY_EXISTS",
+        status: 409,
+        messages: {
+            en: "Program already exists.",
+            fr: "Le programme existe déjà.",
+        },
+    },
 };
 
 module.exports = { ERROR_CATALOG };
