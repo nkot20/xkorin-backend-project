@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
-const { ProgramStatus, AimStatus } = require('../utils/enum');
+const { ProgramStatus, AimType } = require('../utils/enum');
 const { Schema } = mongoose;
 
 const programSchema = Schema({
@@ -28,7 +28,7 @@ const programSchema = Schema({
     },
     aim: {
         type: String,
-        enum: Object.values(AimStatus),
+        enum: Object.values(AimType),
         required: true, 
     },
     code: { 

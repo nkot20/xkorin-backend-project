@@ -125,8 +125,8 @@ const ERROR_CATALOG = {
         code: "PROFILE_INVALID_INPUT",
         status: 400,
         messages: {
-            en: "Invalid data provided.",
-            fr: "Données invalides fournies.",
+            en: "Invalid data provided for the program imprint.",
+            fr: "Données invalides fournies pour l'empreinte du programme.",
         },
     },
     PROFILE_UNAUTHORIZED: {
@@ -832,10 +832,43 @@ const ERROR_CATALOG = {
         code: "PROGRAM_CREATION_FAILED",
         status: 500,
         messages: {
-            en: "Failed to create the program.",
-            fr: "Échec de la création du programme.",
+            en: "Failed to create the program imprint.",
+            fr: "Échec de la création de l'empreinte du programme.",
         },
     },
+    PROGRAM_PARTICIPANTS_FETCH_FAILED: {
+        code: "PROGRAM_PARTICIPANTS_FETCH_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to fetch participants for the program imprint.",
+            fr: "Échec de la récupération des participants pour l'empreinte du programme.",
+        },
+    },
+    PROGRAM_COMPANIES_FETCH_FAILED: {
+        code: "PROGRAM_COMPANIES_FETCH_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to fetch companies for the program imprint.",
+            fr: "Échec de la récupération des entreprises pour l'empreinte du programme.",
+        },
+    },
+    IMPRINT_NO_PROGRAM_CREATION_FAILED: {
+        code: "IMPRINT_NO_PROGRAM_CREATION_FAILED",
+        status: 500,
+        messages: {
+            en: "Failed to create imprint without a program.",
+            fr: "Échec de la création de l'empreinte sans programme."
+        }
+    },
+    
+    IMPRINT_NO_PROGRAM_INVALID_DATA: {
+        code: "IMPRINT_NO_PROGRAM_INVALID_DATA",
+        status: 400,
+        messages: {
+            en: "Invalid data provided for imprint without a program.",
+            fr: "Données invalides fournies pour l'empreinte sans programme."
+        }
+        },
     PROGRAM_UPDATE_FAILED: {
         code: "PROGRAM_UPDATE_FAILED",
         status: 500,
