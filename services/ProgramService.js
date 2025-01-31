@@ -8,34 +8,69 @@ const Institution = require("../models/Institution");
 const programImprintService = require("../services/ProgramImprintService");
 const {ObjectId} = require("mongodb");
 const logger = require('../logger');
+const InstitutionNotFoundError = require('../exceptions/Institution/InstitutionNotFoundError');
+const ProgramNotFoundError = require('../exceptions/programs/ProgramNotFoundError');
+const ProgramCreationFailedError = require('../exceptions/programs/ProgramCreationFailedError');
+const ProgramUpdateFailedError = require('../exceptions/programs/ProgramUpdateFailedError');
+const ProgramDeleteFailedError = require('../exceptions/programs/ProgramDeleteFailedError');
+const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
+const ProgramAlreadyExistsError = require('../exceptions/programs/ProgramAlreadyExistsError');
 
 class ProgramService {
     async create(payload) {
         try {
+            const institution = await institutionService.getInstitutionById(payload.institutionId);
+            if (!institution) {
+                throw new InstitutionNotFoundError();
+            }
+    
             const program = await programRepository.findOneByName(payload.name);
-
-            if (payload.targetInstitutionId === "Nothing") {
-                const institution = await institutionService.getInstitutionByName(INSTITUTIONNAME.NAME);
-                payload.targetInstitutionId = institution._id;
-            }
-
             if (program) {
-                throw new Error('Program already exists');
+                throw new ProgramAlreadyExistsError();
             }
+    
+            if (payload.targetInstitutionId === "Nothing") {
+                const defaultInstitution = await institutionService.getInstitutionByName(INSTITUTIONNAME.NAME);
+                payload.targetInstitutionId = defaultInstitution._id;
+            }
+    
             const newProgram = await programRepository.save(payload);
+    
             await Promise.all(payload.imprintIds.map(async (imprintId) => {
-                return await programImprintService.create({imprintId, programId: newProgram._id})
-            }))
+                return await programImprintService.create({ imprintId, programId: newProgram._id });
+            }));
+    
+            return newProgram;
+    
         } catch (error) {
-            throw error;
+            logger.error('Error creating program:', error);
+            if (error instanceof ProgramNotFoundError) {
+                throw error;
+              }
+              else if (error instanceof InstitutionNotFoundError){
+                throw error;
+              }
+              else if (error instanceof ProgramAlreadyExistsError){
+                throw error;
+              }
+              else{
+                throw new ProgramCreationFailedError();
+              }
+           
         }
     }
+    
 
     async update(id, payload) {
         try {
-            return await programRepository.updateOne(id, payload);
+            const updatedProgram = await programRepository.updateOne(id, payload);
+            if (!updatedProgram) {
+                throw new ProgramNotFoundError();
+            }
+            return updatedProgram;
         } catch (error) {
-            throw error;
+            logger.error('Error updating program:', error);
+            throw new ProgramUpdateFailedError();
         }
     }
 
@@ -57,9 +92,14 @@ class ProgramService {
 
     async getById(id) {
         try {
-            return await programRepository.findById(id);
+            const program = await programRepository.findById(id);
+            if (!program) {
+                throw new ProgramNotFoundError();
+            }
+            return program;
         } catch (error) {
-            throw error;
+            logger.error('Error fetching program by ID:', error);
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -67,7 +107,7 @@ class ProgramService {
         try {
             return await programRepository.findByInstitutionWithoutPagination(institutionId);
         } catch (error) {
-            throw error;
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -144,7 +184,7 @@ class ProgramService {
             };
         } catch (error) {
             logger.error('Error listing programs:', error);
-            throw error;
+            throw new GeneralInternalServerError();
         }
     }
     
@@ -152,7 +192,7 @@ class ProgramService {
         try {
             return await programRepository.findByCode(codeId);
         } catch (error) {
-            throw error;
+            throw new GeneralInternalServerError();
         }
     }
 
@@ -170,6 +210,19 @@ class ProgramService {
             return await programRepository.archiveProgram(id);
         } catch (error) {
             throw error;
+        }
+    }
+
+    async delete(id) {
+        try {
+            const result = await programRepository.deleteOne(id);
+            if (!result) {
+                throw new ProgramNotFoundError();
+            }
+            return result;
+        } catch (error) {
+            logger.error('Error deleting program:', error);
+            throw new ProgramDeleteFailedError();
         }
     }
 }

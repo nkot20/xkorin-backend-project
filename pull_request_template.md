@@ -5,13 +5,13 @@ Please include a summary of the changes and the related issue. Please also inclu
 
 
 # What type of PR is this? (check all applicable)
-* [ ] 🍕 Feature
-* [*] 🐛 Bug Fix
+* [*] 🍕 Feature
+* [ ] 🐛 Bug Fix
 * [ ] 🔥 Breaking change
 * [ ] 📝 Documentation Update
 * [ ] 🧑‍💻 Code Refactor
 * [ ] 🔥 Performance Improvements
-* [*] ✅ Test
+* [ ] ✅ Test
 * [ ] 🤖 Build
 * [ ] 🔁 CI
 * [ ] 📦 Chore (Release)

@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
+const { ProgramStatus, AimStatus } = require('../utils/enum');
 const { Schema } = mongoose;
 
 const programSchema = Schema({
@@ -20,9 +21,39 @@ const programSchema = Schema({
         type: Number,
         default: 0
     },
-    code: {
+    status: {
         type: String,
+        enum: Object.values(ProgramStatus),
+        required: true, 
     },
+    aim: {
+        type: String,
+        enum: Object.values(AimStatus),
+        required: true, 
+    },
+    code: { 
+        type: String,
+         unique: true 
+    },
+    acronym: { 
+        type: String 
+    },
+    startDate: { 
+        type: Date
+     },
+    endDate: { 
+        type: Date 
+    },
+    logoProgram: { 
+        type: String
+     },
+    coordinatorName: { 
+        type: String
+     },
+    description: {
+         type: String
+     },
+
     targetInstitutionId: { type: Schema.Types.ObjectId, ref: 'institutions' },
 }, { timestamps: true });
 
