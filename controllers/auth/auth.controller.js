@@ -1,17 +1,10 @@
 const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
-const emailService = require('../../common/NewServiceEmailSender');
-const User = require('../../models/User');
 const authService = require('../../services/AuthService');
 const logger = require('../../logger');
 const timestamp = new Date();
 const CustomError = require('../../exceptions/CustomError');
-const KeycloakService = require('../../services/keycloakService');
-const UserService = require('../../services/UserService');
-const userRepository = require('../../repositories/UserRepository');
 const GeneralInternalServerError = require('../../exceptions/GeneralInternalServerError');
 const AuthInvalidTokenError = require('../../exceptions/AuthInvalidTokenError');
-const UserNotFoundError = require('../../exceptions/UserNotFoundError');
 const personRepository = require('../../repositories/PersonRepository');
 const CompanyRepository = require('../../repositories/CompanyRepository');
 const InstitutionService = require('../../services/InstitutionService');
