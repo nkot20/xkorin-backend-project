@@ -1,4 +1,3 @@
-// FootprintSchema.js
 const mongoose = require('mongoose');
 
 const imprintSchema = new mongoose.Schema({
