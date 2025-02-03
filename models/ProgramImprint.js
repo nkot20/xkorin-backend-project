@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 const ProgramImprintSchema = new mongoose.Schema({
-    imprintId: {type: mongoose.Schema.Types.ObjectId, ref: 'imprints'},
+    imprintId: {type: mongoose.Schema.Types.ObjectId, ref: 'imprint'},
     programId: { type: mongoose.Schema.Types.ObjectId, ref: 'programs' },
 
 }, { timestamps: true });

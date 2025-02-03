@@ -122,6 +122,18 @@ class ProgramImprintService {
       }
       
 
+      async getImprintsForProgram(programId){
+        try{
+          const programImprints = await programImprintRepository.findImprintsByProgramId(programId);
+          return programImprints;
+        }
+        catch(error){
+          logger.error('Error fetching imprint For Program', error);
+          throw new ProgramImprintInvalidDataError();
+        }
+        
+      }
+
 }
 
 const programImprintService = new ProgramImprintService();

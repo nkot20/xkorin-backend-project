@@ -1,6 +1,7 @@
 const CustomError = require('../exceptions/CustomError');
 const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
 const logger = require('../logger');
+const programImprintService = require('../services/ProgramImprintService');
 const ProgramImprintService = require('../services/ProgramImprintService');
 
 class ImprintProgramController {
@@ -50,6 +51,24 @@ class ImprintProgramController {
               }
         }
     }
+
+    async getProgramImprints(req, res){
+      try {
+        const { programId } = req.params;
+        const imprints = await programImprintService.getImprintsForProgram(programId);
+        return res.status(200).json(imprints);
+      } catch (error) {
+        logger.error("Error fetching list Imprints For Program:", error);
+        if (error instanceof CustomError) {
+          res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+          });
+        } else {
+          throw new GeneralInternalServerError()
+        }
+      }
+    };
 }
 
 module.exports = new ImprintProgramController();

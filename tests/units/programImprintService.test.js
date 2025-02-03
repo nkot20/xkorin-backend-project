@@ -205,4 +205,26 @@ describe('ProgramImprintService', () => {
         });
       });
 
+    describe('getImprintsForProgram', () => {
+        it('should return imprints for a given program ID', async () => {
+            const programId = 'program1';
+            const mockImprints = [{ _id: 'imprint1', programId }, { _id: 'imprint2', programId }];
+
+            ProgramImprintRepository.findImprintsByProgramId.mockResolvedValue(mockImprints);
+
+            const result = await ProgramImprintService.getImprintsForProgram(programId);
+
+            expect(ProgramImprintRepository.findImprintsByProgramId).toHaveBeenCalledWith(programId);
+            expect(result).toEqual(mockImprints);
+        });
+
+        it('should throw ProgramImprintInvalidDataError if fetching fails', async () => {
+            const programId = 'program1';
+            const error = new Error('Fetching failed');
+            ProgramImprintRepository.findImprintsByProgramId.mockRejectedValue(error);
+
+            await expect(ProgramImprintService.getImprintsForProgram(programId)).rejects.toThrow(ProgramImprintInvalidDataError);
+            expect(logger.error).toHaveBeenCalledWith('Error fetching imprint For Program', error);
+        });
+    });
 });
