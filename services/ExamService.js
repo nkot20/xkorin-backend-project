@@ -135,7 +135,6 @@ class ExamService {
       try {
         // Check if the usager exists
         const usager = await UsagerRepository.getUsagerById(usagerId);
-        console.log("usager", usager);
         if (!usager) {
           throw new UsagerNotFoundError();
         }

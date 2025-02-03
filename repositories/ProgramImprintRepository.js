@@ -1,6 +1,8 @@
 const Program = require('../models/Program');
 const Imprint = require('../models/Imprint');
 const ProgramImprint = require('../models/ProgramImprint');
+const logger = require('../logger');
+const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
 class ProgramImprintRepository {
 
     async create(payload) {
@@ -13,8 +15,8 @@ class ProgramImprintRepository {
                 throw new Error("Imprint doesn't exist");
             return await ProgramImprint.create(payload);
         } catch (error) {
-            console.error("Something went to wrong ", error);
-            throw error;
+            logger.error("Something went to wrong ", error);
+            throw GeneralInternalServerError()
         }
     }
 
@@ -23,11 +25,26 @@ class ProgramImprintRepository {
         try {
             return await Imprint.find({programId});
         } catch (error) {
-            console.error("Error creating profil: ", error);
-            throw error;
+            logger.error("Error creating profil: ", error);
+            throw GeneralInternalServerError()
         }
     }
-
+ 
+    async findImprintsByProgramId(programId){
+        try{
+            const programImprints = await ProgramImprint
+            .find({ programId })
+            .populate('imprintId');
+        
+          programImprints.sort((a, b) => {
+            return a.imprintId.number - b.imprintId.number;
+          });
+          return programImprints;
+        }catch(error){
+            logger.error("Error find ImprintByProgramId: ", error)
+            throw GeneralInternalServerError()
+        }       
+      }
 }
 
 module.exports = new ProgramImprintRepository();

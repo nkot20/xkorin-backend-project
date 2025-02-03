@@ -8,4 +8,5 @@ router.post('/', ImprintProgramController.createProgramImprint);
 // Route to get participants and companies by program
 router.get('/:programId/participants', ImprintProgramController.getParticipantsAndCompanies);
 
+router.get('/:programId', ImprintProgramController.getProgramImprints);
 module.exports = router;
