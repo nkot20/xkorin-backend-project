@@ -219,6 +219,16 @@ const ERROR_CATALOG = {
           fr: 'Utilisateur non trouvé.',
         },
       },
+
+      INVALID_GRANT: {
+        code: 'INVALID_GRANT',
+        status: 401,
+        messages: {
+          en: 'Invalid user credentials',
+          fr: 'Identifiant incorrect',
+        },
+      },
+
       KEYCLOAK_UPDATE_FAILED: {
         code: 'KEYCLOAK_UPDATE_FAILED',
         status: 500,

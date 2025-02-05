@@ -33,6 +33,7 @@ const InstitutionRepository = require('../repositories/InstitutionRepository');
 const UserService = require('./UserService');
 const Institution = require('../models/Institution');
 const EmployeeRepository = require('../repositories/EmployeeRepository');
+const InvalidGrantError = require('../exceptions/invalidGrantError');
 
 class AuthService {
 
@@ -322,7 +323,7 @@ class AuthService {
   
       const user = await User.findOne({ email: email.toLowerCase() });
       if (!user) {
-        throw new  UserNotFoundError();
+        throw new UserNotFoundError();
       }
   
       if (!user.isValided) {
@@ -332,7 +333,7 @@ class AuthService {
           message: errorDetails.messages[lang] || errorDetails.messages.en,
         };
       }
-
+  
       const tokens = await this.authenticateUserWithKeycloak(email, password);
   
       let responseData = { ...tokens, user: { ...user._doc } };
@@ -341,26 +342,36 @@ class AuthService {
         user.role.includes(Roles.INSTITUTION_ADMIN) ||
         user.role.includes(Roles.INSTITUTION_EMPLOYEE)
       ) {
-        const institution = await InstitutionRepository.findByAdminId(user._id );
+        const institution = await InstitutionRepository.findByAdminId(user._id);
         if (institution) {
           responseData.user.institutionId = institution._id;
         }
-      }
-  
-      else if (
+      } else if (
         user.role.includes(Roles.COMPANY_ADMIN) ||
         user.role.includes(Roles.COMPANY_EMPLOYEE)
       ) {
-        const usagerCompany = await UsagerCompanyRepository.getCompanyByUserId(user._id)
-        if (usagerCompany && usagerCompany.company) {
+        const usagerCompany = await UsagerCompanyRepository.getCompanyByUserId(user._id);
+        if (usagerCompany?.company) {
           responseData.user.companyId = usagerCompany.company._id;
         }
       }
   
       return responseData;
-  
     } catch (error) {
-      throw new GeneralInternalServerError(lang);
+      const knownErrors = [
+        PasswordResetUserNotFoundError,
+        AuthUserNotConfirmedError,
+        AuthInvalidCredentialsError,
+        UserNotFoundError,
+        InvalidGrantError
+      ];
+  
+      if (knownErrors.some((err) => error instanceof err)) {
+        throw error;
+      }
+      logger.info('error',error)
+      throw GeneralInternalServerError()
+      
     }
   }
   
