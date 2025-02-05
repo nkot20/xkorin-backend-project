@@ -156,7 +156,7 @@ class ExamService {
           })
         );
       } catch (error) {
-        logger.error(`Error in getExamByUsagerId: ${error.message}`);
+        logger.error(`Error in getExamByUsagerId: ${error}`);
         throw error;
       }
     }

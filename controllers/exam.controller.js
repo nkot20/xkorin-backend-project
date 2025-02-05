@@ -37,20 +37,21 @@ class ExamController {
 
         async getExamsByUsagerId(req, res) {
             try {
+              const isoCode = req.lang;
               const usagerId = req.params.usagerId;
         
               const exams = await ExamService.getExamByUsagerId(usagerId);
               const response = [];
               await Promise.all(
                 exams.map(async (examObj) => {
-                  const indiceAvailable = await imprintRepository.getAvailableExam(examObj.exam._id);
+                  const indiceAvailable = await imprintRepository.getAvailableExam(examObj.exam._id,isoCode);
                   response.push({ exam: examObj.exam, indiceAvailable });
                 })
               );
         
               res.status(200).json(response);
             } catch (error) {
-              logger.error('Error in getExamsByUsagerId controller:', error.message);
+              logger.error('Error in getExamsByUsagerId controller:', error);
               if (error instanceof CustomError) {
                 res.status(error.status).json({ 
                   code: error.code, 
@@ -96,7 +97,7 @@ class ExamController {
          */
         async getAllExams(req, res) {
             try {
-                console.log("heoooo")
+              
                 const allExams = await ExamService.getAllExams();
                 res.status(200).json(allExams);
             } catch (error) {
