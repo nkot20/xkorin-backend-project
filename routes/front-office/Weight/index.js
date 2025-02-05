@@ -3,7 +3,7 @@ const router = express.Router();
 const weightRouter = require('./weight.routes');
 const authMiddleware = require('../../../middlewares/authenticate.middleware');
 
-router.use('/', authMiddleware.authenticate, weightRouter);
+router.use('/',  weightRouter);
 
 
 

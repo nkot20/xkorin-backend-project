@@ -3,6 +3,6 @@ const router = express.Router();
 const companyRouter = require('./company.routes');
 const authMiddleware = require('../../../middlewares/authenticate.middleware');
 
-router.use('/', authMiddleware.authenticate, companyRouter);
+router.use('/',  companyRouter);
 
 module.exports = router
