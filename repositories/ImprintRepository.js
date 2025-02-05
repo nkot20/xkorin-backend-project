@@ -611,7 +611,7 @@ getVariableLabelByIsoCode(variable, isoCode) {
             }
           });
     
-          const profilId = await examService.getPersonProfileByExamId(examId);
+          const profilId = await examService.getUsagerProfileByExamId(examId);
           // Step 3: Retrieve all questions and answers in a single query
           const questions = await Question.find({
             variableId: { $in: variables.map((v) => v._id) },
