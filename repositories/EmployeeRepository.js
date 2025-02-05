@@ -1,3 +1,4 @@
+const logger = require('../logger');
 const Employee = require('../models/employee');
 
 class EmployeeRepository {
@@ -16,6 +17,16 @@ class EmployeeRepository {
       isAdmin
     });
   }
+
+  async getEmployeeByUserId(userId) {
+    try {
+        return await Employee.findOne({ userId }).populate('institutionId');
+    } catch (error) {
+        logger.error('Error in EmployeeRepository.getEmployeeByUserId:', error);
+        throw error;
+    }
+}
+
 }
 
 module.exports = new EmployeeRepository();

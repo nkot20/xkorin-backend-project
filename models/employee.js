@@ -11,7 +11,7 @@ const EmployeeSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
-  institutionId: { type: mongoose.Schema.Types.ObjectId, ref: 'institutions' },
+  institutionId: { type: mongoose.Schema.Types.ObjectId, ref: 'institution' },
 },{ timestamps: true })
 
 // Create the Employee model using the discriminator
