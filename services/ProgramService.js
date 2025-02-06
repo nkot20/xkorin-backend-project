@@ -1,5 +1,4 @@
 require('dotenv').config();
-const mongoose = require('mongoose');
 const institutionService = require("../services/InstitutionService");
 const programRepository = require("../repositories/ProgramRepository");
 const INSTITUTIONNAME = require("../config/institution");
@@ -15,7 +14,7 @@ const ProgramUpdateFailedError = require('../exceptions/programs/ProgramUpdateFa
 const ProgramDeleteFailedError = require('../exceptions/programs/ProgramDeleteFailedError');
 const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
 const ProgramAlreadyExistsError = require('../exceptions/programs/ProgramAlreadyExistsError');
-
+const { ProgramStatus} = require('../utils/enum');
 class ProgramService {
     async create(payload) {
         try {
@@ -34,6 +33,8 @@ class ProgramService {
                 payload.targetInstitutionId = defaultInstitution._id;
             }
     
+            payload.status = ProgramStatus.IDENTIFICATION_OF_BENEFICIARIES;
+    
             const newProgram = await programRepository.save(payload);
     
             await Promise.all(payload.imprintIds.map(async (imprintId) => {
@@ -44,21 +45,18 @@ class ProgramService {
     
         } catch (error) {
             logger.error('Error creating program:', error);
-            if (error instanceof ProgramNotFoundError) {
+            const knownErrors = [
+                ProgramNotFoundError,
+                InstitutionNotFoundError,
+                ProgramAlreadyExistsError
+            ];
+            
+            if (knownErrors.some(err => error instanceof err)) {
                 throw error;
-              }
-              else if (error instanceof InstitutionNotFoundError){
-                throw error;
-              }
-              else if (error instanceof ProgramAlreadyExistsError){
-                throw error;
-              }
-              else{
-                throw new ProgramCreationFailedError();
-              }
-           
+            }            
         }
     }
+    
     
 
     async update(id, payload) {

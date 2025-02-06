@@ -33,6 +33,7 @@ const InstitutionRepository = require('../repositories/InstitutionRepository');
 const UserService = require('./UserService');
 const Institution = require('../models/Institution');
 const EmployeeRepository = require('../repositories/EmployeeRepository');
+const InvalidGrantError = require('../exceptions/invalidGrantError');
 
 class AuthService {
 
@@ -367,7 +368,20 @@ class AuthService {
 
         return responseData;
     } catch (error) {
-        throw new GeneralInternalServerError(lang);
+      const knownErrors = [
+        PasswordResetUserNotFoundError,
+        AuthUserNotConfirmedError,
+        AuthInvalidCredentialsError,
+        UserNotFoundError,
+        InvalidGrantError
+      ];
+  
+      if (knownErrors.some((err) => error instanceof err)) {
+        throw error;
+      }
+      logger.info('error',error)
+      throw GeneralInternalServerError()
+      
     }
 }
 
