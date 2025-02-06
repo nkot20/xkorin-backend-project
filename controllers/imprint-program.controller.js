@@ -29,18 +29,15 @@ class ImprintProgramController {
       try {
         const { programId, imprintIds } = req.body;
 
-        // Vérifier la structure de la requête
         if (!programId || !Array.isArray(imprintIds) || imprintIds.length === 0) {
             throw new ProgramImprintInvalidDataError();
         }
 
-        // Construire le tableau d'objets à insérer
         const imprintsToCreate = imprintIds.map(imprintId => ({
             programId,
             imprintId
         }));
 
-        // Insérer plusieurs imprints
         const newProgramImprints = await ProgramImprintService.createMultiple(imprintsToCreate);
 
         return res.status(201).json(newProgramImprints);
