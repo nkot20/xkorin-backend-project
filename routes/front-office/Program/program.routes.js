@@ -13,7 +13,7 @@ const programCreateSchema = Joi.object({
   targetInstitutionId: Joi.string().length(24),
   numberOfParticipants: Joi.number().integer().min(1),
   amount: Joi.number().positive(),
-  status: Joi.string().required(),
+  status: Joi.string(),
   aim: Joi.string().required(),
   acronym: Joi.string().trim().uppercase().min(2).max(10),
   startDate: Joi.date().iso(),
