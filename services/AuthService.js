@@ -33,7 +33,7 @@ const InstitutionRepository = require('../repositories/InstitutionRepository');
 const UserService = require('./UserService');
 const Institution = require('../models/Institution');
 const EmployeeRepository = require('../repositories/EmployeeRepository');
-const InvalidGrantError = require('../exceptions/invalidGrantError');
+const InvalidGrantError = require('../exceptions/InvalidGrantError');
 
 class AuthService {
 
