@@ -867,7 +867,7 @@ getVariableLabelByIsoCode(variable, isoCode) {
             imprints.map(imprint => this.calculateImprintValue(imprint.id, examId))
           );
       
-          // Calcule CCI 
+          // Calculate the ICI
           const cci = values.reduce((sum, value) => sum + value, 0);
           logger.info(`CCI: ${cci} for exam ${examId}`);
       
