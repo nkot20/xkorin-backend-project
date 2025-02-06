@@ -99,7 +99,6 @@ class ProgramImprintService {
           const nextPage = hasNextPage ? options.page + 1 : null;
           const prevPage = hasPrevPage ? options.page - 1 : null;
       
-          // 11. Return the results along with pagination details
           return {
             participantsWithCompany,
             pagination: {

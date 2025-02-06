@@ -319,44 +319,54 @@ class AuthService {
 
   async signin(credentials, lang) {
     try {
-      const { email, password } = credentials;
-  
-      const user = await User.findOne({ email: email.toLowerCase() });
-      if (!user) {
-        throw new UserNotFoundError();
-      }
-  
-      if (!user.isValided) {
-        await this.resendConfirmationEmail(email);
-        const errorDetails = ERROR_CATALOG.EMAIL_CONFIRMATION_SENT;
-        return {
-          message: errorDetails.messages[lang] || errorDetails.messages.en,
-        };
-      }
-  
-      const tokens = await this.authenticateUserWithKeycloak(email, password);
-  
-      let responseData = { ...tokens, user: { ...user._doc } };
-  
-      if (
-        user.role.includes(Roles.INSTITUTION_ADMIN) ||
-        user.role.includes(Roles.INSTITUTION_EMPLOYEE)
-      ) {
-        const institution = await InstitutionRepository.findByAdminId(user._id);
-        if (institution) {
-          responseData.user.institutionId = institution._id;
+        const { email, password } = credentials;
+        const user = await User.findOne({ email: email.toLowerCase() });
+
+        if (!user) {
+            throw new UserNotFoundError();
         }
-      } else if (
-        user.role.includes(Roles.COMPANY_ADMIN) ||
-        user.role.includes(Roles.COMPANY_EMPLOYEE)
-      ) {
-        const usagerCompany = await UsagerCompanyRepository.getCompanyByUserId(user._id);
-        if (usagerCompany?.company) {
-          responseData.user.companyId = usagerCompany.company._id;
+
+        if (!user.isValided) {
+            await this.resendConfirmationEmail(email);
+            const errorDetails = ERROR_CATALOG.EMAIL_CONFIRMATION_SENT;
+            return {
+                message: errorDetails.messages[lang] || errorDetails.messages.en,
+            };
         }
-      }
-  
-      return responseData;
+
+        const tokens = await this.authenticateUserWithKeycloak(email, password);
+        let responseData = { ...tokens, user: { ...user._doc } };
+
+        if (
+            user.role.includes(Roles.INSTITUTION_ADMIN) ||
+            user.role.includes(Roles.INSTITUTION_EMPLOYEE)
+        ) {
+            const institution = await InstitutionRepository.findByAdminId(user._id);
+            if (institution) {
+                responseData.user.institutionId = institution._id;
+            }
+
+            const employee = await EmployeeRepository.getEmployeeByUserId(user._id);
+            if (employee) {
+                responseData.user.employeeId = employee._id; 
+            }
+        } 
+        else if (
+            user.role.includes(Roles.COMPANY_ADMIN) ||
+            user.role.includes(Roles.COMPANY_EMPLOYEE)
+        ) {
+            const usagerCompany = await UsagerCompanyRepository.getCompanyByUserId(user._id);
+            if (usagerCompany && usagerCompany.company) {
+                responseData.user.companyId = usagerCompany.company._id;
+            }
+
+            const usager = await UsagerRepository.getUsagerByUserId(user._id);
+            if (usager) {
+                responseData.user.usagerId = usager._id; 
+            }
+        }
+
+        return responseData;
     } catch (error) {
       const knownErrors = [
         PasswordResetUserNotFoundError,
@@ -373,8 +383,9 @@ class AuthService {
       throw GeneralInternalServerError()
       
     }
-  }
-  
+}
+
+
   
   
   

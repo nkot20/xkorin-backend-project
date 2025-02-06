@@ -213,7 +213,7 @@ router.get(
  */
 router.get(
   '/meTest',
-  authMiddleware.authenticate,
+  
   (req, res) => {
     res.json(req.user);
   }

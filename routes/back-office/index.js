@@ -17,7 +17,7 @@ const imprintNoProgramRouter = require('./ImprintNoProgram');
 router.use('/imprints', imprintRouter);
 router.use('/imprints-no-program', imprintNoProgramRouter);
 router.use('/variable', variableRouter);
-router.use('/auth', authRouter);
+// router.use('/auth', authRouter);
 router.use('/language', languageRouter);
 router.use('/question', questionRouter);
 router.use('/proposition', propositionRouter);
