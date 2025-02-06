@@ -1,0 +1,133 @@
+require('dotenv').config();
+const Exam = require('../models/Exam');
+const Person = require('../models/Person');
+const Company = require('../models/Company');
+const Program = require('../models/Program');
+const Institution = require('../models/Institution');
+const mongoose = require('mongoose');
+const { logger } = require('express-winston');
+
+class ExamRepository {
+
+    async create(payload) {
+        return await Exam.create(payload);
+    }
+
+    async findById(id) {
+        return await Exam.findById(id).exec();
+    }
+
+    async findAll() {
+        return await Exam.find().exec();
+    }
+
+
+    async findByPersonId(personId) {
+        return await Exam.find({ personId }).sort({ createdAt: -1 }).exec();
+    }
+
+    async findByPersonIdAndProgramIds(personId, programIds) {
+        return await Exam.find({
+            personId,
+            programId: { $in: programIds }
+        }).exec();
+    }
+
+    async findOneByPersonIdAndProgramIds(personId, programIds) {
+        return await Exam.findOne({
+            personId,
+            programId: { $in: programIds }
+        }).sort({ createdAt: -1 }).exec();
+    }
+
+    async findAllProgramIds(programIds) {
+        return await Exam.find({
+            programId: { $in: programIds }
+        }).exec();
+    }
+
+    async findLatestExam(personId) {
+        return await Exam.findOne({
+            personId
+        }).sort({ createdAt: -1 }).exec();
+    }
+
+    async aggregateUsagerProfile(examId) {
+        return await Exam.aggregate([
+            { $match: { _id: mongoose.Types.ObjectId(examId) } },
+            {
+                $lookup: {
+                    from: 'usagers',
+                    localField: 'usagerId',
+                    foreignField: '_id',
+                    as: 'usagerProfile'
+                }
+            },
+            { $unwind: '$usagerProfile' },
+            {
+                $project: {
+                    _id: 0,
+                    'usagerProfile._id': 1,
+                    'usagerProfile.name': 1,
+                    'usagerProfile.email': 1,
+                    'usagerProfile.birthdate': 1,
+                    'usagerProfile.gender': 1,
+                    'usagerProfile.mobile_no': 1,
+                    'usagerProfile.matrimonial_status': 1,
+                    'usagerProfile.level_of_education': 1,
+                    'usagerProfile.role': 1,
+                    'usagerProfile.profil_id': 1
+                }
+            }
+        ]);
+    }
+    
+
+    async aggregateInstitution(examId) {
+        return await Exam.aggregate([
+            { $match: { _id: mongoose.Types.ObjectId(examId) } },
+            {
+                $lookup: {
+                    from: 'programs',
+                    localField: 'programId',
+                    foreignField: '_id',
+                    as: 'program'
+                }
+            },
+            { $unwind: '$program' },
+            {
+                $lookup: {
+                    from: 'institutions',
+                    localField: 'program.institutionId',
+                    foreignField: '_id',
+                    as: 'institution'
+                }
+            },
+            { $unwind: '$institution' },
+            {
+                $project: {
+                    _id: 0,
+                    'institution._id': 1,
+                    'institution.name': 1,
+                    'institution.email': 1,
+                    'institution.phoneNumber': 1,
+                    'institution.address': 1,
+                    'institution.type': 1,
+                    'institution.status': 1,
+                    'institution.customization': 1
+                }
+            }
+        ]);
+    }
+
+    async findByUsagerId(usagerId) {
+        try {
+          return await Exam.find({ usagerId });
+        } catch (error) {
+          logger.error('Error in ExamRepository.findByUsagerId:', error.message);
+          throw error;
+        }
+      }
+}
+
+module.exports = new ExamRepository();

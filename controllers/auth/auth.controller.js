@@ -1,0 +1,358 @@
+const crypto = require('crypto');
+const authService = require('../../services/AuthService');
+const logger = require('../../logger');
+const timestamp = new Date();
+const CustomError = require('../../exceptions/CustomError');
+const GeneralInternalServerError = require('../../exceptions/GeneralInternalServerError');
+const AuthInvalidTokenError = require('../../exceptions/AuthInvalidTokenError');
+const personRepository = require('../../repositories/PersonRepository');
+const CompanyRepository = require('../../repositories/CompanyRepository');
+const InstitutionService = require('../../services/InstitutionService');
+const RefreshTokenNotProvidedError = require('../../exceptions/RefreshTokenNotProvidedError');
+const EmailSendingFailedError = require('../../exceptions/EmailSendingFailedError');
+class AuthController {
+
+  verifyResetToken(token) {
+    try {
+      return jwt.verify(token, process.env.RESET_PASSWORD_SECRET);
+    } catch (error) {
+      logger.error('Invalid or expired reset token:', error.message);
+      throw new Error('Invalid or expired reset token.');
+    }
+  }
+
+  async signup(req, res) {
+    const { username, email, password, type, company, agreements, profil, subcategory } = req.body;
+    try {
+      const result = await authService.signup({ username, email, password, type, company, agreements, profil, subcategory });
+
+      res.status(201).json({ message: 'User successfully created', userId: result.userId });
+    } catch (error) {
+      logger.error('Error during user signup:', error, { timestamp: new Date() });
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error.message || 'Error during user signin.' });
+      }
+    }
+  }
+  async signin(req, res) {
+    try {
+      const lang = req.lang;
+      const credentials = req.body;
+      const result = await authService.signin(credentials, lang);
+      res.status(200).json(result);
+    } catch (error) {
+      logger.error('Error during user signin:', error, { timestamp: new Date() });
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error || 'Error during user signin.' });
+      }
+    }
+  }
+  
+
+  async confirmEmail(token) {
+    try {
+      const user = await User.findOne({
+        validationToken: token,
+      });
+      if (!user) {
+        logger.error('No user found', { timestamp: timestamp });
+        throw new Error('User not found');
+      }
+
+      user.isValided = true;
+      user.validationToken = undefined;
+      user.validationExpirationToken = undefined;
+
+      const resetToken = crypto.randomBytes(20).toString('hex');
+      user.resetToken = resetToken;
+      user.resetTokenExpiration = Date.now() + 3600000;
+
+      const result = await user.save();
+
+      if (!result) {
+        logger.error('Unable to validate email for user ' + user.email, { timestamp: timestamp });
+        throw new Error('Unable to validate user email');
+      }
+
+      logger.info('Email successfully validated for user ' + user.email, { timestamp: timestamp });
+      return result;
+    } catch (error) {
+      logger.error('Error validating email', error, { timestamp: timestamp });
+      throw error;
+    }
+  }
+
+  async updatePasswordInKeycloak(user, newPassword) {
+    try {
+      const KEYCLOAK_BASE_URL = keycloakConfig['auth-server-url'].replace(/\/$/, '');
+      const KEYCLOAK_REALM = keycloakConfig.realm;
+      const ADMIN_CLIENT_ID = keycloakConfig.admin_client_id;
+      const ADMIN_CLIENT_SECRET = keycloakConfig.admin_client_secret;
+
+      const tokenResponse = await axios.post(
+        `${KEYCLOAK_BASE_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/token`,
+        new URLSearchParams({
+          grant_type: 'client_credentials',
+          client_id: ADMIN_CLIENT_ID,
+          client_secret: ADMIN_CLIENT_SECRET
+        }),
+        { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+      );
+
+      const adminAccessToken = tokenResponse.data.access_token;
+
+      const getUserResponse = await axios.get(
+        `${KEYCLOAK_BASE_URL}/admin/realms/${KEYCLOAK_REALM}/users?email=${encodeURIComponent(user.email.toLowerCase())}`,
+        { headers: { 'Authorization': `Bearer ${adminAccessToken}` } }
+      );
+
+      const kcUser = getUserResponse.data.find(u => u.email.toLowerCase() === user.email.toLowerCase());
+      if (!kcUser) {
+        throw new Error('User not found in Keycloak');
+      }
+
+      await axios.put(
+        `${KEYCLOAK_BASE_URL}/admin/realms/${KEYCLOAK_REALM}/users/${kcUser.id}/reset-password`,
+        {
+          type: "password",
+          temporary: false,
+          value: newPassword
+        },
+        { headers: { 'Authorization': `Bearer ${adminAccessToken}`, 'Content-Type': 'application/json' } }
+      );
+
+    } catch (error) {
+      logger.error('Error updating password in Keycloak:', error.response?.data || error.message);
+      throw new Error('Error updating password.');
+    }
+  }
+
+  
+  async logout(req, res,next) {
+    try {
+      const refreshToken = req.headers['x-refresh-token'];
+      if (!refreshToken) {
+        return res.status(400).json({ message: 'Missing refresh token.' });
+      }
+
+      await authService.logout(refreshToken);
+
+      return res.status(200).json({ message: 'Logout successful.' });
+    } catch (error) {
+      logger.error('Error during logout:', error.message || error);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error.message || 'Failed to logout.' });
+      }
+    }
+  }
+
+  async resetPassword(req, res) {
+    try {
+      const { email, oldPassword, newPassword } = req.body;
+      const response = await authService.resetPassword(email, oldPassword, newPassword);
+      return res.status(200).json(response);
+    } catch (error) {
+      logger.error('Error during password reset:', error);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error.message || 'Failed to reset password.' });
+      }
+    }
+  }
+
+  async isTokenValid(req, res) {
+    try {
+      const accessToken = req.headers['x-access-token'];
+      if (!accessToken) {
+        logger.warn('Access token not provided in headers');
+        return res.status(400).json({ message: 'Access token is required in x-access-token header' });
+      }
+
+      // Validate the token and retrieve the user
+      const user = await authService.isTokenValid(accessToken);
+
+      // Respond with user information
+      return res.status(200).json({
+        message: 'Token is valid',
+        user
+      });
+    } catch (error) {
+      logger.error('Error validating token:', error);
+
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        res.status(500).json({ message: error || 'Error during validation.' });
+      }
+    }
+  }
+
+  async refreshToken(req, res) {
+    try {
+      const refreshToken = req.headers['x-refresh-token'];
+  
+      if (!refreshToken) {
+        throw new RefreshTokenNotProvidedError()
+      }
+  
+      const tokens = await authService.refreshToken(refreshToken);
+  
+      return res.status(200).json({
+        message: 'Access token refreshed successfully',
+        ...tokens, 
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+         res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      }
+      else {
+        logger.error('Error while refreshing token:', error);
+        throw new RefreshTokenNotProvidedError()
+      }
+    }
+  }
+  
+
+  async signInWithToken(req, res,next) {
+    try {
+      const authHeader = req.headers.authorization || '';
+      const accessToken = authHeader.split(' ')[1]; 
+  
+      if (!accessToken) {
+        logger.warn('Missing access token in headers');
+        return res.status(401).json({ message: 'Missing or invalid access token.' });
+      }
+  
+      const { user } = await authService.signInWithToken(accessToken);
+  
+      if (user.role && user.role.includes('COMPANY_ADMIN')) {
+        const person = await personRepository.findPersonByEmail(user.email);
+        const company = await CompanyRepository.getCompany(person.company_id[0]);
+        const newUser = { ...user.toObject(), company, person };
+        return res.json({
+          message: 'Authentication with token successful',
+          accessToken, 
+          user: newUser,
+        });
+      }
+  
+      if (user.role && (user.role.includes('INSTITUTION_ADMIN') || user.role.includes('INSTITUTION_EMPLOYEE'))) {
+        const institution = await InstitutionService.getInstitutionByAdminId(user._id);
+        const newUser = { ...user.toObject(), institution };
+        return res.json({
+          message: 'Authentication with token successful',
+          accessToken,
+          user: newUser,
+        });
+      }
+  
+      return res.json({
+        message: 'Authentication with token successful',
+        accessToken,
+        user,
+      });
+    } catch (error) {
+      logger.error('Error in signInWithToken:', error.message || error);
+  
+      if (error instanceof AuthInvalidTokenError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      }
+      throw GeneralInternalServerError()
+    }
+  }
+  
+
+
+  async forgotPassword(req, res) {
+    const timestamp = new Date().toISOString();
+    try {
+        const { email } = req.body;
+        
+        // Call the service to request password reset
+        await authService.requestPasswordReset(email);
+
+        logger.info(`Password reset email sent to ${email}`, { timestamp });
+        return res.status(200).json({ message: 'An email for reseting the password have been sent.' });
+    } catch (error) {
+      logger.error('Error in forgotPassword:', error);
+          if (error instanceof CustomError) {
+            res.status(error.status).json({ 
+              code: error.code, 
+              message: error.getMessage(req.lang) 
+            });
+          }
+    }
+}
+
+async confirmPasswordReset(req, res) {
+    const timestamp = new Date().toISOString();
+    try {
+        const { token, newPassword } = req.body;
+        
+        // Call the service to confirm password reset
+        await authService.confirmPasswordReset(token, newPassword);
+
+        logger.info(`Password successfully reset for token: ${token}`, { timestamp });
+        return res.status(200).json({ message: 'Password successfully reset.' });
+    } catch (error) {
+        if (error instanceof AuthInvalidTokenError) {
+            res.status(error.status).json({ 
+                code: error.code, 
+                message: error.getMessage(req.lang) 
+            });
+        }
+        logger.error('Error in confirmPasswordReset:', error);
+        // Pass the error to the global error-handling middleware
+    }
+}
+
+
+
+  async resendConfirmationEmail(req, res) {
+    try {
+      const { email } = req.body;
+      const resultMessage = await authService.resendConfirmationEmail(email);
+  
+      return res.status(200).json({ message: "Email resend",resultMessage });
+    } catch (error) {
+      if (error instanceof EmailSendingFailedError) {
+        throw error;
+    }
+       logger.error('Error resend mail:', error);
+    }
+  }
+
+}
+
+
+
+
+module.exports =new AuthController();

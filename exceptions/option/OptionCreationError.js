@@ -1,0 +1,11 @@
+const CustomError = require('../../exceptions/CustomError');
+const { ERROR_CATALOG }  = require('../../utils/errorCatalog');
+
+class OptionCreationError extends CustomError {
+    constructor() {
+        const errorDetails = ERROR_CATALOG.OPTION_CREATION_FAILED;
+        super(errorDetails.code, errorDetails.status, errorDetails.messages);
+    }
+}
+
+module.exports = OptionCreationError;
