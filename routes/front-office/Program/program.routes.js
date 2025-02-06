@@ -21,7 +21,7 @@ const programCreateSchema = Joi.object({
   logoProgram: Joi.string().uri(),
   coordinatorName: Joi.string().trim().min(3).max(100),
   description: Joi.string().trim().max(500),
-  imprintIds: Joi.array().items(Joi.string().length(24)).unique()
+  imprintIds: Joi.array().items(Joi.string().length(24)).unique().required()
 });
 
 const programUpdateSchema = Joi.object({

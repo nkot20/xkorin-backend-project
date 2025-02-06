@@ -45,6 +45,11 @@ class ProgramImprintRepository {
             throw GeneralInternalServerError()
         }       
       }
+
+      async insertMany(payloadArray){
+        // Bulk insert
+        return ProgramImprint.insertMany(payloadArray);
+      }
 }
 
 module.exports = new ProgramImprintRepository();

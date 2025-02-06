@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { ImprintCategory } = require('../utils/enum');
 
 const imprintSchema = new mongoose.Schema({
     name: {
