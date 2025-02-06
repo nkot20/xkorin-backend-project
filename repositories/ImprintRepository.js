@@ -40,6 +40,8 @@ const FileGenerationError = require('../exceptions/imprints/FileGenerationError'
 const ExamRepository = require('./ExamRepository');
 const personRepository = require('./PersonRepository');
 const CustomError = require('../exceptions/CustomError');
+const precomputedImprint = require('../models/PrecomputedImprint');
+const PrecomputedImprintRepository = require('./PrecomputedImprintRepository');
 
 
 
@@ -582,125 +584,186 @@ getVariableLabelByIsoCode(variable, isoCode) {
        * @param {String} examId
        * @returns {Promise<Object>}
        */
-      async buildVariableTreeForImprint(imprintId, examId) {
+      async calculateImprintValue(imprintId, examId) {
+        // Cache key based on examId and imprintId
+        const cacheKey = `${examId}_${imprintId}`;
+      
         try {
-          const imprint = await Imprint.findById(imprintId);
-          // Step 1: Retrieve all variables associated with the imprint
-          const variables = await Variable.find({ imprintId }).lean();
-          const variableMap = new Map();
-    
-          // Create a map for quick access by ID
-          variables.forEach((variable) => {
-            variableMap.set(variable._id.toString(), {
-              ...variable,
-              children: [],
-              value: 0,
-            });
-          });
-    
-          // Step 2: Build the tree structure
-          const rootVariables = [];
-          variables.forEach((variable) => {
-            if (variable.parent) {
-              const parentVariable = variableMap.get(variable.parent.toString());
-              if (parentVariable) {
-                parentVariable.children.push(variableMap.get(variable._id.toString()));
+          // 1. Check the cache first
+          const cachedData = await getCache(cacheKey);
+          if (cachedData) {
+            return cachedData;
+          }
+      
+          // 2. Check if a precomputed result already exists in the database
+          let precomputed = await PrecomputedImprintRepository.findByExamAndImprint(examId, imprintId);
+          if (precomputed) {
+            // Update the cache with the precomputed score
+            await setCache(cacheKey, precomputed.score);
+            return precomputed.score;
+          }
+      
+          // 3. Perform a single MongoDB aggregation
+      
+          // Convert examId and imprintId to ObjectId if needed
+          const examObjectId =
+            typeof examId === "string" ? mongoose.Types.ObjectId(examId) : examId;
+          const imprintObjectId =
+            typeof imprintId === "string" ? mongoose.Types.ObjectId(imprintId) : imprintId;
+      
+          // Aggregate from the "Variable" collection (or the corresponding Mongoose model),
+          // targeting only "leaf" variables (where children is absent or empty).
+          const result = await Variable.aggregate([
+            // Match variables for the given imprint
+            {
+              $match: { imprintId: imprintObjectId }
+            },
+            // Keep only leaf variables
+            {
+              $match: {
+                $or: [
+                  { children: { $exists: false } },
+                  { children: { $size: 0 } }
+                ]
               }
-            } else {
-              rootVariables.push(variableMap.get(variable._id.toString()));
-            }
-          });
-    
-          const profilId = await examService.getUsagerProfileByExamId(examId);
-          // Step 3: Retrieve all questions and answers in a single query
-          const questions = await Question.find({
-            variableId: { $in: variables.map((v) => v._id) },
-            weighting: false,
-            profilId,
-          }).lean();
-          const answers = await Answer.find({
-            questionId: { $in: questions.map((q) => q._id) },
-            examId,
-          }).lean();
-    
-          // Create a map for options by ID
-          const options = await Option.find({ _id: { $in: answers.map((a) => a.optionId) } }).lean();
-          const optionMap = new Map(options.map((option) => [option._id.toString(), option]));
-    
-          // Step 4: Calculate the values for leaf variables
-          let countAnswer = 0;
-          const leafVariables = variables.filter((variable) => !variable.children.length);
-    
-          leafVariables.forEach((variable) => {
-            const variableQuestions = questions.filter(
-              (q) => q.variableId.toString() === variable._id.toString()
-            );
-            const variableAnswers = variableQuestions.map((q) =>
-              answers.find((a) => a.questionId.toString() === q._id.toString())
-            );
-            const values = variableAnswers.map((answer) => {
-              if (answer) {
-                countAnswer++;
-                const option = optionMap.get(answer.optionId.toString());
-                return option ? option.value : 0;
+            },
+            // Lookup questions for each variable
+            {
+              $lookup: {
+                from: "questions",
+                localField: "_id",
+                foreignField: "variableId",
+                as: "questions"
               }
-              return 0;
-            });
-    
-            // Calculate the value of the leaf variable
-            variableMap.get(variable._id.toString()).value = Math.ceil(
-              values.reduce((sum, val) => sum + val, 0) / values.length
-            );
-          });
-    
-          if (countAnswer === leafVariables.length) {
-            logger.log('info', "Completed");
-          }
-    
-          // Step 5: Calculate the values for parent variables
-          function calculateParentValues(variable) {
-            if (variable.children.length > 0) {
-              variable.children.forEach(calculateParentValues);
-              const totalValue = variable.children.reduce((sum, child) => sum + child.value, 0);
-              variable.value = Math.ceil(totalValue / variable.children.length);
+            },
+            // Unwind the questions array
+            {
+              $unwind: {
+                path: "$questions",
+                preserveNullAndEmptyArrays: true
+              }
+            },
+            // Lookup answers for each question, then look up their options
+            {
+              $lookup: {
+                from: "answers",
+                let: { qId: "$questions._id" },
+                pipeline: [
+                  {
+                    $match: {
+                      $expr: {
+                        $and: [
+                          { $eq: ["$questionId", "$$qId"] },
+                          { $eq: ["$examId", examObjectId] }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    $lookup: {
+                      from: "options",
+                      localField: "optionId",
+                      foreignField: "_id",
+                      as: "option"
+                    }
+                  },
+                  {
+                    $unwind: {
+                      path: "$option",
+                      preserveNullAndEmptyArrays: true
+                    }
+                  }
+                ],
+                as: "answers"
+              }
+            },
+            // Unwind the answers array to compute values at the variable level
+            {
+              $unwind: {
+                path: "$answers",
+                preserveNullAndEmptyArrays: true
+              }
+            },
+            // Group by variable ID to aggregate weight and value
+            {
+              $group: {
+                _id: "$_id", // _id here corresponds to the variable
+                // Use $max if multiple questions with "weighting = true" exist,
+                // so we don't overwrite it with the last value.
+                // (Here we assume there is only one "weighted" question per variable, otherwise adapt logic)
+                weight: {
+                  $max: {
+                    $cond: ["$questions.weighting", "$answers.option.value", 0]
+                  }
+                },
+                // Same logic for the "non-weighted" value
+                value: {
+                  $max: {
+                    $cond: [
+                      { $not: "$questions.weighting" },
+                      "$answers.option.value",
+                      0
+                    ]
+                  }
+                }
+              }
+            },
+            // Second grouping to get the total sum of weights and collect all variables
+            {
+              $group: {
+                _id: null,
+                totalWeight: { $sum: "$weight" },
+                variables: {
+                  $push: {
+                    weight: "$weight",
+                    value: "$value"
+                  }
+                }
+              }
+            },
+            // Project only the required fields
+            {
+              $project: {
+                _id: 0,
+                totalWeight: 1,
+                variables: 1
+              }
+            }
+          ]);
+      
+          let score = 0;
+          if (result && result.length > 0) {
+            const { totalWeight, variables } = result[0];
+      
+            // Compute the overall score: weighted sum, then normalization
+            const weightedSum = variables.reduce((sum, v) => {
+              // Avoid division by zero
+              if (!totalWeight) return sum;
+              return sum + (v.weight / totalWeight) * v.value;
+            }, 0);
+      
+            score = Math.ceil((weightedSum / 7) * 1216);
+      
+            // Handle NaN score
+            if (isNaN(score)) {
+              score = 0;
             }
           }
-          rootVariables.forEach(calculateParentValues);
-    
-          // Step 6: Build the subtree with root variables and their children
-          function getRootWithFirstChildren(variable) {
-            return {
-              ...variable,
-              children: variable.children,
-            };
-          }
-          const variablesResponse = rootVariables.map(getRootWithFirstChildren);
-    
-          // Return root variables with only their direct children
-          if (variablesResponse.length > 0) {
-            Helper.exportDashboardExamAsPdf(
-              {
-                date: Helper.formatDate(new Date()),
-                dateExpiration: Helper.formatDate(Helper.addYearsToDate(new Date(), 1)),
-                imprintName: imprint.name + " imprint",
-                variables: variablesResponse,
-                imprintIsAvailable:
-                  countAnswer === leafVariables.length && leafVariables.length > 0,
-              },
-              examId,
-              imprint.name
-            ).then(() => {});
-          }
-    
-          return {
-            isAvailable: countAnswer === leafVariables.length && leafVariables.length > 0,
-            variables: variablesResponse,
-          };
+      
+          // 4. Save the precomputed result to the database and update the cache
+          precomputed = await PrecomputedImprintRepository.save(examId, imprintId, score);
+          await setCache(cacheKey, score);
+      
+          return score;
         } catch (error) {
           logger.error(error);
-          throw new VariablesFetchError();
+          throw new ImprintCalculationFailedError();
         }
       }
+      
+      
+      
+      
     
       /**
        * @description Calculate imprint for each exam
@@ -708,80 +771,80 @@ getVariableLabelByIsoCode(variable, isoCode) {
        * @param {String} examId
        * @returns {Promise<Number>}
        */
-      async calculateImprintValue(imprintId, examId) {
-        const cacheKey = `${examId}_${imprintId}`;
-        try {
-          // Check cache
-          const cachedData = await getCache(cacheKey);
-          if (cachedData) {
-            return cachedData;
-          }
+      // async calculateImprintValue(imprintId, examId) {
+      //   const cacheKey = `${examId}_${imprintId}`;
+      //   try {
+      //     // Check cache
+      //     const cachedData = await getCache(cacheKey);
+      //     if (cachedData) {
+      //       return cachedData;
+      //     }
     
-          // Step 1: Retrieve all variables
-          const variables = await Variable.find({ imprintId }).lean();
-          const variableMap = new Map();
-          variables.forEach((variable) => {
-            variableMap.set(variable._id.toString(), {
-              ...variable,
-              children: [],
-              weight: variable.defaultWeight || 0,
-              value: 0,
-            });
-          });
+      //     // Step 1: Retrieve all variables
+      //     const variables = await Variable.find({ imprintId }).lean();
+      //     const variableMap = new Map();
+      //     variables.forEach((variable) => {
+      //       variableMap.set(variable._id.toString(), {
+      //         ...variable,
+      //         children: [],
+      //         weight: variable.defaultWeight || 0,
+      //         value: 0,
+      //       });
+      //     });
     
-          // Step 3: Retrieve leaf variables and their questions/answers
-          const leafVariables = variables.filter((variable) => variable.children.length === 0);
-          const questionIds = leafVariables.map((v) => v._id);
-          const questions = await Question.find({ variableId: { $in: questionIds } }).lean();
-          const answerIds = questions.map((q) => q._id);
-          const answers = await Answer.find({ questionId: { $in: answerIds }, examId }).lean();
-          const optionIds = answers.map((a) => a.optionId);
-          const options = await Option.find({ _id: { $in: optionIds } }).lean();
-          const optionMap = new Map(options.map((option) => [option._id.toString(), option]));
+      //     // Step 3: Retrieve leaf variables and their questions/answers
+      //     const leafVariables = variables.filter((variable) => variable.children.length === 0);
+      //     const questionIds = leafVariables.map((v) => v._id);
+      //     const questions = await Question.find({ variableId: { $in: questionIds } }).lean();
+      //     const answerIds = questions.map((q) => q._id);
+      //     const answers = await Answer.find({ questionId: { $in: answerIds }, examId }).lean();
+      //     const optionIds = answers.map((a) => a.optionId);
+      //     const options = await Option.find({ _id: { $in: optionIds } }).lean();
+      //     const optionMap = new Map(options.map((option) => [option._id.toString(), option]));
     
-          // Calculate weight/value for each leaf variable
-          leafVariables.forEach((variable) => {
-            const variableQuestions = questions.filter(
-              (q) => q.variableId.toString() === variable._id.toString()
-            );
-            const variableAnswers = variableQuestions.map((q) =>
-              answers.find((a) => a.questionId.toString() === q._id.toString())
-            );
+      //     // Calculate weight/value for each leaf variable
+      //     leafVariables.forEach((variable) => {
+      //       const variableQuestions = questions.filter(
+      //         (q) => q.variableId.toString() === variable._id.toString()
+      //       );
+      //       const variableAnswers = variableQuestions.map((q) =>
+      //         answers.find((a) => a.questionId.toString() === q._id.toString())
+      //       );
     
-            variableAnswers.forEach((answer) => {
-              if (answer) {
-                const option = optionMap.get(answer.optionId.toString());
-                if (option) {
-                  const originalQ = questions.find((q) => q._id.toString() === answer.questionId.toString());
-                  if (originalQ && originalQ.weighting) {
-                    variable.weight = option.value;
-                  } else {
-                    variable.value = option.value;
-                  }
-                }
-              }
-            });
-          });
+      //       variableAnswers.forEach((answer) => {
+      //         if (answer) {
+      //           const option = optionMap.get(answer.optionId.toString());
+      //           if (option) {
+      //             const originalQ = questions.find((q) => q._id.toString() === answer.questionId.toString());
+      //             if (originalQ && originalQ.weighting) {
+      //               variable.weight = option.value;
+      //             } else {
+      //               variable.value = option.value;
+      //             }
+      //           }
+      //         }
+      //       });
+      //     });
     
-          const totalWeight = leafVariables.reduce((sum, variable) => sum + variable.weight, 0);
+      //     const totalWeight = leafVariables.reduce((sum, variable) => sum + variable.weight, 0);
     
-          let score = Math.ceil(
-            (leafVariables.reduce((sum, variable) => {
-              return sum + (variable.weight / totalWeight) * variable.value;
-            }, 0) /
-              7) *
-              1216
-          );
+      //     let score = Math.ceil(
+      //       (leafVariables.reduce((sum, variable) => {
+      //         return sum + (variable.weight / totalWeight) * variable.value;
+      //       }, 0) /
+      //         7) *
+      //         1216
+      //     );
     
-          if (isNaN(score)) score = 0;
+      //     if (isNaN(score)) score = 0;
     
-          await setCache(cacheKey, score);
-          return score;
-        } catch (error) {
-          logger.error(error);
-          throw new ImprintCalculationFailedError();
-        }
-      }
+      //     await setCache(cacheKey, score);
+      //     return score;
+      //   } catch (error) {
+      //     logger.error(error);
+      //     throw new ImprintCalculationFailedError();
+      //   }
+      // }
     
       /**
        * @description Get confidence index to the exam
@@ -790,33 +853,33 @@ getVariableLabelByIsoCode(variable, isoCode) {
        */
       async getConfidenceIndex(examId) {
         try {
-          return new Promise(async (resolve, reject) => {
-            const cacheKey = `${examId}_cci`;
-    
-            const cachedData = await getCache(cacheKey);
-            if (cachedData) {
-              return resolve(cachedData);
-            } else {
-              const imprints = await Imprint.find();
-              let response = [];
-    
-              await Promise.all(
-                imprints.map(async (imprint) => {
-                  this.calculateImprintValue(imprint.id, examId).then((value) => {
-                    response.push(value);
-                  });
-                })
-              );
-              const cci = response.reduce((sum, value) => sum + value, 0);
-              logger.log('info', "CCI ------------------------------------------------------------------ " + cci + " " + examId);
-              resolve(cci);
-            }
-          });
+          const cacheKey = `${examId}_cci`;
+          const cachedData = await getCache(cacheKey);
+          if (cachedData) {
+            return cachedData;
+          }
+      
+          // getAll Imrpint
+          const imprints = await Imprint.find();
+      
+          // Excecute CaculateImprintValue
+          const values = await Promise.all(
+            imprints.map(imprint => this.calculateImprintValue(imprint.id, examId))
+          );
+      
+          // Calcule CCI 
+          const cci = values.reduce((sum, value) => sum + value, 0);
+          logger.info(`CCI: ${cci} for exam ${examId}`);
+      
+          await setCache(cacheKey, cci);
+      
+          return cci;
         } catch (error) {
           logger.error(error);
           throw new CiiCalculationError();
         }
       }
+      
     
       /**
        * @description Calculate imprint statistics for all exams
