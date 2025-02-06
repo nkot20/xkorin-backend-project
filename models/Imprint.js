@@ -9,6 +9,9 @@ const imprintSchema = new mongoose.Schema({
     },
     number: {
         type: Number,
+    },
+    preambule: {
+        type: String,
     }
 }, { timestamps: true });
 

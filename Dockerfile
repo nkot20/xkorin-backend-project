@@ -30,6 +30,14 @@ RUN apt-get update && apt-get install -y \
     libcups2 \
     libdrm2 \
     libgbm1
+    libatk-bridge2.0-0 \
+    libxkbcommon-x11-0 \
+    libpango-1.0-0 \
+    fonts-liberation \
+    libappindicator3-1 \
+    libxshmfence1 \
+    xdg-utils \
+    lsb-release
 
 
 EXPOSE 4005
