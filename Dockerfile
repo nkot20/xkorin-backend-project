@@ -29,7 +29,7 @@ RUN apt-get update && apt-get install -y \
     libatk1.0-0 \
     libcups2 \
     libdrm2 \
-    libgbm1
+    libgbm1 \
     libxkbcommon-x11-0 \
     libpango-1.0-0 \
     fonts-liberation \
