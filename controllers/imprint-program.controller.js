@@ -25,6 +25,37 @@ class ImprintProgramController {
         }
     }
 
+    async createImprintsProgramMultiple(req, res) {
+      try {
+        const { programId, imprintIds } = req.body;
+
+        if (!programId || !Array.isArray(imprintIds) || imprintIds.length === 0) {
+            throw new ProgramImprintInvalidDataError();
+        }
+
+        const imprintsToCreate = imprintIds.map(imprintId => ({
+            programId,
+            imprintId
+        }));
+
+        const newProgramImprints = await ProgramImprintService.createMultiple(imprintsToCreate);
+
+        return res.status(201).json(newProgramImprints);
+      } catch (error) {
+          logger.error("Error creating program imprint:", error);
+  
+          if (error instanceof CustomError) {
+              return res.status(error.status).json({
+                  code: error.code,
+                  message: error.getMessage(req.lang)
+              });
+          } 
+  
+          throw new GeneralInternalServerError();
+      }
+  }
+  
+
     /**
      * Get participants and their associated companies for a given program
      */

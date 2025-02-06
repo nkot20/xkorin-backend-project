@@ -37,17 +37,9 @@ class ExamController {
 
         async getExamsByUsagerId(req, res) {
             try {
-              const isoCode = req.lang;
               const usagerId = req.params.usagerId;
         
-              const exams = await ExamService.getExamByUsagerId(usagerId);
-              const response = [];
-              await Promise.all(
-                exams.map(async (examObj) => {
-                  const indiceAvailable = await imprintRepository.getAvailableExam(examObj.exam._id,isoCode);
-                  response.push({ exam: examObj.exam, indiceAvailable });
-                })
-              );
+              const response = await ExamService.getExamByUsagerId(usagerId);
         
               res.status(200).json(response);
             } catch (error) {

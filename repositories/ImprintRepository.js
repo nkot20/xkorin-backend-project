@@ -42,6 +42,7 @@ const personRepository = require('./PersonRepository');
 const CustomError = require('../exceptions/CustomError');
 const precomputedImprint = require('../models/PrecomputedImprint');
 const PrecomputedImprintRepository = require('./PrecomputedImprintRepository');
+const { Marginal_Category } = require('../utils/enum');
 
 
 
@@ -255,6 +256,114 @@ getVariableLabelByIsoCode(variable, isoCode) {
     // Possible fallback to a default "name"
     return variable.name || '';
 }
+
+async buildVariableTreeForImprint(imprintId, examId) {
+  try {
+      const imprint = await Imprint.findById(imprintId);
+      
+      // Step 1: Retrieve all variables associated with the imprint
+      const variables = await Variable.find({ imprintId }).lean();
+      const variableMap = new Map();
+
+      // Create a map for quick access by ID
+      variables.forEach(variable => {
+          variableMap.set(variable._id.toString(), {
+              ...variable,
+              children: [],
+              value: 0
+          });
+      });
+
+      // Step 2: Build the tree structure
+      const rootVariables = [];
+      variables.forEach(variable => {
+          if (variable.parent) {
+              const parentVariable = variableMap.get(variable.parent.toString());
+              if (parentVariable) {
+                  parentVariable.children.push(variableMap.get(variable._id.toString()));
+              }
+          } else {
+              rootVariables.push(variableMap.get(variable._id.toString()));
+          }
+      });
+
+      const profilId = await examService.getUsagerProfileByExamId(examId);
+
+      // Step 3: Retrieve all questions and answers in a single query
+      const questions = await Question.find({ variableId: { $in: variables.map(v => v._id) }, weighting: false, profilId }).lean();
+      const answers = await Answer.find({ questionId: { $in: questions.map(q => q._id) }, examId }).lean();
+
+      // Create a map for options by ID
+      const options = await Option.find({ _id: { $in: answers.map(a => a.optionId) } }).lean();
+      const optionMap = new Map(options.map(option => [option._id.toString(), option]));
+
+      // Step 4: Compute values for leaf variables
+      let countAnswer = 0;
+      const leafVariables = variables.filter(variable => !variable.children.length);
+
+      leafVariables.forEach(variable => {
+          const variableQuestions = questions.filter(q => q.variableId.toString() === variable._id.toString());
+          const variableAnswers = variableQuestions.map(q => answers.find(a => a.questionId.toString() === q._id.toString()));
+          const values = variableAnswers.map(answer => {
+              if (answer) {
+                  countAnswer++;
+                  const option = optionMap.get(answer.optionId.toString());
+                  return option ? option.value : 0;
+              }
+              return 0;
+          });
+
+          // Compute the value of the leaf variable
+          variableMap.get(variable._id.toString()).value = Math.ceil(values.reduce((sum, val) => sum + val, 0) / values.length);
+      });
+
+      if (countAnswer === leafVariables.length) {
+          logger.info("Completed");
+      }
+
+      // Step 5: Compute values for parent variables
+      function calculateParentValues(variable) {
+          if (variable.children.length > 0) {
+              variable.children.forEach(calculateParentValues);
+
+              const totalValue = variable.children.reduce((sum, child) => sum + child.value, 0);
+              variable.value = Math.ceil(totalValue / variable.children.length);
+          }
+      }
+      rootVariables.forEach(calculateParentValues);
+
+      // Step 6: Build the subtree with root variables and their direct children
+      function getRootWithFirstChildren(variable) {
+          return {
+              ...variable,
+              children: variable.children
+          };
+      }
+      const variablesResponse = rootVariables.map(getRootWithFirstChildren);
+
+      // Return the root variables with only their direct children
+      if (variablesResponse.length > 0) {
+          Helper.exportDashboardExamAsPdf({
+              date: Helper.formatDate(new Date()),
+              dateExpiration: Helper.formatDate(Helper.addYearsToDate(new Date(), 1)),
+              imprintName: imprint.name + ' imprint',
+              variables: variablesResponse,
+              // diamantlogo: this.imageFileToBase64('./public/logos/diamant_logo.jpg'),
+              imprintIsAvailable: ((countAnswer === leafVariables.length) && leafVariables.length > 0)
+          }, examId, imprint.name).then(() => {});
+      }
+
+      return {
+          isAvailable: ((countAnswer === leafVariables.length) && leafVariables.length > 0),
+          variables: variablesResponse
+      };
+  } catch (error) {
+      logger.error('error build',error);
+      throw new VariableTreeBuildError();
+  }
+}
+
+
 
 
     /**
@@ -859,26 +968,62 @@ getVariableLabelByIsoCode(variable, isoCode) {
             return cachedData;
           }
       
-          // getAll Imrpint
+          // Get all imprints
           const imprints = await Imprint.find();
       
-          // Excecute CaculateImprintValue
-          const values = await Promise.all(
+          // Calculate each imprint's score concurrently
+          const scores = await Promise.all(
             imprints.map(imprint => this.calculateImprintValue(imprint.id, examId))
           );
       
-          // Calculate the ICI
-          const cci = values.reduce((sum, value) => sum + value, 0);
+          // Sum them to get the Confidence Index (CCI)
+          const cci = scores.reduce((sum, val) => sum + val, 0);
           logger.info(`CCI: ${cci} for exam ${examId}`);
       
-          await setCache(cacheKey, cci);
+          // Build result with imprint scores + categories
+          const imprintScores = imprints.reduce((acc, imprint, idx) => {
+            const score = scores[idx];
+            // The fix: do NOT multiply by (1/7)*1216 again;
+            // `score` is already the final rating from calculateImprintValue.
+            const category = this.determineCategory(score);
       
-          return cci;
+            acc[imprint.id] = {
+              score,
+              category
+            };
+            return acc;
+          }, {});
+      
+          const result = {
+            imprintScores,   // Each imprint + category
+            confidenceIndex: cci // Sum of all imprint scores
+          };
+      
+          await setCache(cacheKey, result);
+          return result;
         } catch (error) {
           logger.error(error);
           throw new CiiCalculationError();
         }
       }
+      
+
+      determineCategory(score) {
+        // `score` is already a final rating (0 to 1216),
+        // so we don't do the formula again.
+        const rating = score;
+      
+        // Check if rating is less than or equal to each threshold in ascending order.
+        for (const catObj of Marginal_Category) {
+          if (rating <= catObj.threshold) {
+            return catObj.name;
+          }
+        }
+      
+        // If for some reason rating goes above 1216, default to highest:
+        return "Ultimate";
+      }
+    
       
     
       /**
