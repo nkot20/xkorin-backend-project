@@ -71,7 +71,7 @@ const ERROR_CATALOG = {
         code: "AUTH_INVALID_CREDENTIALS",
         status: 401,
         messages: {
-            en: "Incorrect credentials.",
+            en: "Invalid credentials.",
             fr: "Identifiants incorrects.",
         },
     },

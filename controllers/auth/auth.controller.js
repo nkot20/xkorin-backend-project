@@ -174,7 +174,7 @@ class AuthController {
           message: error.getMessage(req.lang) 
         });
       } else {
-        res.status(500).json({ message: error.message || 'Failed to reset password.' });
+        res.status(500).json({ message: error || 'Failed to reset password.' });
       }
     }
   }

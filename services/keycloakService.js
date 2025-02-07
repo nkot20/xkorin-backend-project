@@ -6,6 +6,7 @@ const KeycloakPasswordUpdateFailedError = require('../exceptions/KeycloakPasswor
 const KeycloakServiceUnavailableError = require('../exceptions/KeycloakServiceUnavailableError');
 const logger = require('../logger');
 const KeycloakUpdateError = require('../exceptions/KeycloakUpdateError');
+const AuthInvalidCredentialsError = require('../exceptions/AuthInvalidCredentialsError');
 
 class KeycloakService {
   constructor() {
@@ -36,8 +37,8 @@ class KeycloakService {
       logger.info(`User ${email} authenticated successfully.`);
       return response.data;
     } catch (error) {
-      logger.error('Invalid credentials provided:', error.response?.data || error.message);
-      throw new Error('Invalid credentials');
+      logger.error('Invalid credentials provided:', error);
+      throw new AuthInvalidCredentialsError();
     }
   }
 

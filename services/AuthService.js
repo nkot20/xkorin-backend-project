@@ -380,7 +380,7 @@ class AuthService {
         throw error;
       }
       logger.info('error',error)
-      throw GeneralInternalServerError()
+      throw new GeneralInternalServerError()
       
     }
 }
@@ -408,7 +408,7 @@ class AuthService {
       return tokenResponse.data;
     } catch (error) {
 
-      if (error.response && error.response.status === 400) {
+      if (error.response && error.response.status === 401) {
         throw new AuthInvalidCredentialsError();
       }
 
@@ -518,6 +518,17 @@ async resendConfirmationEmail(email) {
       return { message: 'Password reset successfully' };
     } catch (error) {
       logger.error('Error during password reset:', error);
+      const knownErrors = [
+        PasswordResetUserNotFoundError,
+        AuthUserNotConfirmedError,
+        AuthInvalidCredentialsError,
+        UserNotFoundError,
+        InvalidGrantError
+      ];
+  
+      if (knownErrors.some((err) => error instanceof err)) {
+        throw error;
+      }
       throw new GeneralInternalServerError();
     }
   }

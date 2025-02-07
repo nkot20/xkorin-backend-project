@@ -13,6 +13,17 @@ const UsagerSchema = new Schema({
         type: String,
         enum: ['Self-taugh', '1st School Living Certificate ', 'GCE O Level/ CAP', 'GCE A Level', '1st year Undergraduate', '2nd year undergraduate', '3rd year undergraduate', 'Postgraduate +1year', 'Masters', 'PhD', 'Other']
       },
+      mobile_no: {
+        type: String,
+        required: false,
+      },
+      birthdate: {
+        type: Date,
+        required: false,
+      },
+      gender: {
+        type: String,
+      },
       function: {
         type: String
       },
