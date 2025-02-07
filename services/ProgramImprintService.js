@@ -133,6 +133,21 @@ class ProgramImprintService {
         
       }
 
+      async createMultiple(payloadArray) {
+        try {
+          if (!Array.isArray(payloadArray) || payloadArray.length === 0) {
+            throw new ProgramImprintInvalidDataError();
+        }
+
+        return await programImprintRepository.insertMany(payloadArray);
+        } catch (error) {
+          if (error instanceof ProgramImprintInvalidDataError) {
+            throw error;
+          }
+          throw new ProgramImprintCreationFailedError();
+        }
+      }
+
 }
 
 const programImprintService = new ProgramImprintService();

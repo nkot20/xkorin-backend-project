@@ -15,6 +15,26 @@ const InstitutionStatus = Object.freeze({
     SUPPORT: "Support",
   })
 
+  const ImprintCategory = Object.freeze({
+    EXPLORER: "Explorer",
+    BRONZE: "Bronze",
+    SILVER: "Silver",
+    CRISTAL: "Cristal",
+    GOLD: "Gold",
+    DIAMOND: "Diamond",
+    ULTIMATE: "Ultimate"
+  });
+
+  const  Marginal_Category = [
+    { name: "Explorer", threshold: 360 },
+    { name: "Bronze",   threshold: 626 },
+    { name: "Silver",   threshold: 823 },
+    { name: "Cristal",  threshold: 969 },
+    { name: "Gold",     threshold: 1077 },
+    { name: "Diamond",  threshold: 1157 },
+    { name: "Ultimate", threshold: 1216 }
+  ];
+
   const ProgramStatus = Object.freeze({
     IDENTIFICATION_OF_BENEFICIARIES: "Identification of the beneficiaries",
     PRE_ALLOCATION_OF_RESSOURCES_SUPPORT: "Pre-allocation of ressources support",
@@ -27,4 +47,6 @@ const InstitutionStatus = Object.freeze({
     InstitutionType,
     AimType,
     ProgramStatus, 
+    ImprintCategory,
+    Marginal_Category
   };
