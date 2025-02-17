@@ -32,6 +32,8 @@ class OptionService {
                 return {
                     ...optionObject,
                     label,
+                    type: optionObject.type,
+                    position: optionObject.position,
                 };
             });
     
