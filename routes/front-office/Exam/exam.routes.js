@@ -1,0 +1,71 @@
+const Joi = require('joi');
+const express = require('express');
+const examService = require('../../../services/ExamService');
+const imprintRepository = require('../../../repositories/ImprintRepository');
+const router = express.Router();
+const logger = require('../../../logger');
+const authMiddleware = require('../../../middlewares/authenticate.middleware');
+const validateSchema = require('../../../middlewares/validationSchema');
+const asyncHandler = require('../../../middlewares/asyncHandler');
+const examController = require('../../../controllers/exam.controller');
+
+const examCreateSchema = Joi.object({
+    usagerId: Joi.string().optional(),
+    aim: Joi.string().required(),
+    amount: Joi.number().optional(),
+    programId: Joi.string().optional(),
+});
+
+/**
+ * @route POST /create
+ * @desc Create a new exam
+ * @access Public
+ * @param {Object} body - Exam data including institutionId, personId, aim, and amount
+ */
+router.post(
+    '/create',
+    validateSchema(examCreateSchema), // Middleware de validation
+    asyncHandler(examController.createExam)
+);
+
+/**
+ * @route GET /:personId
+ * @desc Get all exams for a specific person
+ * @access Public
+ */
+router.get(
+    '/:usagerId/usager',
+    asyncHandler(examController.getExamsByUsagerId)
+);
+
+/**
+ * @route GET /details/:examId
+ * @desc Get details of an exam by ID
+ * @access Public
+ */
+router.get(
+    '/details/:examId',
+    asyncHandler(examController.getExamDetailsById)
+);
+
+/**
+ * @route GET /all/exams
+ * @desc Get all exams
+ * @access Public
+ */
+router.get(
+    '/all/exams',
+    asyncHandler(examController.getAllExams)
+);
+
+/**
+ * @route GET /all/:institutionId
+ * @desc Get all exams related to an institution
+ * @access Public
+ */
+router.get(
+    '/all/:institutionId',
+    asyncHandler(examController.getExamsByInstitution)
+)
+
+module.exports = router;

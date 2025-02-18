@@ -1,0 +1,187 @@
+const ProgramService = require("../services/ProgramService");
+
+class ProgramController {
+
+    async listProgramsByInstitution(req, res, next) {
+        const options = {
+            page: parseInt(req.query.page) || 1,
+            limit: parseInt(req.query.limit) || 10,
+            search: req.query.search || '',
+            sortDirection: req.query.order === 'asc' ? -1 : 1,
+            sortBy: req.query.sort || 'createdAt',
+        };
+    
+        try {
+            const response = await ProgramService.listProgramsByInstitution(req.params.institutionId, options);
+            
+            const pagination = {
+                hasNextPage: response.pagination.hasNextPage,
+                hasPrevPage: response.pagination.hasPrevPage,
+                limit: response.pagination.limit,
+                nextPage: response.pagination.nextPage,
+                page: response.pagination.page - 1,
+                pagingCounter: response.pagination.pagingCounter,
+                prevPage: response.pagination.prevPage,
+                totalDocs: response.pagination.totalDocs,
+                totalPages: response.pagination.totalPages,
+            };
+            
+            res.status(200).json({ programs: response.programs, pagination });
+        } catch (error) {
+            console.error('Error in controller:', error);
+            res.status(500).json({ message: 'Internal Server Error' });
+        }
+    }
+
+    /**
+     * Create a new program.
+     * @param {Object} req - Express request object.
+     * @param {Object} res - Express response object.
+     * @param {Function} next - Express next middleware function.
+     */
+    async create(req, res, next) {
+      try {
+          const { institutionId } = req.params; 
+          const payload = { ...req.body, institutionId };
+          const program = await ProgramService.create(payload);
+          res.status(200).json({ message: 'Program created successfully', program });
+      } catch (error) {
+        if (error instanceof CustomError) {
+          res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+          });
+        } else {
+          res.status(500).json({ message: error || 'Error during user signin.' });
+        }
+      }
+  }
+  
+    /**
+     * Update an existing program.
+     * @param {Object} req - Express request object.
+     * @param {Object} res - Express response object.
+     * @param {Function} next - Express next middleware function.
+     */
+    async update(req, res, next) {
+      try {
+        const programId = req.params.id;
+        const payload = req.body;
+        const updatedProgram = await ProgramService.update(programId, payload);
+        res.status(200).json({ message: 'Program updated successfully', updatedProgram });
+      } catch (error) {
+        next(error);
+      }
+    }
+  
+    /**
+     * List programs by institution without pagination.
+     * @param {Object} req - Express request object.
+     * @param {Object} res - Express response object.
+     * @param {Function} next - Express next middleware function.
+     */
+    async listWithoutPagination(req, res, next) {
+      try {
+        const institutionId = req.params.institutionId;
+        const programs = await ProgramService.listProgramsByInstitutionWithoutPagination(institutionId);
+        res.status(200).json(programs);
+      } catch (error) {
+        next(error);
+      }
+    }
+  
+    /**
+     * List programs by institution with pagination.
+     * @param {Object} req - Express request object.
+     * @param {Object} res - Express response object.
+     * @param {Function} next - Express next middleware function.
+     */
+    async listWithPagination(req, res, next) {
+      try {
+        const institutionId = req.params.institutionId;
+        const options = {
+          page: parseInt(req.query.page) || 1,
+          limit: parseInt(req.query.limit) || 10,
+          search: req.query.search || '',
+          sortDirection: req.query.order === 'asc' ? -1 : 1,
+          sortBy: req.query.sort || 'createdAt',
+        };
+        const response = await ProgramService.listProgramsByInstitution(institutionId, options);
+        
+        const pagination = {
+          hasNextPage: response.hasNextPage,
+          hasPrevPage: response.hasPrevPage,
+          limit: response.limit,
+          nextPage: response.nextPage,
+          page: response.page - 1,
+          pagingCounter: response.pagingCounter,
+          prevPage: response.prevPage,
+          totalDocs: response.totalDocs,
+          totalPages: response.totalPages,
+        };
+        
+        res.status(200).json({ programs: response.docs, pagination });
+      } catch (error) {
+        next(error);
+      }
+    }
+  
+    /**
+     * Archive a program.
+     * @param {Object} req - Express request object.
+     * @param {Object} res - Express response object.
+     * @param {Function} next - Express next middleware function.
+     */
+    async archive(req, res, next) {
+      try {
+        const programId = req.params.id;
+        const archivedProgram = await ProgramService.archiveProgram(programId);
+        res.status(200).json({ message: 'Program archived successfully', archivedProgram });
+      } catch (error) {
+        next(error);
+      }
+    }
+  
+    /**
+     * Get all programs.
+     * @param {Object} req - Express request object.
+     * @param {Object} res - Express response object.
+     * @param {Function} next - Express next middleware function.
+     */
+    async getAll(req, res, next) {
+      try {
+        const programs = await ProgramService.getAll();
+        res.status(200).json(programs);
+      } catch (error) {
+        next(error);
+      }
+    }
+  
+    /**
+     * Get program details by ID.
+     * @param {Object} req - Express request object.
+     * @param {Object} res - Express response object.
+     * @param {Function} next - Express next middleware function.
+     */
+    async getDetails(req, res, next) {
+      try {
+        const programId = req.params.id;
+        const details = await ProgramService.getById(programId);
+        res.status(200).json(details);
+      } catch (error) {
+        next(error);
+      }
+    }
+
+    async getDetailsByCode(req, res, next) {
+        try {
+          const programCode = req.params.code;
+          const details = await ProgramService.getDetailsByCode(programCode);
+          res.status(200).json(details);
+        } catch (error) {
+          next(error);
+        }
+      }
+  }
+  
+  module.exports = new ProgramController();
