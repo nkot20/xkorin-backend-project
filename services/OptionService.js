@@ -37,10 +37,16 @@ class OptionService {
                 };
             });
     
-            const optionsImportant = response.filter((option) => option.isItImportant).reverse();
-            const optionsNotImportant = response.filter((option) => !option.isItImportant).reverse();
+            const groupedOptions = response.reduce((acc, option) => {
+                const { type } = option;
+                if (!acc[type]) {
+                    acc[type] = [];
+                }
+                acc[type].push(option);
+                return acc;
+            }, {});
     
-            return { optionsImportant, optionsNotImportant };
+            return groupedOptions;
         } catch (error) {
             logger.error(`Error in getAllOptionsByLanguage: ${error.message}`);
     
