@@ -1,6 +1,6 @@
-
 const mongoose = require('mongoose');
 const { Schema } = mongoose;
+const { OptionType, OptionPosition } = require('../utils/enum');
 
 const optionSchema = Schema(
     {
@@ -19,6 +19,16 @@ const optionSchema = Schema(
         fr: { 
             type: String,
             required: true,
+        },
+        type: { 
+            type: String,
+            required: true,
+            enum: Object.values(OptionType),
+        },
+        position: { 
+            type: String,
+            required: true,
+            enum: Object.values(OptionPosition),
         },
     },
     { timestamps: true }

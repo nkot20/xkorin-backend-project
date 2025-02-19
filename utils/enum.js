@@ -42,11 +42,24 @@ const InstitutionStatus = Object.freeze({
     POST_ALLOCATION_OF_RESSOURCES_SUPPORT: "Post-allocation of ressources support",
   })
   
+  const OptionType = Object.freeze({
+    ASSESSMENT: "Assessment",
+    IMPORTANCE: "Importance",
+  });
+
+  const OptionPosition = Object.freeze({
+    LEFT: "left",
+    CENTER: "center",
+    RIGHT: "right",
+  });
+
   module.exports = {
     InstitutionStatus,
     InstitutionType,
     AimType,
     ProgramStatus, 
     ImprintCategory,
-    Marginal_Category
+    Marginal_Category,
+    OptionType,
+    OptionPosition
   };
