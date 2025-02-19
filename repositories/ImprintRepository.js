@@ -223,7 +223,6 @@ async getLastChildrenForOrphans(orphanVariables, isoCode) {
 
     // Iterate through each orphan variable
     const responsePromises = orphanVariables.map(async (variable) => {
-      const leaves = await findLastChildrenWithoutChildren(variable._id);
       const transformedVariable = this.selectLabel(variable, isoCode);
 
       // **Here**, we DO NOT return `lastChildren`,
@@ -381,9 +380,6 @@ async buildVariableTreeForImprint(imprintId, examId) {
     
           // Fetch and sort the imprints by their "number" field
           const imprints = await Imprint.find({ _id: { $in: imprintIds } }).sort({ number: 1 });
-    
-          // Array to store imprints with remaining variables
-          const remainingVariablesWithImprints = [];
     
           // Utility function to check if a variable has already been evaluated
           const isVariableEvaluated = async (variableId) => {
@@ -1208,112 +1204,6 @@ async buildVariableTreeForImprint(imprintId, examId) {
           throw new FileGenerationError();
       }
       }
-    
-      async buildVariableTreeForImprint(imprintId, examId) {
-        try {
-            const imprint = await Imprint.findById(imprintId);
-            // Étape 1 : Récupérer toutes les variables associées à l'empreinte
-            const variables = await Variable.find({ imprintId }).lean();
-            const variableMap = new Map();
-
-            // Créer une map pour un accès rapide par ID
-            variables.forEach(variable => {
-                variableMap.set(variable._id.toString(), {
-                    ...variable,
-                    children: [],
-                    value: 0
-                });
-            });
-
-            // Étape 2 : Construire la structure de l'arbre
-            const rootVariables = [];
-            variables.forEach(variable => {
-                if (variable.parent) {
-                    const parentVariable = variableMap.get(variable.parent.toString());
-                    if (parentVariable) {
-                        parentVariable.children.push(variableMap.get(variable._id.toString()));
-                    }
-                } else {
-                    rootVariables.push(variableMap.get(variable._id.toString()));
-                }
-            });
-
-            const profilId = await examService.getUsagerProfileByExamId(examId)
-            // Étape 3 : Récupérer toutes les questions et réponses en une seule requête
-            const questions = await Question.find({ variableId: { $in: variables.map(v => v._id) }, weighting: false, profilId }).lean();
-            const answers = await Answer.find({ questionId: { $in: questions.map(q => q._id) }, examId }).lean();
-
-            // Créer une map pour les options par ID
-            const options = await Option.find({ _id: { $in: answers.map(a => a.optionId) } }).lean();
-            const optionMap = new Map(options.map(option => [option._id.toString(), option]));
-
-            // Étape 4 : Calculer les valeurs des variables feuilles
-            let countAnswer = 0;
-            const leafVariables = variables.filter(variable => !variable.children.length);
-
-            leafVariables.forEach(variable => {
-                const variableQuestions = questions.filter(q => q.variableId.toString() === variable._id.toString());
-                const variableAnswers = variableQuestions.map(q => answers.find(a => a.questionId.toString() === q._id.toString()));
-                const values = variableAnswers.map(answer => {
-                    if (answer) {
-                        countAnswer++;
-                        const option = optionMap.get(answer.optionId.toString());
-                        return option ? option.value : 0;
-                    }
-                    return 0;
-                });
-
-                // Calcul de la valeur de la variable feuille
-                variableMap.get(variable._id.toString()).value = Math.ceil(values.reduce((sum, val) => sum + val, 0) / values.length);
-            });
-
-            if (countAnswer === leafVariables.length) {
-                console.log("Completed");
-            }
-
-            // Étape 5 : Calculer les valeurs des variables parentales
-            function calculateParentValues(variable) {
-                if (variable.children.length > 0) {
-                    variable.children.forEach(calculateParentValues);
-
-                    const totalValue = variable.children.reduce((sum, child) => sum + child.value, 0);
-                    variable.value = Math.ceil(totalValue / variable.children.length);
-                }
-            }
-            rootVariables.forEach(calculateParentValues);
-
-
-// Étape 6 : Construire le sous-arbre avec les variables racines et leurs feuilles
-            function getRootWithFirstChildren(variable) {
-                return {
-                    ...variable,
-                    children: variable.children
-                };
-            }
-            const variablesResponse = rootVariables.map(getRootWithFirstChildren)
-            // Retourner les variables racines avec uniquement leurs feuilles
-            if (variablesResponse.length > 0) {
-                Helper.exportDashboardExamAsPdf({
-                    date: Helper.formatDate(new Date()),
-                    dateExpiration: Helper.formatDate(Helper.addYearsToDate(new Date(), 1)),
-                    imprintName: imprint.name + ' imprint',
-                    variables: variablesResponse,
-                    //diamantlogo: this.imageFileToBase64('./public/logos/diamant_logo.jpg'),
-                    imprintIsAvailable: ((countAnswer === leafVariables.length) && leafVariables.length > 0)
-                }, examId, imprint.name).then(() => {
-                })
-            }
-
-
-            return {
-                isAvailable: ((countAnswer === leafVariables.length) && leafVariables.length > 0),
-                variables: variablesResponse
-            };
-        } catch (error) {
-            console.log(error);
-            throw error;
-        }
-    }
 
       /**
        * @description Get available exam
