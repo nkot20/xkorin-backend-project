@@ -56,7 +56,7 @@ router.get(
    * @access Public
    */
   router.get(
-    '/score/:id',
+    '/score/:imprintId/:examId',
     asyncHandler(imprintController.calculateImprintScore)
   );
   

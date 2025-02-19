@@ -7,6 +7,8 @@ const ExamNotFoundError = require('../exceptions/exam/ExamNotFoundError');
 const QuestionNotFoundError = require('../exceptions/question/QuestionNotFoundError');
 const ExamStateError = require('../exceptions/exam/ExamStateError');
 const AnswerCreationFailedError = require('../exceptions/answer/AnswerCreationFailedError');
+const PrecomputedImprintRepository = require('../repositories/PrecomputedImprintRepository');
+const imprintRepository = require('../repositories/ImprintRepository');
 
 class AnswerService {
     async create(answers) {
@@ -59,6 +61,49 @@ class AnswerService {
         } catch (error) {
             logger.error(`Error creating answers: ${error.message}`);
             throw error; 
+        }
+    }
+
+    async createSingleAnswer(answerData) {
+        try {
+            const { questionId, optionId, examId, lastImprintQuestion } = answerData;
+    
+            const exam = await AnswerRepository.findExamById(examId);
+            if (!exam) {
+                throw new ExamNotFoundError();
+            }
+    
+            const question = await AnswerRepository.findQuestionById(questionId);
+            if (!question) {
+                throw new QuestionNotFoundError();
+            }
+    
+            const variable = await AnswerRepository.findVariableById(question.variableId);
+            if (!variable) {
+                throw new Error("Variable associée à la question non trouvée");
+            }
+    
+            const existingExamState = await AnswerRepository.findExamStateByVariableAndExam(question.variableId, examId);
+    
+            if (!existingExamState) {
+                const newExamState = new ExamState({
+                    variableId: question.variableId,
+                    examId: examId,
+                });
+                await AnswerRepository.saveExamState(newExamState);
+            }
+    
+            const newAnswer = await AnswerRepository.createAnswer({
+                questionId,
+                optionId,
+                examId,
+                lastImprintQuestion,
+            });
+    
+            return newAnswer;
+        } catch (error) {
+            logger.error(`Error creating single answer: ${error.message}`);
+            throw error;
         }
     }
 

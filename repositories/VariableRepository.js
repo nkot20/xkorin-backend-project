@@ -80,6 +80,8 @@ class VariableRepository {
     async updateTranslation(filter, update) {
         return await VariableTranslation.updateOne(filter, update);
     }
+
+   
 }
 
 module.exports = new VariableRepository();

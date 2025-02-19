@@ -29,7 +29,7 @@ class ExamController {
         }
     
         /**
-         * @route GET /:personId
+         * @route GET /:usagerId
          * @desc Get all exams for a specific person
          * @access Public
          * @param {string} personId - The ID of the person
