@@ -88,8 +88,8 @@ async getVariableQuestions(req, res) {
 
   async calculateImprintScore(req, res, next) {
     try {
-      const { id } = req.params;
-      const score = await imprintService.calculateImprintScore(id);
+      const { imprintId, examId } = req.params;
+      const score = await imprintService.calculateImprintScore(imprintId, examId);
       return res.status(200).json({ score });
     } catch (error) {
       if (error instanceof CustomError) {

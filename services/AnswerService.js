@@ -68,28 +68,23 @@ class AnswerService {
         try {
             const { questionId, optionId, examId, lastImprintQuestion } = answerData;
     
-            // Vérifier si l'exam existe
             const exam = await AnswerRepository.findExamById(examId);
             if (!exam) {
                 throw new ExamNotFoundError();
             }
     
-            // Vérifier si la question existe
             const question = await AnswerRepository.findQuestionById(questionId);
             if (!question) {
                 throw new QuestionNotFoundError();
             }
     
-            // Récupérer la variable associée à la question
             const variable = await AnswerRepository.findVariableById(question.variableId);
             if (!variable) {
                 throw new Error("Variable associée à la question non trouvée");
             }
     
-            // Vérifier si l'état de l'exam pour cette variable existe déjà
             const existingExamState = await AnswerRepository.findExamStateByVariableAndExam(question.variableId, examId);
     
-            // Si l'état de l'exam n'existe pas, le créer
             if (!existingExamState) {
                 const newExamState = new ExamState({
                     variableId: question.variableId,
@@ -98,24 +93,12 @@ class AnswerService {
                 await AnswerRepository.saveExamState(newExamState);
             }
     
-            // Créer la réponse
             const newAnswer = await AnswerRepository.createAnswer({
                 questionId,
                 optionId,
                 examId,
                 lastImprintQuestion,
             });
-    
-            // Si c'est la dernière question de l'empreinte, calculer le score de l'empreinte
-            if (lastImprintQuestion) {
-                const imprintId = variable.imprintId; // Récupérer l'imprintId de la variable
-                if (!imprintId) {
-                    throw new Error("ImprintId non trouvé pour la variable associée");
-                }
-                console.log("imprintId", imprintId,"examId", examId);
-                const imprintScore = await imprintRepository.calculateImprintValue(imprintId, examId);
-                console.log(`Score de l'empreinte calculé : ${imprintScore}`);
-            }
     
             return newAnswer;
         } catch (error) {
