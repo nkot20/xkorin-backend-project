@@ -138,42 +138,7 @@ async getVariablesForImprints(imprintId, isoCode, profilId) {
    */
   async calculateImprintScore(imprintId, examId) {
     try {
-        const cacheKey = `${examId}_${imprintId}`;
-
-        // Check if the result is already cached
-        const cachedScore = await imprintRepository.getCachedData(cacheKey);
-        if (cachedScore) {
-            return cachedScore;
-        }
-
-        // 1. Fetch all variables associated with the imprint
-        const variables = await imprintRepository.findVariablesByImprintId(imprintId);
-        const variableMap = this.createVariableMap(variables);
-
-        // 2. Identify leaf variables (those without children)
-        const leafVariables = variables.filter(variable => variable.children.length === 0);
-        const leafVariableIds = leafVariables.map(v => v._id.toString());
-
-        // 3. Fetch questions, answers, and options
-        const questions = await imprintRepository.findQuestionsByVariableIds(leafVariableIds);
-        const questionIds = questions.map(q => q._id.toString());
-
-        const answers = await imprintRepository.findAnswersByQuestionIdsAndExamId(questionIds, examId);
-        const optionIds = answers.map(a => a.optionId.toString());
-
-        const options = await imprintRepository.findOptionsByIds(optionIds);
-        const optionMap = new Map(options.map(option => [option._id.toString(), option]));
-
-        // 4. Calculate weights and values for leaf variables
-        this.calculateLeafVariableValues(leafVariables, questions, answers, optionMap);
-
-        // 5. Calculate the total score
-        const totalWeight = leafVariables.reduce((sum, variable) => sum + variable.weight, 0);
-        let score = this.calculateFinalScore(leafVariables, totalWeight);
-
-        // 6. Cache the score for future use
-        await this.imprintRepository.setCachedData(cacheKey, score);
-
+        const score = await imprintRepository.calculateImprintValue(imprintId, examId);
         return score;
     } catch (error) {
         console.error(error);

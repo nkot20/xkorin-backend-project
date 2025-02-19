@@ -2,6 +2,7 @@ const Answer = require('../models/Answer');
 const Exam = require('../models/Exam');
 const ExamState = require('../models/ExamState');
 const Question = require('../models/Question');
+const variable = require('../models/Variable');
 
 class AnswerRepository {
     async findExamById(examId) {
@@ -45,6 +46,15 @@ class AnswerRepository {
         } catch (error) {
             throw error;
         }
+    }
+
+     async createAnswer(answerData) {
+        const answer = new Answer(answerData);
+        return await answer.save();
+    }
+
+    async findVariableById(variableId) {
+        return await variable.findById(variableId).exec();
     }
 }
 

@@ -21,7 +21,6 @@ const examSchema = Schema({
         default: false,
     },
     createdAt: { type: Date, default: Date.now }
-
 });
 
 // Function to generate a random alphanumeric string of a given length

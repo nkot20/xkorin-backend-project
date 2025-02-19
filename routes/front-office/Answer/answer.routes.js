@@ -12,6 +12,7 @@ const questionOptionSchema = Joi.object({
     questionId: Joi.string().required(),
     optionId: Joi.string().required(),
     examId: Joi.string().required(),
+    lastImprintQuestion: Joi.boolean().required(),
 });
 
 const schemaAnswer = Joi.array().items(questionOptionSchema);
@@ -28,4 +29,15 @@ router.post(
     asyncHandler(answerController.Create)
 );
 
+/**
+ * @route POST /create-single-answer
+ * @desc Create answers for questions
+ * @access Public
+ * @param {Array} body - Array of answer objects containing questionId, optionId, and examId
+ */
+router.post(
+    '/create-single-answer',
+    validateSchema(questionOptionSchema), 
+    asyncHandler(answerController.CreateSingleAnswer)
+);
 module.exports = router;
