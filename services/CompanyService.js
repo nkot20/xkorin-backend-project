@@ -67,9 +67,9 @@ class CompanyService {
         }
     }
 
-    async getCompanyByPersonId(id) {
+    async getCompanyByUsagerId(id) {
         try {
-            return await CompanyRepository.getCompanyInfosOfPersonId(id);
+            return await CompanyRepository.getCompanyInfosOfUsagerId(id);
         } catch (error) {
             throw error;
         }

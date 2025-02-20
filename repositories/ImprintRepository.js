@@ -43,6 +43,7 @@ const CustomError = require('../exceptions/CustomError');
 const precomputedImprint = require('../models/PrecomputedImprint');
 const PrecomputedImprintRepository = require('./PrecomputedImprintRepository');
 const { Marginal_Category } = require('../utils/enum');
+const usager = require('../models/Usager');
 
 
 
@@ -286,7 +287,7 @@ async buildVariableTreeForImprint(imprintId, examId) {
           }
       });
 
-      const profilId = await examService.getUsagerProfileByExamId(examId);
+      const profilId = await ExamRepository.aggregateUsagerProfile(examId);
 
       // Step 3: Retrieve all questions and answers in a single query
       const questions = await Question.find({ variableId: { $in: variables.map(v => v._id) }, weighting: false, profilId }).lean();
@@ -958,12 +959,7 @@ async buildVariableTreeForImprint(imprintId, examId) {
        */
       async getConfidenceIndex(examId) {
         try {
-          const cacheKey = `${examId}_cci`;
-          const cachedData = await getCache(cacheKey);
-          if (cachedData) {
-            return cachedData;
-          }
-      
+         
           // Get all imprints
           const imprints = await Imprint.find();
       
@@ -995,14 +991,42 @@ async buildVariableTreeForImprint(imprintId, examId) {
             confidenceIndex: cci // Sum of all imprint scores
           };
       
-          await setCache(cacheKey, result);
           return result;
         } catch (error) {
           logger.error(error);
           throw new CiiCalculationError();
         }
       }
-      
+      async getConfidenceIndexNoCategory(examId) {
+        try {
+          return new Promise(async (resolve, reject) => {
+              const cacheKey = `${examId}_cci`;
+
+              // Vérifier le cache
+              const cachedData = await getCache(cacheKey);
+              if (cachedData) {
+                  return resolve(cachedData);
+              } else {
+                  // Si les données ne sont pas dans le cache, les calculer
+                  const imprints = await Imprint.find();
+                  let response = [];
+
+                  await Promise.all(imprints.map(async (imprint) => {
+                      this.calculateImprintValue(imprint.id, examId).then(value => {
+                          response.push(value);
+                      });
+
+                  }));
+                  const cci = response.reduce((sum, value) => sum + value, 0);
+                  console.log("CCI ------------------------------------------------------------------", cci, examId)
+                  resolve(cci);
+              }
+          });
+
+      } catch (error) {
+          throw error;
+      }
+    }
 
       determineCategory(score) {
         // `score` is already a final rating (0 to 1216),
@@ -1102,7 +1126,7 @@ async buildVariableTreeForImprint(imprintId, examId) {
             await Promise.all(imprints.map(async (imprint) => {
                 const exam = await Exam.findById(examId);
                 logger.info('Exam find out/////////////////////////////////////////////////////', exam,)
-                const person = await Person.findById(exam.personId);
+                const usager = await usager.findById(exam.usagerId);
                 await this.calculateImprintValue(imprint.id, examId).then(value => {
                     response.push({imprint, value});
                 });
@@ -1148,7 +1172,7 @@ async buildVariableTreeForImprint(imprintId, examId) {
               const exam = await Exam.findById(examId);
               const person = await Person.findById(exam.personId);
               await this.calculateImprintValue(imprint.id, examId).then(async (value) => {
-                  const institution = await examService.getInstitutionByExamId(examId);
+                  const institution = await ExamRepository.aggregateInstitution(examId);
 
                   const basePathGrades = './public/grades'
                   let gradeLogo = basePathGrades + '/1.PNG';
@@ -1230,13 +1254,13 @@ async buildVariableTreeForImprint(imprintId, examId) {
       /**
        * @description Get index and imprints for all exam that we allow to have graphic evolution
        * @param {String} institutionId
-       * @param {String} personId
+       * @param {String} usagerId
        * @returns {Promise<Object>}
        */
-      async getDatasForEachExamOfInstitution(institutionId, personId) {
+      async getDatasForEachExamOfInstitution(institutionId, usagerId) {
         try {
-            const exams = await examService.getExamsByPersonAndInstitution(personId, institutionId);
-            const companyInfos = await companyService.getCompanyByPersonId(personId)
+            const exams = await examService.getLatestExamByUsagerAndInstitution(usagerId, institutionId);
+            const companyInfos = await companyService.getCompanyByUsagerId(usagerId)
             logger.info("exam",exams)
             const evolution = [];
             const indexValues = [];
@@ -1258,8 +1282,8 @@ async buildVariableTreeForImprint(imprintId, examId) {
 
 
             })
-           logger.info(personId, institutionId)
-            const latestExam = await examService.getLatestExamByPersonAndInstitution(personId, institutionId);
+           logger.info(usagerId, institutionId)
+            const latestExam = await examService.getLatestExamByUsagerAndInstitution(usagerId, institutionId);
             logger.info("last exam", latestExam)
             const examDetails = await examService.getExamById(latestExam._id);
             examDetails.company = companyInfos.name;
@@ -1275,12 +1299,12 @@ async buildVariableTreeForImprint(imprintId, examId) {
     
       /**
        * @description Get data for each exam of a person
-       * @param {String} personId
+       * @param {String} usagerId
        * @returns {Promise<Object>}
        */
-      async getDatasForEachExamOfPerson(personId) {
+      async getDatasForEachExamOfUsager(usagerId) {
         try {
-          const exams = await examService.getExamByPersonId(personId);
+          const exams = await examService.getExamByUsagerId(usagerId);
           logger.log('info', '////////////////////////////////////////////////////////////// ' + JSON.stringify(exams));
           const evolution = [];
           const indexValues = [];
@@ -1304,7 +1328,7 @@ async buildVariableTreeForImprint(imprintId, examId) {
             });
           });
     
-          const latestExam = await examService.getLatestExam(personId);
+          const latestExam = await examService.getLatestExam(usagerId);
           const examDetails = await examService.getExamById(latestExam._id);
           const imprintValue = await this.getValueToEachImprint(latestExam._id);
           const variableTree = await this.buildVariableTree(latestExam._id);
@@ -1435,8 +1459,8 @@ async buildVariableTreeForImprint(imprintId, examId) {
     }
 
     // Fetch the latest exam by person ID
-    async getLatestExamByPersonId(personId) {
-        return Exam.findOne({ personId }).sort({ createdAt: -1 }).lean();
+    async getLatestExamByUsagerId(usagerId) {
+        return Exam.findOne({ usagerId }).sort({ createdAt: -1 }).lean();
     }
 
     // Fetch exam details by exam ID
@@ -1459,7 +1483,6 @@ async buildVariableTreeForImprint(imprintId, examId) {
 
 
 
-const imprintRepository = new ImprintRepository();
-module.exports = imprintRepository;
+module.exports = new ImprintRepository();
 
 

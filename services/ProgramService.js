@@ -15,6 +15,7 @@ const ProgramDeleteFailedError = require('../exceptions/programs/ProgramDeleteFa
 const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
 const ProgramAlreadyExistsError = require('../exceptions/programs/ProgramAlreadyExistsError');
 const { ProgramStatus} = require('../utils/enum');
+const UsagerRepository = require('../repositories/UsagerRepository');
 class ProgramService {
     async create(payload) {
         try {
@@ -100,6 +101,11 @@ class ProgramService {
             throw new GeneralInternalServerError();
         }
     }
+
+    async getByIds(programIds) {
+        // Fetch all programs where _id is in the list of programIds
+        return Program.find({ _id: { $in: programIds } });
+      }
 
     async listProgramsByInstitutionWithoutPagination(institutionId) {
         try {
@@ -221,6 +227,41 @@ class ProgramService {
         } catch (error) {
             logger.error('Error deleting program:', error);
             throw new ProgramDeleteFailedError();
+        }
+    }
+
+    async getProgramsAffiliatedByUsagerId(usagerId) {
+        try {
+          // 1. Check if the user (usager) exists
+          const usager = await  UsagerRepository.getUsagerById(usagerId);
+          if (!usager) {
+            throw new UsagerNotFoundError();
+          }
+      
+          // 2. Retrieve all distinct program IDs from exams linked to the user
+          const programIds = await programRepository.findDistinctProgramIdsByUsagerId(usagerId);
+          if (!programIds.length) {
+            // Return an empty object if no programs are found
+            return {};
+          }
+      
+          // 3. Fetch the list of programs corresponding to the retrieved IDs
+          const programs = await this.getByIds(programIds);
+      
+          // 4. Organize programs by status
+          const groupedPrograms = programs.reduce((acc, program) => {
+            const status = program.status || 'UNKNOWN'; // Default status if missing
+            if (!acc[status]) {
+              acc[status] = [];
+            }
+            acc[status].push(program);
+            return acc;
+          }, {});
+      
+          return groupedPrograms;
+        } catch (error) {
+          logger.error(`Error in getProgramsAffiliatedByUsagerId: ${error.message}`);
+          throw error;
         }
     }
 }

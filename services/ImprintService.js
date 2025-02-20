@@ -1,13 +1,14 @@
-const imprintRepository = require('../repositories/ImprintRepository');
+const ImprintRepository = require('../repositories/ImprintRepository');
 const VariableTranslation = require("../models/VariableTranslation");
 const Variable = require('../models/Variable');
 const FileGenerationError = require('../exceptions/imprints/FileGenerationError');
 const CustomError = require('../exceptions/CustomError');
+const usager = require('../models/Usager');
 class ImprintService {
 
   async getListImprint() {
     try {
-        const imprints = await imprintRepository.getListImprint();
+        const imprints = await ImprintRepository.getListImprint();
 
         if (!imprints || imprints.length === 0) {
             throw new ImprintNotFoundError(); 
@@ -24,7 +25,7 @@ class ImprintService {
 
 async getVariablesForImprints(imprintId, isoCode, profilId) {
   try {
-      const imprints = await imprintRepository.getVariablesForImprints(imprintId, isoCode, profilId);
+      const imprints = await ImprintRepository.getVariablesForImprints(imprintId, isoCode, profilId);
 
       if (!imprints || !imprints.variables || imprints.variables.length === 0) {
           throw new NoDataAvailableError(isoCode);
@@ -51,7 +52,7 @@ async getVariablesForImprints(imprintId, isoCode, profilId) {
    */
   async getRemainingVariables(subcategoryId, isoCode, profilId, examId) {
     try {
-      const remainingVariables = await imprintRepository.getRemainingVariablesForImprints(
+      const remainingVariables = await ImprintRepository.getRemainingVariablesForImprints(
         subcategoryId,
         isoCode,
         profilId,
@@ -71,7 +72,7 @@ async getVariablesForImprints(imprintId, isoCode, profilId) {
    */
   async isExamComplete(subcategoryId, examId,isoCode) {
     try {
-        const isExamComplete = await imprintRepository.isExamComplete(
+        const isExamComplete = await ImprintRepository.isExamComplete(
           subcategoryId,
           examId,
           isoCode
@@ -138,7 +139,7 @@ async getVariablesForImprints(imprintId, isoCode, profilId) {
    */
   async calculateImprintScore(imprintId, examId) {
     try {
-        const score = await imprintRepository.calculateImprintValue(imprintId, examId);
+        const score = await ImprintRepository.calculateImprintValue(imprintId, examId);
         return score;
     } catch (error) {
         console.error(error);
@@ -213,7 +214,7 @@ calculateFinalScore(leafVariables, totalWeight) {
    */
   async buildDashboardData(examId,isoCode) {
     try {
-      const dashboardData = await imprintRepository.buildVariableTree(examId,isoCode);
+      const dashboardData = await ImprintRepository.buildVariableTree(examId,isoCode);
       return dashboardData;
     } catch (error) {
       throw error;
@@ -227,7 +228,7 @@ calculateFinalScore(leafVariables, totalWeight) {
    */
   async getCertificateAndDashboard(examId,isoCode) {
     try {
-      const files = await imprintRepository.getFiles(examId,isoCode);
+      const files = await ImprintRepository.getFiles(examId,isoCode);
       return files;
     } catch (error) {
       if (error instanceof CustomError) {
@@ -244,7 +245,7 @@ calculateFinalScore(leafVariables, totalWeight) {
    */
   async getConfidenceIndex(examId) {
     try {
-      const score = await imprintRepository.getConfidenceIndex(examId);
+      const score = await ImprintRepository.getConfidenceIndex(examId);
       return score;
     } catch (error) {
       throw error;
@@ -257,7 +258,7 @@ calculateFinalScore(leafVariables, totalWeight) {
    */
   async getImprintStatistics() {
     try {
-      const statistics = await imprintRepository.calculateImprintStatisticsForAllExams();
+      const statistics = await ImprintRepository.calculateImprintStatisticsForAllExams();
       return statistics;
     } catch (error) {
       throw error;
@@ -271,7 +272,7 @@ calculateFinalScore(leafVariables, totalWeight) {
    */
   async getImprintsValues(examId) {
     try {
-      const values = await imprintRepository.getValueToEachImprint(examId);
+      const values = await ImprintRepository.getValueToEachImprint(examId);
       return values;
     } catch (error) {
       throw error;
@@ -281,12 +282,12 @@ calculateFinalScore(leafVariables, totalWeight) {
   /**
    * Get confidence index evolution for all exams of an institution for a given person.
    * @param {string} institutionId 
-   * @param {string} personId 
+   * @param {string} usagerId 
    * @returns {Promise<Object>}
    */
-  async getEvolutionForInstitution(institutionId, personId) {
+  async getEvolutionForInstitution(institutionId, usagerId) {
     try {
-      const data = await imprintRepository.getDatasForEachExamOfInstitution(institutionId, personId);
+      const data = await ImprintRepository.getDatasForEachExamOfInstitution(institutionId, usagerId);
       return data;
     } catch (error) {
       throw error;
@@ -295,12 +296,12 @@ calculateFinalScore(leafVariables, totalWeight) {
 
   /**
    * Get confidence index evolution for all exams of a given person.
-   * @param {string} personId 
+   * @param {string} usagerId 
    * @returns {Promise<Object>}
    */
-  async getEvolutionForPerson(personId) {
+  async getEvolutionForUsager(usagerId) {
     try {
-      const data = await imprintRepository.getDatasForEachExamOfPerson(personId);
+      const data = await ImprintRepository.getDatasForEachExamOfUsager(usagerId);
       return data;
     } catch (error) {
       throw error;
@@ -311,10 +312,10 @@ calculateFinalScore(leafVariables, totalWeight) {
 
 async buildVariableTree(examId) {
     try {
-        const imprints = await imprintRepository.getAllImprints();
+        const imprints = await ImprintRepository.getAllImprints();
         return await Promise.all(
             imprints.map(async (imprint) => {
-                const { isAvailable, variables } = await imprintRepository.buildVariableTreeForImprint(imprint._id, examId);
+                const { isAvailable, variables } = await ImprintRepository.buildVariableTreeForImprint(imprint._id, examId);
                 return { imprint, isAvailable, variables };
             })
         );
@@ -326,10 +327,10 @@ async buildVariableTree(examId) {
 
 async getValuesForEachImprint(examId) {
     try {
-        const imprints = await imprintRepository.getAllImprints();
+        const imprints = await ImprintRepository.getAllImprints();
         const responses = await Promise.all(
             imprints.map(async (imprint) => {
-                const value = await imprintRepository.calculateImprintValue(imprint._id, examId);
+                const value = await ImprintRepository.calculateImprintValue(imprint._id, examId);
                 return { imprint, value };
             })
         );

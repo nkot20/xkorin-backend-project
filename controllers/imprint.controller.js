@@ -191,8 +191,25 @@ async getVariableQuestions(req, res) {
 
   async getEvolutionForInstitution(req, res, next) {
     try {
-      const { institutionId, personId } = req.params;
-      const data = await imprintService.getEvolutionForInstitution(institutionId, personId);
+      const { institutionId, usagerId } = req.params;
+      const data = await imprintService.getEvolutionForInstitution(institutionId, usagerId);
+      return res.status(200).json(data);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+        });
+    } else {
+        res.status(500).json({ message: error.message || 'An error occurred while checking if the exam is complete.' });
+    }
+    }
+  }
+//newwwwww
+  async getEvolutionForUsager(req, res, next) {
+    try {
+      const { usagerId } = req.params;
+      const data = await imprintService.getEvolutionForUsager(usagerId);
       return res.status(200).json(data);
     } catch (error) {
       if (error instanceof CustomError) {
@@ -206,20 +223,25 @@ async getVariableQuestions(req, res) {
     }
   }
 
-  async getEvolutionForPerson(req, res, next) {
+  //newwwwww
+  async getProgramPopulationAverage(req, res) {
     try {
-      const { personId } = req.params;
-      const data = await imprintService.getEvolutionForPerson(personId);
-      return res.status(200).json(data);
+      const { programId } = req.params;
+      const isoCode = req.lang;
+      const average = await imprintService.getProgramPopulationAverage(programId, isoCode);
+      return res.status(200).json({ average });
     } catch (error) {
-      if (error instanceof CustomError) {
-        res.status(error.status).json({ 
-            code: error.code, 
-            message: error.getMessage(req.lang) 
-        });
-    } else {
-        res.status(500).json({ message: error.message || 'An error occurred while checking if the exam is complete.' });
+      handleErrorResponse(res, error, req.lang);
     }
+  }
+  //newwwwww
+  async getProgramUserIndex(req, res) {
+    try {
+      const { programId, examId } = req.params;
+      const index = await imprintService.getUserProgramIndex(examId, programId);
+      return res.status(200).json({ index });
+    } catch (error) {
+      handleErrorResponse(res, error, req.lang);
     }
   }
 }

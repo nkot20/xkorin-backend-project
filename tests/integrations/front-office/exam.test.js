@@ -2,7 +2,7 @@ const request = require('supertest');
 const express = require('express');
 const examRoutes = require('../../../routes/front-office/Exam');
 const examService = require('../../../services/ExamService');
-const imprintRepository = require('../../../repositories/ImprintRepository');
+const ImprintRepository = require('../../../repositories/ImprintRepository');
 const authMiddleware = require('../../../middlewares/authenticate.middleware');
 
 jest.mock('../../../services/ExamService');
@@ -82,7 +82,7 @@ describe('Exam Routes', () => {
 
             examService.getExamByPersonId.mockResolvedValue(mockExams);
 
-            imprintRepository.getAvailableExam.mockImplementation(async (examId) => {
+            ImprintRepository.getAvailableExam.mockImplementation(async (examId) => {
                 return examId === 'exam1' ? 5 : 3;
             });
 

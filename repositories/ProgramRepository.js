@@ -93,13 +93,20 @@ class ProgramRepository {
 
     async findByInstitutionId(id) {
         try {
-            // Trouver tous les programmes liés à l'institutionId
             return  await Program.find({ id }).exec();
 
         } catch (error) {
             throw error;
         }
     }
+
+    async countByStatus(status) {
+        return Program.countDocuments({ status });
+    }
+
+    async  findDistinctProgramIdsByUsagerId(usagerId) {
+        return Exam.distinct('programId', { usagerId });
+      }
 }
 
 module.exports = new ProgramRepository();
