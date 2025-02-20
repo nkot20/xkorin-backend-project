@@ -160,7 +160,33 @@ router.get(
             totalPages: response.pagination.totalPages,
         };
         res.status(200).send({ participants: response.participantsWithCompany, pagination });
-    })
+    }),
+
+
+    //newwww
+    router.get(
+      '/:programId/average',
+      asyncHandler(ProgramController.getProgramPopulationAverage)
+    ),
+    
+    router.get(
+      '/:programId/user/:examId/index',
+      asyncHandler(ProgramController.getProgramUserIndex)
+    ),
+    
+    router.get(
+      '/user/:userId/programs',
+      asyncHandler(ProgramController.getUserPrograms)
+    ),
+    //done
+    router.get(
+      '/stats/status-counts',
+      asyncHandler(ProgramController.countProgramsByStatus)
+    ),
+    router.get(
+      '/affiliatedProgramsByUsagerId/:usagerId',
+      asyncHandler(ProgramController.getProgramsAffiliatedByUsagerId)
+  )
 );
 
 module.exports = router;

@@ -1,3 +1,4 @@
+const ProgramRepository = require("../repositories/ProgramRepository");
 const ProgramService = require("../services/ProgramService");
 
 class ProgramController {
@@ -182,6 +183,55 @@ class ProgramController {
           next(error);
         }
       }
+    /// newwww
+    async getUserPrograms(req, res) {
+      try {
+        const { userId } = req.params;
+        const programs = await ProgramService.getUserPrograms(userId);
+        res.status(200).json(programs);
+      } catch (error) {
+        handleErrorResponse(res, error, req.lang);
+      }
+    }
+    //done
+    async countProgramsByStatus() {
+      try {
+          const statuses = Object.values(ProgramStatus);
+
+          const statusCounts = {};
+          for (const status of statuses) {
+              const count = await ProgramRepository.countByStatus(status);
+              statusCounts[status] = count;
+          }
+
+          return statusCounts;
+      } catch (error) {
+          throw error;
+      }
+  }
+
+  async getProgramsAffiliatedByUsagerId(req, res) {
+    try {
+      const usagerId = req.params.usagerId;
+
+      const response = await ProgramService.getProgramsAffiliatedByUsagerId(usagerId);
+
+      res.status(200).json(response);
+    } catch (error) {
+      logger.error('Error in getProgramsAffiliatedByUsagerId controller:', error);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        throw new GeneralInternalServerError()
+      }
+    
+      res.status(400).json({ message: error.message });
+    }
+  }
+
   }
   
   module.exports = new ProgramController();

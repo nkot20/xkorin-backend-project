@@ -8,7 +8,7 @@ const QuestionNotFoundError = require('../exceptions/question/QuestionNotFoundEr
 const ExamStateError = require('../exceptions/exam/ExamStateError');
 const AnswerCreationFailedError = require('../exceptions/answer/AnswerCreationFailedError');
 const PrecomputedImprintRepository = require('../repositories/PrecomputedImprintRepository');
-const imprintRepository = require('../repositories/ImprintRepository');
+const ImprintRepository = require('../repositories/ImprintRepository');
 
 class AnswerService {
     async create(answers) {

@@ -1,7 +1,7 @@
 const Joi = require('joi');
 const express = require('express');
 const examService = require('../../../services/ExamService');
-const imprintRepository = require('../../../repositories/ImprintRepository');
+const ImprintRepository = require('../../../repositories/ImprintRepository');
 const router = express.Router();
 const logger = require('../../../logger');
 const authMiddleware = require('../../../middlewares/authenticate.middleware');
@@ -20,7 +20,7 @@ const examCreateSchema = Joi.object({
  * @route POST /create
  * @desc Create a new exam
  * @access Public
- * @param {Object} body - Exam data including institutionId, personId, aim, and amount
+ * @param {Object} body - Exam data including institutionId, usagerId, aim, and amount
  */
 router.post(
     '/create',
@@ -29,7 +29,7 @@ router.post(
 );
 
 /**
- * @route GET /:personId
+ * @route GET /:usagerId
  * @desc Get all exams for a specific person
  * @access Public
  */
@@ -67,5 +67,24 @@ router.get(
     '/all/:institutionId',
     asyncHandler(examController.getExamsByInstitution)
 )
+//done
+router.get('/usagers/:usagerId/exams/count', asyncHandler(examController.getExamCountByUsagerId));
+
+//done
+router.get('/usagers/:usagerId/programs/:programId/confidence-index', asyncHandler(examController.getConfidenceIndexByUsagerAndProgram));
+
+/**
+ * @route GET /programs/:programId/users/cci
+ * @desc Get CCI for all users in a specific program
+ * @access Public
+ */
+router.get(
+    '/programs/:programId/users/confidence-index',
+    asyncHandler(examController.getAllUsersCCIForProgram)
+);
+
+router.get('/countAll', asyncHandler(examController.getTotalExam));
+
+router.get('/audit-percentage', asyncHandler(examController.getAuditPercentage));
 
 module.exports = router;

@@ -1,7 +1,7 @@
 const Joi = require('joi');
 const express = require('express');
 const router = express.Router();
-const imprintRepository = require('../../../repositories/ImprintRepository');
+const ImprintRepository = require('../../../repositories/ImprintRepository');
 const logger = require("../../../logger");
 const asyncHandler = require('../../../middlewares/asyncHandler');
 const imprintController = require('../../../controllers/imprint.controller');
@@ -111,23 +111,25 @@ router.get(
   );
   
   /**
-   * @route GET /:institutionId/evolution/:personId
+   * @route GET /:institutionId/evolution/:usagerId
    * @desc Get confidence index evolution for all exams of an institution for a given person
    * @access Public
    */
+  //done
   router.get(
-    '/:institutionId/evolution/:personId',
+    '/:institutionId/evolution/:usagerId',
     asyncHandler(imprintController.getEvolutionForInstitution)
   );
   
   /**
-   * @route GET /evolution/:personId
+   * @route GET /evolution/:usagerId
    * @desc Get confidence index evolution for a person across all their exams
    * @access Public
    */
+  //done
   router.get(
-    '/evolution/:personId',
-    asyncHandler(imprintController.getEvolutionForPerson)
+    '/evolution/:usagerId',
+    asyncHandler(imprintController.getEvolutionForUsager)
   );
 
 

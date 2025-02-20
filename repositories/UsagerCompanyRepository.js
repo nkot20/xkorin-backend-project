@@ -138,6 +138,9 @@ class UsagerCompanyRepository {
   
   }
 
+  async findByUsagerId(usagerId) {
+    return UsagerCompany.find({ usager: usagerId }).populate('company');
+}
 }
 
 
