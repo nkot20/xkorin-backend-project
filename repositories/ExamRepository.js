@@ -26,16 +26,16 @@ class ExamRepository {
         return await Exam.find({ personId }).sort({ createdAt: -1 }).exec();
     }
 
-    async findByPersonIdAndProgramIds(personId, programIds) {
+    async findByUsagerIdAndProgramIds(usagerId, programIds) {
         return await Exam.find({
-            personId,
+            usagerId,
             programId: { $in: programIds }
         }).exec();
     }
 
-    async findOneByPersonIdAndProgramIds(personId, programIds) {
+    async findOneByUsagerIdAndProgramIds(usagerId, programIds) {
         return await Exam.findOne({
-            personId,
+            usagerId,
             programId: { $in: programIds }
         }).sort({ createdAt: -1 }).exec();
     }
@@ -46,9 +46,9 @@ class ExamRepository {
         }).exec();
     }
 
-    async findLatestExam(personId) {
+    async findLatestExam(usagerId) {
         return await Exam.findOne({
-            personId
+            usagerId
         }).sort({ createdAt: -1 }).exec();
     }
 
@@ -128,6 +128,14 @@ class ExamRepository {
           throw error;
         }
       }
+
+      async count(query) {
+        return Exam.countDocuments(query);
+    }
+
+    async findByUsagerAndProgram(usagerId, programId) {
+        return Exam.findOne({ usagerId, programId });
+    }
 }
 
 module.exports = new ExamRepository();

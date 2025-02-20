@@ -129,6 +129,34 @@ class ExamController {
                 res.status(400).json({ message: error.message });
             }
         }
-  }
+        //done
+        async getExamCountByUsagerId(req, res) {
+          try {
+              const { usagerId } = req.params;
+              const { status } = req.query; // 'inProgress', 'notAudited', 'audited', 'all'
+  
+              const count = await ExamService.getExamCountByUsagerId(usagerId, status);
+              res.json({ count });
+          } catch (error) {
+              if (error instanceof UsagerNotFoundError) {
+                  res.status(404).json({ message: error.message });
+              } else {
+                  res.status(500).json({ message: error.message });
+              }
+          }
+      }
+
+      //done
+      async getConfidenceIndexByUsagerAndProgram(req, res) {
+        try {
+            const { usagerId, programId } = req.params;
+
+            const confidenceIndex = await ExamService.getConfidenceIndexByUsagerAndProgram(usagerId, programId);
+            res.json(confidenceIndex);
+        } catch (error) {
+            res.status(500).json({ message: error.message });
+        }
+    }
+}
 
 module.exports = new ExamController();

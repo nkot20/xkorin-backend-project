@@ -3,6 +3,7 @@ const VariableTranslation = require("../models/VariableTranslation");
 const Variable = require('../models/Variable');
 const FileGenerationError = require('../exceptions/imprints/FileGenerationError');
 const CustomError = require('../exceptions/CustomError');
+const usager = require('../models/Usager');
 class ImprintService {
 
   async getListImprint() {
@@ -281,12 +282,12 @@ calculateFinalScore(leafVariables, totalWeight) {
   /**
    * Get confidence index evolution for all exams of an institution for a given person.
    * @param {string} institutionId 
-   * @param {string} personId 
+   * @param {string} usagerId 
    * @returns {Promise<Object>}
    */
-  async getEvolutionForInstitution(institutionId, personId) {
+  async getEvolutionForInstitution(institutionId, usagerId) {
     try {
-      const data = await imprintRepository.getDatasForEachExamOfInstitution(institutionId, personId);
+      const data = await imprintRepository.getDatasForEachExamOfInstitution(institutionId, usagerId);
       return data;
     } catch (error) {
       throw error;
@@ -295,12 +296,12 @@ calculateFinalScore(leafVariables, totalWeight) {
 
   /**
    * Get confidence index evolution for all exams of a given person.
-   * @param {string} personId 
+   * @param {string} usagerId 
    * @returns {Promise<Object>}
    */
-  async getEvolutionForPerson(personId) {
+  async getEvolutionForUsager(usagerId) {
     try {
-      const data = await imprintRepository.getDatasForEachExamOfPerson(personId);
+      const data = await imprintRepository.getDatasForEachExamOfUsager(usagerId);
       return data;
     } catch (error) {
       throw error;

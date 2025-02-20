@@ -20,7 +20,7 @@ const examCreateSchema = Joi.object({
  * @route POST /create
  * @desc Create a new exam
  * @access Public
- * @param {Object} body - Exam data including institutionId, personId, aim, and amount
+ * @param {Object} body - Exam data including institutionId, usagerId, aim, and amount
  */
 router.post(
     '/create',
@@ -29,7 +29,7 @@ router.post(
 );
 
 /**
- * @route GET /:personId
+ * @route GET /:usagerId
  * @desc Get all exams for a specific person
  * @access Public
  */
@@ -67,5 +67,10 @@ router.get(
     '/all/:institutionId',
     asyncHandler(examController.getExamsByInstitution)
 )
+//done
+router.get('/usagers/:usagerId/exams/count', asyncHandler(examController.getExamCountByUsagerId));
+
+//done
+router.get('/usagers/:usagerId/programs/:programId/confidence-index', asyncHandler(examController.getConfidenceIndexByUsagerAndProgram));
 
 module.exports = router;

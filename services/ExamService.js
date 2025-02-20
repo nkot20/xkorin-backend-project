@@ -13,6 +13,7 @@ const InstitutionNotFoundError = require('../exceptions/Institution/InstitutionN
 const CompanyNotFoundError = require('../exceptions/Company/CompanyNotFoundError');
 const ExamProfileNotFoundError = require('../exceptions/exam/ExamProfileNotFoundError');
 const UsagerNotFoundError = require('../exceptions/usager/UsagerNotFoundError');
+const imprintRepository = require('../repositories/ImprintRepository');
 
 class ExamService {
 
@@ -65,24 +66,24 @@ class ExamService {
           }
     }
 
-    async getExamsByPersonAndInstitution(personId, institutionId) {
+    async getExamsByUsagerAndInstitution(usagerId, institutionId) {
         try {
             const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
             const programIds = programs.map(program => program._id);
-            return await examRepository.findByPersonIdAndProgramIds(personId, programIds);
+            return await examRepository.findByUsagerIdAndProgramIds(usagerId, programIds);
           } catch (error) {
-            logger.error(`Error in getExamsByPersonAndInstitution: ${error.message}`);
+            logger.error(`Error in getExamsByUsagerAndInstitution: ${error.message}`);
             throw error;
           }
     }
 
-    async getLatestExamByPersonAndInstitution(personId, institutionId) {
+    async getLatestExamByUsagerAndInstitution(usagerId, institutionId) {
         try {
             const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
             const programIds = programs.map(program => program._id);
-            return await examRepository.findOneByPersonIdAndProgramIds(personId, programIds);
+            return await examRepository.findOneByUsagerIdAndProgramIds(usagerId, programIds);
           } catch (error) {
-            logger.error(`Error in getLatestExamByPersonAndInstitution: ${error.message}`);
+            logger.error(`Error in getLatestExamByUsagerAndInstitution: ${error.message}`);
             throw error;
           }
     }
@@ -99,9 +100,9 @@ class ExamService {
     }
 
 
-    async getLatestExam(personId) {
+    async getLatestExam(usagerId) {
         try {
-            return await examRepository.findLatestExam(personId);
+            return await examRepository.findLatestExam(usagerId);
           } catch (error) {
             logger.error(`Error in getLatestExam: ${error.message}`);
             throw error;
@@ -141,7 +142,6 @@ class ExamService {
     
         // Fetch exams by usager ID
         const exams = await examRepository.findByUsagerId(usagerId);
-        console.log("exams", exams);
     
         // For each exam, fetch program & institution
         return await Promise.all(
@@ -160,7 +160,84 @@ class ExamService {
         throw error;
       }
     }
+
+    async getExamCountByUsagerId(usagerId, status = 'all') {
+      const usager = await UsagerRepository.getUsagerById(usagerId);
+      if (!usager) {
+          throw new UsagerNotFoundError();
+      }
+
+      let query = { usagerId };
+      switch (status) {
+          case 'inProgress':
+              query.audited = false;
+              break;
+          case 'notAudited':
+              query.audited = false;
+              break;
+          case 'audited':
+              query.audited = true;
+              break;
+          case 'all':
+          default:
+              break;
+      }
+
+      const count = await examRepository.count(query);
+      return count;
+  }
     
+  async getConfidenceIndexByUsagerAndProgram(usagerId, programId) {
+    try {
+        const cacheKey = `${usagerId}_${programId}_cci`;
+        const cachedData = await getCache(cacheKey);
+        if (cachedData) {
+            return cachedData;
+        }
+
+        // Récupérer l'examen associé à l'usager et au programme
+        const exam = await examRepository.findByUsagerAndProgram(usagerId, programId);
+        if (!exam) {
+            throw new Error('Exam not found for the given usager and program');
+        }
+
+        // Récupérer tous les imprints
+        const imprints = await Imprint.find();
+
+        // Calculer le score de chaque imprint de manière concurrente
+        const scores = await Promise.all(
+            imprints.map(imprint => imprintRepository.calculateImprintValue(imprint.id, exam._id))
+        );
+
+        // Somme des scores pour obtenir l'indice de confiance (CCI)
+        const cci = scores.reduce((sum, val) => sum + val, 0);
+        logger.info(`CCI: ${cci} for usager ${usagerId} and program ${programId}`);
+
+        // Construire le résultat avec les scores des imprints et les catégories
+        const imprintScores = imprints.reduce((acc, imprint, idx) => {
+            const score = scores[idx];
+            const category = imprintRepository.determineCategory(score);
+
+            acc[imprint.id] = {
+                score,
+                category
+            };
+            return acc;
+        }, {});
+
+        const result = {
+            imprintScores,   
+            confidenceIndex: cci 
+        };
+
+        await setCache(cacheKey, result);
+        return result;
+    } catch (error) {
+        logger.error(error);
+        throw new CiiCalculationError();
+    }
+}
+
 }
 
 module.exports = new ExamService();
