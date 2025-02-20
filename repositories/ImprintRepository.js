@@ -287,7 +287,7 @@ async buildVariableTreeForImprint(imprintId, examId) {
           }
       });
 
-      const profilId = await examService.getUsagerProfileByExamId(examId);
+      const profilId = await ExamRepository.aggregateUsagerProfile(examId);
 
       // Step 3: Retrieve all questions and answers in a single query
       const questions = await Question.find({ variableId: { $in: variables.map(v => v._id) }, weighting: false, profilId }).lean();
@@ -959,12 +959,7 @@ async buildVariableTreeForImprint(imprintId, examId) {
        */
       async getConfidenceIndex(examId) {
         try {
-          const cacheKey = `${examId}_cci`;
-          const cachedData = await getCache(cacheKey);
-          if (cachedData) {
-            return cachedData;
-          }
-      
+         
           // Get all imprints
           const imprints = await Imprint.find();
       
@@ -996,14 +991,42 @@ async buildVariableTreeForImprint(imprintId, examId) {
             confidenceIndex: cci // Sum of all imprint scores
           };
       
-          await setCache(cacheKey, result);
           return result;
         } catch (error) {
           logger.error(error);
           throw new CiiCalculationError();
         }
       }
-      
+      async getConfidenceIndexNoCategory(examId) {
+        try {
+          return new Promise(async (resolve, reject) => {
+              const cacheKey = `${examId}_cci`;
+
+              // Vérifier le cache
+              const cachedData = await getCache(cacheKey);
+              if (cachedData) {
+                  return resolve(cachedData);
+              } else {
+                  // Si les données ne sont pas dans le cache, les calculer
+                  const imprints = await Imprint.find();
+                  let response = [];
+
+                  await Promise.all(imprints.map(async (imprint) => {
+                      this.calculateImprintValue(imprint.id, examId).then(value => {
+                          response.push(value);
+                      });
+
+                  }));
+                  const cci = response.reduce((sum, value) => sum + value, 0);
+                  console.log("CCI ------------------------------------------------------------------", cci, examId)
+                  resolve(cci);
+              }
+          });
+
+      } catch (error) {
+          throw error;
+      }
+    }
 
       determineCategory(score) {
         // `score` is already a final rating (0 to 1216),
@@ -1149,7 +1172,7 @@ async buildVariableTreeForImprint(imprintId, examId) {
               const exam = await Exam.findById(examId);
               const person = await Person.findById(exam.personId);
               await this.calculateImprintValue(imprint.id, examId).then(async (value) => {
-                  const institution = await examService.getInstitutionByExamId(examId);
+                  const institution = await ExamRepository.aggregateInstitution(examId);
 
                   const basePathGrades = './public/grades'
                   let gradeLogo = basePathGrades + '/1.PNG';
@@ -1460,7 +1483,6 @@ async buildVariableTreeForImprint(imprintId, examId) {
 
 
 
-const imprintRepository = new ImprintRepository();
-module.exports = imprintRepository;
+module.exports = new ImprintRepository();
 
 

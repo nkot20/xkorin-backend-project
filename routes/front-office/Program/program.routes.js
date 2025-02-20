@@ -166,24 +166,27 @@ router.get(
     //newwww
     router.get(
       '/:programId/average',
-      asyncHandler(imprintController.getProgramPopulationAverage)
+      asyncHandler(ProgramController.getProgramPopulationAverage)
     ),
     
     router.get(
       '/:programId/user/:examId/index',
-      asyncHandler(imprintController.getProgramUserIndex)
+      asyncHandler(ProgramController.getProgramUserIndex)
     ),
     
     router.get(
       '/user/:userId/programs',
-      asyncHandler(programController.getUserPrograms)
+      asyncHandler(ProgramController.getUserPrograms)
     ),
     //done
     router.get(
       '/stats/status-counts',
       asyncHandler(ProgramController.countProgramsByStatus)
-    )
-    
+    ),
+    router.get(
+      '/affiliatedProgramsByUsagerId/:usagerId',
+      asyncHandler(ProgramController.getProgramsAffiliatedByUsagerId)
+  )
 );
 
 module.exports = router;

@@ -103,6 +103,10 @@ class ProgramRepository {
     async countByStatus(status) {
         return Program.countDocuments({ status });
     }
+
+    async  findDistinctProgramIdsByUsagerId(usagerId) {
+        return Exam.distinct('programId', { usagerId });
+      }
 }
 
 module.exports = new ProgramRepository();

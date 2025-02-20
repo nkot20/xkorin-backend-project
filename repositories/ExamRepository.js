@@ -5,7 +5,7 @@ const Company = require('../models/Company');
 const Program = require('../models/Program');
 const Institution = require('../models/Institution');
 const mongoose = require('mongoose');
-const { logger } = require('express-winston');
+const logger = require('../logger');
 
 class ExamRepository {
 
@@ -136,6 +136,38 @@ class ExamRepository {
     async findByUsagerAndProgram(usagerId, programId) {
         return Exam.findOne({ usagerId, programId });
     }
+
+    async getTotalExam() {
+        try {
+          const totalEvaluations = await Exam.countDocuments({});
+          return totalEvaluations;
+        } catch (error) {
+          logger.error('Error in getTotal:', error);
+          throw error;
+        }
+      }
+
+      async getAuditStatistics() {
+        try {
+          // Count the total exams
+          const totalExams = await Exam.countDocuments();
+    
+          if (totalExams === 0) {
+            return { totalExams: 0, auditedExams: 0, nonAuditedExams: 0 };
+          }
+    
+          // Count the number of audited exams
+          const auditedExams = await Exam.countDocuments({ audited: true });
+    
+          // Count the number of non audited exams (can be derived from totalExams - auditedExams)
+          const nonAuditedExams = totalExams - auditedExams;
+    
+          return { totalExams, auditedExams, nonAuditedExams };
+        } catch (error) {
+          logger.error('Error in getAuditStatistics:', error);
+          throw new GeneralInternalServerError();
+        }
+      }
 }
 
 module.exports = new ExamRepository();

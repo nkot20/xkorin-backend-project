@@ -1,7 +1,7 @@
 const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const logger = require("../logger");
-const imprintRepository = require("../repositories/ImprintRepository");
+const ImprintRepository = require("../repositories/ImprintRepository");
 const ExamService = require("../services/ExamService");
 
 class ExamController {
@@ -156,6 +156,59 @@ class ExamController {
         } catch (error) {
             res.status(500).json({ message: error.message });
         }
+    }
+
+    async getAllUsersCCIForProgram(req, res) {
+        try {
+            const { programId } = req.params;
+            const results = await ExamService.getAllUsersCCIForProgram(programId);
+            res.status(200).json(results);
+        } catch (error) {
+            logger.error('Error in getAllUsersCCIForProgram controller:', error.message);
+            if (error instanceof CustomError) {
+                res.status(error.status).json({ 
+                  code: error.code, 
+                  message: error.getMessage(req.lang) 
+                });
+            } else {
+                res.status(500).json({ message: 'An error occurred while fetching CCI for all users in the program' });
+            }
+        }
+    }
+
+    async getAuditPercentage(req, res) {
+      try {
+          const results = await ExamService.getAuditPercentage();
+          res.status(200).json(results);
+      } catch (error) {
+          logger.error('Error in getAuditPercentage controller:', error.message);
+          if (error instanceof CustomError) {
+              res.status(error.status).json({ 
+                code: error.code, 
+                message: error.getMessage(req.lang) 
+              });
+          } else {
+              res.status(500).json({ message: 'An error occurred while fetching audit percentage' });
+          }
+      }
+  }
+
+
+    async getTotalExam(req, res) {
+      try {
+        const totalEvaluations = await ExamService.getTotalEvaluations();
+        return res.status(200).json({ totalEvaluations });
+      } catch (error) {
+        if (error instanceof CustomError) {
+          res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+          });
+      } else {
+          throw new GeneralInternalServerError()
+      }
+        return res.status(500).json({ message: "Error serveur", error: error });
+      }
     }
 }
 

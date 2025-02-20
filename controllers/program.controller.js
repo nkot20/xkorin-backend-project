@@ -210,6 +210,28 @@ class ProgramController {
       }
   }
 
+  async getProgramsAffiliatedByUsagerId(req, res) {
+    try {
+      const usagerId = req.params.usagerId;
+
+      const response = await ProgramService.getProgramsAffiliatedByUsagerId(usagerId);
+
+      res.status(200).json(response);
+    } catch (error) {
+      logger.error('Error in getProgramsAffiliatedByUsagerId controller:', error);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({ 
+          code: error.code, 
+          message: error.getMessage(req.lang) 
+        });
+      } else {
+        throw new GeneralInternalServerError()
+      }
+    
+      res.status(400).json({ message: error.message });
+    }
+  }
+
   }
   
   module.exports = new ProgramController();

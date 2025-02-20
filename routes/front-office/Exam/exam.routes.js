@@ -1,7 +1,7 @@
 const Joi = require('joi');
 const express = require('express');
 const examService = require('../../../services/ExamService');
-const imprintRepository = require('../../../repositories/ImprintRepository');
+const ImprintRepository = require('../../../repositories/ImprintRepository');
 const router = express.Router();
 const logger = require('../../../logger');
 const authMiddleware = require('../../../middlewares/authenticate.middleware');
@@ -72,5 +72,19 @@ router.get('/usagers/:usagerId/exams/count', asyncHandler(examController.getExam
 
 //done
 router.get('/usagers/:usagerId/programs/:programId/confidence-index', asyncHandler(examController.getConfidenceIndexByUsagerAndProgram));
+
+/**
+ * @route GET /programs/:programId/users/cci
+ * @desc Get CCI for all users in a specific program
+ * @access Public
+ */
+router.get(
+    '/programs/:programId/users/confidence-index',
+    asyncHandler(examController.getAllUsersCCIForProgram)
+);
+
+router.get('/countAll', asyncHandler(examController.getTotalExam));
+
+router.get('/audit-percentage', asyncHandler(examController.getAuditPercentage));
 
 module.exports = router;
