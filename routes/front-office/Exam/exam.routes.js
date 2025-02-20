@@ -87,4 +87,16 @@ router.get('/countAll', asyncHandler(examController.getTotalExam));
 
 router.get('/audit-percentage', asyncHandler(examController.getAuditPercentage));
 
+router.get('/audit-percentage/:usagerId', asyncHandler(examController.getAuditPercentageByUsager));
+
+router.get('/global-monthly-min-cci', asyncHandler(examController.getGlobalMonthlyMinCCIForLast12Months));
+
+router.get('/global-monthly-max-cci', asyncHandler(examController.getGlobalMonthlyMaxCCIForLast12Months));
+
+router.get('/global-monthly-avg-cci', asyncHandler(examController.getGlobalMonthlyAvgCCIForLast12Months));
+
+router.get('/user-monthly-cci/:usagerId', asyncHandler(examController.getUserMonthlyCCIForLast12Months));
+
+
+
 module.exports = router;

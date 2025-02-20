@@ -168,6 +168,44 @@ class ExamRepository {
           throw new GeneralInternalServerError();
         }
       }
+
+      async getAuditStatisticsByUser(usagerId) {
+        try {
+        // Count the total exams for this usager
+          const totalExams = await Exam.countDocuments({ usagerId });
+    
+          if (totalExams === 0) {
+            return { totalExams: 0, auditedExams: 0, nonAuditedExams: 0 };
+          }
+    
+          // Count the number of audited exams for this usager
+          const auditedExams = await Exam.countDocuments({ usagerId, audited: true });
+    
+          // Calculate the number of non audited exams
+          const nonAuditedExams = totalExams - auditedExams;
+    
+          return { totalExams, auditedExams, nonAuditedExams };
+        } catch (error) {
+          logger.error('Error in getAuditStatisticsByUser:', error);
+          throw error;
+        }
+      }
+
+      async getExamsForUserInPeriod(usagerId, dateFrom, dateTo) {
+        return Exam.find({
+          usagerId,
+          createdAt: { $gte: dateFrom, $lte: dateTo }
+        }).sort({ createdAt: 1 });
+      }
+    
+      /**
+       * Get all exams (all usagers) on a given period
+       */
+      async getAllExamsInPeriod(dateFrom, dateTo) {
+        return Exam.find({
+          createdAt: { $gte: dateFrom, $lte: dateTo }
+        }).sort({ createdAt: 1 });
+      }
 }
 
 module.exports = new ExamRepository();

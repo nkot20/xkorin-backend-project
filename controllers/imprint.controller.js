@@ -209,7 +209,7 @@ async getVariableQuestions(req, res) {
   async getEvolutionForUsager(req, res, next) {
     try {
       const { usagerId } = req.params;
-      const data = await imprintService.getEvolutionForUsager(usagerId);
+      const data = await imprintService.getEvolutionForUsager(usagerId,req.lang);
       return res.status(200).json(data);
     } catch (error) {
       if (error instanceof CustomError) {
