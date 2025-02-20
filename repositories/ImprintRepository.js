@@ -1302,7 +1302,7 @@ async buildVariableTreeForImprint(imprintId, examId) {
        * @param {String} usagerId
        * @returns {Promise<Object>}
        */
-      async getDatasForEachExamOfUsager(usagerId) {
+      async getDatasForEachExamOfUsager(usagerId,isoCode) {
         try {
           const exams = await examService.getExamByUsagerId(usagerId);
           logger.log('info', '////////////////////////////////////////////////////////////// ' + JSON.stringify(exams));
@@ -1331,7 +1331,7 @@ async buildVariableTreeForImprint(imprintId, examId) {
           const latestExam = await examService.getLatestExam(usagerId);
           const examDetails = await examService.getExamById(latestExam._id);
           const imprintValue = await this.getValueToEachImprint(latestExam._id);
-          const variableTree = await this.buildVariableTree(latestExam._id);
+          const variableTree = await this.buildVariableTree(latestExam._id, isoCode);
     
           return { examDetails, evolution: { indexValues, imprintsData }, imprintValue, variableTree };
         } catch (error) {

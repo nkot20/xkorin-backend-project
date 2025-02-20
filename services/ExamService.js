@@ -302,17 +302,198 @@ class ExamService {
     }
   }
 
+
+ 
+
+  async getUserMonthlyCCIForLast12Months(usagerId) {
+    const dateFrom = this.getDate12MonthsAgo();
+    const dateTo = new Date(); // maintenant
+
+    // 1. Recieved all the exams of the user on the period
+    const exams = await ExamRepository.getExamsForUserInPeriod(usagerId, dateFrom, dateTo);
+    if (!exams || exams.length === 0) {
+      return []; // No exams => return an empty array
+    }
+
+    // 2. Calculate the CCI for each exam, then group by month
+    // We use an object "grouped" of the form { "YYYY-MM": [cci1, cci2, ...] }
+    const grouped = {};
+
+    // Prepare the calculation in parallel:
+    const cciPromises = exams.map(exam => this.getConfidenceIndexNoCategory(exam._id));
+    const cciResults = await Promise.all(cciPromises);
+
+    exams.forEach((exam, idx) => {
+      const monthKey = this.getMonthKey(exam.createdAt);
+      if (!grouped[monthKey]) {
+        grouped[monthKey] = [];
+      }
+      // confidenceIndex for this exam
+      grouped[monthKey].push(cciResults[idx]);
+    });
+
+    // 3. For each monthKey, we calculate the average
+    const result = Object.entries(grouped).map(([month, cciValues]) => {
+      const sum = cciValues.reduce((acc, val) => acc + val, 0);
+      const avg = sum / cciValues.length;
+      return {
+        month,
+        averageCci: avg,
+        count: cciValues.length
+      };
+    });
+
+    // 4. Optional: sort by chronological order (YYYY-MM sorts well in ASCII)
+    result.sort((a, b) => a.month.localeCompare(b.month));
+
+    return result;
+  }
+
+  async  getGlobalMonthlyMinCCIForLast12Months() {
+    const dateFrom = this.getDate12MonthsAgo();
+    const dateTo = new Date();
+  
+    // 1. Get all the exams for all usagers on the period
+    const exams = await ExamRepository.getAllExamsInPeriod(dateFrom, dateTo);
+    if (!exams || exams.length === 0) {
+      return []; // No exam -> return an empty array
+    }
+  
+    // 2. Calculate the CCI of each exam in parallel, then group by month
+    const cciPromises = exams.map(exam => this.getConfidenceIndexNoCategory(exam._id));
+    const cciResults = await Promise.all(cciPromises);
+  
+    // grouped = { "2024-03": [cci1, cci2, ...], "2024-04": [...], ... }
+    const grouped = {};
+    exams.forEach((exam, index) => {
+      const monthKey = this.getMonthKey(exam.createdAt);
+      if (!grouped[monthKey]) {
+        grouped[monthKey] = [];
+      }
+      grouped[monthKey].push(cciResults[index]);
+    });
+  
+    // 3. For each month, find the min
+    const result = Object.entries(grouped).map(([month, cciValues]) => {
+      const min = Math.min(...cciValues);
+      return {
+        month,
+        minCci: min,
+        count: cciValues.length
+      };
+    });
+  
+    // 4. Sort by chronological order
+    result.sort((a, b) => a.month.localeCompare(b.month));
+  
+    return result;
+  }
+
+  async getGlobalMonthlyMaxCCIForLast12Months() {
+    const dateFrom = this.getDate12MonthsAgo();
+    const dateTo = new Date();
+  
+    // 1. Get all the exams for all usagers on the period
+    const exams = await ExamRepository.getAllExamsInPeriod(dateFrom, dateTo);
+    if (!exams || exams.length === 0) {
+      return []; // No exam -> return an empty array
+    }
+  
+    // 2. Calculate the CCI for each exam + group by month
+    const cciPromises = exams.map(exam => this.getConfidenceIndexNoCategory(exam._id));
+    const cciResults = await Promise.all(cciPromises);
+  
+    const grouped = {};
+    exams.forEach((exam, index) => {
+      const monthKey = this.getMonthKey(exam.createdAt);
+      if (!grouped[monthKey]) {
+        grouped[monthKey] = [];
+      }
+      grouped[monthKey].push(cciResults[index]);
+    });
+  
+    // 3. For each month, find the max
+    const result = Object.entries(grouped).map(([month, cciValues]) => {
+      const max = Math.max(...cciValues);
+      return {
+        month,
+        maxCci: max,
+        count: cciValues.length
+      };
+    });
+  
+    // 4. Sort by chronological order
+    result.sort((a, b) => a.month.localeCompare(b.month));
+  
+    return result;
+  }
+
+  async  getGlobalMonthlyAvgCCIForLast12Months() {
+    const dateFrom = this.getDate12MonthsAgo();
+    const dateTo = new Date();
+  
+    // 1. Get all the exams (all usagers) on the period
+    const exams = await ExamRepository.getAllExamsInPeriod(dateFrom, dateTo);
+    if (!exams || exams.length === 0) {
+      return []; // no exam -> return an empty array
+    }
+  
+    // 2. Calculate the CCI of each exam, group by month
+    const cciPromises = exams.map(exam => this.getConfidenceIndexNoCategory(exam._id));
+    const cciResults = await Promise.all(cciPromises);
+  
+    // grouped = { "YYYY-MM": [cci1, cci2, ...] }
+    const grouped = {};
+    exams.forEach((exam, index) => {
+      const monthKey = this.getMonthKey(exam.createdAt);
+      if (!grouped[monthKey]) {
+        grouped[monthKey] = [];
+      }
+      grouped[monthKey].push(cciResults[index]);
+    });
+  
+    // 3. For each month, calculate the average
+    const result = Object.entries(grouped).map(([month, cciValues]) => {
+      const sum = cciValues.reduce((acc, val) => acc + val, 0);
+      const avg = sum / cciValues.length;
+      return {
+        month,
+        avgCci: avg,
+        count: cciValues.length
+      };
+    });
+  
+    // 4. Sort by chronological order
+    result.sort((a, b) => a.month.localeCompare(b.month));
+  
+    return result;
+  }
+
+  getMonthKey(date) {
+    // Return a string "YYYY-MM"
+    const year = date.getFullYear();
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    return `${year}-${month}` ;
+  }
+
+  getDate12MonthsAgo() {
+    const date = new Date();
+    date.setMonth(date.getMonth() - 12);
+    // On veut tout depuis cette date jusqu'à maintenant
+    return date;
+  }
+
   async getConfidenceIndexNoCategory(examId) {
     try {
       return new Promise(async (resolve, reject) => {
           const cacheKey = `${examId}_cci`;
 
-          // Vérifier le cache
+          // Check the cache
           const cachedData = await getCache(cacheKey);
           if (cachedData) {
               return resolve(cachedData);
           } else {
-              // Si les données ne sont pas dans le cache, les calculer
+                // If the data is not in the cache, calculate it
               const imprints = await imprint.find();
               let response = [];
 
@@ -331,6 +512,28 @@ class ExamService {
   } catch (error) {
     logger.error("Error in getConfidenceIndexNoCategory", error);
       throw error;
+  }
+}
+
+async getAuditPercentageByUser(usagerId) {
+  try {
+    const { totalExams, auditedExams, nonAuditedExams } = await ExamRepository.getAuditStatisticsByUser(usagerId);
+
+    if (totalExams === 0) {
+      return { totalExams: 0, auditedPercentage: 0, nonAuditedPercentage: 0 };
+    }
+
+    const auditedPercentage = ((auditedExams / totalExams) * 100).toFixed(2);
+    const nonAuditedPercentage = ((nonAuditedExams / totalExams) * 100).toFixed(2);
+
+    return {
+      totalExams,
+      auditedPercentage: parseFloat(auditedPercentage),
+      nonAuditedPercentage: parseFloat(nonAuditedPercentage),
+    };
+  } catch (error) {
+    logger.error('Error in getAuditPercentageByUser:', error);
+    throw error;
   }
 }
 

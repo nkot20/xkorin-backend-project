@@ -193,6 +193,22 @@ class ExamController {
       }
   }
 
+  async getAuditPercentageByUsager(req, res) {
+    try {
+        const results = await ExamService.getAuditPercentageByUser(req.params.usagerId);
+        res.status(200).json(results);
+    } catch (error) {
+        logger.error('Error in getAuditPercentageByUsager controller:', error.message);
+        if (error instanceof CustomError) {
+            res.status(error.status).json({ 
+              code: error.code, 
+              message: error.getMessage(req.lang) 
+            });
+        } else {
+            res.status(500).json({ message: 'An error occurred while fetching audit percentage' });
+        }
+    }
+  }
 
     async getTotalExam(req, res) {
       try {
@@ -210,6 +226,73 @@ class ExamController {
         return res.status(500).json({ message: "Error serveur", error: error });
       }
     }
+
+    async getGlobalMonthlyMinCCIForLast12Months(req, res) {
+      try {
+        const results = await ExamService.getGlobalMonthlyMinCCIForLast12Months();
+        res.status(200).json(results);
+      } catch (error) {
+        if (error instanceof CustomError) {
+          res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+          });
+      } else {
+          throw new GeneralInternalServerError()
+      }
+      return res.status(500).json({ message: "Error serveur", error: error });
+      }
+    }
+    async getGlobalMonthlyMaxCCIForLast12Months(req, res) {
+      try {
+        const results = await ExamService.getGlobalMonthlyMaxCCIForLast12Months();
+        res.status(200).json(results);
+      } catch (error) {
+        if (error instanceof CustomError) {
+          res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+          });
+      } else {
+          throw new GeneralInternalServerError()
+      }
+      return res.status(500).json({ message: "Error serveur", error: error });
+      }
+    } 
+
+    async getGlobalMonthlyAvgCCIForLast12Months(req, res) {
+      try {
+        const results = await ExamService.getGlobalMonthlyAvgCCIForLast12Months();
+        res.status(200).json(results);
+      } catch (error) {
+        if (error instanceof CustomError) {
+          res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+          });
+      } else {
+          throw new GeneralInternalServerError()
+      }
+      return res.status(500).json({ message: "Error serveur", error: error });
+      }
+    } 
+    async getUserMonthlyCCIForLast12Months(req, res) {
+      try {
+        const results = await ExamService.getUserMonthlyCCIForLast12Months(req.params.usagerId);
+        res.status(200).json(results);
+      } catch (error) {
+        if (error instanceof CustomError) {
+          res.status(error.status).json({ 
+            code: error.code, 
+            message: error.getMessage(req.lang) 
+          });
+      } else {
+          throw new GeneralInternalServerError()
+      }
+      return res.status(500).json({ message: "Error serveur", error: error });
+      }
+    } 
+    
 }
 
 module.exports = new ExamController();

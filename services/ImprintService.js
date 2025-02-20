@@ -299,9 +299,9 @@ calculateFinalScore(leafVariables, totalWeight) {
    * @param {string} usagerId 
    * @returns {Promise<Object>}
    */
-  async getEvolutionForUsager(usagerId) {
+  async getEvolutionForUsager(usagerId,isoCode) {
     try {
-      const data = await ImprintRepository.getDatasForEachExamOfUsager(usagerId);
+      const data = await ImprintRepository.getDatasForEachExamOfUsager(usagerId,isoCode);
       return data;
     } catch (error) {
       throw error;
