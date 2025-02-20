@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Registration Confirmation | Confirmation d'inscription</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f7f9fc;
+            line-height: 1.6;
+            color: #1a1a1a;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05), 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1b1b98 0%, #15156f 100%);
+            padding: 40px 20px;
+            text-align: center;
+        }
+
+        .logo {
+            max-width: 180px;
+            height: auto;
+            margin: 0 auto;
+            display: block;
+        }
+
+        .content {
+            padding: 40px 30px;
+        }
+
+        .language-section {
+            padding-bottom: 30px;
+            margin-bottom: 30px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .language-section:last-child {
+            padding-bottom: 0;
+            margin-bottom: 0;
+            border-bottom: none;
+        }
+
+        h1 {
+            color: #1b1b98;
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 20px;
+        }
+
+        p {
+            color: #4a5568;
+            font-size: 16px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 14px 28px;
+            background-color: #1b1b98;
+            color: white !important;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 500;
+            text-align: center;
+            transition: all 0.2s ease;
+            margin: 20px 0;
+        }
+
+        .btn:hover {
+            background-color: #15156f;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(27, 27, 152, 0.15);
+        }
+
+        .highlight {
+            background: linear-gradient(120deg, #c7d2fe 0%, #c7d2fe 100%);
+            background-repeat: no-repeat;
+            background-size: 100% 0.4em;
+            background-position: 0 88%;
+            padding: 0 4px;
+            font-weight: 600;
+        }
+
+        .signature {
+            font-style: italic;
+            color: #4a5568;
+            margin-top: 30px;
+        }
+
+        .footer {
+            background-color: #f8fafc;
+            padding: 20px;
+            text-align: center;
+            font-size: 14px;
+            color: #4a5568;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        @media only screen and (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+
+            .content {
+                padding: 30px 20px;
+            }
+
+            .btn {
+                display: block;
+                width: 100%;
+            }
+
+            h1 {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <img src="data:image/png;base64,{{logoXkorin}}" alt="Logo Xkorin" class="logo">
+        </div>
+
+        <div class="content">
+            <!-- French Section -->
+            <div class="language-section">
+                <h1>Bonjour <span class="highlight">{{name}}</span></h1>
+                <p>Vous venez de vous inscrire sur notre plateforme. Pour poursuivre votre inscription, veuillez cliquer sur le lien ci-après afin de valider votre email :</p>
+                <a href="{{validLink}}" class="btn">Valider mon compte</a>
+                <p>Ce lien expirera dans <span class="highlight">1 heure</span>.</p>
+                <p class="signature">Cordialement,<br>L'équipe de support</p>
+            </div>
+
+            <!-- English Section -->
+            <div class="language-section">
+                <h1>Hello <span class="highlight">{{name}}</span></h1>
+                <p>You have just registered on our platform. To continue your registration, please click on the link below to validate your email:</p>
+                <a href="{{validLink}}" class="btn">Validate my account</a>
+                <p>This link will expire in <span class="highlight">1 hour</span>.</p>
+                <p class="signature">Best regards,<br>The support team</p>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>&copy; {{currentYear}} Xkorin. All rights reserved. | Tous droits réservés.</p>
+        </div>
+    </div>
+</body>
+</html>

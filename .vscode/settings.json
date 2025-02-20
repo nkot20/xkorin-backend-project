@@ -1,0 +1,6 @@
+{
+    "sonarlint.connectedMode.project": {
+        "connectionId": "http-185-98-139-202-9005",
+        "projectKey": "xkorin-backend"
+    }
+}
