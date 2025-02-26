@@ -67,6 +67,36 @@ async getVariableQuestions(req, res) {
     }
   }
 
+  /**
+ * Controller method to handle the full evaluation continuation request
+ * 
+ * @param {Request} req - Express request object
+ * @param {Response} res - Express response object
+ */
+async continueEvaluationFull(req, res) {
+  const isoCode = req.lang;
+  try {
+      const { imprintId, profilId, examId } = req.params;
+      const evaluationData = await imprintService.continueEvaluationFull(
+        imprintId,
+          isoCode,
+          profilId,
+          examId
+      );
+      return res.status(200).json(evaluationData);
+  } catch (error) {
+      if (error instanceof CustomError) {
+          res.status(error.status).json({
+              code: error.code,
+              message: error.getMessage(req.lang)
+          });
+      } else {
+          res.status(500).json({
+              message: error.message || 'Une erreur inattendue est survenue lors de la récupération des données d\'évaluation.'
+          });
+      }
+  }
+}
 
   async checkExamComplete(req, res) {
     const isoCode = req.lang;

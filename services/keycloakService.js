@@ -2,7 +2,6 @@ const axios = require('axios');
 const KeycloakCreationFailedError = require('../exceptions/KeycloakCreationFailedError');
 const KeycloakUserNotFoundError = require('../exceptions/KeycloakUserNotFoundError');
 const KeycloakRoleAssignmentFailedError = require('../exceptions/KeycloakRoleAssignmentFailedError');
-const KeycloakPasswordUpdateFailedError = require('../exceptions/KeycloakPasswordUpdateFailedError');
 const KeycloakServiceUnavailableError = require('../exceptions/KeycloakServiceUnavailableError');
 const logger = require('../logger');
 const KeycloakUpdateError = require('../exceptions/KeycloakUpdateError');

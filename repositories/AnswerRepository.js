@@ -3,6 +3,7 @@ const Exam = require('../models/Exam');
 const ExamState = require('../models/ExamState');
 const Question = require('../models/Question');
 const variable = require('../models/Variable');
+const logger = require('../logger');
 
 class AnswerRepository {
     async findExamById(examId) {
@@ -55,6 +56,18 @@ class AnswerRepository {
 
     async findVariableById(variableId) {
         return await variable.findById(variableId).exec();
+    }
+
+    async findAnswerByQuestionAndExam(questionId, examId) {
+        try {
+            return await Answer.findOne({
+                questionId,
+                examId
+            });
+        } catch (error) {
+            logger.error(`Errror During Search Answer for question ${questionId} in exam ${examId}: ${error.message}`);
+            throw error;
+        }
     }
 }
 
