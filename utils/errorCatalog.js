@@ -904,6 +904,15 @@ const ERROR_CATALOG = {
             fr: "Le programme existe déjà.",
         },
     },
+
+    ANSWER_ALREADY_EXISTS: {
+        code: "ANSWER_ALREADY_EXISTS",
+        status: 409,
+        messages: {
+            en: "An answer already exists for this question in this exam.",
+            fr: "Une réponse existe déjà pour cette question dans cette évaluation."
+        }
+    },
 };
 
 module.exports = { ERROR_CATALOG };

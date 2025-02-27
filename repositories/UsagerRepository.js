@@ -110,65 +110,63 @@ class UsagerRepository {
 }
 */
 
-
-const logger = require('../logger');
-const Usager = require('../models/Usager');
-const User = require('../models/User');
+const logger = require("../logger");
+const Usager = require("../models/Usager");
+const User = require("../models/User");
 class UsagerRepository {
-     async createUsager(data) {
-        const usager = new Usager(data);
-        return await usager.save();
+  async createUsager(data) {
+    const usager = new Usager(data);
+    return await usager.save();
+  }
+
+  async getUsagerById(id) {
+    return await Usager.findById(id).populate("profil_id user_id");
+  }
+
+  async getUsagerByIds(ids) {
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return [];
     }
 
-     async getUsagerById(id) {
-        return await Usager.findById(id).populate('profil_id user_id');
+    return await Usager.find({ _id: { $in: ids } })
+      .populate("profil_id user_id")
+      .lean(); // Convert documents to plain JSON objects
+  }
+
+  async deleteUsager(id) {
+    return await Usager.findByIdAndDelete(id);
+  }
+
+  async getPaginatedUsagers(aggregateQuery, options) {
+    return await Usager.aggregatePaginate(aggregateQuery, options);
+  }
+
+  async updateUsager(usagerId, updates) {
+    try {
+      return await Usager.findByIdAndUpdate(usagerId, updates, { new: true });
+    } catch (error) {
+      logger.error("Error in UsagerRepository.updateUsager:", error);
+      throw error;
     }
+  }
 
-    async getUsagerByIds(ids) {
-        if (!Array.isArray(ids) || ids.length === 0) {
-            return [];
-        }
-
-        return await Usager.find({ _id: { $in: ids } })
-            .populate('profil_id user_id')
-            .lean(); // Convert documents to plain JSON objects
+  async getUserByKeycloakId(keycloakId) {
+    try {
+      return await User.findOne({ keycloakId });
+    } catch (error) {
+      logger.error("Error in UsagerRepository.getUserByKeycloakId:", error);
+      throw error;
     }
+  }
 
-     async deleteUsager(id) {
-        return await Usager.findByIdAndDelete(id);
+  async getUsagerByUserId(userId) {
+    try {
+      return await Usager.findOne({ user_id: userId }).populate("profil_id");
+    } catch (error) {
+      logger.error("Error in UsagerRepository.getUsagerByUserId:", error);
+      throw error;
     }
-
-     async getPaginatedUsagers(aggregateQuery, options) {
-        return await Usager.aggregatePaginate(aggregateQuery, options);
-    }
-    
-    async updateUsager(usagerId, updates) {
-        try {
-          return await Usager.findByIdAndUpdate(usagerId, updates, { new: true });
-        } catch (error) {
-          logger.error('Error in UsagerRepository.updateUsager:', error);
-          throw error;
-        }
-      }
-
-      async getUserByKeycloakId(keycloakId) {
-        try {
-          return await User.findOne({ keycloakId });
-        } catch (error) {
-          logger.error('Error in UsagerRepository.getUserByKeycloakId:', error);
-          throw error;
-        }
-      }
-
-      async getUsagerByUserId(userId) {
-        try {
-          return await Usager.findOne({ user_id: userId }).populate('profil_id');
-        } catch (error) {
-          logger.error('Error in UsagerRepository.getUsagerByUserId:', error);
-          throw error;
-        }
-      }
-
+  }
 }
 
-module.exports =  new UsagerRepository();
+module.exports = new UsagerRepository();
