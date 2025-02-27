@@ -115,11 +115,10 @@ class ImprintService {
 
   async getLastChildrenForOrphans(orphanVariables, languageId) {
     try {
-      // Fonction récursive pour trouver les dernières variables sans enfants
+      // Function recursive to find the last variables without children
       const findLastChildrenWithoutChildren = async (variableId) => {
         const children = await Variable.find({ parent: variableId });
         if (children.length === 0) {
-          // Variable « feuille »
           const variable = await Variable.findById(variableId);
           const translatedName = await getVariableTranslation(
             variable,
@@ -140,7 +139,7 @@ class ImprintService {
         return lastChildrenArrays.flat();
       };
 
-      // Fonction pour récupérer la traduction d'une variable
+      // Function to retrieve the translation of a variable
       const getVariableTranslation = async (variable, languageId) => {
         const translation = await VariableTranslation.findOne({
           variableId: variable._id,
@@ -149,7 +148,7 @@ class ImprintService {
         return translation ? translation.label : variable.name;
       };
 
-      // Pour chaque « orphelin », on récupère ses dernières feuilles
+      // For each « orphan », we retrieve its last leaves
       const responsePromises = orphanVariables.map(async (variable) => {
         const lastChildren = await findLastChildrenWithoutChildren(
           variable._id
@@ -168,7 +167,6 @@ class ImprintService {
 
       return await Promise.all(responsePromises);
     } catch (error) {
-      console.error(error);
       throw new Error(
         "An error occurred while fetching the last children for orphans."
       );
