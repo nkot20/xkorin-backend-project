@@ -1,6 +1,6 @@
 const NodeCache = require('node-cache');
 
-// Créez une instance de NodeCache avec une TTL (Time To Live) de 3 jours (en secondes)
+// create a cache instance with a TTL of 3 days
 const cache = new NodeCache({ stdTTL: 3 * 24 * 60 * 60 });
 
 const setCache = (key, value) => {
@@ -36,5 +36,15 @@ const clearCache = () => {
     });
 };
 
+const deleteCache = (key) => {
+    return new Promise((resolve, reject) => {
+        const deleted = cache.del(key);
+        if (deleted >= 0) { 
+            resolve(true); 
+        } else {
+            reject(new Error('Failed to delete cache'));
+        }
+    });
+};
 
-module.exports = { setCache, getCache, clearCache };
+module.exports = { setCache, getCache, clearCache, deleteCache };

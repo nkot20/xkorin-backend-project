@@ -40,6 +40,22 @@ router.get(
     asyncHandler(imprintController.getRemainingVariables)
   );
   
+
+/**
+ * @route GET /continue-evaluation-full/:subcategoryId/:profilId/:examId
+ * @description Retrieves the complete structure of imprints for an exam with evaluation status
+ * @access Public
+ * @param {string} subcategoryId - The ID of the subcategory
+ * @param {string} profilId - The ID of the profile
+ * @param {string} examId - The ID of the exam
+ * @returns {Object} JSON object containing the evaluation data
+ */
+router.get(
+  '/continue-evaluation-full/:imprintId/:profilId/:examId',
+  asyncHandler(imprintController.continueEvaluationFull)
+);
+
+
   /**
    * @route GET /is-exam-complete/:subcategoryId/:examId
    * @desc Check if an exam is complete

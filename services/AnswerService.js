@@ -7,8 +7,9 @@ const ExamNotFoundError = require('../exceptions/exam/ExamNotFoundError');
 const QuestionNotFoundError = require('../exceptions/question/QuestionNotFoundError');
 const ExamStateError = require('../exceptions/exam/ExamStateError');
 const AnswerCreationFailedError = require('../exceptions/answer/AnswerCreationFailedError');
-const PrecomputedImprintRepository = require('../repositories/PrecomputedImprintRepository');
+const AnswerAlreadyExistsError = require('../exceptions/answer/AnswerAlreadyExistsError');
 const ImprintRepository = require('../repositories/ImprintRepository');
+const { clearCache, deleteCache } = require('../common/cache');
 
 class AnswerService {
     async create(answers) {
@@ -83,6 +84,14 @@ class AnswerService {
                 throw new Error("Variable associée à la question non trouvée");
             }
     
+            // Vérifier si une réponse existe déjà pour cette question dans cette évaluation
+            const existingAnswer = await AnswerRepository.findAnswerByQuestionAndExam(questionId, examId);
+    
+            if (existingAnswer) {
+                logger.warn(`Une réponse existe déjà pour la question ${questionId} dans l'évaluation ${examId}`);
+                throw new AnswerAlreadyExistsError();
+            }
+    
             const existingExamState = await AnswerRepository.findExamStateByVariableAndExam(question.variableId, examId);
     
             if (!existingExamState) {
@@ -100,12 +109,16 @@ class AnswerService {
                 lastImprintQuestion,
             });
     
+            const cacheKey = `${examId}_${variable.imprintId}`;
+            await deleteCache(cacheKey);
+    
             return newAnswer;
         } catch (error) {
             logger.error(`Error creating single answer: ${error.message}`);
             throw error;
         }
     }
+
 
     formatDate(date) {
         const day = String(date.getDate()).padStart(2, '0');
