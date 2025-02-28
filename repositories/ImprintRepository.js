@@ -1251,7 +1251,6 @@ class ImprintRepository {
           });
         })
       );
-      let i = 0;
       evolution.forEach((item) => {
         item.imprints.forEach((imprint, index) => {
           if (!imprintsData[index]) {
@@ -1428,7 +1427,12 @@ class ImprintRepository {
 
   // Fetch IDs of variables already answered in the exam
   async findAnsweredVariableIds(examId) {
-    return ExamState.find({ examId }).distinct("variableId");
+    try {
+      return ExamState.find({ examId }).distinct("variableId");
+    } catch (error) {
+      logger.error("Error in findAnsweredVariableIds:", error);
+      throw error;
+    }
   }
   async findVariablesByImprintId(imprintId) {
     return Variable.find({ imprintId }).lean();
@@ -1482,6 +1486,144 @@ class ImprintRepository {
   // Fetch person by ID
   async getPersonById(personId) {
     return Person.findById(personId).lean();
+  }
+
+  /**
+   * @description Get variables of an imprint with their evaluation status
+   * @param {String} imprintId
+   * @param {String} isoCode
+   * @param {String} profilId
+   * @param {String} examId
+   * @returns {Promise<Object>}
+   */
+  async getVariablesWithEvaluationStatus(imprintId, isoCode, profilId, examId) {
+    try {
+      // 1. Fetch the imprint
+      const imprint = await Imprint.findById(imprintId).lean();
+      if (!imprint) {
+        throw new ImprintNotFoundError(isoCode);
+      }
+
+      // 2. Get root variables (those without a parent)
+      const variables = await Variable.find({
+        imprintId: imprint._id,
+        parent: null,
+      }).lean();
+
+      if (!variables || variables.length === 0) {
+        throw new NoDataAvailableError(isoCode);
+      }
+
+      // 3. Function to check if a variable has been evaluated
+      const isVariableEvaluated = async (variableId) => {
+        return ExamState.exists({ variableId, examId });
+      };
+
+      // 4. Function to get translated questions for a variable
+      const getTranslatedQuestionForVariable = async (variableId) => {
+        const questions = await Question.find({ variableId, profilId }).lean();
+        return questions.map((question) => this.selectLabel(question, isoCode));
+      };
+
+      // 5. Build the list of variables with their children (up to leaf nodes)
+      const variablesWithFirstChild = await Promise.all(
+        variables.map(async (variable) => {
+          // Get direct children
+          const firstsChild = await Variable.find({
+            parent: variable._id,
+          }).lean();
+
+          // Get leaf children
+          const orphanVariables = await this.getLastChildrenForOrphans(
+            firstsChild,
+            isoCode
+          );
+
+          return {
+            variable: this.selectLabel(variable, isoCode),
+            children: orphanVariables,
+          };
+        })
+      );
+
+      // 6. Iterate through orphan variables to inject translations and evaluation status
+      const updatedOrphanVariables = await Promise.all(
+        variablesWithFirstChild.map(async (variableObj) => {
+          const updatedChildren = await Promise.all(
+            variableObj.children.map(async (child) => {
+              const translatedChild = this.selectLabel(child, isoCode);
+
+              // Check if this variable is a leaf (has no children)
+              const hasChildren = await Variable.exists({ parent: child._id });
+
+              // If it's a leaf, check if it has been evaluated
+              let finished = false;
+              if (!hasChildren) {
+                finished = await isVariableEvaluated(child._id);
+              }
+
+              // Get questions for this variable
+              const childQuestions = await getTranslatedQuestionForVariable(
+                child._id
+              );
+
+              // Process any leaf nodes of this variable
+              const updatedLeaves = await Promise.all(
+                (child.leaves || []).map(async (leaf) => {
+                  const translatedLeaf = this.selectLabel(leaf, isoCode);
+                  const leafFinished = await isVariableEvaluated(leaf._id);
+                  const questions = await getTranslatedQuestionForVariable(
+                    leaf._id
+                  );
+                  return {
+                    ...translatedLeaf,
+                    questions,
+                    finished: !!leafFinished,
+                  };
+                })
+              );
+
+              // Merge questions (child + leaves)
+              const allQuestions = [
+                ...childQuestions,
+                ...updatedLeaves.flatMap((leafObj) => leafObj.questions),
+              ];
+
+              // Don't return `leaves` or `lastChildren` => remove them
+              return {
+                ...translatedChild,
+                questions: allQuestions,
+                finished: !!finished,
+              };
+            })
+          );
+
+          // Replace `children` with `updatedChildren`
+          return {
+            ...variableObj,
+            children: updatedChildren,
+          };
+        })
+      );
+
+      // 7. Translate the imprint if necessary
+      const transformedImprint = this.selectLabel(imprint, isoCode);
+
+      // 8. Return the final result
+      return {
+        imprint: transformedImprint,
+        variables: updatedOrphanVariables,
+      };
+    } catch (error) {
+      console.error(
+        "Error while fetching variables with evaluation status:",
+        error
+      );
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new VariableTreeBuildError(isoCode);
+    }
   }
 }
 
