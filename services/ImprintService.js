@@ -79,7 +79,7 @@ class ImprintService {
   async continueEvaluationFull(imprintId, isoCode, profilId, examId) {
     try {
       const evaluationData =
-        await ImprintRepository.getRemainingVariablesForImprints(
+        await ImprintRepository.getVariablesWithEvaluationStatus(
           imprintId,
           isoCode,
           profilId,
