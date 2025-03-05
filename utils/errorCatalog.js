@@ -937,6 +937,62 @@ const ERROR_CATALOG = {
       fr: "Échec de la validation de la réponse : données manquantes ou invalides.",
     },
   },
+
+  // Participant Errors
+  PARTICIPANT_NOT_FOUND: {
+    code: "PARTICIPANT-001",
+    status: 404,
+    messages: {
+      en: "Participant not found.",
+      fr: "Participant non trouvé.",
+    },
+  },
+
+  PARTICIPANT_CREATION_FAILED: {
+    code: "PARTICIPANT-002",
+    status: 500,
+    messages: {
+      en: "Failed to create participant.",
+      fr: "Échec de la création du participant.",
+    },
+  },
+
+  PARTICIPANT_ALREADY_EXISTS: {
+    code: "PARTICIPANT-003",
+    status: 409,
+    messages: {
+      en: "A participant with this email already exists for this program.",
+      fr: "Un participant avec cet email existe déjà pour ce programme.",
+    },
+  },
+
+  INVALID_CSV_FORMAT: {
+    code: "PARTICIPANT-004",
+    status: 400,
+    messages: {
+      en: "The CSV file format is invalid or empty.",
+      fr: "Le format du fichier CSV est invalide ou vide.",
+    },
+  },
+
+  // Exam errors for evaluations
+  MAX_EVALUATIONS_REACHED: {
+    code: "MAX_EVALUATIONS_REACHED",
+    status: 403,
+    messages: {
+      fr: "L'utilisateur a atteint le nombre maximum d'évaluations pour ce programme",
+      en: "The user has reached the maximum number of evaluations for this program",
+    },
+  },
+
+  USER_NOT_AFFILIATED: {
+    code: "USER_NOT_AFFILIATED",
+    status: 403,
+    messages: {
+      fr: "L'utilisateur n'est pas affilié à ce programme",
+      en: "The user is not affiliated with this program",
+    },
+  },
 };
 
 module.exports = { ERROR_CATALOG };
