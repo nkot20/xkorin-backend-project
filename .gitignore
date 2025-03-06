@@ -61,3 +61,6 @@ testem.log
 # Log system
 error.log
 logs
+
+# Documentation
+PROJECT_STRUCTURE.md

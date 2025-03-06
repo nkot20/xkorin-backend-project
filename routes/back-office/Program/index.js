@@ -1,10 +1,7 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const programRouter = require('./program.routes');
-const authMiddleware = require('../../../middlewares/authenticate.middleware');
+const programRouter = require("./program.routes");
 
-router.use('/', programRouter);
+router.use("/", programRouter);
 
-
-
-module.exports = router
+module.exports = router;
