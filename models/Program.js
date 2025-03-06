@@ -1,94 +1,109 @@
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
-const { ProgramStatus, AimType } = require('../utils/enum');
+const { ProgramStatus, AimType } = require("../utils/enum");
 const { Schema } = mongoose;
 
-const programSchema = Schema({
-    institutionId: { type: Schema.Types.ObjectId, ref: 'institutions' },
+const programSchema = Schema(
+  {
+    institutionId: { type: Schema.Types.ObjectId, ref: "institutions" },
     name: {
-        type: String,
-        required: true,
+      type: String,
+      required: true,
     },
     archived: {
-       type: Boolean,
-       default: false,
+      type: Boolean,
+      default: false,
     },
     amount: {
-        type: Number,
-        default: 0
+      type: Number,
+      default: 0,
     },
     numberOfParticipants: {
-        type: Number,
-        default: 0
+      type: Number,
+      default: 0,
     },
     status: {
-        type: String,
-        enum: Object.values(ProgramStatus),
-        required: true, 
-        default: ProgramStatus.IDENTIFICATION_OF_BENEFICIARIES
+      type: String,
+      enum: Object.values(ProgramStatus),
+      required: true,
+      default: ProgramStatus.IDENTIFICATION_OF_BENEFICIARIES,
     },
     aim: {
-        type: String,
-        enum: Object.values(AimType),
-        required: true, 
+      type: String,
+      enum: Object.values(AimType),
+      required: true,
     },
-    code: { 
-        type: String,
-         unique: true 
+    code: {
+      type: String,
+      unique: true,
     },
-    acronym: { 
-        type: String 
+    acronym: {
+      type: String,
     },
-    startDate: { 
-        type: Date
-     },
-    endDate: { 
-        type: Date 
+    startDate: {
+      type: Date,
     },
-    logoProgram: { 
-        type: String
-     },
-    coordinatorName: { 
-        type: String
-     },
+    endDate: {
+      type: Date,
+    },
+    logoProgram: {
+      type: String,
+    },
+    coordinatorName: {
+      type: String,
+    },
     description: {
-         type: String
-     },
+      type: String,
+    },
 
-    targetInstitutionId: { type: Schema.Types.ObjectId, ref: 'institutions' },
-}, { timestamps: true });
+    targetInstitutionId: { type: Schema.Types.ObjectId, ref: "institutions" },
+    numberOfEvaluationsForParticipant: {
+      type: Number,
+      default: 0,
+    },
+    usagers: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "Usager",
+      },
+    ],
+  },
+  { timestamps: true }
+);
 
 function generateRandomString(length) {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    let result = '';
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  let result = "";
 
-    for (let i = 0; i < length; i++) {
-        const randomIndex = Math.floor(Math.random() * chars.length);
-        result += chars.charAt(randomIndex);
-    }
-    return result;
+  for (let i = 0; i < length; i++) {
+    const randomIndex = Math.floor(Math.random() * chars.length);
+    result += chars.charAt(randomIndex);
+  }
+  return result;
 }
 
-programSchema.pre('save', async function (next) {
-    if (!this.code) {
-        let uniqueCode = generateRandomString(10);
-        const count = await this.constructor.countDocuments({ code: uniqueCode });
-        if (count === 0) {
-            this.code = uniqueCode;
-        } else {
-            while (true) {
-                uniqueCode = generateRandomString(10);
-                const newCount = await this.constructor.countDocuments({ code: uniqueCode });
-                if (newCount === 0) {
-                    this.code = uniqueCode;
-                    break;
-                }
-            }
+programSchema.pre("save", async function (next) {
+  if (!this.code) {
+    let uniqueCode = generateRandomString(10);
+    const count = await this.constructor.countDocuments({ code: uniqueCode });
+    if (count === 0) {
+      this.code = uniqueCode;
+    } else {
+      while (true) {
+        uniqueCode = generateRandomString(10);
+        const newCount = await this.constructor.countDocuments({
+          code: uniqueCode,
+        });
+        if (newCount === 0) {
+          this.code = uniqueCode;
+          break;
         }
+      }
     }
-    next();
+  }
+  next();
 });
 programSchema.plugin(aggregatePaginate);
-const Program = mongoose.model('program', programSchema);
+const Program = mongoose.model("program", programSchema);
 
 module.exports = Program;

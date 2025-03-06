@@ -24,16 +24,44 @@ const GeneralInternalServerError = require("../exceptions/GeneralInternalServerE
 const { ExamStatus } = require("../models/Exam");
 const Question = require("../models/Question");
 const Answer = require("../models/Answer");
+const participantService = require("./ParticipantService");
+const MaxEvaluationsReachedError = require("../exceptions/exam/MaxEvaluationsReachedError");
+const CustomError = require("../exceptions/CustomError");
 
 class ExamService {
   async createExam(payload) {
     try {
+      // Check if the user can take an exam for this program
+      if (payload.usagerId && payload.programId) {
+        try {
+          // This method throws an exception if the user cannot take the exam
+          await participantService.canUserTakeExam(
+            payload.usagerId,
+            payload.programId
+          );
+
+          // If we reach this point, it means the user can take the exam
+          logger.info(
+            `User ${payload.usagerId} can take exam for program ${payload.programId}`
+          );
+        } catch (verificationError) {
+          // Let specific errors bubble up (they will be handled by the controller)
+          throw verificationError;
+        }
+      }
+
       if (!payload.status) {
         payload.status = ExamStatus.TODO;
       }
       const exam = await examRepository.create(payload);
       return exam;
     } catch (error) {
+      // If it's a custom error, propagate it
+      if (error instanceof CustomError) {
+        throw error;
+      }
+
+      // Otherwise, throw a generic error
       logger.error(`Error creating exam: ${error.message}`);
       throw new ExamCreationFailedError();
     }
@@ -514,7 +542,7 @@ class ExamService {
   getDate12MonthsAgo() {
     const date = new Date();
     date.setMonth(date.getMonth() - 12);
-    // On veut tout depuis cette date jusqu'à maintenant
+    // We want everything from this date until now
     return date;
   }
 

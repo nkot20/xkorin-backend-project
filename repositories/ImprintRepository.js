@@ -414,7 +414,38 @@ class ImprintRepository {
 
       // Helper to check if a variable (by its _id) has already been evaluated
       const isVariableEvaluated = async (variableId) => {
-        return ExamState.exists({ variableId, examId });
+        // First check if the ExamState exists
+        const examStateExists = await ExamState.exists({ variableId, examId });
+
+        // If ExamState doesn't exist, the variable is certainly not evaluated
+        if (!examStateExists) {
+          return false;
+        }
+
+        // Get all questions for this variable
+        const questions = await Question.find({ variableId, profilId }).lean();
+
+        // If there are no questions, consider the variable as evaluated
+        if (!questions || questions.length === 0) {
+          return true;
+        }
+
+        // Check that all questions have answers
+        let allQuestionsAnswered = true;
+        for (const question of questions) {
+          const answered = await Answer.exists({
+            questionId: question._id,
+            examId,
+          });
+
+          // If a question has no answer, the variable is not completely evaluated
+          if (!answered) {
+            allQuestionsAnswered = false;
+          }
+        }
+
+        // All questions have answers
+        return allQuestionsAnswered;
       };
 
       // Function to retrieve and translate questions associated with a variable
@@ -1516,13 +1547,60 @@ class ImprintRepository {
 
       // 3. Function to check if a variable has been evaluated
       const isVariableEvaluated = async (variableId) => {
-        return ExamState.exists({ variableId, examId });
+        // First check if the ExamState exists
+        const examStateExists = await ExamState.exists({ variableId, examId });
+
+        // If ExamState doesn't exist, the variable is certainly not evaluated
+        if (!examStateExists) {
+          return false;
+        }
+
+        // Get all questions for this variable
+        const questions = await Question.find({ variableId, profilId }).lean();
+
+        // If there are no questions, consider the variable as evaluated
+        if (!questions || questions.length === 0) {
+          return true;
+        }
+
+        // Check that all questions have answers
+        let allQuestionsAnswered = true;
+        for (const question of questions) {
+          const answered = await Answer.exists({
+            questionId: question._id,
+            examId,
+          });
+
+          // If a question has no answer, the variable is not completely evaluated
+          if (!answered) {
+            allQuestionsAnswered = false;
+          }
+        }
+
+        // All questions have answers
+        return allQuestionsAnswered;
       };
 
       // 4. Function to get translated questions for a variable
       const getTranslatedQuestionForVariable = async (variableId) => {
         const questions = await Question.find({ variableId, profilId }).lean();
-        return questions.map((question) => this.selectLabel(question, isoCode));
+
+        // For each question, check if it's been answered
+        const questionsWithAnswerStatus = await Promise.all(
+          questions.map(async (question) => {
+            const answered = await Answer.exists({
+              questionId: question._id,
+              examId,
+            });
+
+            return {
+              ...this.selectLabel(question, isoCode),
+              finished: !!answered,
+            };
+          })
+        );
+
+        return questionsWithAnswerStatus;
       };
 
       // 5. Build the list of variables with their children (up to leaf nodes)

@@ -1,0 +1,67 @@
+const express = require("express");
+const router = express.Router();
+const Joi = require("joi");
+const multer = require("multer");
+const path = require("path");
+const participantController = require("../../../controllers/participant.controller");
+const validateSchema = require("../../../middlewares/validationSchema");
+const asyncHandler = require("../../../middlewares/asyncHandler");
+
+// schema for creating a participant
+const participantCreateSchema = Joi.object({
+  email: Joi.string().email().required(),
+  tel: Joi.string().allow("", null),
+  programId: Joi.string().required(),
+  promoterName: Joi.string().allow("", null),
+  companyName: Joi.string().allow("", null),
+});
+
+// schema for linking a usager to a participant
+const linkUsagerSchema = Joi.object({
+  code: Joi.string().required(),
+  usagerId: Joi.string().required(),
+});
+
+/**
+ * @route POST /create
+ * @desc Create a new participant
+ * @access Private
+ */
+router.post(
+  "/create",
+  validateSchema(participantCreateSchema),
+  asyncHandler(participantController.createParticipant)
+);
+
+/**
+ * @route GET /program/:programId
+ * @desc Get all participants for a program
+ * @access Private
+ */
+router.get(
+  "/program/:programId",
+  asyncHandler(participantController.getParticipantsByProgram)
+);
+
+/**
+ * @route GET /code/:code
+ * @desc Get participant by code
+ * @access Public
+ */
+router.get(
+  "/code/:code",
+  asyncHandler(participantController.getParticipantByCode)
+);
+
+/**
+ * @route POST /link-usager
+ * @desc Link a usager to a participant
+ * @access Public
+ */
+router.post(
+  "/link-usager",
+  validateSchema(linkUsagerSchema),
+  asyncHandler(participantController.linkUsagerToParticipant)
+);
+
+module.exports = router;
