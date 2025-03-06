@@ -1,23 +1,26 @@
+const errorCatalog = require("../../utils/errorCatalog");
 const CustomError = require("../CustomError");
 
-/**
- * Exception levée lorsqu'une transition de statut invalide est tentée
- */
 class InvalidStatusTransitionError extends CustomError {
   /**
-   * Constructeur
-   * @param {string} currentStatus - Statut actuel
-   * @param {string} newStatus - Nouveau statut
+   * Constructor
+   * @param {string} currentStatus - Current status
+   * @param {string} newStatus - New status
    */
   constructor(currentStatus, newStatus) {
-    const code = "INVALID_STATUS_TRANSITION";
-    const status = 400;
-    const messages = {
-      en: `Invalid status transition from '${currentStatus}' to '${newStatus}'`,
-      fr: `Transition de statut invalide de '${currentStatus}' à '${newStatus}'`,
+    const { code, status, messages } = errorCatalog.INVALID_STATUS_TRANSITION;
+
+    // Replace placeholders in messages
+    const formattedMessages = {
+      en: messages.en
+        .replace("{currentStatus}", currentStatus)
+        .replace("{newStatus}", newStatus),
+      fr: messages.fr
+        .replace("{currentStatus}", currentStatus)
+        .replace("{newStatus}", newStatus),
     };
 
-    super(code, status, messages);
+    super(code, status, formattedMessages);
 
     this.currentStatus = currentStatus;
     this.newStatus = newStatus;

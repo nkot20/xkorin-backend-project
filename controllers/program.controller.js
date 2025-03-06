@@ -252,10 +252,10 @@ class ProgramController {
   }
 
   /**
-   * Ajoute un usager à un programme
-   * @param {Object} req - Requête Express
-   * @param {Object} res - Réponse Express
-   * @returns {Object} Programme mis à jour
+   * Add a user to a program
+   * @param {Object} req - Express request
+   * @param {Object} res - Express response
+   * @returns {Object} Updated program
    */
   async addUsagerToProgram(req, res) {
     try {
@@ -282,10 +282,10 @@ class ProgramController {
   }
 
   /**
-   * Retire un usager d'un programme
-   * @param {Object} req - Requête Express
-   * @param {Object} res - Réponse Express
-   * @returns {Object} Programme mis à jour
+   * Remove a user from a program
+   * @param {Object} req - Express request
+   * @param {Object} res - Express response
+   * @returns {Object} Updated program
    */
   async removeUsagerFromProgram(req, res) {
     try {
@@ -312,10 +312,10 @@ class ProgramController {
   }
 
   /**
-   * Récupère tous les programmes avec leurs usagers associés
-   * @param {Object} req - Requête Express
-   * @param {Object} res - Réponse Express
-   * @returns {Object} Liste des programmes avec leurs usagers
+   * Get all programs with their associated users
+   * @param {Object} req - Express request
+   * @param {Object} res - Express response
+   * @returns {Object} List of programs with their users
    */
   async getProgramsWithUsagers(req, res) {
     try {

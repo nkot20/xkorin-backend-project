@@ -229,6 +229,15 @@ const ERROR_CATALOG = {
     },
   },
 
+  INVALID_STATUS_TRANSITION: {
+    code: "INVALID_STATUS_TRANSITION",
+    status: 400,
+    messages: {
+      en: "Invalid status transition from '{currentStatus}' to '{newStatus}'",
+      fr: "Transition de statut invalide de '{currentStatus}' à '{newStatus}'",
+    },
+  },
+
   KEYCLOAK_UPDATE_FAILED: {
     code: "KEYCLOAK_UPDATE_FAILED",
     status: 500,
