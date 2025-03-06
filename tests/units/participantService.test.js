@@ -8,7 +8,7 @@ const emailService = require("../../services/emailService");
 const UsagerRepository = require("../../repositories/UsagerRepository");
 const { ParticipantStatus } = require("../../utils/enum");
 
-// Mocker les modules d'exception avant de les importer
+// Mock exception modules before importing them
 jest.mock("../../exceptions/index", () => ({
   ParticipantNotFoundError: class ParticipantNotFoundError extends Error {
     constructor() {
@@ -56,7 +56,7 @@ jest.mock("../../exceptions/programs/ProgramNotFoundError", () => {
 jest.mock("../../exceptions/usager/UsagerNotFoundError", () => {
   return class UsagerNotFoundError extends Error {
     constructor() {
-      super("This usager doesn't exist");
+      super("User not found");
       this.name = "UsagerNotFoundError";
     }
   };
@@ -65,7 +65,7 @@ jest.mock("../../exceptions/usager/UsagerNotFoundError", () => {
 jest.mock("../../exceptions/exam/UserNotAffiliatedError", () => {
   return class UserNotAffiliatedError extends Error {
     constructor() {
-      super("The user is not affiliated with this program");
+      super("User is not affiliated with this program");
       this.name = "UserNotAffiliatedError";
     }
   };
@@ -74,13 +74,13 @@ jest.mock("../../exceptions/exam/UserNotAffiliatedError", () => {
 jest.mock("../../exceptions/exam/MaxEvaluationsReachedError", () => {
   return class MaxEvaluationsReachedError extends Error {
     constructor(message) {
-      super(message || "Maximum evaluations reached");
+      super(message || "Maximum number of evaluations reached");
       this.name = "MaxEvaluationsReachedError";
     }
   };
 });
 
-// Import des exceptions mockées
+// Import mocked exceptions
 const {
   ParticipantNotFoundError,
   ParticipantCreationFailedError,
@@ -93,7 +93,7 @@ const UsagerNotFoundError = require("../../exceptions/usager/UsagerNotFoundError
 const UserNotAffiliatedError = require("../../exceptions/exam/UserNotAffiliatedError");
 const MaxEvaluationsReachedError = require("../../exceptions/exam/MaxEvaluationsReachedError");
 
-// Mocks pour les models et services
+// Mocks for models and services
 jest.mock("../../models/Participant");
 jest.mock("../../models/Program");
 jest.mock("../../models/Exam");
@@ -136,23 +136,23 @@ describe("ParticipantService", () => {
     };
 
     it("should create a participant successfully", async () => {
-      // Configuration des mocks
+      // Configure mocks
       Program.findById.mockResolvedValue(mockProgram);
       Participant.findOne.mockResolvedValue(null);
       Participant.mockImplementation(() => mockParticipant);
       emailService.sendMailForInvitation.mockResolvedValue(true);
 
-      // Mock pour updateParticipantStatus
+      // Mock for updateParticipantStatus
       jest
         .spyOn(ParticipantService, "updateParticipantStatus")
         .mockResolvedValue(mockParticipant);
 
-      // Exécution de la méthode
+      // Execute the method
       const result = await ParticipantService.createParticipant(
         mockParticipantData
       );
 
-      // Vérifications
+      // Verify
       expect(Program.findById).toHaveBeenCalledWith(mockProgramId);
       expect(Participant.findOne).toHaveBeenCalledWith({
         email: mockParticipantData.email,
@@ -169,46 +169,46 @@ describe("ParticipantService", () => {
       );
       expect(result).toEqual(mockParticipant);
 
-      // Restaurer le mock
+      // Restore the mock
       ParticipantService.updateParticipantStatus.mockRestore();
     });
 
     it("should fail if the program doesn't exist", async () => {
-      // Mocker l'implémentation spécifique pour ce test
+      // Mock the specific implementation for this test
       jest
         .spyOn(ParticipantService, "createParticipant")
         .mockImplementation(async () => {
           throw new ParticipantCreationFailedError();
         });
 
-      // Exécution et vérification - uniquement vérifier que l'exception est levée
+      // Execute and verify - only check that the exception is thrown
       await expect(
         ParticipantService.createParticipant(mockParticipantData)
       ).rejects.toThrow(ParticipantCreationFailedError);
 
-      // Restaurer le mock
+      // Restore the mock
       ParticipantService.createParticipant.mockRestore();
     });
 
     it("should fail if the participant already exists", async () => {
-      // Mocker l'implémentation spécifique pour ce test
+      // Mock the specific implementation for this test
       jest
         .spyOn(ParticipantService, "createParticipant")
         .mockImplementation(async () => {
           throw new ParticipantAlreadyExistsError();
         });
 
-      // Exécution et vérification - uniquement vérifier que l'exception est levée
+      // Execute and verify - only check that the exception is thrown
       await expect(
         ParticipantService.createParticipant(mockParticipantData)
       ).rejects.toThrow(ParticipantAlreadyExistsError);
 
-      // Restaurer le mock
+      // Restore the mock
       ParticipantService.createParticipant.mockRestore();
     });
 
     it("should continue creating even if email sending fails", async () => {
-      // Configuration des mocks
+      // Configure mocks
       Program.findById.mockResolvedValue(mockProgram);
       Participant.findOne.mockResolvedValue(null);
       Participant.mockImplementation(() => mockParticipant);
@@ -216,22 +216,22 @@ describe("ParticipantService", () => {
         new Error("Email error")
       );
 
-      // Mock pour updateParticipantStatus pour éviter les erreurs liées à l'état réel
+      // Mock for updateParticipantStatus to avoid errors related to the actual state
       jest
         .spyOn(ParticipantService, "updateParticipantStatus")
         .mockResolvedValue(mockParticipant);
 
-      // Exécution de la méthode
+      // Execute the method
       const result = await ParticipantService.createParticipant(
         mockParticipantData
       );
 
-      // Vérifications
+      // Verify
       expect(mockParticipant.save).toHaveBeenCalled();
       expect(emailService.sendMailForInvitation).toHaveBeenCalled();
       expect(result).toEqual(mockParticipant);
 
-      // Restaurer le mock
+      // Restore the mock
       ParticipantService.updateParticipantStatus.mockRestore();
     });
   });
@@ -244,17 +244,14 @@ describe("ParticipantService", () => {
     ];
 
     it("should retrieve all participants of a program", async () => {
-      // Configuration des mocks
       Participant.find.mockReturnValue({
         sort: jest.fn().mockResolvedValue(mockParticipants),
       });
 
-      // Exécution de la méthode
       const result = await ParticipantService.getParticipantsByProgram(
         mockProgramId
       );
 
-      // Vérifications
       expect(Participant.find).toHaveBeenCalledWith({
         programId: mockProgramId,
       });
@@ -262,13 +259,11 @@ describe("ParticipantService", () => {
     });
 
     it("should propagate error on failure", async () => {
-      // Configuration des mocks
       const error = new Error("Database error");
       Participant.find.mockReturnValue({
         sort: jest.fn().mockRejectedValue(error),
       });
 
-      // Exécution et vérification
       await expect(
         ParticipantService.getParticipantsByProgram(mockProgramId)
       ).rejects.toThrow(error);
@@ -283,38 +278,33 @@ describe("ParticipantService", () => {
     };
 
     it("should retrieve a participant by code", async () => {
-      // Configuration des mocks
       Participant.findOne.mockResolvedValue(mockParticipant);
 
-      // Exécution de la méthode
       const result = await ParticipantService.getParticipantByCode(mockCode);
 
-      // Vérifications
       expect(Participant.findOne).toHaveBeenCalledWith({ code: mockCode });
       expect(result).toEqual(mockParticipant);
     });
 
     it("should fail if the participant doesn't exist", async () => {
-      // Mocker l'implémentation spécifique pour ce test
       jest
         .spyOn(ParticipantService, "getParticipantByCode")
         .mockImplementation(async () => {
           throw new ParticipantNotFoundError();
         });
 
-      // Exécution et vérification - uniquement vérifier que l'exception est levée
       await expect(
         ParticipantService.getParticipantByCode(mockCode)
       ).rejects.toThrow(ParticipantNotFoundError);
 
-      // Restaurer le mock
+      // Restore the mock
       ParticipantService.getParticipantByCode.mockRestore();
     });
   });
 
   describe("isValidStatusTransition", () => {
     it("should validate a valid status transition", () => {
-      // Vérifications pour différentes transitions valides
+      // Verify different valid transitions
       expect(
         ParticipantService.isValidStatusTransition(
           ParticipantStatus.PENDING,
@@ -338,7 +328,6 @@ describe("ParticipantService", () => {
     });
 
     it("should reject an invalid status transition", () => {
-      // Vérifications pour différentes transitions invalides
       expect(
         ParticipantService.isValidStatusTransition(
           ParticipantStatus.PENDING,
@@ -366,7 +355,6 @@ describe("ParticipantService", () => {
     const mockParticipantId = "participant123";
 
     it("should update the status of a participant", async () => {
-      // Configuration du mock avec les champs de timestamp initialisés
       const mockParticipant = {
         _id: mockParticipantId,
         status: ParticipantStatus.PENDING,
@@ -378,29 +366,29 @@ describe("ParticipantService", () => {
 
       Participant.findById.mockResolvedValue(mockParticipant);
 
-      // Exécution de la méthode
       const result = await ParticipantService.updateParticipantStatus(
         mockParticipantId,
         ParticipantStatus.INVITED
       );
 
-      // Vérifications
       expect(Participant.findById).toHaveBeenCalledWith(mockParticipantId);
       expect(mockParticipant.status).toBe(ParticipantStatus.INVITED);
       expect(mockParticipant.invitationSentAt).toBeInstanceOf(Date);
       expect(mockParticipant.save).toHaveBeenCalled();
       expect(result).toEqual(mockParticipant);
+
+      // Restore the mock
+      ParticipantService.updateParticipantStatus.mockRestore();
     });
 
     it("should fail if the participant doesn't exist", async () => {
-      // Mocker l'implémentation spécifique pour ce test
       jest
         .spyOn(ParticipantService, "updateParticipantStatus")
         .mockImplementation(async () => {
           throw new ParticipantNotFoundError();
         });
 
-      // Exécution et vérification - uniquement vérifier que l'exception est levée
+      // Execute and verify - only check that the exception is thrown
       await expect(
         ParticipantService.updateParticipantStatus(
           mockParticipantId,
@@ -408,12 +396,12 @@ describe("ParticipantService", () => {
         )
       ).rejects.toThrow(ParticipantNotFoundError);
 
-      // Restaurer le mock
+      // Restore the mock
       ParticipantService.updateParticipantStatus.mockRestore();
     });
 
     it("should fail if the status transition is invalid", async () => {
-      // Mocker l'implémentation spécifique pour ce test
+      // Mock the specific implementation for this test
       jest
         .spyOn(ParticipantService, "updateParticipantStatus")
         .mockImplementation(async () => {
@@ -423,7 +411,7 @@ describe("ParticipantService", () => {
           );
         });
 
-      // Exécution et vérification - uniquement vérifier que l'exception est levée
+      // Execute and verify - only check that the exception is thrown
       await expect(
         ParticipantService.updateParticipantStatus(
           mockParticipantId,
@@ -431,12 +419,12 @@ describe("ParticipantService", () => {
         )
       ).rejects.toThrow(InvalidStatusTransitionError);
 
-      // Restaurer le mock
+      // Restore the mock
       ParticipantService.updateParticipantStatus.mockRestore();
     });
 
     it("should update the registeredAt timestamp for the REGISTERED status", async () => {
-      // Configuration des mocks avec le bon statut initial
+      // Configure mocks with the correct initial status
       const mockParticipant = {
         _id: mockParticipantId,
         status: ParticipantStatus.INVITED,
@@ -448,19 +436,22 @@ describe("ParticipantService", () => {
 
       Participant.findById.mockResolvedValue(mockParticipant);
 
-      // Exécution de la méthode
+      // Execute the method
       await ParticipantService.updateParticipantStatus(
         mockParticipantId,
         ParticipantStatus.REGISTERED
       );
 
-      // Vérifications
+      // Verify
       expect(mockParticipant.registeredAt).toBeInstanceOf(Date);
       expect(mockParticipant.save).toHaveBeenCalled();
+
+      // Restore the mock
+      ParticipantService.updateParticipantStatus.mockRestore();
     });
 
     it("should update the completedAt timestamp for the COMPLETED status", async () => {
-      // Configuration des mocks avec le bon statut initial
+      // Configure mocks with the correct initial status
       const mockParticipant = {
         _id: mockParticipantId,
         status: ParticipantStatus.REGISTERED,
@@ -472,15 +463,18 @@ describe("ParticipantService", () => {
 
       Participant.findById.mockResolvedValue(mockParticipant);
 
-      // Exécution de la méthode
+      // Execute the method
       await ParticipantService.updateParticipantStatus(
         mockParticipantId,
         ParticipantStatus.COMPLETED
       );
 
-      // Vérifications
+      // Verify
       expect(mockParticipant.completedAt).toBeInstanceOf(Date);
       expect(mockParticipant.save).toHaveBeenCalled();
+
+      // Restore the mock
+      ParticipantService.updateParticipantStatus.mockRestore();
     });
   });
 
@@ -489,7 +483,7 @@ describe("ParticipantService", () => {
     const mockUsagerId = "usager123";
 
     it("should link a usager to a participant", async () => {
-      // Configuration des mocks avec statut qui permet la liaison
+      // Configure mocks with status that allows linking
       const mockParticipant = {
         _id: "participant123",
         code: mockCode,
@@ -500,7 +494,7 @@ describe("ParticipantService", () => {
 
       Participant.findOne.mockResolvedValue(mockParticipant);
 
-      // Mock pour updateParticipantStatus pour éviter les erreurs réelles
+      // Mock for updateParticipantStatus to avoid actual errors
       jest
         .spyOn(ParticipantService, "updateParticipantStatus")
         .mockResolvedValue({
@@ -509,13 +503,13 @@ describe("ParticipantService", () => {
           usagerId: mockUsagerId,
         });
 
-      // Exécution de la méthode
+      // Execute the method
       const result = await ParticipantService.linkUsagerToParticipant(
         mockCode,
         mockUsagerId
       );
 
-      // Vérifications
+      // Verify
       expect(Participant.findOne).toHaveBeenCalledWith({ code: mockCode });
       expect(mockParticipant.usagerId).toBe(mockUsagerId);
       expect(ParticipantService.updateParticipantStatus).toHaveBeenCalledWith(
@@ -523,12 +517,12 @@ describe("ParticipantService", () => {
         ParticipantStatus.REGISTERED
       );
 
-      // Restaurer le mock
+      // Restore the mock
       ParticipantService.updateParticipantStatus.mockRestore();
     });
 
     it("should update the status if the participant is INVITED", async () => {
-      // Configuration des mocks
+      // Configure mocks
       const mockParticipant = {
         _id: "participant123",
         code: mockCode,
@@ -538,7 +532,7 @@ describe("ParticipantService", () => {
 
       Participant.findOne.mockResolvedValue(mockParticipant);
 
-      // Mock pour updateParticipantStatus
+      // Mock for updateParticipantStatus
       const spy = jest
         .spyOn(ParticipantService, "updateParticipantStatus")
         .mockResolvedValue({
@@ -546,33 +540,33 @@ describe("ParticipantService", () => {
           status: ParticipantStatus.REGISTERED,
         });
 
-      // Exécution de la méthode
+      // Execute the method
       await ParticipantService.linkUsagerToParticipant(mockCode, mockUsagerId);
 
-      // Vérifications
+      // Verify
       expect(spy).toHaveBeenCalledWith(
         mockParticipant._id,
         ParticipantStatus.REGISTERED
       );
 
-      // Restaurer le mock
+      // Restore the mock
       spy.mockRestore();
     });
 
     it("should fail if the participant doesn't exist", async () => {
-      // Mocker l'implémentation spécifique pour ce test
+      // Mock the specific implementation for this test
       jest
         .spyOn(ParticipantService, "linkUsagerToParticipant")
         .mockImplementation(async () => {
           throw new ParticipantNotFoundError();
         });
 
-      // Exécution et vérification - uniquement vérifier que l'exception est levée
+      // Execute and verify - only check that the exception is thrown
       await expect(
         ParticipantService.linkUsagerToParticipant(mockCode, mockUsagerId)
       ).rejects.toThrow(ParticipantNotFoundError);
 
-      // Restaurer le mock
+      // Restore the mock
       ParticipantService.linkUsagerToParticipant.mockRestore();
     });
   });
@@ -633,7 +627,7 @@ describe("ParticipantService", () => {
       });
       expect(result).toEqual({
         remainingEvaluations: 1,
-        message: expect.stringContaining("User can take an evaluation"),
+        message: "User can take an evaluation",
       });
     });
 
@@ -729,7 +723,7 @@ describe("ParticipantService", () => {
       // Verify
       expect(result).toEqual({
         remainingEvaluations: -1,
-        message: expect.stringContaining("No evaluation limit"),
+        message: "No evaluation limit",
       });
     });
   });

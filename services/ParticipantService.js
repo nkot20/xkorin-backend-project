@@ -97,7 +97,7 @@ class ParticipantService {
 
   /**
    * retrieve participants by program
-   * @param {string} programId - ID du programme
+   * @param {string} programId - Program ID
    * @returns {Promise<Array>} list of participants
    */
   async getParticipantsByProgram(programId) {
@@ -209,10 +209,10 @@ class ParticipantService {
         throw new ParticipantNotFoundError();
       }
 
-      // Mettre à jour le participant
+      // Update the participant
       participant.usagerId = usagerId;
 
-      // Mettre à jour le statut si nécessaire
+      // Update status if necessary
       if (
         participant.status === ParticipantStatus.INVITED ||
         participant.status === ParticipantStatus.PENDING

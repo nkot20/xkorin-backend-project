@@ -56,12 +56,12 @@ class ExamService {
       const exam = await examRepository.create(payload);
       return exam;
     } catch (error) {
-      // Si c'est une erreur personnalisée, la propager
+      // If it's a custom error, propagate it
       if (error instanceof CustomError) {
         throw error;
       }
 
-      // Sinon, lancer une erreur générique
+      // Otherwise, throw a generic error
       logger.error(`Error creating exam: ${error.message}`);
       throw new ExamCreationFailedError();
     }
@@ -542,7 +542,7 @@ class ExamService {
   getDate12MonthsAgo() {
     const date = new Date();
     date.setMonth(date.getMonth() - 12);
-    // On veut tout depuis cette date jusqu'à maintenant
+    // We want everything from this date until now
     return date;
   }
 

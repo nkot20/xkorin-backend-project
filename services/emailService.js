@@ -2,7 +2,7 @@ const nodemailer = require("nodemailer");
 const Handlebars = require("handlebars");
 const fs = require("fs");
 const logger = require("../logger");
-// Charge le modèle Handlebars depuis un fichier
+
 const sourceConnexion = fs.readFileSync(
   "templates/connexion_respo-template.hbs",
   "utf8"
@@ -70,9 +70,9 @@ class EmailService {
 
     this.transporter.sendMail(mailOptions, (error, info) => {
       if (error) {
-        logger.error("Erreur lors de l'envoi de l'e-mail :", error);
+        logger.error("Error while sending email:", error);
       } else {
-        logger.info("E-mail envoyé :", info.response);
+        logger.info("Email sent:", info.response);
       }
     });
   };
@@ -82,23 +82,23 @@ class EmailService {
     const mailOptions = {
       from: process.env.MAIL_SOURCE,
       to: data.email,
-      subject: "Réinitialisation mot de passe",
+      subject: "Password Reset",
       html: emailContent,
     };
 
     this.transporter.sendMail(mailOptions, (error, info) => {
       if (error) {
-        console.error("Erreur lors de l'envoi de l'e-mail :", error);
+        console.error("Error while sending email:", error);
         throw error;
       } else {
-        logger.info("E-mail envoyé :", info.response);
+        logger.info("Email sent:", info.response);
       }
     });
   };
 
   sendMailForgotPassword = (data) => {
     const emailContent = templateForgot(data);
-    // Definition of e-mail options
+    // Definition of email options
     const mailOptions = {
       from: process.env.MAIL_SOURCE,
       to: data.email,
@@ -135,7 +135,6 @@ class EmailService {
   };
 
   sendMailForInvitation = (data) => {
-    // Ajouter l'année en cours pour le template
     const dataWithYear = {
       ...data,
       currentYear: new Date().getFullYear(),
@@ -145,23 +144,20 @@ class EmailService {
     const mailOptions = {
       from: process.env.MAIL_SOURCE,
       to: data.email,
-      subject: `Invitation à rejoindre le programme ${data.programName}`,
+      subject: `Invitation to join ${data.programName} program`,
       html: emailContent,
     };
 
     return new Promise((resolve, reject) => {
       this.transporter.sendMail(mailOptions, (error, info) => {
         if (error) {
-          console.error(
-            "Erreur lors de l'envoi de l'email d'invitation:",
-            error
-          );
+          console.error("Error while sending invitation email:", error);
           logger.error(
-            `Erreur lors de l'envoi de l'email d'invitation: ${error.message}`
+            `Error while sending invitation email: ${error.message}`
           );
           reject(error);
         } else {
-          logger.info("Email d'invitation envoyé:", info.response);
+          logger.info("Invitation email sent:", info.response);
           resolve(info);
         }
       });
