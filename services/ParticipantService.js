@@ -322,6 +322,43 @@ class ParticipantService {
       throw error; // Propagate the error to be handled by the controller
     }
   }
+
+  /**
+   * Creates multiple participants from a CSV file
+   * @param {Array<Object>} participantsData - Tableau de participants
+   * @param {string} institutionId - ID de l'institution
+   * @returns {Promise<Array<Object>>} Liste des participants créés
+   * @throws {ValidationError} Si les données sont invalides
+   */
+  async createParticipantsFromCSV(participantsData, institutionId) {
+    try {
+      if (!Array.isArray(participantsData)) {
+        throw new ValidationError("Invalid input: expected an array of participants");
+      }
+
+      const createdParticipants = [];
+
+      // Parcourir chaque participant et l'ajouter à la base de données
+      for (const participantData of participantsData) {
+        // Ajouter l'institutionId aux données du participant
+        const participant = await Participant.create({
+          ...participantData,
+          institutionId,
+        });
+
+        createdParticipants.push(participant);
+      }
+
+      logger.info(
+        `Created ${createdParticipants.length} participants for institution ${institutionId}`
+      );
+
+      return createdParticipants;
+    } catch (error) {
+      logger.error(`Failed to create participants from CSV: ${error.message}`);
+      throw error;
+    }
+  }
 }
 
 module.exports = new ParticipantService();

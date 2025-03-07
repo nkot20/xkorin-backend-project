@@ -12,6 +12,8 @@ const {
   InvalidStatusTransitionError,
 } = require("../exceptions");
 const config = require("../config/config");
+const csv = require('csv-parser');
+const fs = require('fs');
 
 class ParticipantController {
   /**
@@ -160,6 +162,80 @@ class ParticipantController {
       }
     }
   }
+
+    /**
+   * @route POST /upload
+   * @desc Upload a list of participants from a CSV file for a program
+   * @access Private
+   */
+    async uploadParticipants(req, res) {
+      try {
+        const { institutionId } = req.params;
+        const filePath = req.file.path;
+  
+        if (!filePath) {
+          return res.status(400).json({
+            success: false,
+            message: "No CSV file uploaded",
+          });
+        }
+  
+        const participantsData = [];
+  
+        fs.createReadStream(filePath)
+          .pipe(csv())
+          .on('data', (row) => {
+            // Validate each line of the csv
+            participantsData.push({
+              email: row.email,
+              tel: row.tel || null,
+              programId: row.programId,
+              promoterName: row.promoterName || null,
+              companyName: row.companyName || null,
+            });
+          })
+          .on('end', async () => {
+            try {
+              // Call service to create participants
+              const createdParticipants = await ParticipantService.createParticipant(
+                participantsData,
+                institutionId
+              );
+  
+              return res.status(201).json({
+                success: true,
+                message: "Participants uploaded successfully",
+                data: createdParticipants,
+              });
+            } catch (error) {
+              logger.error(`Error in uploadParticipants: ${error.message}`);
+  
+              if (error instanceof CustomError) {
+                res.status(error.status).json({
+                  code: error.code,
+                  message: error.getMessage(req.lang),
+                });
+              } else {
+                throw new GeneralInternalServerError();
+              }
+            } finally {
+              // Delete file at the end
+              fs.unlinkSync(filePath);
+            }
+          });
+      } catch (error) {
+        logger.error(`Error in uploadParticipants: ${error.message}`);
+  
+        if (error instanceof CustomError) {
+          res.status(error.status).json({
+            code: error.code,
+            message: error.getMessage(req.lang),
+          });
+        } else {
+          throw new GeneralInternalServerError();
+        }
+      }
+    }
 }
 
 module.exports = new ParticipantController();
