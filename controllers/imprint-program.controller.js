@@ -1,5 +1,6 @@
 const CustomError = require('../exceptions/CustomError');
 const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
+const ProgramImprintInvalidDataError = require('../exceptions/ProgramImprintInvalidDataError');
 const logger = require('../logger');
 const programImprintService = require('../services/ProgramImprintService');
 const ProgramImprintService = require('../services/ProgramImprintService');
