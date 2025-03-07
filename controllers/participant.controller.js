@@ -22,6 +22,7 @@ class ParticipantController {
   async createParticipant(req, res) {
     try {
       const participantData = {
+        name: req.body.name,
         email: req.body.email,
         tel: req.body.tel || null,
         programId: req.body.programId,

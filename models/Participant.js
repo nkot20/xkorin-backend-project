@@ -10,6 +10,10 @@ const { ParticipantStatus } = require("../utils/enum");
  */
 const participantSchema = new Schema(
   {
+    name: {
+      type: String,
+      trim: true,
+    },
     email: {
       type: String,
       required: true,

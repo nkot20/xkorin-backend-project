@@ -9,6 +9,7 @@ const asyncHandler = require("../../../middlewares/asyncHandler");
 
 // schema for creating a participant
 const participantCreateSchema = Joi.object({
+  name: Joi.string(),
   email: Joi.string().email().required(),
   tel: Joi.string().allow("", null),
   programId: Joi.string().required(),
