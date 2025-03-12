@@ -852,6 +852,7 @@ const ERROR_CATALOG = {
       fr: "Échec de la création de l'empreinte du programme.",
     },
   },
+  //PARITCIPANTS
   PROGRAM_PARTICIPANTS_FETCH_FAILED: {
     code: "PROGRAM_PARTICIPANTS_FETCH_FAILED",
     status: 500,
@@ -981,6 +982,63 @@ const ERROR_CATALOG = {
     messages: {
       en: "The CSV file format is invalid or empty.",
       fr: "Le format du fichier CSV est invalide ou vide.",
+    },
+  },
+
+  CSV_FILE_MISSING: {
+    code: "CSV_FILE_MISSING",
+    status: 400,
+    messages: {
+      en: "No CSV file uploaded",
+      fr: "Aucun fichier CSV téléversé",
+    },
+  },
+  INVALID_CSV_FORMAT: {
+    code: "INVALID_CSV_FORMAT",
+    status: 400,
+    messages: {
+      en: "Invalid CSV format",
+      fr: "Format CSV invalide",
+    },
+  },
+  INVALID_PARTICIPANT_DATA: {
+    code: "INVALID_PARTICIPANT_DATA",
+    status: 400,
+    messages: {
+      en: "Invalid participant data in CSV",
+      fr: "Données du participant invalides dans le CSV",
+    },
+  },
+  INSTITUTION_NOT_FOUND: {
+    code: "INSTITUTION_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Institution not found",
+      fr: "Institution non trouvée",
+    },
+  },
+  DUPLICATE_PARTICIPANT: {
+    code: "DUPLICATE_PARTICIPANT",
+    status: 409,
+    messages: {
+      en: "Participant already exists",
+      fr: "Le participant existe déjà",
+    },
+  },
+  CSV_PROCESSING_ERROR: {
+    code: "CSV_PROCESSING_ERROR",
+    status: 500,
+    messages: {
+      en: "Error processing CSV file",
+      fr: "Erreur lors du traitement du fichier CSV",
+    },
+  },
+  GENERAL_INTERNAL_SERVER_ERROR: {
+    code: "GENERAL_INTERNAL_SERVER_ERROR",
+    status: 500,
+    messages: {
+      en: "Internal server error",
+      fr: "Erreur interne du serveur",
     },
   },
 

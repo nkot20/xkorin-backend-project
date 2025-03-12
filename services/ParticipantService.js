@@ -322,6 +322,73 @@ class ParticipantService {
       throw error; // Propagate the error to be handled by the controller
     }
   }
+
+    /**
+   * Create participants with the data of the CSV file
+   * @param {Array} participantsData - Les données des participants extraites du CSV.
+   * @param {string} institutionId - L'ID de l'institution associée aux participants.
+   * @returns {Promise<Array>} - Une liste des participants créés.
+   * @throws {InstitutionNotFoundError} - Si l'institution n'existe pas.
+   * @throws {DuplicateParticipantError} - Si un participant existe déjà.
+   * @throws {InvalidParticipantDataError} - Si les données d'un participant sont invalides.
+   */
+    async createParticipantsFromCSV(participantsData, institutionId) {
+      try {
+        // Vérifier si l'institution existe
+        const institution = await institution.findById(institutionId);
+        if (!institution) {
+          throw new InstitutionNotFoundError();
+        }
+  
+        const createdParticipants = [];
+  
+        // Parcourir les données des participants
+        for (const participantData of participantsData) {
+          const { email, tel, programId, promoterName, companyName } = participantData;
+  
+          // Valider les données du participant
+          if (!email || !programId) {
+            throw new InvalidParticipantDataError();
+          }
+  
+          // Vérifier si le participant existe déjà
+          const existingParticipant = await Participant.findOne({ email, institutionId });
+          if (existingParticipant) {
+            throw new DuplicateParticipantError();
+          }
+  
+          // Créer le participant
+          const newParticipant = new Participant({
+            email,
+            tel,
+            programId,
+            promoterName,
+            companyName,
+            institutionId,
+          });
+  
+          // Sauvegarder le participant dans la base de données
+          const savedParticipant = await newParticipant.save();
+          createdParticipants.push(savedParticipant);
+        }
+  
+        return createdParticipants;
+      } catch (error) {
+        logger.error(`Error in createParticipantsFromCSV: ${error.message}`);
+  
+        // Relancer les erreurs personnalisées
+        if (
+          error instanceof InstitutionNotFoundError ||
+          error instanceof DuplicateParticipantError ||
+          error instanceof InvalidParticipantDataError
+        ) {
+          throw error;
+        } else {
+          // Relancer une erreur générique pour les autres cas
+          throw new Error("An error occurred while creating participants from CSV");
+        }
+      }
+    }
 }
 
 module.exports = new ParticipantService();

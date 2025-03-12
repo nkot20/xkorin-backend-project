@@ -6,10 +6,11 @@ const path = require("path");
 const participantController = require("../../../controllers/participant.controller");
 const validateSchema = require("../../../middlewares/validationSchema");
 const asyncHandler = require("../../../middlewares/asyncHandler");
+const upload = require('../../../middlewares/uploadFile.middleware');
 
 // schema for creating a participant
 const participantCreateSchema = Joi.object({
-  name: Joi.string(),
+  name: Joi.string().required(),
   email: Joi.string().email().required(),
   tel: Joi.string().allow("", null),
   programId: Joi.string().required(),
@@ -65,4 +66,14 @@ router.post(
   asyncHandler(participantController.linkUsagerToParticipant)
 );
 
+/**
+ * @route POST /upload/:institutionId
+ * @desc Upload a list of participants from a CSV file for a program
+ * @access Private
+ */
+router.post(
+  "/upload/:institutionId",
+  upload.single('file'),
+  asyncHandler(participantController.uploadParticipants)
+);
 module.exports = router;

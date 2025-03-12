@@ -81,6 +81,40 @@ class ParticipantRepository {
       emailSent: false,
     }).exec();
   }
+
+  /**
+   * Crée plusieurs participants à partir d'un tableau de données
+   * @param {Array<Object>} participantsData - Tableau de données des participants
+   * @param {string} institutionId - ID de l'institution associée
+   * @returns {Promise<Array<Object>>} Liste des participants créés
+   * @throws {ValidationError} Si les données sont invalides
+   */
+  async createParticipantsFromCSV(participantsData, institutionId) {
+    try {
+      if (!Array.isArray(participantsData)) {
+        throw new ValidationError("Invalid input: expected an array of participants");
+      }
+
+      // Ajouter l'institutionId à chaque participant
+      const participantsWithInstitution = participantsData.map(participant => ({
+        ...participant,
+        institutionId,
+      }));
+
+      // Insérer tous les participants en une seule opération
+      const createdParticipants = await Participant.insertMany(participantsWithInstitution);
+
+      logger.info(
+        `Created ${createdParticipants.length} participants for institution ${institutionId}`
+      );
+
+      return createdParticipants;
+    } catch (error) {
+      logger.error(`Failed to create participants from CSV: ${error.message}`);
+      throw error;
+    }
+  }
+
 }
 
 module.exports = new ParticipantRepository();

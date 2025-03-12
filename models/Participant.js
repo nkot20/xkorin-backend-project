@@ -13,6 +13,8 @@ const participantSchema = new Schema(
     name: {
       type: String,
       trim: true,
+      required: true,
+      lowercase: true,
     },
     email: {
       type: String,
