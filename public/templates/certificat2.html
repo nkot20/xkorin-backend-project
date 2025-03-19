@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Certificat PREPASTARTUP</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Playfair+Display:wght@400;700&family=Caveat:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Playfair+Display:wght@400;700&display=swap");
+
+      /* Variables pour faciliter l'adaptation */
+      :root {
+        --page-width: 210mm; /* Largeur A4 */
+        --page-height: 297mm; /* Hauteur A4 */
+        --margin: 10mm; /* Marge d'impression */
+      }
+
+      body,
+      html {
+        margin: 0;
+        padding: 0;
+        font-family: "Montserrat", sans-serif;
+        /* background-image: url("/patternhumanbet.png");
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat; */
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        color: #333;
+        background-color: #f5f5f5;
+      }
+
+      .certificate-container {
+        width: var(--page-width);
+        height: var(--page-height);
+        position: relative;
+        margin: 0 auto;
+        box-sizing: border-box;
+      }
+
+      .gold-frame {
+        background-image: url("data:image/png;base64,{{{patternHumanBet}}}") !important;
+        background-repeat: repeat;
+        background-size: 60%;
+        padding: var(--margin);
+        position: relative;
+        overflow: hidden;
+        height: 100%;
+        box-sizing: border-box;
+      }
+
+      .gold-frame::before {
+        content: "";
+        position: absolute;
+        top: calc(var(--margin) + 20mm);
+        left: calc(var(--margin) + 20mm);
+        right: calc(var(--margin) + 20mm);
+        bottom: calc(var(--margin) + 20mm);
+        background: #777;
+        mix-blend-mode: overlay;
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      .gold-frame::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(
+          255,
+          255,
+          255,
+          0.95
+        ); /* Fond blanc semi-transparent pour le contenu */
+        pointer-events: none;
+      }
+
+      .certificate-content {
+        position: relative;
+        z-index: 2; /* Pour placer le contenu au-dessus des pseudo-éléments */
+        background: #fff;
+        padding: 30px;
+        border: 1px solid #e0e0e0;
+        height: 100%;
+        box-sizing: border-box;
+        background-image: radial-gradient(
+            circle at 15% 85%,
+            rgba(139, 195, 74, 0.03) 0%,
+            transparent 50%
+          ),
+          radial-gradient(
+            circle at 85% 15%,
+            rgba(139, 195, 74, 0.03) 0%,
+            transparent 50%
+          );
+        box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.03);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .decorative-corner {
+        position: absolute;
+        width: 80px;
+        height: 80px;
+        pointer-events: none;
+      }
+
+      .corner-tl {
+        top: 0;
+        left: 0;
+        border-top: 3px solid #a0a0a0;
+        border-left: 3px solid #a0a0a0;
+      }
+
+      .corner-tr {
+        top: 0;
+        right: 0;
+        border-top: 3px solid #a0a0a0;
+        border-right: 3px solid #a0a0a0;
+      }
+
+      .corner-bl {
+        bottom: 0;
+        left: 0;
+        border-bottom: 3px solid #a0a0a0;
+        border-left: 3px solid #a0a0a0;
+      }
+
+      .corner-br {
+        bottom: 0;
+        right: 0;
+        border-bottom: 3px solid #a0a0a0;
+        border-right: 3px solid #a0a0a0;
+      }
+
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+      }
+
+      .logo {
+        display: flex;
+        align-items: center;
+      }
+
+      .logo-xkorin {
+        position: relative;
+        background-color: #a0a0a0;
+        padding: 12px;
+        border-radius: 8px;
+        transform: translateZ(0);
+      }
+
+      .logo-xkorin::after {
+        content: "";
+        position: absolute;
+        bottom: -5px;
+        right: -5px;
+        width: 15px;
+        height: 15px;
+        background-color: #fff;
+        border-radius: 50%;
+        border: 3px solid #a0a0a0;
+      }
+
+      .rating-section {
+        display: flex;
+        align-items: center;
+        background: #a0a0a0;
+        padding: 12px 25px;
+        border-radius: 8px;
+        color: white;
+        font-weight: bold;
+      }
+
+      .rating-text {
+        font-size: 24px;
+        margin-right: 15px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+
+      .prepayogo-logo {
+        position: relative;
+        height: 60px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.2));
+      }
+
+      h1 {
+        text-align: center;
+        font-size: 22px;
+        font-weight: 600;
+        margin: 25px 0 5px;
+        color: #444;
+        letter-spacing: 0.5px;
+      }
+
+      .program-title {
+        text-align: center;
+        font-family: "Playfair Display", serif;
+        font-size: 32px;
+        font-weight: 700;
+        margin: 15px 0;
+        color: #333;
+        letter-spacing: 1px;
+        position: relative;
+        padding-bottom: 15px;
+      }
+
+      .program-title::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 80px;
+        height: 3px;
+        background: #a0a0a0;
+        border-radius: 3px;
+      }
+
+      .imprint {
+        text-align: center;
+        font-size: 16px;
+        font-weight: 500;
+        margin: 15px 0;
+        color: #555;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+
+      .delivery-date {
+        text-align: center;
+        font-size: 14px;
+        font-style: italic;
+        color: #666;
+        margin-bottom: 25px;
+      }
+
+      .rating-badge {
+        text-align: center;
+        margin: 25px 0 20px;
+        position: relative;
+      }
+
+      .rating-value {
+        font-family: "Playfair Display", serif;
+        font-size: 24px;
+        font-weight: bold;
+        padding: 15px 30px;
+        border-radius: 8px;
+        position: relative;
+        background: linear-gradient(
+          135deg,
+          rgba(255, 255, 255, 0.1),
+          rgba(255, 255, 255, 0.2)
+        );
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        backdrop-filter: blur(5px);
+      }
+
+      .rating-value.explorer {
+        color: #808080;
+        border-color: #808080;
+      }
+      .rating-value.bronze {
+        color: #8b4513;
+        border-color: #8b4513;
+      }
+      .rating-value.silver {
+        color: #2e7d32;
+        border-color: #2e7d32;
+      }
+      .rating-value.crystal {
+        color: #2e7d32;
+        border-color: #2e7d32;
+      }
+      .rating-value.gold {
+        color: #ffd700;
+        border-color: #ffd700;
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      .rating-value.gold::after {
+        content: "★";
+        position: absolute;
+        top: -10px;
+        right: -10px;
+        color: #ffd700;
+        font-size: 20px;
+      }
+      .rating-value.diamond {
+        color: #2e7d32;
+        border-color: #2e7d32;
+        background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
+      }
+      .rating-value.diamond::after {
+        content: "★★";
+        position: absolute;
+        top: -10px;
+        right: -15px;
+        color: #ffd700;
+        font-size: 20px;
+      }
+      .rating-value.ultimate {
+        color: #2e7d32;
+        border-color: #2e7d32;
+        background: linear-gradient(135deg, #e8f5e9, #81c784);
+      }
+      .rating-value.ultimate::after {
+        content: "★★★";
+        position: absolute;
+        top: -10px;
+        right: -20px;
+        color: #ffd700;
+        font-size: 20px;
+      }
+
+      .rating-value::before {
+        left: -5px;
+      }
+
+      .rating-value::after {
+        right: -5px;
+      }
+
+      /* Improved rating categories with distinct bands */
+      .rating-categories {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        margin: 20px 0;
+        width: 100%;
+        max-width: 800px;
+        margin: 0 auto;
+      }
+
+      .categories-band {
+        width: 100%;
+        height: 5px;
+        display: flex;
+        margin-bottom: 25px;
+        position: relative;
+        border-radius: 2px;
+        overflow: hidden;
+      }
+
+      .category-names {
+        display: flex;
+        width: 100%;
+        justify-content: space-between;
+        font-size: 10px;
+        color: #333;
+      }
+
+      .category-name {
+        flex: 1;
+        text-align: center;
+        position: relative;
+        font-weight: 500;
+      }
+
+      .explorer .category-color {
+        background-color: #808080;
+      }
+
+      .bronze .category-color {
+        background-color: #8b4513;
+      }
+
+      .silver .category-color {
+        background-color: #e8f5e9;
+      }
+
+      .crystal .category-color {
+        background-color: #c8e6c9;
+      }
+
+      .gold .category-color,
+      .diamond .category-color,
+      .ultimate .category-color {
+        background-color: #2e7d32;
+      }
+
+      .category-color {
+        height: 100%;
+        flex: 1;
+      }
+
+      .gold .category-name::before {
+        content: "★";
+        position: absolute;
+        top: -15px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: #ffd700;
+        font-size: 10px;
+      }
+
+      .diamond .category-name::before {
+        content: "★★";
+        position: absolute;
+        top: -15px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: #ffd700;
+        font-size: 10px;
+        letter-spacing: -1px;
+      }
+
+      .ultimate .category-name::before {
+        content: "★★★";
+        position: absolute;
+        top: -15px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: #ffd700;
+        font-size: 10px;
+        letter-spacing: -1px;
+      }
+
+      .certificate-details {
+        text-align: center;
+        margin: 25px 0;
+        line-height: 1.6;
+        color: #555;
+        padding: 0 15px;
+      }
+
+      .certificate-details p {
+        margin: 8px 0;
+      }
+
+      .awarded-to {
+        text-align: center;
+        font-size: 20px;
+        font-weight: 600;
+        margin: 30px 0;
+        color: #444;
+      }
+
+      .recipient {
+        border-bottom: 2px solid #8bc34a;
+        display: inline-block;
+        min-width: 300px;
+        padding: 5px 10px;
+        font-style: italic;
+        margin-top: 10px;
+        position: relative;
+      }
+
+      .recipient::after {
+        content: "";
+        position: absolute;
+        bottom: -8px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 30px;
+        height: 14px;
+        background: #fff;
+        border-bottom-left-radius: 15px;
+        border-bottom-right-radius: 15px;
+        border-bottom: 2px solid #8bc34a;
+        border-left: 2px solid #8bc34a;
+        border-right: 2px solid #8bc34a;
+      }
+
+      .validity-section {
+        text-align: center;
+        margin: 25px 0 15px;
+        position: relative;
+      }
+
+      .validity {
+        display: inline-block;
+        font-weight: 600;
+        padding: 8px 25px;
+        background: #f8f8f8;
+        border-radius: 20px;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+        border: 1px solid #eaeaea;
+        color: #555;
+      }
+
+      .verification-section {
+        text-align: center;
+        margin: 15px 0;
+        position: relative;
+      }
+
+      .verification-code-title {
+        font-size: 13px;
+        color: #666;
+        margin-bottom: 6px;
+      }
+
+      .verification-code {
+        display: inline-block;
+        font-size: 16px;
+        font-weight: 600;
+        color: #444;
+        background: #f5f5f5;
+        padding: 4px 15px;
+        border-radius: 15px;
+        letter-spacing: 1px;
+        border: 1px dashed #ccc;
+      }
+
+      .additional-info {
+        text-align: center;
+        font-size: 11px;
+        color: #777;
+        margin: 15px 0 20px;
+        line-height: 1.6;
+        padding: 0 30px;
+      }
+
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        margin-top: auto; /* Pour pousser le footer vers le bas */
+        padding: 15px 0;
+        width: 100%;
+      }
+
+      .technical-reference,
+      .auditor-stamp,
+      .signature-section {
+        flex: 1;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+      }
+
+      .auditor-stamp {
+        position: relative;
+        padding: 10px;
+      }
+
+      .auditor-stamp-inner {
+        border: 2px solid #8bc34a;
+        border-radius: 5px;
+        padding: 8px 15px;
+        font-size: 13px;
+        color: #444;
+        display: inline-block;
+      }
+
+      .auditor-stamp-title {
+        font-weight: 600;
+        margin-bottom: 5px;
+      }
+
+      .auditor-stamp-date {
+        font-size: 12px;
+        margin-top: 5px;
+        color: #666;
+      }
+
+      .technical-reference::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 4px;
+        background: rgba(160, 160, 160, 0.3);
+        border-radius: 2px;
+      }
+
+      .technical-reference p {
+        margin: 5px 0;
+        font-size: 14px;
+        color: #555;
+      }
+
+      .technical-reference p:first-child {
+        color: #777;
+        font-size: 12px;
+      }
+
+      .technical-reference p.ref-name {
+        font-family: "Caveat", cursive;
+        font-size: 18px;
+        color: #444;
+      }
+
+      .signature {
+        margin-bottom: 15px;
+        position: relative;
+      }
+
+      .signature::after {
+        content: "";
+        position: absolute;
+        bottom: -5px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 60%;
+        height: 1px;
+        background: #ddd;
+      }
+
+      .signer-name {
+        font-weight: 600;
+        font-size: 14px;
+        color: #444;
+        margin-bottom: 3px;
+      }
+
+      .signer-title {
+        font-size: 12px;
+        color: #666;
+      }
+
+      .watermark {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        opacity: 0.03;
+        z-index: 0;
+        width: 800px;
+        height: 800px;
+        pointer-events: none;
+      }
+
+      .watermark svg {
+        width: 100%;
+        height: 100%;
+      }
+
+      .watermark .xkorin-blue {
+        fill: #3f51b5;
+      }
+
+      .watermark .xkorin-green {
+        fill: #4caf50;
+      }
+
+      .auditor-stamp-title {
+        font-weight: bold;
+        text-transform: uppercase;
+        font-size: 9px;
+        margin-bottom: 2px;
+      }
+
+      .auditor-stamp-date {
+        font-size: 8px;
+        border-top: 1px solid #a0a0a0;
+        padding-top: 2px;
+        margin-top: 2px;
+        width: 80%;
+      }
+
+      .technical-reference .ref-name {
+        font-family: "Caveat", cursive;
+        font-size: 22px;
+        color: #333;
+        margin-bottom: 5px;
+      }
+
+      .technical-reference .signature {
+        margin: 5px auto;
+        width: 100px;
+      }
+
+      .technical-reference .verification-code {
+        font-size: 12px;
+        color: #777;
+        margin-top: 5px;
+        letter-spacing: 1px;
+      }
+
+      /* Optimisation des images pour le format A4 */
+      .logo-xkorin img {
+        width: 40px;
+        height: 40px;
+      }
+
+      .prepayogo-logo img {
+        max-height: 50px;
+        max-width: 80px;
+        object-fit: contain;
+      }
+
+      .watermark img {
+        width: 80%;
+        height: auto;
+        max-width: 400px;
+        opacity: 0.03;
+      }
+
+      .rating-categories img {
+        width: 100%;
+        max-height: 80px;
+        object-fit: contain;
+      }
+
+      .signature img {
+        width: 80px;
+        height: auto;
+        object-fit: contain;
+      }
+
+      .technical-reference img {
+        width: 20%;
+        height: auto;
+      }
+
+      /* Flexibilité pour différentes dimensions A4 */
+      @media screen and (max-height: 1000px) {
+        .certificate-details p {
+          margin: 5px 0;
+        }
+
+        .awarded-to {
+          margin: 20px 0;
+        }
+
+        .validity-section {
+          margin: 15px 0 10px;
+        }
+
+        .additional-info {
+          margin: 15px 0 20px;
+        }
+      }
+
+      @media print {
+        @page {
+          size: A4 portrait;
+          margin: 0mm;
+        }
+
+        html,
+        body {
+          width: 210mm;
+          height: 297mm;
+          margin: 0;
+          padding: 0;
+          background-color: white;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+
+        .certificate-container {
+          width: 210mm;
+          height: 297mm;
+          margin: 0;
+          box-shadow: none;
+          min-height: 297mm;
+          max-height: 297mm;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .gold-frame {
+          padding: 5mm;
+          flex: 1;
+        }
+
+        .certificate-content {
+          padding: 15px;
+        }
+
+        /* Réduire légèrement les polices pour l'impression si nécessaire */
+        .program-title {
+          font-size: 28px;
+        }
+
+        .awarded-to {
+          margin: 30px 0;
+        }
+
+        .footer {
+          padding: 10px 0;
+          position: relative;
+          bottom: 0;
+        }
+
+        .imprint {
+          font-size: 15px;
+          margin: 15px 0;
+        }
+
+        .certificate-details {
+          margin: 20px 0;
+          font-size: 14px;
+        }
+
+        .awarded-to {
+          font-size: 19px;
+          margin: 25px 0;
+        }
+
+        .validity {
+          font-size: 14px;
+          padding: 6px 20px;
+        }
+
+        .verification-code {
+          font-size: 14px;
+        }
+
+        .additional-info {
+          font-size: 10px;
+          margin: 15px 0 20px;
+        }
+
+        .technical-reference p.ref-name {
+          font-size: 16px;
+        }
+
+        .signer-name {
+          font-size: 13px;
+        }
+
+        .signer-title {
+          font-size: 11px;
+        }
+
+        .auditor-stamp-inner {
+          padding: 6px 12px;
+          font-size: 12px;
+        }
+
+        .technical-reference img,
+        .signature-section img {
+          max-height: 40px;
+          width: auto;
+        }
+
+        /* Pour éviter les coupures de page à l'intérieur des sections importantes */
+        .certificate-details,
+        .awarded-to,
+        .verification-section,
+        .footer {
+          page-break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="certificate-container">
+      <div class="gold-frame">
+        <div class="certificate-content">
+          <div class="decorative-corner corner-tl"></div>
+          <div class="decorative-corner corner-tr"></div>
+          <div class="decorative-corner corner-bl"></div>
+          <div class="decorative-corner corner-br"></div>
+
+          <div class="watermark">
+            <img
+              src="data:image/png;base64,{{{xkorinLogo}}}"
+              alt="Xkorin"
+              class="logo"
+              style="width: 500px; height: 500px"
+            />
+          </div>
+
+          <div class="header">
+            <div class="logo">
+              <div class="logo-xkorin">
+                <img
+                  src="data:image/png;base64,{{{xkorinLogo}}}"
+                  style="width: 50px; height: 50px"
+                  alt="Xkorin"
+                />
+              </div>
+            </div>
+
+            <div class="rating-section">
+              <div class="prepayogo-logo">
+                <img
+                  src="data:image/png;base64,{{{partnerLogo}}}"
+                  alt="Logo Partenaire"
+                  style="max-height: 60px; max-width: 100px"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="certificate-details">
+            <p>
+              <strong>Vu l'évaluation du {{evaluationDate}}</strong>
+            </p>
+            <p>
+              <strong
+                >Vu la décision du {{decisionDate}} qui en a résulté</strong
+              >
+            </p>
+          </div>
+
+          <div class="imprint">
+            {{imprintName}}
+            <span style="font-style: italic; font-weight: 300"
+              >{{category}}</span
+            >
+          </div>
+
+          <!-- <div class="delivery-date">LIVRAISON : {{deliveryDate}}</div> -->
+
+          <div class="rating-categories">
+            <img
+              src="data:image/png;base64,{{{bandeImage}}}"
+              alt="bandee"
+              style="width: 100%; height: 100%"
+            />
+          </div>
+
+          <div class="awarded-to">
+            <strong>EST DÉCERNÉ À</strong><em> {{recipientName}}</em>
+            <!-- <div class="recipient"></div> -->
+          </div>
+
+          <div class="validity-section">
+            <div class="validity">VALIDITÉ {{expirationDate}}</div>
+          </div>
+
+          <div class="verification-section">
+            <div class="verification-code-title">
+              Pour vérifier l'authenticité de cette notation
+            </div>
+            <div class="verification-code">{{verificationCode}}</div>
+          </div>
+
+          <div class="additional-info">
+            Des informations complémentaires concernant son champ
+            d'applications, sont disponibles sur demande, conformément aux
+            dispositions en vigueur sur la plateforme Xkorin
+          </div>
+
+          <div class="footer">
+            <div class="technical-reference">
+              <img
+                src="data:image/png;base64,{{{mainLogo}}}"
+                alt="humanbet"
+                style="width: 25%; height: 25%"
+              />
+              <p>Référent technique</p>
+              <p class="ref-name">{{technicalReferent}}</p>
+              <div class="signature">
+                <img
+                  src="data:image/png;base64,{{{technicalReferentSignature}}}"
+                  alt="signature"
+                  width="100px"
+                  height="50px"
+                />
+              </div>
+              <div class="verification-code">{{verificationCode}}</div>
+            </div>
+
+            <div class="auditor-stamp">
+              <div class="auditor-stamp-inner">
+                <div class="auditor-stamp-title">AUDITEUR</div>
+                <div>CERTIFIÉ</div>
+                <div class="auditor-stamp-date">{{evaluationDate}}</div>
+              </div>
+            </div>
+
+            <div class="signature-section">
+              <div class="signature">
+                <img
+                  src="data:image/png;base64,{{{coordinatorSignature}}}"
+                  alt="signature"
+                  width="100px"
+                  height="100px"
+                />
+              </div>
+              <div class="signer-title">Coordinateur Général</div>
+              <div class="signer-name">{{coordinator}}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

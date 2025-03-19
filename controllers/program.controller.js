@@ -1,6 +1,16 @@
 const ProgramRepository = require("../repositories/ProgramRepository");
 const ProgramService = require("../services/ProgramService");
+const handleErrorResponse = (res, error, lang = "fr") => {
+  const statusCode = error.statusCode || 500;
+  const message =
+    error.message ||
+    (lang === "fr" ? "Une erreur est survenue" : "An error occurred");
 
+  return res.status(statusCode).json({
+    success: false,
+    message,
+  });
+};
 class ProgramController {
   async listProgramsByInstitution(req, res, next) {
     const options = {
