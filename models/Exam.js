@@ -15,6 +15,11 @@ const ExamStatus = {
 const examSchema = Schema({
   programId: { type: Schema.Types.ObjectId, ref: "program" },
   usagerId: { type: Schema.Types.ObjectId, ref: "usager" },
+  programProjectId: {
+    type: Schema.Types.ObjectId,
+    ref: "ProgramProject",
+    default: null,
+  },
   aim: {
     type: String,
     enum: Object.values(AimType),
