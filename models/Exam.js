@@ -3,7 +3,6 @@ const crypto = require("crypto");
 
 const { Schema } = mongoose;
 const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
-const { AimType } = require("../utils/enum");
 
 const ExamStatus = {
   TODO: "todo",
@@ -13,14 +12,12 @@ const ExamStatus = {
 };
 
 const examSchema = Schema({
-  programId: { type: Schema.Types.ObjectId, ref: "program" },
+  projectId: { type: Schema.Types.ObjectId, ref: "Project" },
   usagerId: { type: Schema.Types.ObjectId, ref: "usager" },
-  aim: {
-    type: String,
-    enum: Object.values(AimType),
-  },
-  amount: {
-    type: Number,
+  programProjectId: {
+    type: Schema.Types.ObjectId,
+    ref: "ProgramProject",
+    default: null,
   },
   audited: {
     type: Boolean,

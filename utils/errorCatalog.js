@@ -1002,6 +1002,143 @@ const ERROR_CATALOG = {
       en: "The user is not affiliated with this program",
     },
   },
+
+  // Certificate Template Errors
+  TEMPLATE_NOT_FOUND: {
+    code: "TEMPLATE_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Certificate template not found",
+      fr: "Modèle de certificat introuvable",
+    },
+  },
+
+  TEMPLATE_CREATION_FAILED: {
+    code: "TEMPLATE_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create certificate template",
+      fr: "Échec de la création du modèle de certificat",
+    },
+  },
+
+  TEMPLATE_UPDATE_FAILED: {
+    code: "TEMPLATE_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update certificate template",
+      fr: "Échec de la mise à jour du modèle de certificat",
+    },
+  },
+
+  TEMPLATE_DELETE_FAILED: {
+    code: "TEMPLATE_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete certificate template",
+      fr: "Échec de la suppression du modèle de certificat",
+    },
+  },
+
+  DEFAULT_TEMPLATE_DELETE_ERROR: {
+    code: "DEFAULT_TEMPLATE_DELETE_ERROR",
+    status: 400,
+    messages: {
+      en: "Cannot delete the default template",
+      fr: "Impossible de supprimer le modèle par défaut",
+    },
+  },
+
+  // Project Errors
+  PROJECT_NOT_FOUND: {
+    code: "PROJECT_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Project not found",
+      fr: "Projet introuvable",
+    },
+  },
+
+  PROJECT_CREATION_FAILED: {
+    code: "PROJECT_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create project",
+      fr: "Échec de la création du projet",
+    },
+  },
+
+  PROJECT_UPDATE_FAILED: {
+    code: "PROJECT_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update project",
+      fr: "Échec de la mise à jour du projet",
+    },
+  },
+
+  PROJECT_DELETE_FAILED: {
+    code: "PROJECT_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete project",
+      fr: "Échec de la suppression du projet",
+    },
+  },
+
+  PROJECT_ALREADY_EXISTS: {
+    code: "PROJECT_ALREADY_EXISTS",
+    status: 409,
+    messages: {
+      en: "A project with this title already exists for this user",
+      fr: "Un projet avec ce titre existe déjà pour cet utilisateur",
+    },
+  },
+
+  PROJECT_ACCESS_DENIED: {
+    code: "PROJECT_ACCESS_DENIED",
+    status: 403,
+    messages: {
+      en: "You do not have permission to access this project",
+      fr: "Vous n'avez pas l'autorisation d'accéder à ce projet",
+    },
+  },
+
+  PROJECT_TREE_ERROR: {
+    code: "PROJECT_TREE_ERROR",
+    status: 500,
+    messages: {
+      en: "Error while processing project variable tree",
+      fr: "Erreur lors du traitement de l'arbre de variables du projet",
+    },
+  },
+
+  PROJECT_PROGRAM_LINK_ERROR: {
+    code: "PROJECT_PROGRAM_LINK_ERROR",
+    status: 500,
+    messages: {
+      en: "Error linking project to program",
+      fr: "Erreur lors de la liaison du projet au programme",
+    },
+  },
+
+  INVALID_PROJECT_DATA: {
+    code: "INVALID_PROJECT_DATA",
+    status: 400,
+    messages: {
+      en: "Invalid project data provided",
+      fr: "Données de projet fournies non valides",
+    },
+  },
+
+  INVALID_PROJECT_STATUS_TRANSITION: {
+    code: "INVALID_PROJECT_STATUS_TRANSITION",
+    status: 400,
+    messages: {
+      en: "Invalid status transition for this project",
+      fr: "Transition de statut invalide pour ce projet",
+    },
+  },
 };
 
 module.exports = { ERROR_CATALOG };
