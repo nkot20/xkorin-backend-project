@@ -42,7 +42,7 @@ const StandardFieldSchema = new Schema(
   }
 );
 
-// Créer un index pour la recherche par nom
+// Create an index for name search
 StandardFieldSchema.index({ name: 1 });
 
 module.exports = mongoose.model("StandardField", StandardFieldSchema);

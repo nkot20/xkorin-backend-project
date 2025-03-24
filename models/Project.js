@@ -92,7 +92,7 @@ const ProjectSchema = new Schema(
   }
 );
 
-// Créer un index pour améliorer les performances des requêtes par secteur d'activité
+// Create an index for activity sector to improve query performance
 ProjectSchema.index({ activitySector: 1 });
 
 module.exports = mongoose.model("Project", ProjectSchema);

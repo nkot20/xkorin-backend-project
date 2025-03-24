@@ -22,7 +22,7 @@ const StepSchema = new Schema(
   }
 );
 
-// Créer un index pour améliorer les performances des requêtes par phase
+// Create an index for phase to improve query performance
 StepSchema.index({ phaseId: 1 });
 
 module.exports = mongoose.model("Step", StepSchema);
