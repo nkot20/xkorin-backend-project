@@ -69,7 +69,6 @@ const CriteriaEligibilitySchema = new Schema(
       type: [ValidationRuleSchema],
       default: [],
     },
-    // determines if this criterion is active for the program
     isActive: {
       type: Boolean,
       default: true,
