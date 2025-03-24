@@ -3,7 +3,7 @@ const Schema = mongoose.Schema;
 
 /**
  * Criteria Assessment schema
- * Représente un critère d'évaluation lié à un programme
+ * Represents a criteria assessment linked to a program
  */
 const CriteriaAssessmentSchema = new Schema(
   {
@@ -27,7 +27,7 @@ const CriteriaAssessmentSchema = new Schema(
   }
 );
 
-// Créer des index pour les performances
+// Create indexes for performance
 CriteriaAssessmentSchema.index({ programId: 1 });
 CriteriaAssessmentSchema.index({ programId: 1, optionId: 1 }, { unique: true });
 
