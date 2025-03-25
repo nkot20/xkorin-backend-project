@@ -60,7 +60,7 @@ app.use(
   })
 );
 
-// Initialiser Keycloak avec le fichier de configuration
+// Initialize Keycloak
 const keycloak = new Keycloak(
   { store: memoryStore },
   {
@@ -78,7 +78,7 @@ const keycloak = new Keycloak(
 // Middleware Keycloak
 app.use(keycloak.middleware());
 
-// Configurer le logger pour les requêtes HTTP
+// Configure HTTP request logger
 const logDirectory = path.join(__dirname, "logs");
 if (!fs.existsSync(logDirectory)) {
   fs.mkdirSync(logDirectory);
