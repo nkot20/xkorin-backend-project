@@ -1,0 +1,83 @@
+{
+  "projectName": "Xkorin Backend",
+  "root": ".",
+  "excludeDirs": [
+    "node_modules",
+    "logs",
+    "coverage",
+    "dist",
+    ".git"
+  ],
+  "excludeFiles": [
+    "*.log",
+    "*.lock",
+    "package-lock.json",
+    ".env"
+  ],
+  "fileAssociations": {
+    "*.js": "javascript"
+  },
+  "formatOnSave": true,
+  "tabSize": 2,
+  "useTabs": false,
+  "eolCharacter": "LF",
+  "styleGuide": {
+    "javascript": {
+      "preferConst": true,
+      "singleQuote": true,
+      "semicolons": true,
+      "trailingComma": "es5",
+      "bracketSpacing": true,
+      "arrowParens": "avoid"
+    }
+  },
+  "fileTemplates": {
+    "controller": {
+      "filename": "controllers/{name}.controller.js",
+      "content": "const CustomError = require(\"../exceptions/CustomError\");\nconst GeneralInternalServerError = require(\"../exceptions/GeneralInternalServerError\");\nconst {Name}Service = require(\"../services/{Name}Service\");\nconst logger = require(\"../logger\");\n\n/**\n * Controller for {Name} operations\n */\nclass {Name}Controller {\n  /**\n   * Create a new {name}\n   * @param {Object} req - Express request object\n   * @param {Object} res - Express response object\n   */\n  async create{Name}(req, res) {\n    try {\n      const {name}Data = req.body;\n      const {name} = await {Name}Service.create{Name}({name}Data);\n      res.status(201).json({name});\n    } catch (error) {\n      logger.error(\"Error in create{Name} controller:\", error.message);\n      if (error instanceof CustomError) {\n        res.status(error.status).json({\n          code: error.code,\n          message: error.getMessage(req.lang),\n        });\n      } else {\n        const internalError = new GeneralInternalServerError();\n        res.status(internalError.status).json({\n          code: internalError.code,\n          message: internalError.getMessage(req.lang),\n        });\n      }\n    }\n  }\n}\n\nmodule.exports = new {Name}Controller();"
+    },
+    "service": {
+      "filename": "services/{Name}Service.js",
+      "content": "const {name}Repository = require(\"../repositories/{Name}Repository\");\nconst logger = require(\"../logger\");\nconst {Name}NotFoundError = require(\"../exceptions/{name}/{Name}NotFoundError\");\nconst CustomError = require(\"../exceptions/CustomError\");\n\n/**\n * Service class for {Name}\n * Contains business logic for {name} operations\n */\nclass {Name}Service {\n  /**\n   * Create a new {name}\n   * @param {Object} {name}Data - {Name} data\n   * @returns {Promise<Object>} Created {name}\n   */\n  async create{Name}({name}Data) {\n    try {\n      logger.info(`Creating new {name}`);\n      const {name} = await {name}Repository.create({name}Data);\n      logger.info(`{Name} created successfully with ID: ${{{name}}._id}`);\n      return {name};\n    } catch (error) {\n      logger.error(`Error creating {name}: ${error.message}`);\n      throw error;\n    }\n  }\n}\n\nmodule.exports = new {Name}Service();"
+    },
+    "repository": {
+      "filename": "repositories/{Name}Repository.js",
+      "content": "const {Name} = require(\"../models/{Name}\");\nconst mongoose = require(\"mongoose\");\n\n/**\n * Repository class for {Name} model\n * Handles database operations for {name}s\n */\nclass {Name}Repository {\n  /**\n   * Create a new {name}\n   * @param {Object} payload - {Name} data\n   * @returns {Promise<Object>} Created {name}\n   */\n  async create(payload) {\n    return await {Name}.create(payload);\n  }\n\n  /**\n   * Find {name} by ID\n   * @param {string} id - {Name} ID\n   * @returns {Promise<Object>} {Name} data\n   */\n  async findById(id) {\n    return await {Name}.findById(id).exec();\n  }\n}\n\nmodule.exports = new {Name}Repository();"
+    },
+    "exception": {
+      "filename": "exceptions/{name}/{Name}NotFoundError.js",
+      "content": "const CustomError = require(\"../CustomError\");\nconst { ERROR_CATALOG } = require(\"../../utils/errorCatalog\");\n\n/**\n * Error thrown when a requested {name} is not found\n */\nclass {Name}NotFoundError extends CustomError {\n  constructor() {\n    const errorDetails = ERROR_CATALOG.{NAME}_NOT_FOUND;\n    super(errorDetails.code, errorDetails.status, errorDetails.messages);\n  }\n}\n\nmodule.exports = {Name}NotFoundError;"
+    },
+    "model": {
+      "filename": "models/{Name}.js",
+      "content": "const mongoose = require(\"mongoose\");\nconst { Schema } = mongoose;\n\nconst {name}Schema = new Schema(\n  {\n    name: { type: String, required: true },\n    description: { type: String },\n    createdBy: { type: Schema.Types.ObjectId, ref: \"User\" },\n    createdAt: { type: Date, default: Date.now },\n    updatedAt: { type: Date, default: Date.now },\n  },\n  { timestamps: true }\n);\n\nconst {Name} = mongoose.model(\"{name}\", {name}Schema);\n\nmodule.exports = {Name};"
+    },
+    "route": {
+      "filename": "routes/{name}.routes.js",
+      "content": "const express = require(\"express\");\nconst {Name}Controller = require(\"../controllers/{name}.controller\");\nconst authenticationMiddleware = require(\"../middlewares/authentication.middleware\");\nconst router = express.Router();\n\n/**\n * @swagger\n * /api/{name}s:\n *   post:\n *     summary: Create a new {name}\n *     tags: [{Name}s]\n *     security:\n *       - bearerAuth: []\n *     requestBody:\n *       required: true\n *       content:\n *         application/json:\n *           schema:\n *             type: object\n *             required:\n *               - name\n *             properties:\n *               name:\n *                 type: string\n *               description:\n *                 type: string\n *     responses:\n *       201:\n *         description: {Name} created successfully\n *       400:\n *         description: Invalid request\n *       401:\n *         description: Unauthorized\n *       500:\n *         description: Server error\n */\nrouter.post(\"/\", authenticationMiddleware, {Name}Controller.create{Name});\n\nmodule.exports = router;"
+    }
+  },
+  "codeGenerationRules": {
+    "generateExportOnNewFile": true,
+    "addUsageToImports": true,
+    "remindFixLintIssues": true
+  },
+  "openApiSpec": {
+    "enabled": true,
+    "outputPath": "./api-docs.json",
+    "scanRoutes": true
+  },
+  "errorHandling": {
+    "useCentralizedErrorCatalog": true,
+    "errorCatalogPath": "utils/errorCatalog.js",
+    "throwCustomErrors": true
+  },
+  "moduleDependencies": {
+    "projectStructure": {
+      "controllers": ["services"],
+      "services": ["repositories", "exceptions"],
+      "repositories": ["models"],
+      "routes": ["controllers"]
+    }
+  }
+} 
