@@ -1055,10 +1055,9 @@ const ERROR_CATALOG = {
     status: 404,
     messages: {
       en: "Project not found",
-      fr: "Projet introuvable",
+      fr: "Projet non trouvé",
     },
   },
-
   PROJECT_CREATION_FAILED: {
     code: "PROJECT_CREATION_FAILED",
     status: 500,
@@ -1067,7 +1066,6 @@ const ERROR_CATALOG = {
       fr: "Échec de la création du projet",
     },
   },
-
   PROJECT_UPDATE_FAILED: {
     code: "PROJECT_UPDATE_FAILED",
     status: 500,
@@ -1076,7 +1074,6 @@ const ERROR_CATALOG = {
       fr: "Échec de la mise à jour du projet",
     },
   },
-
   PROJECT_DELETE_FAILED: {
     code: "PROJECT_DELETE_FAILED",
     status: 500,
@@ -1086,57 +1083,145 @@ const ERROR_CATALOG = {
     },
   },
 
-  PROJECT_ALREADY_EXISTS: {
-    code: "PROJECT_ALREADY_EXISTS",
-    status: 409,
+  // ProgramProject Errors
+  PROGRAM_PROJECT_NOT_FOUND: {
+    code: "PROGRAM_PROJECT_NOT_FOUND",
+    status: 404,
     messages: {
-      en: "A project with this title already exists for this user",
-      fr: "Un projet avec ce titre existe déjà pour cet utilisateur",
+      en: "Program-Project relationship not found",
+      fr: "Relation Programme-Projet non trouvée",
     },
   },
-
-  PROJECT_ACCESS_DENIED: {
-    code: "PROJECT_ACCESS_DENIED",
-    status: 403,
-    messages: {
-      en: "You do not have permission to access this project",
-      fr: "Vous n'avez pas l'autorisation d'accéder à ce projet",
-    },
-  },
-
-  PROJECT_TREE_ERROR: {
-    code: "PROJECT_TREE_ERROR",
+  PROGRAM_PROJECT_CREATION_FAILED: {
+    code: "PROGRAM_PROJECT_CREATION_FAILED",
     status: 500,
     messages: {
-      en: "Error while processing project variable tree",
-      fr: "Erreur lors du traitement de l'arbre de variables du projet",
+      en: "Failed to create program-project relationship",
+      fr: "Échec de la création de la relation programme-projet",
     },
   },
-
-  PROJECT_PROGRAM_LINK_ERROR: {
-    code: "PROJECT_PROGRAM_LINK_ERROR",
+  PROGRAM_PROJECT_UPDATE_FAILED: {
+    code: "PROGRAM_PROJECT_UPDATE_FAILED",
     status: 500,
     messages: {
-      en: "Error linking project to program",
-      fr: "Erreur lors de la liaison du projet au programme",
+      en: "Failed to update program-project relationship",
+      fr: "Échec de la mise à jour de la relation programme-projet",
+    },
+  },
+  PROGRAM_PROJECT_DELETE_FAILED: {
+    code: "PROGRAM_PROJECT_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete program-project relationship",
+      fr: "Échec de la suppression de la relation programme-projet",
+    },
+  },
+  PROGRAM_PROJECT_PHASE_UPDATE_FAILED: {
+    code: "PROGRAM_PROJECT_PHASE_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update phase status",
+      fr: "Échec de la mise à jour du statut de la phase",
+    },
+  },
+  PROGRAM_PROJECT_STEP_UPDATE_FAILED: {
+    code: "PROGRAM_PROJECT_STEP_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update step status",
+      fr: "Échec de la mise à jour du statut de l'étape",
+    },
+  },
+  PROGRAM_PROJECT_INDEX_UPDATE_FAILED: {
+    code: "PROGRAM_PROJECT_INDEX_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update index score",
+      fr: "Échec de la mise à jour du score d'indice",
     },
   },
 
-  INVALID_PROJECT_DATA: {
-    code: "INVALID_PROJECT_DATA",
-    status: 400,
+  // Phase Errors
+  PHASE_NOT_FOUND: {
+    code: "PHASE_NOT_FOUND",
+    status: 404,
     messages: {
-      en: "Invalid project data provided",
-      fr: "Données de projet fournies non valides",
+      en: "Phase not found",
+      fr: "Phase non trouvée",
     },
   },
 
-  INVALID_PROJECT_STATUS_TRANSITION: {
-    code: "INVALID_PROJECT_STATUS_TRANSITION",
+  // Step Errors
+  STEP_NOT_FOUND: {
+    code: "STEP_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Step not found",
+      fr: "Étape non trouvée",
+    },
+  },
+
+  // Program Project ID validation errors
+  INVALID_PROGRAM_ID: {
+    code: "INVALID_PROGRAM_ID",
     status: 400,
     messages: {
-      en: "Invalid status transition for this project",
-      fr: "Transition de statut invalide pour ce projet",
+      en: "Invalid program ID format",
+      fr: "Format d'identifiant de programme invalide",
+    },
+  },
+
+  INVALID_PROJECT_ID: {
+    code: "INVALID_PROJECT_ID",
+    status: 400,
+    messages: {
+      en: "Invalid project ID format",
+      fr: "Format d'identifiant de projet invalide",
+    },
+  },
+
+  INVALID_EXAM_ID: {
+    code: "INVALID_EXAM_ID",
+    status: 400,
+    messages: {
+      en: "Invalid exam ID format",
+      fr: "Format d'identifiant d'examen invalide",
+    },
+  },
+
+  INVALID_PHASE_ID: {
+    code: "INVALID_PHASE_ID",
+    status: 400,
+    messages: {
+      en: "Invalid phase ID format",
+      fr: "Format d'identifiant de phase invalide",
+    },
+  },
+
+  INVALID_STEP_ID: {
+    code: "INVALID_STEP_ID",
+    status: 400,
+    messages: {
+      en: "Invalid step ID format",
+      fr: "Format d'identifiant d'étape invalide",
+    },
+  },
+
+  INVALID_SCORE: {
+    code: "INVALID_SCORE",
+    status: 400,
+    messages: {
+      en: "Score must be a number between 0 and 100",
+      fr: "Le score doit être un nombre entre 0 et 100",
+    },
+  },
+
+  INVALID_INDEX_TYPE: {
+    code: "INVALID_INDEX_TYPE",
+    status: 400,
+    messages: {
+      en: "Index type must be 'initialIndex' or 'finalIndex'",
+      fr: "Le type d'index doit être 'initialIndex' ou 'finalIndex'",
     },
   },
 };
