@@ -1703,6 +1703,316 @@ class ImprintRepository {
       throw new VariableTreeBuildError(isoCode);
     }
   }
+
+  /**
+   * Calculate imprint for a population
+   * @description Calculates the imprint based on the latest exams of each evaluated project
+   * @returns {Promise<Object>} Population imprint data
+   */
+  async calculatePopulationImprint() {
+    try {
+      logger.info("Starting population imprint calculation");
+
+      // 1. First, retrieve all unique projects that have exams
+      const exams = await Exam.find({}).lean();
+
+      // Create a Map to store the latest exam for each project
+      const projectExamMap = new Map();
+
+      // Find the latest exam for each project
+      for (const exam of exams) {
+        const projectId = exam.projectId ? exam.projectId.toString() : null;
+
+        // Ignore exams without projectId
+        if (!projectId) continue;
+
+        // If this project has no exam recorded or if this exam is more recent
+        if (
+          !projectExamMap.has(projectId) ||
+          new Date(exam.createdAt) >
+            new Date(projectExamMap.get(projectId).createdAt)
+        ) {
+          // Keep only completed or audited exams
+          if (exam.status === "completed") {
+            projectExamMap.set(projectId, exam);
+          }
+        }
+      }
+
+      // Convert the Map to an array of latest exams
+      const latestExams = Array.from(projectExamMap.values());
+
+      logger.info(`Found ${latestExams.length} latest exams for projects`);
+
+      // 2. Retrieve all importance questions (weighting=true)
+      const weightingQuestions = await Question.find({
+        weighting: true,
+      }).lean();
+
+      logger.info(`Found ${weightingQuestions.length} weighting questions`);
+
+      // List of IDs of exams and questions for step 3
+      const examIds = latestExams.map((exam) => exam._id);
+      const questionIds = weightingQuestions.map((q) => q._id);
+
+      // 3. Retrieve the answers for these exams and these questions
+      const answers = await Answer.find({
+        examId: { $in: examIds },
+        questionId: { $in: questionIds },
+      }).lean();
+
+      logger.info(
+        `Found ${answers.length} answers for latest exams and weighting questions`
+      );
+
+      // Retrieve the IDs of options for these answers
+      const optionIds = answers.map((answer) => answer.optionId);
+
+      // Retrieve the important options
+      const importantOptions = await Option.find({
+        _id: { $in: optionIds },
+        isItImportant: true,
+      }).lean();
+
+      logger.info(`Found ${importantOptions.length} important options`);
+
+      // Create a Set of IDs of important options for faster search
+      const importantOptionIds = new Set(
+        importantOptions.map((option) => option._id.toString())
+      );
+
+      // Filter to keep only the answers with important options
+      const importantAnswers = answers.filter(
+        (answer) =>
+          answer.optionId && importantOptionIds.has(answer.optionId.toString())
+      );
+
+      logger.info(`Found ${importantAnswers.length} important answers`);
+
+      // Create a Map of options to easily access their values
+      const optionMap = new Map(
+        importantOptions.map((option) => [option._id.toString(), option])
+      );
+
+      // Create a Map of questions to easily retrieve the variable ID associated with each question
+      const questionVariableMap = new Map(
+        weightingQuestions.map((question) => [
+          question._id.toString(),
+          question.variableId.toString(),
+        ])
+      );
+
+      // 4. Build the importance dictionary by variable
+      const importances = {};
+
+      for (const answer of importantAnswers) {
+        // Retrieve the variable ID associated with this question
+        const questionId = answer.questionId.toString();
+        const variableId = questionVariableMap.get(questionId);
+
+        if (!variableId) {
+          logger.warn(`Could not find variable for question ${questionId}`);
+          continue;
+        }
+
+        // Retrieve the importance value of the option
+        const optionId = answer.optionId.toString();
+        const option = optionMap.get(optionId);
+
+        if (!option) {
+          logger.warn(`Could not find option ${optionId}`);
+          continue;
+        }
+
+        const importanceValue = option.value;
+
+        // Add to the importance dictionary with sum and counter
+        if (importances[variableId]) {
+          importances[variableId].sum += importanceValue;
+          importances[variableId].count += 1;
+        } else {
+          importances[variableId] = {
+            sum: importanceValue,
+            count: 1,
+          };
+        }
+      }
+
+      logger.info(
+        `Built importance dictionary for ${
+          Object.keys(importances).length
+        } variables`
+      );
+
+      // Return the collected data
+      return {
+        latestExams,
+        weightingQuestions,
+        importantAnswers,
+        importances,
+      };
+    } catch (error) {
+      logger.error("Error calculating population imprint:", error);
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Calculate imprint for a specific exam using population importance values
+   * @description Calculates the imprint value for a specific exam using the importance values from the population
+   * @param {String} imprintId - ID of the imprint to calculate
+   * @param {String} examId - ID of the exam
+   * @returns {Promise<Object>} Calculated imprint value and related data
+   */
+  async calculatePopulationImprintForExam(imprintId, examId) {
+    try {
+      logger.info(
+        `Calculating population imprint for exam ${examId} and imprint ${imprintId}`
+      );
+
+      // 1. Get the importance dictionary
+      const { importances } = await this.calculatePopulationImprint();
+
+      logger.info(
+        `Got importance dictionary with ${
+          Object.keys(importances).length
+        } variables`
+      );
+
+      // 2. Find all leaf variables of the imprint
+      const allVariables = await Variable.find({ imprintId }).lean();
+
+      // Identify leaf variables (those without children)
+      const leafVariableIds = [];
+      const variableMap = new Map();
+
+      // Create a map for quick access
+      allVariables.forEach((variable) => {
+        variableMap.set(variable._id.toString(), variable);
+      });
+
+      // Find the leaves (variables without children)
+      for (const variable of allVariables) {
+        const variableId = variable._id.toString();
+        let hasChildren = false;
+
+        for (const potentialChild of allVariables) {
+          if (
+            potentialChild.parent &&
+            potentialChild.parent.toString() === variableId
+          ) {
+            hasChildren = true;
+            break;
+          }
+        }
+
+        if (!hasChildren) {
+          leafVariableIds.push(variable._id);
+        }
+      }
+
+      logger.info(
+        `Found ${leafVariableIds.length} leaf variables for imprint ${imprintId}`
+      );
+
+      // 3. Find all questions related to these variables (with weighting=false)
+      const questions = await Question.find({
+        variableId: { $in: leafVariableIds },
+        weighting: false,
+      }).lean();
+
+      logger.info(`Found ${questions.length} questions with weighting=false`);
+
+      // 4. Create mapping from questions to variables
+      const variableQuestion = {};
+      for (const question of questions) {
+        variableQuestion[question._id.toString()] =
+          question.variableId.toString();
+      }
+
+      // 5. Find all answers for this exam
+      const answers = await Answer.find({
+        examId,
+        questionId: { $in: questions.map((q) => q._id) },
+      }).lean();
+
+      logger.info(`Found ${answers.length} answers for exam ${examId}`);
+
+      // 6. Retrieve options to get their values
+      const optionIds = answers.map((answer) => answer.optionId);
+      const options = await Option.find({ _id: { $in: optionIds } }).lean();
+
+      // Create a map of options for quick access
+      const optionMap = new Map();
+      options.forEach((option) => {
+        optionMap.set(option._id.toString(), option);
+      });
+
+      // 7. Calculate the imprint
+      let sumProd = 0;
+      let totalPound = 0;
+
+      for (const answer of answers) {
+        const questionId = answer.questionId.toString();
+        const variableId = variableQuestion[questionId];
+
+        // Get the value of the option
+        const optionId = answer.optionId.toString();
+        const option = optionMap.get(optionId);
+        if (!option) {
+          logger.warn(`Option ${optionId} not found for answer`);
+          continue;
+        }
+
+        const value = option.value;
+
+        // Get the importance weight for this variable
+        if (!importances[variableId]) {
+          logger.warn(`No importance found for variable ${variableId}`);
+          continue;
+        }
+
+        const pound =
+          importances[variableId].sum / importances[variableId].count;
+
+        // Add to calculation
+        sumProd += value * pound;
+        totalPound += pound;
+
+        logger.debug(
+          `Answer for question ${questionId}: value=${value}, pound=${pound}`
+        );
+      }
+
+      // Calculate final imprint value
+      let imprintValue = 0;
+      if (totalPound > 0) {
+        imprintValue = sumProd / totalPound;
+        // Normalize without rounding (real value)
+        imprintValue = (imprintValue / 7) * 1216;
+      }
+      const category = this.determineCategory(imprintValue);
+      logger.info(
+        `Calculated imprint value for exam ${examId}: ${imprintValue}`
+      );
+
+      return {
+        imprintId,
+        examId,
+        imprintValue,
+        category,
+        calculationDetails: {
+          sumProd,
+          totalPound,
+          numberOfAnswers: answers.length,
+          numberOfQuestions: questions.length,
+        },
+      };
+    } catch (error) {
+      logger.error(`Error calculating population imprint for exam: ${error}`);
+      throw new ImprintCalculationFailedError();
+    }
+  }
 }
 
 module.exports = new ImprintRepository();
