@@ -353,42 +353,6 @@ class ImprintController {
   }
 
   /**
-   * Calculate imprint for a population
-   * @description Returns population imprint data including importance values by variables
-   * @param {Object} req - Express request object
-   * @param {Object} res - Express response object
-   * @returns {Promise<void>}
-   */
-  async calculatePopulationImprint(req, res) {
-    try {
-      logger.info("Request received for calculating population imprint");
-
-      // Appeler le service pour calculer l'empreinte de la population
-      const populationImprintData =
-        await imprintService.calculatePopulationImprint();
-
-      // Retourner les données calculées
-      res.status(200).json({
-        success: true,
-        message: "Population imprint calculated successfully",
-        data: populationImprintData,
-      });
-    } catch (error) {
-      logger.error(`Error calculating population imprint: ${error.message}`);
-
-      // Si c'est une erreur personnalisée avec un code de statut, l'utiliser
-      const status = error.status || 500;
-      const message = error.message || "Internal server error";
-
-      res.status(status).json({
-        success: false,
-        message,
-        error: error.code || "INTERNAL_SERVER_ERROR",
-      });
-    }
-  }
-
-  /**
    * Calculate population imprint for a specific exam
    * @param {Object} req - Request object
    * @param {Object} res - Response object

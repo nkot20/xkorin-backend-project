@@ -415,29 +415,6 @@ class ImprintService {
   formatDate(date) {
     return new Date(date).toISOString().split("T")[0]; // Format: YYYY-MM-DD
   }
-
-  /**
-   * Calculate imprint for a population
-   * @description Calculates the imprint based on the latest exams of each evaluated project
-   * @returns {Promise<Object>} Population imprint data including importances by variable
-   */
-  async calculatePopulationImprint() {
-    try {
-      logger.info("Starting population imprint calculation in service");
-
-      // Utiliser le repository pour calculer l'empreinte de la population
-      const populationImprintData =
-        await ImprintRepository.calculatePopulationImprint();
-
-      // Retourner les données collectées
-      return populationImprintData;
-    } catch (error) {
-      logger.error(
-        `Error in population imprint calculation service: ${error.message}`
-      );
-      throw error;
-    }
-  }
 }
 
 module.exports = new ImprintService();
