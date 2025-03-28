@@ -179,16 +179,16 @@ class AnswerService {
         }
       }
 
-      if (lastImprintQuestion) {
-        await this.checkExamCompletion(examId, isoCode);
-      }
-
+      //create the answer
       const newAnswer = await AnswerRepository.createAnswer({
         questionId,
         optionId,
         examId,
         lastImprintQuestion,
       });
+
+      // Verify if all questions of the imprint have been answered
+      await this.checkImprintCompletion(examId, variable.imprintId, isoCode);
 
       const cacheKey = `${examId}_${variable.imprintId}`;
       await deleteCache(cacheKey);
@@ -197,6 +197,60 @@ class AnswerService {
     } catch (error) {
       logger.error(`Error creating single answer: ${error.message}`);
       throw error;
+    }
+  }
+
+  /**
+   * Checks if all questions for an imprint are answered
+   * @param {string} examId - ID of the exam to verify
+   * @param {string} imprintId - ID of the imprint to verify
+   * @param {string} [isoCode="fr"] - ISO language code
+   * @returns {Promise<boolean>} True if all questions have been answered, false otherwise
+   */
+  async checkImprintCompletion(examId, imprintId, isoCode = "fr") {
+    try {
+      // Get all variables (leaves) for this imprint
+      const variables = await Variable.find({
+        imprintId,
+        $or: [{ children: { $exists: false } }, { children: { $size: 0 } }],
+      });
+
+      // Get all questions for these variables
+      const variableIds = variables.map((v) => v._id);
+      const questions = await Question.find({
+        variableId: { $in: variableIds },
+      });
+
+      // Get answers already provided for this exam
+      const questionIds = questions.map((q) => q._id);
+      const answers = await Answer.find({
+        examId,
+        questionId: { $in: questionIds },
+      });
+
+      // Check if all important questions have answers
+      const answeredQuestionIds = new Set(
+        answers.map((a) => a.questionId.toString())
+      );
+
+      const mandatoryQuestions = questions.filter((q) => q.weighting);
+      const allMandatoryQuestionsAnswered = mandatoryQuestions.every((q) =>
+        answeredQuestionIds.has(q._id.toString())
+      );
+
+      // If all important questions are answered, mark the exam as completed
+      if (allMandatoryQuestionsAnswered) {
+        await ExamService.markExamAsCompleted(examId);
+        return true;
+      }
+
+      // Also check with the full exam completion method
+      await this.checkExamCompletion(examId, isoCode);
+
+      return false;
+    } catch (error) {
+      logger.error(`Error checking imprint completion: ${error.message}`);
+      return false;
     }
   }
 

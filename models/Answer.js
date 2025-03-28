@@ -41,7 +41,7 @@ const answerSchema = new Schema(
     },
     answerType: {
       type: String,
-      required: true,
+      required: false,
       enum: Object.values(AnswerTypes),
     },
   },

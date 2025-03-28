@@ -3,6 +3,8 @@ const VariableTranslation = require("../models/VariableTranslation");
 const Variable = require("../models/Variable");
 const FileGenerationError = require("../exceptions/imprints/FileGenerationError");
 const CustomError = require("../exceptions/CustomError");
+const logger = require("../logger");
+
 class ImprintService {
   async getListImprint() {
     try {
@@ -278,7 +280,7 @@ class ImprintService {
   /**
    * Generate and retrieve files (certificate, dashboard) for a given exam.
    * @param {string} examId
-   * @returns {Promise<any>} - The structure depends on your repository’s implementation
+   * @returns {Promise<any>} - The structure depends on your repository's implementation
    */
   async getCertificateAndDashboard(examId, isoCode) {
     try {
