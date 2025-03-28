@@ -94,6 +94,22 @@ class ProjectService {
   }
 
   /**
+   * Get projects for an usager
+   * @param {string} usagerId - Usager ID
+   * @returns {Promise<Array>} List of usager's projects
+   */
+  async getProjectsByUsagerId(usagerId) {
+    try {
+      logger.info(`Getting projects for usager: ${usagerId}`);
+      const projects = await projectRepository.findByUsagerId(usagerId);
+      return projects;
+    } catch (error) {
+      logger.error(`Error getting projects for usager: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
    * Get projects by activity sector
    * @param {string} sectorId - Activity sector ID
    * @returns {Promise<Array>} Projects in the specified sector
