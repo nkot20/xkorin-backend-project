@@ -74,10 +74,16 @@ router.get("/", asyncHandler(ProjectController.getAllProjects));
  * @desc Get all projects for the current usager
  * @access Private
  */
-router.get(
-  "/usager",
+router.get("/usager", asyncHandler(ProjectController.getUsagerProjects));
 
-  asyncHandler(ProjectController.getUsagerProjects)
+/**
+ * @route GET /api/projects/usager/:usagerId
+ * @desc Get all projects for a specific usager by ID
+ * @access Private
+ */
+router.get(
+  "/usager/:usagerId",
+  asyncHandler(ProjectController.getProjectsByUsagerId)
 );
 
 /**
