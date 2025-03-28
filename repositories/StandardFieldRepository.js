@@ -2,78 +2,76 @@ const StandardField = require("../models/StandardField");
 const logger = require("../logger");
 
 /**
- * Repository pour la gestion des champs standards
- * Utilisé dans les critères d'éligibilité des programmes
+ * Repository for managing standard fields
+ * Used in program eligibility criteria
  */
 class StandardFieldRepository {
   /**
-   * Récupère un champ standard par son ID
-   * @param {string} id - ID du champ standard
-   * @returns {Promise<Object>} Le champ standard trouvé
+   * Retrieves a standard field by its ID
+   * @param {string} id - Standard field ID
+   * @returns {Promise<Object>} The found standard field
    */
   async findById(id) {
     try {
       return await StandardField.findById(id).lean();
     } catch (error) {
       logger.error(
-        `Erreur lors de la recherche du champ standard par ID: ${error.message}`
+        `Error while searching standard field by ID: ${error.message}`
       );
       throw error;
     }
   }
 
   /**
-   * Récupère un champ standard par son nom
-   * @param {string} name - Nom du champ standard
-   * @returns {Promise<Object>} Le champ standard trouvé
+   * Retrieves a standard field by its name
+   * @param {string} name - Standard field name
+   * @returns {Promise<Object>} The found standard field
    */
   async findByName(name) {
     try {
       return await StandardField.findOne({ name }).lean();
     } catch (error) {
       logger.error(
-        `Erreur lors de la recherche du champ standard par nom: ${error.message}`
+        `Error while searching standard field by name: ${error.message}`
       );
       throw error;
     }
   }
 
   /**
-   * Récupère tous les champs standards
-   * @returns {Promise<Array>} Liste de tous les champs standards
+   * Retrieves all standard fields
+   * @returns {Promise<Array>} List of all standard fields
    */
   async findAll() {
     try {
       return await StandardField.find().lean();
     } catch (error) {
       logger.error(
-        `Erreur lors de la récupération de tous les champs standards: ${error.message}`
+        `Error while retrieving all standard fields: ${error.message}`
       );
       throw error;
     }
   }
 
   /**
-   * Crée un nouveau champ standard
-   * @param {Object} standardFieldData - Données du champ standard
-   * @returns {Promise<Object>} Le champ standard créé
+   * Creates a new standard field
+   * @param {Object} standardFieldData - Standard field data
+   * @returns {Promise<Object>} The created standard field
    */
   async create(standardFieldData) {
     try {
       return await StandardField.create(standardFieldData);
     } catch (error) {
-      logger.error(
-        `Erreur lors de la création du champ standard: ${error.message}`
-      );
+      logger.error(`Error while creating standard field: ${error.message}`);
       throw error;
     }
   }
 
   /**
-   * Met à jour un champ standard existant
-   * @param {string} id - ID du champ standard
-   * @param {Object} updateData - Données à mettre à jour
-   * @returns {Promise<Object>} Le champ standard mis à jour
+   * Updates an existing standard field
+   * @param {string} id - Standard field ID
+   * @param {Object} updateData - Data to update
+   * @returns {Promise<Object>} The updated standard field
    */
   async update(id, updateData) {
     try {
@@ -82,40 +80,36 @@ class StandardFieldRepository {
         runValidators: true,
       }).lean();
     } catch (error) {
-      logger.error(
-        `Erreur lors de la mise à jour du champ standard: ${error.message}`
-      );
+      logger.error(`Error while updating standard field: ${error.message}`);
       throw error;
     }
   }
 
   /**
-   * Supprime un champ standard par son ID
-   * @param {string} id - ID du champ standard
-   * @returns {Promise<Object>} Résultat de la suppression
+   * Deletes a standard field by its ID
+   * @param {string} id - Standard field ID
+   * @returns {Promise<Object>} Deletion result
    */
   async delete(id) {
     try {
       return await StandardField.findByIdAndDelete(id);
     } catch (error) {
-      logger.error(
-        `Erreur lors de la suppression du champ standard: ${error.message}`
-      );
+      logger.error(`Error while deleting standard field: ${error.message}`);
       throw error;
     }
   }
 
   /**
-   * Recherche des champs standards selon des critères
-   * @param {Object} criteria - Critères de recherche
-   * @returns {Promise<Array>} Liste des champs standards correspondants
+   * Searches standard fields based on criteria
+   * @param {Object} criteria - Search criteria
+   * @returns {Promise<Array>} List of matching standard fields
    */
   async findByCriteria(criteria) {
     try {
       return await StandardField.find(criteria).lean();
     } catch (error) {
       logger.error(
-        `Erreur lors de la recherche de champs standards par critères: ${error.message}`
+        `Error while searching standard fields by criteria: ${error.message}`
       );
       throw error;
     }
