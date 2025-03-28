@@ -1,9 +1,9 @@
 const express = require("express");
 const router = express.Router();
-const programSetupController = require("../controllers/program-setup.controller");
+const programSetupController = require("../../../controllers/program-setup.controller");
 const Joi = require("joi");
 
-// Middleware de validation avec Joi
+// Validation middleware with Joi
 const validateRequest = (schema) => {
   return (req, res, next) => {
     const { error } = schema.validate(req.body);
@@ -11,7 +11,7 @@ const validateRequest = (schema) => {
     if (error) {
       return res.status(400).json({
         status: false,
-        message: "Données invalides",
+        message: "Invalid data",
         errors: error.details.map((detail) => ({
           msg: detail.message,
           param: detail.path.join("."),
@@ -23,7 +23,7 @@ const validateRequest = (schema) => {
   };
 };
 
-// Middleware de validation avec Joi pour les paramètres
+// Validation middleware with Joi for parameters
 const validateParams = (schema) => {
   return (req, res, next) => {
     const { error } = schema.validate(req.params);
@@ -31,7 +31,7 @@ const validateParams = (schema) => {
     if (error) {
       return res.status(400).json({
         status: false,
-        message: "Paramètres invalides",
+        message: "Invalid parameters",
         errors: error.details.map((detail) => ({
           msg: detail.message,
           param: detail.path.join("."),
@@ -43,23 +43,23 @@ const validateParams = (schema) => {
   };
 };
 
-// Schémas de validation pour étape 1 - Informations générales
+// Validation schemas for step 1 - General information
 const generalInfoSchema = Joi.object({
   name: Joi.string().required().messages({
-    "string.empty": "Le nom du programme est requis",
-    "any.required": "Le nom du programme est requis",
+    "string.empty": "Program name is required",
+    "any.required": "Program name is required",
   }),
   aim: Joi.string().required().messages({
-    "string.empty": "L'objectif du programme est requis",
-    "any.required": "L'objectif du programme est requis",
+    "string.empty": "Program aim is required",
+    "any.required": "Program aim is required",
   }),
   institutionId: Joi.string().required().messages({
-    "string.empty": "L'ID de l'institution est requis",
-    "any.required": "L'ID de l'institution est requis",
+    "string.empty": "Institution ID is required",
+    "any.required": "Institution ID is required",
   }),
   generalObjectives: Joi.string().required().messages({
-    "string.empty": "Les objectifs généraux sont requis",
-    "any.required": "Les objectifs généraux sont requis",
+    "string.empty": "General objectives are required",
+    "any.required": "General objectives are required",
   }),
   coordinatorName: Joi.string().allow("", null),
   projectManagerName: Joi.string().allow("", null),
@@ -69,47 +69,44 @@ const generalInfoSchema = Joi.object({
   specificObjectives: Joi.string().allow("", null),
   acronym: Joi.string().allow("", null),
   amount: Joi.number().optional().messages({
-    "number.base": "Le montant doit être un nombre",
+    "number.base": "Amount must be a number",
   }),
   numberOfParticipants: Joi.number().integer().optional().messages({
-    "number.base": "Le nombre de participants doit être un nombre",
-    "number.integer": "Le nombre de participants doit être un entier",
+    "number.base": "Number of participants must be a number",
+    "number.integer": "Number of participants must be an integer",
   }),
   startDate: Joi.date().iso().optional().messages({
-    "date.format": "La date de début doit être une date valide",
+    "date.format": "Start date must be a valid date",
   }),
   endDate: Joi.date().iso().optional().messages({
-    "date.format": "La date de fin doit être une date valide",
+    "date.format": "End date must be a valid date",
   }),
   logoProgram: Joi.string().allow("", null),
   description: Joi.string().allow("", null),
   imprintIds: Joi.array().items(Joi.string()).optional().messages({
-    "array.base": "Les IDs d'empreinte doivent être un tableau",
+    "array.base": "Imprint IDs must be an array",
   }),
   targetInstitutionId: Joi.string().allow("Nothing", null, ""),
 });
 
-// Schéma pour la validation des règles
+// Schema for validation rules
 const validationRuleSchema = Joi.object({
   type: Joi.string().required().messages({
-    "string.empty": "Le type de règle de validation est requis",
-    "any.required": "Le type de règle de validation est requis",
+    "string.empty": "Validation rule type is required",
+    "any.required": "Validation rule type is required",
   }),
   value: Joi.any().optional(),
   values: Joi.array().optional(),
-  errorMessage: Joi.string().required().messages({
-    "string.empty": "Le message d'erreur est requis",
-    "any.required": "Le message d'erreur est requis",
-  }),
+  errorMessage: Joi.optional(),
 });
 
-// Schéma de validation pour étape 2 - Critères d'éligibilité
+// Validation schema for step 2 - Eligibility criteria
 const eligibilityCriteriaSchema = Joi.array()
   .items(
     Joi.object({
       standardFieldId: Joi.string().required().messages({
-        "string.empty": "L'ID du champ standard est requis",
-        "any.required": "L'ID du champ standard est requis",
+        "string.empty": "Standard field ID is required",
+        "any.required": "Standard field ID is required",
       }),
       name: Joi.string().allow("", null),
       description: Joi.string().allow("", null),
@@ -117,85 +114,85 @@ const eligibilityCriteriaSchema = Joi.array()
         .items(validationRuleSchema)
         .optional()
         .messages({
-          "array.base": "Les règles de validation doivent être un tableau",
+          "array.base": "Validation rules must be an array",
         }),
     })
   )
   .messages({
-    "array.base": "Les critères d'éligibilité doivent être un tableau",
+    "array.base": "Eligibility criteria must be an array",
   });
 
-// Schéma de validation pour étape 3 - Critères d'évaluation
+// Validation schema for step 3 - Assessment criteria
 const assessmentCriteriaSchema = Joi.array()
   .items(
     Joi.object({
       optionId: Joi.string().required().messages({
-        "string.empty": "L'ID de l'option est requis",
-        "any.required": "L'ID de l'option est requis",
+        "string.empty": "Option ID is required",
+        "any.required": "Option ID is required",
       }),
       description: Joi.string().required().messages({
-        "string.empty": "La description est requise",
-        "any.required": "La description est requise",
+        "string.empty": "Description is required",
+        "any.required": "Description is required",
       }),
     })
   )
   .messages({
-    "array.base": "Les critères d'évaluation doivent être un tableau",
+    "array.base": "Assessment criteria must be an array",
   });
 
-// Schéma pour les étapes d'une phase
+// Schema for phase steps
 const stepSchema = Joi.object({
   stepId: Joi.string().required().messages({
-    "string.empty": "L'ID de l'étape est requis",
-    "any.required": "L'ID de l'étape est requis",
+    "string.empty": "Step ID is required",
+    "any.required": "Step ID is required",
   }),
   startDate: Joi.date().iso().required().messages({
-    "date.format": "La date de début de l'étape doit être une date valide",
-    "any.required": "La date de début de l'étape est requise",
+    "date.format": "Step start date must be a valid date",
+    "any.required": "Step start date is required",
   }),
   endDate: Joi.date().iso().required().messages({
-    "date.format": "La date de fin de l'étape doit être une date valide",
-    "any.required": "La date de fin de l'étape est requise",
+    "date.format": "Step end date must be a valid date",
+    "any.required": "Step end date is required",
   }),
 });
 
-// Schéma de validation pour étape 4 - Phases
+// Validation schema for step 4 - Phases
 const phasesSchema = Joi.array()
   .items(
     Joi.object({
       phaseId: Joi.string().required().messages({
-        "string.empty": "L'ID de la phase est requis",
-        "any.required": "L'ID de la phase est requis",
+        "string.empty": "Phase ID is required",
+        "any.required": "Phase ID is required",
       }),
       startDate: Joi.date().iso().required().messages({
-        "date.format": "La date de début de la phase doit être une date valide",
-        "any.required": "La date de début de la phase est requise",
+        "date.format": "Phase start date must be a valid date",
+        "any.required": "Phase start date is required",
       }),
       endDate: Joi.date().iso().required().messages({
-        "date.format": "La date de fin de la phase doit être une date valide",
-        "any.required": "La date de fin de la phase est requise",
+        "date.format": "Phase end date must be a valid date",
+        "any.required": "Phase end date is required",
       }),
       steps: Joi.array().items(stepSchema).optional().messages({
-        "array.base": "Les étapes doivent être un tableau",
+        "array.base": "Steps must be an array",
       }),
     })
   )
   .messages({
-    "array.base": "Les phases doivent être un tableau",
+    "array.base": "Phases must be an array",
   });
 
-// Schéma de validation pour l'ID du programme (paramètre d'URL)
+// Validation schema for program ID (URL parameter)
 const programIdSchema = Joi.object({
   programId: Joi.string().required().messages({
-    "string.empty": "L'ID du programme est requis",
-    "any.required": "L'ID du programme est requis",
+    "string.empty": "Program ID is required",
+    "any.required": "Program ID is required",
   }),
 });
 
-// Schéma pour la configuration complète d'un programme
+// Schema for complete program setup
 const completeSetupSchema = Joi.object({
   generalInfo: generalInfoSchema.required().messages({
-    "any.required": "Les informations générales sont requises",
+    "any.required": "General information is required",
   }),
   eligibilityCriteria: eligibilityCriteriaSchema.optional(),
   assessmentCriteria: assessmentCriteriaSchema.optional(),
@@ -204,7 +201,7 @@ const completeSetupSchema = Joi.object({
 
 /**
  * @route POST /api/program-setup/general
- * @desc Crée les informations générales du programme (Étape 1)
+ * @desc Creates program general information (Step 1)
  * @access Private/Admin
  */
 router.post(
@@ -215,7 +212,7 @@ router.post(
 
 /**
  * @route POST /api/program-setup/:programId/eligibility-criteria
- * @desc Ajoute des critères d'éligibilité au programme (Étape 2)
+ * @desc Adds eligibility criteria to the program (Step 2)
  * @access Private/Admin
  */
 router.post(
@@ -227,7 +224,7 @@ router.post(
 
 /**
  * @route POST /api/program-setup/:programId/assessment-criteria
- * @desc Ajoute des critères d'évaluation au programme (Étape 3)
+ * @desc Adds assessment criteria to the program (Step 3)
  * @access Private/Admin
  */
 router.post(
@@ -239,7 +236,7 @@ router.post(
 
 /**
  * @route POST /api/program-setup/:programId/phases
- * @desc Configure les phases et étapes du programme (Étape 4)
+ * @desc Sets up program phases and steps (Step 4)
  * @access Private/Admin
  */
 router.post(
@@ -251,7 +248,7 @@ router.post(
 
 /**
  * @route POST /api/program-setup/complete
- * @desc Configure un programme complet en une seule opération
+ * @desc Sets up a complete program in a single operation
  * @access Private/Admin
  */
 router.post(

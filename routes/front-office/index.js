@@ -18,6 +18,8 @@ const imprintProgramRouter = require("./ImprintProgram");
 const frontParticipantRoutes = require("./Participant");
 const programprojectRoute = require("./ProgramProject");
 const projectRouter = require("./Project");
+const standardFieldRouter = require("./StandardField");
+const programSetupRouter = require("./ProgramSetup");
 
 router.use("/category", categoryRouter);
 router.use("/sub-category", subCategoryRouter);
@@ -37,4 +39,6 @@ router.use("/imprint-institution", imprintInstitutionRouter);
 router.use("/participant", frontParticipantRoutes);
 router.use("/program-project", programprojectRoute);
 router.use("/project", projectRouter);
+router.use("/standard-field", standardFieldRouter);
+router.use("/program-setup", programSetupRouter);
 module.exports = router;

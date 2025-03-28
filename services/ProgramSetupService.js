@@ -15,26 +15,34 @@ const programImprintService = require("./ProgramImprintService");
 // Exceptions
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
 const ProgramCreationFailedError = require("../exceptions/programs/ProgramCreationFailedError");
-const CustomError = require("../exceptions/CustomError");
+const ProgramEligibilityCriteriaError = require("../exceptions/programs/ProgramEligibilityCriteriaError");
+const ProgramAssessmentCriteriaError = require("../exceptions/programs/ProgramAssessmentCriteriaError");
+const ProgramPhasesSetupError = require("../exceptions/programs/ProgramPhasesSetupError");
+const StandardFieldNotFoundError = require("../exceptions/programs/StandardFieldNotFoundError");
+const OptionNotFoundError = require("../exceptions/programs/OptionNotFoundError");
+const PhaseIdRequiredError = require("../exceptions/programs/PhaseIdRequiredError");
+const StepIdRequiredError = require("../exceptions/programs/StepIdRequiredError");
+const StepPhaseMismatchError = require("../exceptions/programs/StepPhaseMismatchError");
+const PhaseAlreadyExistsError = require("../exceptions/programs/PhaseAlreadyExistsError");
 const InstitutionNotFoundError = require("../exceptions/Institution/InstitutionNotFoundError");
 const institutionService = require("./InstitutionService");
 
 /**
- * Service pour la configuration des programmes en plusieurs étapes
- * Gère la création des informations générales, critères d'éligibilité,
- * critères d'évaluation, et phases/étapes
+ * Service for program setup in multiple stages
+ * Manages creation of general information, eligibility criteria,
+ * assessment criteria, and phases/steps
  */
 class ProgramSetupService {
   /**
-   * Étape 1: Création des informations générales du programme
-   * @param {Object} programData - Données générales du programme
-   * @returns {Promise<Object>} Programme créé
+   * Step 1: Creation of program general information
+   * @param {Object} programData - General program data
+   * @returns {Promise<Object>} Created program
    */
   async createGeneralInformation(programData) {
     try {
-      logger.info("Création des informations générales du programme");
+      logger.info("Creating program general information");
 
-      // Vérifier l'institution
+      // Verify institution
       const institution = await institutionService.getInstitutionById(
         programData.institutionId
       );
@@ -42,17 +50,17 @@ class ProgramSetupService {
         throw new InstitutionNotFoundError();
       }
 
-      // Configurer l'institution cible si nécessaire
+      // Configure target institution if necessary
       if (programData.targetInstitutionId === "Nothing") {
         const defaultInstitution =
           await institutionService.getInstitutionByName("Xkorin");
         programData.targetInstitutionId = defaultInstitution._id;
       }
 
-      // Créer le programme
+      // Create program
       const newProgram = await programRepository.save(programData);
 
-      // Associer les empreintes
+      // Associate imprints
       if (programData.imprintIds && programData.imprintIds.length > 0) {
         await Promise.all(
           programData.imprintIds.map(async (imprintId) => {
@@ -64,49 +72,42 @@ class ProgramSetupService {
         );
       }
 
-      logger.info(`Programme créé avec succès: ${newProgram._id}`);
+      logger.info(`Program created successfully: ${newProgram._id}`);
       return newProgram;
     } catch (error) {
-      logger.error(
-        `Erreur lors de la création des informations générales: ${error.message}`
-      );
+      logger.error(`Error creating general information: ${error.message}`);
       throw new ProgramCreationFailedError();
     }
   }
 
   /**
-   * Étape 2: Ajout des critères d'éligibilité au programme
-   * @param {string} programId - ID du programme
-   * @param {Array} eligibilityCriteria - Liste des critères d'éligibilité
-   * @returns {Promise<Array>} Liste des critères créés
+   * Step 2: Adding eligibility criteria to the program
+   * @param {string} programId - Program ID
+   * @param {Array} eligibilityCriteria - List of eligibility criteria
+   * @returns {Promise<Array>} List of created criteria
    */
   async addEligibilityCriteria(programId, eligibilityCriteria) {
     try {
-      logger.info(
-        `Ajout des critères d'éligibilité pour le programme: ${programId}`
-      );
+      logger.info(`Adding eligibility criteria for program: ${programId}`);
 
-      // Vérifier que le programme existe
+      // Verify that program exists
       const program = await programRepository.findById(programId);
       if (!program) {
         throw new ProgramNotFoundError();
       }
 
-      // Créer chaque critère d'éligibilité
+      // Create each eligibility criterion
       const createdCriteria = await Promise.all(
         eligibilityCriteria.map(async (criteria) => {
-          // Vérifier que le standard field existe
+          // Verify that standard field exists
           const standardField = await standardFieldRepository.findById(
             criteria.standardFieldId
           );
           if (!standardField) {
-            throw new CustomError("STANDARD_FIELD_NOT_FOUND", 404, {
-              en: "Standard field not found",
-              fr: "Champ standard non trouvé",
-            });
+            throw new StandardFieldNotFoundError();
           }
 
-          // Créer le critère d'éligibilité
+          // Create eligibility criterion
           return await CriteriaEligibility.create({
             programId,
             standardFieldId: criteria.standardFieldId,
@@ -119,48 +120,49 @@ class ProgramSetupService {
       );
 
       logger.info(
-        `${createdCriteria.length} critères d'éligibilité ajoutés au programme ${programId}`
+        `${createdCriteria.length} eligibility criteria added to program ${programId}`
       );
       return createdCriteria;
     } catch (error) {
-      logger.error(
-        `Erreur lors de l'ajout des critères d'éligibilité: ${error.message}`
-      );
+      logger.error(`Error adding eligibility criteria: ${error.message}`);
+      if (
+        !(
+          error instanceof ProgramNotFoundError ||
+          error instanceof StandardFieldNotFoundError
+        )
+      ) {
+        throw new ProgramEligibilityCriteriaError();
+      }
       throw error;
     }
   }
 
   /**
-   * Étape 3: Ajout des critères d'évaluation au programme
-   * @param {string} programId - ID du programme
-   * @param {Array} assessmentCriteria - Liste des critères d'évaluation
-   * @returns {Promise<Array>} Liste des critères créés
+   * Step 3: Adding assessment criteria to the program
+   * @param {string} programId - Program ID
+   * @param {Array} assessmentCriteria - List of assessment criteria
+   * @returns {Promise<Array>} List of created criteria
    */
   async addAssessmentCriteria(programId, assessmentCriteria) {
     try {
-      logger.info(
-        `Ajout des critères d'évaluation pour le programme: ${programId}`
-      );
+      logger.info(`Adding assessment criteria for program: ${programId}`);
 
-      // Vérifier que le programme existe
+      // Verify that program exists
       const program = await programRepository.findById(programId);
       if (!program) {
         throw new ProgramNotFoundError();
       }
 
-      // Créer chaque critère d'évaluation
+      // Create each assessment criterion
       const createdCriteria = await Promise.all(
         assessmentCriteria.map(async (criteria) => {
-          // Vérifier que l'option existe
+          // Verify that option exists
           const option = await optionRepository.findById(criteria.optionId);
           if (!option) {
-            throw new CustomError("OPTION_NOT_FOUND", 404, {
-              en: "Option not found",
-              fr: "Option non trouvée",
-            });
+            throw new OptionNotFoundError();
           }
 
-          // Créer le critère d'évaluation
+          // Create assessment criterion
           return await CriteriaAssessment.create({
             programId,
             optionId: criteria.optionId,
@@ -170,97 +172,85 @@ class ProgramSetupService {
       );
 
       logger.info(
-        `${createdCriteria.length} critères d'évaluation ajoutés au programme ${programId}`
+        `${createdCriteria.length} assessment criteria added to program ${programId}`
       );
       return createdCriteria;
     } catch (error) {
-      logger.error(
-        `Erreur lors de l'ajout des critères d'évaluation: ${error.message}`
-      );
+      logger.error(`Error adding assessment criteria: ${error.message}`);
+      if (
+        !(
+          error instanceof ProgramNotFoundError ||
+          error instanceof OptionNotFoundError
+        )
+      ) {
+        throw new ProgramAssessmentCriteriaError();
+      }
       throw error;
     }
   }
 
   /**
-   * Étape 4: Configuration des phases et étapes du programme
-   * @param {string} programId - ID du programme
-   * @param {Array} phases - Liste des phases avec leurs étapes et dates
-   * @returns {Promise<Array>} Liste des phases créées
+   * Step 4: Setting up program phases and steps
+   * @param {string} programId - Program ID
+   * @param {Array} phases - List of phases with their steps and dates
+   * @returns {Promise<Array>} List of created phases
    */
   async setupProgramPhases(programId, phases) {
     try {
-      logger.info(`Configuration des phases pour le programme: ${programId}`);
+      logger.info(`Setting up phases for program: ${programId}`);
 
-      // Vérifier que le programme existe
+      // Verify that program exists
       const program = await programRepository.findById(programId);
       if (!program) {
         throw new ProgramNotFoundError();
       }
 
-      // Créer les associations PhaseProgram
+      // Create PhaseProgram associations
       const createdPhasePrograms = await Promise.all(
         phases.map(async (phaseData) => {
-          // Vérifier que l'ID de phase est fourni
+          // Verify that phase ID is provided
           if (!phaseData.phaseId) {
-            throw new CustomError("PHASE_ID_REQUIRED", 400, {
-              en: "Phase ID is required",
-              fr: "L'ID de la phase est requis",
-            });
+            throw new PhaseIdRequiredError();
           }
 
-          // Vérifier que la phase existe
+          // Verify that phase exists
           const phase = await Phase.findById(phaseData.phaseId);
           if (!phase) {
-            throw new CustomError("PHASE_NOT_FOUND", 404, {
-              en: `Phase with ID ${phaseData.phaseId} not found`,
-              fr: `Phase avec l'ID ${phaseData.phaseId} non trouvée`,
-            });
+            throw new ProgramPhasesSetupError();
           }
 
-          // Vérifier si cette phase est déjà associée au programme
+          // Verify if this phase is already associated with the program
           const existingPhaseProgram = await PhaseProgram.findOne({
             phaseId: phase._id,
             programId,
           });
 
           if (existingPhaseProgram) {
-            throw new CustomError("PHASE_ALREADY_EXISTS", 400, {
-              en: `Phase ${phase.name} is already associated with this program`,
-              fr: `La phase ${phase.name} est déjà associée à ce programme`,
-            });
+            throw new PhaseAlreadyExistsError();
           }
 
-          // Préparer les étapes avec leurs dates
+          // Prepare steps with their dates
           const steps = [];
 
           if (phaseData.steps && phaseData.steps.length > 0) {
             for (const stepData of phaseData.steps) {
-              // Vérifier que l'ID d'étape est fourni
+              // Verify that step ID is provided
               if (!stepData.stepId) {
-                throw new CustomError("STEP_ID_REQUIRED", 400, {
-                  en: "Step ID is required",
-                  fr: "L'ID de l'étape est requis",
-                });
+                throw new StepIdRequiredError();
               }
 
-              // Vérifier que l'étape existe
+              // Verify that step exists
               const step = await Step.findById(stepData.stepId);
               if (!step) {
-                throw new CustomError("STEP_NOT_FOUND", 404, {
-                  en: `Step with ID ${stepData.stepId} not found`,
-                  fr: `Étape avec l'ID ${stepData.stepId} non trouvée`,
-                });
+                throw new ProgramPhasesSetupError();
               }
 
-              // Vérifier que l'étape appartient à cette phase
+              // Verify that step belongs to this phase
               if (step.phaseId.toString() !== phase._id.toString()) {
-                throw new CustomError("STEP_PHASE_MISMATCH", 400, {
-                  en: `Step ${step.name} does not belong to phase ${phase.name}`,
-                  fr: `L'étape ${step.name} n'appartient pas à la phase ${phase.name}`,
-                });
+                throw new StepPhaseMismatchError();
               }
 
-              // Ajouter l'étape avec ses dates
+              // Add step with its dates
               steps.push({
                 stepId: step._id,
                 startDate: stepData.startDate,
@@ -269,7 +259,7 @@ class ProgramSetupService {
             }
           }
 
-          // Créer l'association PhaseProgram
+          // Create PhaseProgram association
           return await PhaseProgram.create({
             phaseId: phase._id,
             programId,
@@ -281,33 +271,42 @@ class ProgramSetupService {
       );
 
       logger.info(
-        `${createdPhasePrograms.length} phases configurées pour le programme ${programId}`
+        `${createdPhasePrograms.length} phases configured for program ${programId}`
       );
       return createdPhasePrograms;
     } catch (error) {
-      logger.error(
-        `Erreur lors de la configuration des phases: ${error.message}`
-      );
+      logger.error(`Error setting up program phases: ${error.message}`);
+      if (
+        !(
+          error instanceof ProgramNotFoundError ||
+          error instanceof PhaseIdRequiredError ||
+          error instanceof StepIdRequiredError ||
+          error instanceof StepPhaseMismatchError ||
+          error instanceof PhaseAlreadyExistsError
+        )
+      ) {
+        throw new ProgramPhasesSetupError();
+      }
       throw error;
     }
   }
 
   /**
-   * Configuration complète d'un programme en une seule opération
-   * @param {Object} programSetupData - Données complètes du programme
-   * @returns {Promise<Object>} Programme configuré avec toutes ses données associées
+   * Complete program setup in a single operation
+   * @param {Object} programSetupData - Complete program data
+   * @returns {Promise<Object>} Configured program with all associated data
    */
   async setupCompleteProgram(programSetupData) {
     const session = await mongoose.startSession();
     session.startTransaction();
 
     try {
-      // Étape 1: Informations générales
+      // Step 1: General information
       const program = await this.createGeneralInformation(
         programSetupData.generalInfo
       );
 
-      // Étape 2: Critères d'éligibilité (si fournis)
+      // Step 2: Eligibility criteria (if provided)
       let eligibilityCriteria = [];
       if (
         programSetupData.eligibilityCriteria &&
@@ -319,7 +318,7 @@ class ProgramSetupService {
         );
       }
 
-      // Étape 3: Critères d'évaluation (si fournis)
+      // Step 3: Assessment criteria (if provided)
       let assessmentCriteria = [];
       if (
         programSetupData.assessmentCriteria &&
@@ -331,7 +330,7 @@ class ProgramSetupService {
         );
       }
 
-      // Étape 4: Phases et étapes (si fournis)
+      // Step 4: Phases and steps (if provided)
       let programPhases = [];
       if (programSetupData.phases && programSetupData.phases.length > 0) {
         programPhases = await this.setupProgramPhases(
@@ -343,9 +342,9 @@ class ProgramSetupService {
       await session.commitTransaction();
       session.endSession();
 
-      logger.info(`Programme ${program._id} configuré avec succès`);
+      logger.info(`Program ${program._id} configured successfully`);
 
-      // Retourner un objet avec toutes les données
+      // Return object with all data
       return {
         program,
         eligibilityCriteria,
@@ -355,9 +354,7 @@ class ProgramSetupService {
     } catch (error) {
       await session.abortTransaction();
       session.endSession();
-      logger.error(
-        `Erreur lors de la configuration complète du programme: ${error.message}`
-      );
+      logger.error(`Error during complete program setup: ${error.message}`);
       throw error;
     }
   }

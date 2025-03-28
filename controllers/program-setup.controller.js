@@ -3,43 +3,39 @@ const logger = require("../logger");
 const CustomError = require("../exceptions/CustomError");
 
 /**
- * Contrôleur pour la configuration des programmes
- * Gère les requêtes pour la création et configuration de programmes
+ * Controller for program setup
+ * Handles requests for program creation and configuration
  */
 class ProgramSetupController {
   /**
-   * Gère la création des informations générales du programme (Étape 1)
-   * @param {Object} req - Requête HTTP
-   * @param {Object} res - Réponse HTTP
+   * Handles creation of program general information (Step 1)
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
    */
   async createGeneralInformation(req, res) {
     try {
-      logger.info(
-        "Requête reçue pour la création des informations générales du programme"
-      );
+      logger.info("Request received for creating program general information");
 
-      // Appeler le service
+      // Call service
       const program = await programSetupService.createGeneralInformation(
         req.body
       );
 
-      // Retourner la réponse
+      // Return response
       return res.status(201).json({
         status: true,
-        message: "Informations générales du programme créées avec succès",
+        message: "Program general information created successfully",
         data: program,
       });
     } catch (error) {
-      logger.error(
-        `Erreur lors de la création des informations générales: ${error.message}`
-      );
+      logger.error(`Error creating general information: ${error.message}`);
       const status = error instanceof CustomError ? error.statusCode : 500;
       const message =
         error instanceof CustomError
           ? error.getMessage(
               req.headers["accept-language"] === "fr" ? "fr" : "en"
             )
-          : "Une erreur est survenue lors de la création des informations générales du programme";
+          : "An error occurred while creating program general information";
 
       return res.status(status).json({
         status: false,
@@ -49,40 +45,38 @@ class ProgramSetupController {
   }
 
   /**
-   * Gère l'ajout des critères d'éligibilité au programme (Étape 2)
-   * @param {Object} req - Requête HTTP
-   * @param {Object} res - Réponse HTTP
+   * Handles adding eligibility criteria to the program (Step 2)
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
    */
   async addEligibilityCriteria(req, res) {
     try {
       const { programId } = req.params;
       logger.info(
-        `Requête reçue pour l'ajout des critères d'éligibilité au programme ${programId}`
+        `Request received for adding eligibility criteria to program ${programId}`
       );
 
-      // Appeler le service
+      // Call service
       const criteria = await programSetupService.addEligibilityCriteria(
         programId,
         req.body
       );
 
-      // Retourner la réponse
+      // Return response
       return res.status(201).json({
         status: true,
-        message: "Critères d'éligibilité ajoutés avec succès",
+        message: "Eligibility criteria added successfully",
         data: criteria,
       });
     } catch (error) {
-      logger.error(
-        `Erreur lors de l'ajout des critères d'éligibilité: ${error.message}`
-      );
+      logger.error(`Error adding eligibility criteria: ${error.message}`);
       const status = error instanceof CustomError ? error.statusCode : 500;
       const message =
         error instanceof CustomError
           ? error.getMessage(
               req.headers["accept-language"] === "fr" ? "fr" : "en"
             )
-          : "Une erreur est survenue lors de l'ajout des critères d'éligibilité";
+          : "An error occurred while adding eligibility criteria";
 
       return res.status(status).json({
         status: false,
@@ -92,40 +86,38 @@ class ProgramSetupController {
   }
 
   /**
-   * Gère l'ajout des critères d'évaluation au programme (Étape 3)
-   * @param {Object} req - Requête HTTP
-   * @param {Object} res - Réponse HTTP
+   * Handles adding assessment criteria to the program (Step 3)
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
    */
   async addAssessmentCriteria(req, res) {
     try {
       const { programId } = req.params;
       logger.info(
-        `Requête reçue pour l'ajout des critères d'évaluation au programme ${programId}`
+        `Request received for adding assessment criteria to program ${programId}`
       );
 
-      // Appeler le service
+      // Call service
       const criteria = await programSetupService.addAssessmentCriteria(
         programId,
         req.body
       );
 
-      // Retourner la réponse
+      // Return response
       return res.status(201).json({
         status: true,
-        message: "Critères d'évaluation ajoutés avec succès",
+        message: "Assessment criteria added successfully",
         data: criteria,
       });
     } catch (error) {
-      logger.error(
-        `Erreur lors de l'ajout des critères d'évaluation: ${error.message}`
-      );
+      logger.error(`Error adding assessment criteria: ${error.message}`);
       const status = error instanceof CustomError ? error.statusCode : 500;
       const message =
         error instanceof CustomError
           ? error.getMessage(
               req.headers["accept-language"] === "fr" ? "fr" : "en"
             )
-          : "Une erreur est survenue lors de l'ajout des critères d'évaluation";
+          : "An error occurred while adding assessment criteria";
 
       return res.status(status).json({
         status: false,
@@ -135,40 +127,38 @@ class ProgramSetupController {
   }
 
   /**
-   * Gère la configuration des phases et étapes du programme (Étape 4)
-   * @param {Object} req - Requête HTTP
-   * @param {Object} res - Réponse HTTP
+   * Handles setting up program phases and steps (Step 4)
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
    */
   async setupProgramPhases(req, res) {
     try {
       const { programId } = req.params;
       logger.info(
-        `Requête reçue pour la configuration des phases du programme ${programId}`
+        `Request received for setting up program phases ${programId}`
       );
 
-      // Appeler le service
+      // Call service
       const phases = await programSetupService.setupProgramPhases(
         programId,
         req.body
       );
 
-      // Retourner la réponse
+      // Return response
       return res.status(201).json({
         status: true,
-        message: "Phases du programme configurées avec succès",
+        message: "Program phases configured successfully",
         data: phases,
       });
     } catch (error) {
-      logger.error(
-        `Erreur lors de la configuration des phases: ${error.message}`
-      );
+      logger.error(`Error setting up program phases: ${error.message}`);
       const status = error instanceof CustomError ? error.statusCode : 500;
       const message =
         error instanceof CustomError
           ? error.getMessage(
               req.headers["accept-language"] === "fr" ? "fr" : "en"
             )
-          : "Une erreur est survenue lors de la configuration des phases du programme";
+          : "An error occurred while setting up program phases";
 
       return res.status(status).json({
         status: false,
@@ -178,36 +168,32 @@ class ProgramSetupController {
   }
 
   /**
-   * Gère la configuration complète du programme en une seule opération
-   * @param {Object} req - Requête HTTP
-   * @param {Object} res - Réponse HTTP
+   * Handles complete program setup in a single operation
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
    */
   async setupCompleteProgram(req, res) {
     try {
-      logger.info(
-        "Requête reçue pour la configuration complète d'un programme"
-      );
+      logger.info("Request received for complete program setup");
 
-      // Appeler le service
+      // Call service
       const result = await programSetupService.setupCompleteProgram(req.body);
 
-      // Retourner la réponse
+      // Return response
       return res.status(201).json({
         status: true,
-        message: "Programme configuré avec succès",
+        message: "Program configured successfully",
         data: result,
       });
     } catch (error) {
-      logger.error(
-        `Erreur lors de la configuration complète du programme: ${error.message}`
-      );
+      logger.error(`Error during complete program setup: ${error.message}`);
       const status = error instanceof CustomError ? error.statusCode : 500;
       const message =
         error instanceof CustomError
           ? error.getMessage(
               req.headers["accept-language"] === "fr" ? "fr" : "en"
             )
-          : "Une erreur est survenue lors de la configuration complète du programme";
+          : "An error occurred during complete program setup";
 
       return res.status(status).json({
         status: false,
