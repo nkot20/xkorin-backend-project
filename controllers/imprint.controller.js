@@ -1,5 +1,7 @@
 const CustomError = require("../exceptions/CustomError");
 const imprintService = require("../services/ImprintService");
+const logger = require("../logger");
+const ImprintRepository = require("../repositories/ImprintRepository");
 
 class ImprintController {
   async getListImprint(req, res) {
@@ -132,13 +134,11 @@ class ImprintController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message:
-              error.message ||
-              "An error occurred while checking if the exam is complete.",
-          });
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
       }
     }
   }
@@ -158,13 +158,11 @@ class ImprintController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message:
-              error.message ||
-              "An error occurred while checking if the exam is complete.",
-          });
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
       }
     }
   }
@@ -185,13 +183,11 @@ class ImprintController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message:
-              error.message ||
-              "An error occurred while checking if the exam is complete.",
-          });
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
       }
     }
   }
@@ -212,13 +208,11 @@ class ImprintController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message:
-              error.message ||
-              "An error occurred while checking if the exam is complete.",
-          });
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
       }
     }
   }
@@ -235,13 +229,11 @@ class ImprintController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message:
-              error.message ||
-              "An error occurred while checking if the exam is complete.",
-          });
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
       }
     }
   }
@@ -257,13 +249,11 @@ class ImprintController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message:
-              error.message ||
-              "An error occurred while checking if the exam is complete.",
-          });
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
       }
     }
   }
@@ -280,13 +270,11 @@ class ImprintController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message:
-              error.message ||
-              "An error occurred while checking if the exam is complete.",
-          });
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
       }
     }
   }
@@ -306,13 +294,11 @@ class ImprintController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message:
-              error.message ||
-              "An error occurred while checking if the exam is complete.",
-          });
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
       }
     }
   }
@@ -332,13 +318,11 @@ class ImprintController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message:
-              error.message ||
-              "An error occurred while checking if the exam is complete.",
-          });
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
       }
     }
   }
@@ -365,6 +349,52 @@ class ImprintController {
       return res.status(200).json({ index });
     } catch (error) {
       handleErrorResponse(res, error, req.lang);
+    }
+  }
+
+  /**
+   * Calculate population imprint for a specific exam
+   * @param {Object} req - Request object
+   * @param {Object} res - Response object
+   * @returns {Promise<Object>} - JSON response
+   */
+  async calculatePopulationImprintForExam(req, res) {
+    try {
+      logger.info(
+        `Received request to calculate population imprint for exam: ${req.params.examId} and imprint: ${req.params.imprintId}`
+      );
+
+      const { imprintId, examId } = req.params;
+
+      // Validate parameters
+      if (!imprintId || !examId) {
+        return res.status(400).json({
+          success: false,
+          message: "parameters are missing",
+          data: null,
+        });
+      }
+
+      // Call the service to calculate the imprint
+      const result = await ImprintRepository.calculatePopulationImprintForExam(
+        imprintId,
+        examId
+      );
+
+      return res.status(200).json({
+        success: true,
+        message:
+          "Imprint calculated successfully using population importance weights",
+        data: result,
+      });
+    } catch (error) {
+      logger.error(`Error calculating population imprint for exam: ${error}`);
+
+      return res.status(500).json({
+        success: false,
+        message: "Error calculating imprint",
+        error: error.message,
+      });
     }
   }
 }

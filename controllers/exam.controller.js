@@ -11,7 +11,7 @@ class ExamController {
         usagerId: req.body.usagerId,
         aim: req.body.aim,
         amount: req.body.amount,
-        programId: req.body.programId,
+        projectId: req.body.projectId,
       };
       const createdExam = await ExamService.createExam(examData);
       res.status(201).json(createdExam);
@@ -179,12 +179,10 @@ class ExamController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message:
-              "An error occurred while fetching CCI for all users in the program",
-          });
+        res.status(500).json({
+          message:
+            "An error occurred while fetching CCI for all users in the program",
+        });
       }
     }
   }
@@ -201,11 +199,9 @@ class ExamController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message: "An error occurred while fetching audit percentage",
-          });
+        res.status(500).json({
+          message: "An error occurred while fetching audit percentage",
+        });
       }
     }
   }
@@ -227,11 +223,9 @@ class ExamController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message: "An error occurred while fetching audit percentage",
-          });
+        res.status(500).json({
+          message: "An error occurred while fetching audit percentage",
+        });
       }
     }
   }
