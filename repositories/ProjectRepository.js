@@ -29,8 +29,8 @@ class ProjectRepository {
    * @param {string} userId - User ID
    * @returns {Promise<Array>} List of user's projects
    */
-  async findByUserId(userId) {
-    return await Project.find({ usagerId: userId }).exec();
+  async findByUsagerId(usagerId) {
+    return await Project.find({ usagerId: usagerId }).exec();
   }
 
   /**

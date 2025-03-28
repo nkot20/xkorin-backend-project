@@ -99,6 +99,42 @@ class ProjectController {
   }
 
   /**
+   * Get projects for a specific usager by ID
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProjectsByUsagerId(req, res) {
+    try {
+      const { usagerId } = req.params;
+
+      // Validate usagerId format
+      if (!usagerId || !usagerId.match(/^[0-9a-fA-F]{24}$/)) {
+        return res.status(400).json({
+          code: "INVALID_USAGER_ID",
+          message: "L'identifiant de l'usager est invalide",
+        });
+      }
+
+      const projects = await ProjectService.getProjectsByUsagerId(usagerId);
+      res.status(200).json(projects);
+    } catch (error) {
+      logger.error("Error in getProjectsByUsagerId controller:", error.message);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        res.status(internalError.status).json({
+          code: internalError.code,
+          message: internalError.getMessage(req.lang),
+        });
+      }
+    }
+  }
+
+  /**
    * Get all projects with pagination
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
