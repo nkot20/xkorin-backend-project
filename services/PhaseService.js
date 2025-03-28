@@ -1,4 +1,5 @@
 const phaseRepository = require("../repositories/PhaseRepository");
+const stepRepository = require("../repositories/StepRepository");
 const logger = require("../logger");
 const CustomError = require("../exceptions/CustomError");
 const PhaseNotFoundError = require("../exceptions/phase/PhaseNotFoundError");
@@ -144,6 +145,35 @@ class PhaseService {
         throw error;
       }
       logger.error(`Error deleting phase: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Get all phases with their associated steps
+   * @returns {Promise<Array>} List of phases with steps
+   */
+  async getPhasesWithSteps() {
+    try {
+      logger.info("Getting all phases with their steps");
+
+      // Get all phases
+      const phases = await phaseRepository.findAll();
+
+      // For each phase, get its steps
+      const phasesWithSteps = await Promise.all(
+        phases.map(async (phase) => {
+          const steps = await stepRepository.findByPhaseId(phase._id);
+          return {
+            ...phase.toObject(),
+            steps: steps,
+          };
+        })
+      );
+
+      return phasesWithSteps;
+    } catch (error) {
+      logger.error(`Error getting phases with steps: ${error.message}`);
       throw error;
     }
   }

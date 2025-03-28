@@ -34,6 +34,13 @@ router.post(
 router.get("/", asyncHandler(PhaseController.getAllPhases));
 
 /**
+ * @route GET /api/phases/with-steps
+ * @desc Get all phases with their steps
+ * @access Private
+ */
+router.get("/with-steps", asyncHandler(PhaseController.getPhasesWithSteps));
+
+/**
  * @route GET /api/phases/:id
  * @desc Get a phase by ID
  * @access Private

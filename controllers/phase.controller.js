@@ -141,6 +141,32 @@ class PhaseController {
       }
     }
   }
+
+  /**
+   * Get all phases with their steps
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getPhasesWithSteps(req, res) {
+    try {
+      const phasesWithSteps = await PhaseService.getPhasesWithSteps();
+      res.status(200).json(phasesWithSteps);
+    } catch (error) {
+      logger.error("Error in getPhasesWithSteps controller:", error.message);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        res.status(internalError.status).json({
+          code: internalError.code,
+          message: internalError.getMessage(req.lang),
+        });
+      }
+    }
+  }
 }
 
 module.exports = new PhaseController();

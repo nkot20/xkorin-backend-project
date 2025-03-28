@@ -55,6 +55,25 @@ const programSchema = Schema(
     description: {
       type: String,
     },
+    projectManagerName: {
+      type: String,
+    },
+    projectBeneficiaries: {
+      type: String,
+    },
+    executionLocation: {
+      type: String,
+    },
+    coordinatorSignature: {
+      type: String,
+    },
+    generalObjectives: {
+      type: String,
+      required: true,
+    },
+    specificObjectives: {
+      type: String,
+    },
 
     targetInstitutionId: { type: Schema.Types.ObjectId, ref: "institutions" },
     numberOfEvaluationsForParticipant: {
