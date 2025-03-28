@@ -24,7 +24,7 @@ const examCreateSchema = Joi.object({
  */
 router.post(
   "/create",
-  validateSchema(examCreateSchema), // Middleware de validation
+  validateSchema(examCreateSchema),
   asyncHandler(examController.createExam)
 );
 
@@ -61,13 +61,12 @@ router.get(
   "/all/:institutionId",
   asyncHandler(examController.getExamsByInstitution)
 );
-//done
+
 router.get(
   "/usagers/:usagerId/exams/count",
   asyncHandler(examController.getExamCountByUsagerId)
 );
 
-//done
 router.get(
   "/usagers/:usagerId/programs/:programId/confidence-index",
   asyncHandler(examController.getConfidenceIndexByUsagerAndProgram)

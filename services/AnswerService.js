@@ -179,7 +179,7 @@ class AnswerService {
         }
       }
 
-      // Créer la nouvelle réponse
+      //create the answer
       const newAnswer = await AnswerRepository.createAnswer({
         questionId,
         optionId,
@@ -187,8 +187,7 @@ class AnswerService {
         lastImprintQuestion,
       });
 
-      // Vérifier si toutes les questions de l'empreinte ont été répondues
-      // et marquer l'examen comme complété si c'est le cas
+      // Verify if all questions of the imprint have been answered
       await this.checkImprintCompletion(examId, variable.imprintId, isoCode);
 
       const cacheKey = `${examId}_${variable.imprintId}`;
@@ -202,34 +201,34 @@ class AnswerService {
   }
 
   /**
-   * Vérifie si toutes les questions d'une empreinte spécifique ont été répondues
-   * @param {string} examId - ID de l'examen à vérifier
-   * @param {string} imprintId - ID de l'empreinte à vérifier
-   * @param {string} [isoCode="fr"] - Code ISO de la langue
-   * @returns {Promise<boolean>} True si toutes les questions ont été répondues, false sinon
+   * Checks if all questions for an imprint are answered
+   * @param {string} examId - ID of the exam to verify
+   * @param {string} imprintId - ID of the imprint to verify
+   * @param {string} [isoCode="fr"] - ISO language code
+   * @returns {Promise<boolean>} True if all questions have been answered, false otherwise
    */
   async checkImprintCompletion(examId, imprintId, isoCode = "fr") {
     try {
-      // Obtenir toutes les variables (feuilles) pour cette empreinte
+      // Get all variables (leaves) for this imprint
       const variables = await Variable.find({
         imprintId,
         $or: [{ children: { $exists: false } }, { children: { $size: 0 } }],
       });
 
-      // Obtenir toutes les questions pour ces variables
+      // Get all questions for these variables
       const variableIds = variables.map((v) => v._id);
       const questions = await Question.find({
         variableId: { $in: variableIds },
       });
 
-      // Obtenir les réponses déjà fournies pour cet examen
+      // Get answers already provided for this exam
       const questionIds = questions.map((q) => q._id);
       const answers = await Answer.find({
         examId,
         questionId: { $in: questionIds },
       });
 
-      // Vérifier si toutes les questions importantes ont des réponses
+      // Check if all important questions have answers
       const answeredQuestionIds = new Set(
         answers.map((a) => a.questionId.toString())
       );
@@ -239,13 +238,13 @@ class AnswerService {
         answeredQuestionIds.has(q._id.toString())
       );
 
-      // Si toutes les questions importantes sont répondues, marquer l'examen comme complété
+      // If all important questions are answered, mark the exam as completed
       if (allMandatoryQuestionsAnswered) {
         await ExamService.markExamAsCompleted(examId);
         return true;
       }
 
-      // Vérifier également avec la méthode complète d'examen
+      // Also check with the full exam completion method
       await this.checkExamCompletion(examId, isoCode);
 
       return false;
