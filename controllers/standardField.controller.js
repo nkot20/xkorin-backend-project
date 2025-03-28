@@ -1,0 +1,206 @@
+const StandardFieldRepository = require("../repositories/StandardFieldRepository");
+const logger = require("../logger");
+const CustomError = require("../exceptions/CustomError");
+
+/**
+ * Controller for standard fields management
+ */
+class StandardFieldController {
+  /**
+   * Create a new standard field
+   * @param {Object} req - Express Request
+   * @param {Object} res - Express Response
+   * @returns {Object} Response with created standard field
+   */
+  async create(req, res) {
+    try {
+      logger.info("Creating a new standard field");
+
+      // Check if a field with the same name already exists
+      const existingField = await StandardFieldRepository.findByName(
+        req.body.name
+      );
+      if (existingField) {
+        throw new CustomError("STANDARD_FIELD_ALREADY_EXISTS", 400, {
+          en: `Standard field with name '${req.body.name}' already exists`,
+          fr: `Un champ standard avec le nom '${req.body.name}' existe déjà`,
+        });
+      }
+
+      const standardField = await StandardFieldRepository.create(req.body);
+
+      logger.info(`Standard field created successfully: ${standardField._id}`);
+      return res.status(201).json({
+        success: true,
+        message: "Standard field created successfully",
+        data: standardField,
+      });
+    } catch (error) {
+      logger.error(`Error creating standard field: ${error.message}`);
+      return res.status(error.statusCode || 500).json({
+        success: false,
+        message: error.message,
+        error: error.code || "SERVER_ERROR",
+      });
+    }
+  }
+
+  /**
+   * Get all standard fields
+   * @param {Object} req - Express Request
+   * @param {Object} res - Express Response
+   * @returns {Object} Response with list of standard fields
+   */
+  async getAll(req, res) {
+    try {
+      logger.info("Retrieving all standard fields");
+
+      const standardFields = await StandardFieldRepository.findAll();
+
+      return res.status(200).json({
+        success: true,
+        message: "Standard fields retrieved successfully",
+        data: standardFields,
+      });
+    } catch (error) {
+      logger.error(`Error retrieving standard fields: ${error.message}`);
+      return res.status(500).json({
+        success: false,
+        message: "Error retrieving standard fields",
+        error: "SERVER_ERROR",
+      });
+    }
+  }
+
+  /**
+   * Get a standard field by ID
+   * @param {Object} req - Express Request
+   * @param {Object} res - Express Response
+   * @returns {Object} Response with the standard field
+   */
+  async getById(req, res) {
+    try {
+      const { id } = req.params;
+      logger.info(`Retrieving standard field with ID: ${id}`);
+
+      const standardField = await StandardFieldRepository.findById(id);
+
+      if (!standardField) {
+        return res.status(404).json({
+          success: false,
+          message: "Standard field not found",
+          error: "STANDARD_FIELD_NOT_FOUND",
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Standard field retrieved successfully",
+        data: standardField,
+      });
+    } catch (error) {
+      logger.error(`Error retrieving standard field: ${error.message}`);
+      return res.status(500).json({
+        success: false,
+        message: "Error retrieving standard field",
+        error: "SERVER_ERROR",
+      });
+    }
+  }
+
+  /**
+   * Update a standard field
+   * @param {Object} req - Express Request
+   * @param {Object} res - Express Response
+   * @returns {Object} Response with the updated standard field
+   */
+  async update(req, res) {
+    try {
+      const { id } = req.params;
+      logger.info(`Updating standard field with ID: ${id}`);
+
+      // Check if the field exists
+      const existingField = await StandardFieldRepository.findById(id);
+      if (!existingField) {
+        return res.status(404).json({
+          success: false,
+          message: "Standard field not found",
+          error: "STANDARD_FIELD_NOT_FOUND",
+        });
+      }
+
+      // Check if the new name is not already taken by another field
+      if (req.body.name && req.body.name !== existingField.name) {
+        const nameExists = await StandardFieldRepository.findByName(
+          req.body.name
+        );
+        if (nameExists && nameExists._id.toString() !== id) {
+          throw new CustomError("STANDARD_FIELD_NAME_ALREADY_EXISTS", 400, {
+            en: `Standard field with name '${req.body.name}' already exists`,
+            fr: `Un champ standard avec le nom '${req.body.name}' existe déjà`,
+          });
+        }
+      }
+
+      const updatedField = await StandardFieldRepository.update(id, req.body);
+
+      logger.info(`Standard field updated successfully: ${id}`);
+      return res.status(200).json({
+        success: true,
+        message: "Standard field updated successfully",
+        data: updatedField,
+      });
+    } catch (error) {
+      logger.error(`Error updating standard field: ${error.message}`);
+      return res.status(error.statusCode || 500).json({
+        success: false,
+        message: error.message,
+        error: error.code || "SERVER_ERROR",
+      });
+    }
+  }
+
+  /**
+   * Delete a standard field
+   * @param {Object} req - Express Request
+   * @param {Object} res - Express Response
+   * @returns {Object} Confirmation response
+   */
+  async delete(req, res) {
+    try {
+      const { id } = req.params;
+      logger.info(`Deleting standard field with ID: ${id}`);
+
+      // Check if the field exists
+      const existingField = await StandardFieldRepository.findById(id);
+      if (!existingField) {
+        return res.status(404).json({
+          success: false,
+          message: "Standard field not found",
+          error: "STANDARD_FIELD_NOT_FOUND",
+        });
+      }
+
+      // Check if the field is used in eligibility criteria
+      // This check would require access to the eligibility criteria repository
+      // Implementation to be completed if necessary
+
+      await StandardFieldRepository.delete(id);
+
+      logger.info(`Standard field deleted successfully: ${id}`);
+      return res.status(200).json({
+        success: true,
+        message: "Standard field deleted successfully",
+      });
+    } catch (error) {
+      logger.error(`Error deleting standard field: ${error.message}`);
+      return res.status(500).json({
+        success: false,
+        message: "Error deleting standard field",
+        error: "SERVER_ERROR",
+      });
+    }
+  }
+}
+
+module.exports = new StandardFieldController();

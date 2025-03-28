@@ -36,7 +36,7 @@ const ValidationRuleSchema = new Schema(
     },
     errorMessage: {
       type: String,
-      required: true,
+      required: false,
     },
   },
   { _id: false }

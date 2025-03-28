@@ -1224,6 +1224,96 @@ const ERROR_CATALOG = {
       fr: "Le type d'index doit être 'initialIndex' ou 'finalIndex'",
     },
   },
+
+  PROGRAM_ELIGIBILITY_CRITERIA_CREATION_FAILED: {
+    code: "PROGRAM_ELIGIBILITY_CRITERIA_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create eligibility criteria for the program.",
+      fr: "Échec de la création des critères d'éligibilité pour le programme.",
+    },
+  },
+
+  PROGRAM_ASSESSMENT_CRITERIA_CREATION_FAILED: {
+    code: "PROGRAM_ASSESSMENT_CRITERIA_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create assessment criteria for the program.",
+      fr: "Échec de la création des critères d'évaluation pour le programme.",
+    },
+  },
+
+  PROGRAM_PHASES_SETUP_FAILED: {
+    code: "PROGRAM_PHASES_SETUP_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to set up phases for the program.",
+      fr: "Échec de la configuration des phases pour le programme.",
+    },
+  },
+
+  PROGRAM_COMPLETE_SETUP_FAILED: {
+    code: "PROGRAM_COMPLETE_SETUP_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to complete program setup.",
+      fr: "Échec de la configuration complète du programme.",
+    },
+  },
+
+  STANDARD_FIELD_NOT_FOUND: {
+    code: "STANDARD_FIELD_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Standard field not found",
+      fr: "Champ standard non trouvé",
+    },
+  },
+
+  OPTION_NOT_FOUND: {
+    code: "OPTION_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Option not found",
+      fr: "Option non trouvée",
+    },
+  },
+
+  PHASE_ID_REQUIRED: {
+    code: "PHASE_ID_REQUIRED",
+    status: 400,
+    messages: {
+      en: "Phase ID is required",
+      fr: "L'ID de la phase est requis",
+    },
+  },
+
+  STEP_ID_REQUIRED: {
+    code: "STEP_ID_REQUIRED",
+    status: 400,
+    messages: {
+      en: "Step ID is required",
+      fr: "L'ID de l'étape est requis",
+    },
+  },
+
+  STEP_PHASE_MISMATCH: {
+    code: "STEP_PHASE_MISMATCH",
+    status: 400,
+    messages: {
+      en: "Step does not belong to the specified phase",
+      fr: "L'étape n'appartient pas à la phase spécifiée",
+    },
+  },
+
+  PHASE_ALREADY_EXISTS: {
+    code: "PHASE_ALREADY_EXISTS",
+    status: 400,
+    messages: {
+      en: "Phase is already associated with this program",
+      fr: "La phase est déjà associée à ce programme",
+    },
+  },
 };
 
 module.exports = { ERROR_CATALOG };
