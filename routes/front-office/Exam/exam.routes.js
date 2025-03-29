@@ -112,4 +112,24 @@ router.get(
   asyncHandler(examController.getUserMonthlyCCIForLast12Months)
 );
 
+/**
+ * @route GET /usagers/:usagerId/categories
+ * @desc Get all exams with their categories for a specific user
+ * @access Public
+ */
+router.get(
+  "/usagers/:usagerId/categories",
+  asyncHandler(examController.getExamsWithCategories)
+);
+
+/**
+ * @route GET /usagers/:usagerId/program-projects
+ * @desc Get all exams with their program-project relationships for a specific user
+ * @access Public
+ */
+router.get(
+  "/usagers/:usagerId/program-projects",
+  asyncHandler(examController.getExamsProgramProjects)
+);
+
 module.exports = router;
