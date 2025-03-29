@@ -30,22 +30,24 @@ const CustomError = require("../exceptions/CustomError");
 const imprintService = require("./ImprintService");
 const programProjectService = require("./ProgramProjectService");
 const ProjectService = require("./ProjectService");
+const projectService = require("../services/ProjectService");
+const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 
 class ExamService {
   async createExam(payload) {
     try {
-      // Check if the user can take an exam for this program
-      if (payload.usagerId && payload.programId) {
+      // Check if the user can take an exam for this project
+      if (payload.usagerId && payload.projectId) {
         try {
           // This method throws an exception if the user cannot take the exam
           await participantService.canUserTakeExam(
             payload.usagerId,
-            payload.programId
+            payload.projectId
           );
 
           // If we reach this point, it means the user can take the exam
           logger.info(
-            `User ${payload.usagerId} can take exam for program ${payload.programId}`
+            `User ${payload.usagerId} can take exam for project ${payload.projectId}`
           );
         } catch (verificationError) {
           // Let specific errors bubble up (they will be handled by the controller)
@@ -75,14 +77,6 @@ class ExamService {
       const exam = await examRepository.findById(id);
       if (!exam) throw new ExamNotFoundError();
 
-      const program = await programService.getById(exam.programId);
-      if (!program) throw new ProgramNotFoundError();
-
-      const institution = await institutionService.getInstitutionById(
-        program.institutionId
-      );
-      if (!institution) throw new InstitutionNotFoundError();
-
       const usager = await UsagerRepository.getUsagerById(exam.usagerId);
       if (!usager) throw new UsagerNotFoundError();
       const usagerCompany = await UsagerCompanyRepository.getByUsagerId(
@@ -90,7 +84,7 @@ class ExamService {
       );
       const company = await companyRepository.getCompany(usagerCompany.company);
       if (!company) throw new CompanyNotFoundError();
-      return { exam, usager, company, institution };
+      return { exam, usager, company };
     } catch (error) {
       logger.error(`Error in getExamById: ${error.message}`);
       throw error; // Let the custom error bubble up
@@ -205,18 +199,13 @@ class ExamService {
       // Fetch exams by usager ID
       const exams = await examRepository.findByUsagerId(usagerId);
 
-      // For each exam, fetch program & institution
+      // For each exam, fetch project details
       return await Promise.all(
         exams.map(async (exam) => {
-          const program = await programService.getById(exam.programId);
-          if (!program) throw new ProgramNotFoundError();
+          const project = await projectService.getById(exam.projectId);
+          if (!project) throw new ProjectNotFoundError();
 
-          const institution = await institutionService.getInstitutionById(
-            program.institutionId
-          );
-          if (!institution) throw new InstitutionNotFoundError();
-
-          return { exam, program, institution };
+          return { exam, project };
         })
       );
     } catch (error) {
@@ -251,12 +240,12 @@ class ExamService {
     return count;
   }
 
-  async getConfidenceIndexByUsagerAndProgram(usagerId, programId) {
+  async getConfidenceIndexByUsagerAndProject(usagerId, projectId) {
     try {
-      // 1. Get the exam associated with the user and program
-      const exams = await Exam.find({ usagerId, programId });
+      // 1. Get the exam associated with the user and project
+      const exams = await Exam.find({ usagerId, projectId });
       if (!exams) {
-        throw new Error("Exam not found for the given usager and program");
+        throw new Error("Exam not found for the given usager and project");
       }
 
       let totalCci = 0;
@@ -274,15 +263,15 @@ class ExamService {
         examsCount: exams.length,
       };
     } catch (error) {
-      logger.error("Error in getConfidenceIndexByUsagerAndProgram", error);
+      logger.error("Error in getConfidenceIndexByUsagerAndProject", error);
       throw new CiiCalculationError();
     }
   }
 
-  async getAllUsersCCIForProgram(programId) {
+  async getAllUsersCCIForProject(projectId) {
     try {
-      // get all the exams for the program
-      const exams = await Exam.find({ programId });
+      // get all the exams for the project
+      const exams = await Exam.find({ projectId });
 
       if (!exams || exams.length === 0) {
         return 0; // no exam -> average CCI = 0
@@ -319,7 +308,7 @@ class ExamService {
 
       return averageCciAllUsers;
     } catch (error) {
-      logger.error("Error in getAllUsersCCIForProgram", error);
+      logger.error("Error in getAllUsersCCIForProject", error);
       throw new CiiCalculationError();
     }
   }
