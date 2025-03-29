@@ -20,6 +20,8 @@ const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
 const UserNotAffiliatedError = require("../exceptions/exam/UserNotAffiliatedError");
 const MaxEvaluationsReachedError = require("../exceptions/exam/MaxEvaluationsReachedError");
 const UsagerRepository = require("../repositories/UsagerRepository");
+const ProgramProject = require("../models/ProgramProject");
+const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 
 class ParticipantService {
   /**
@@ -235,93 +237,106 @@ class ParticipantService {
       throw error;
     }
   }
-
-  /**
-   * Checks if a user can take an exam for a given program
+/**
+   * Checks if a user can take an exam for a given project
    * @param {string} usagerId - User ID
-   * @param {string} programId - Program ID
+   * @param {string} projectId - Project ID
    * @returns {Promise<Object>} Information about remaining evaluations
-   * @throws {ProgramNotFoundError} If the program doesn't exist
    * @throws {UsagerNotFoundError} If the user doesn't exist
-   * @throws {UserNotAffiliatedError} If the user is not affiliated with the program
-   * @throws {MaxEvaluationsReachedError} If the user has reached the maximum number of evaluations
    */
-  async canUserTakeExam(usagerId, programId) {
-    try {
-      // Get the program to know the maximum number of evaluations
-      const program = await Program.findById(programId);
-      if (!program) {
-        logger.warn(`Program not found: ${programId}`);
-        throw new ProgramNotFoundError();
-      }
-
-      // Get the user
-      const usager = await UsagerRepository.getUsagerById(usagerId);
-      if (!usager) {
-        logger.warn(`User not found: ${usagerId}`);
-        throw new UsagerNotFoundError();
-      }
-
-      // Get the user account associated with the usager to get the email
-      const user = await User.findById(usager.user_id[0]._id);
-      if (!user) {
-        logger.warn(
-          `User account associated with usager ${usagerId} not found`
-        );
-        throw new UsagerNotFoundError(
-          "User account associated with usager not found"
-        );
-      }
-
-      // Get the email from the user
-      const email = user.email;
-
-      // Find the participant corresponding to this email for this program
-      const participant = await Participant.findOne({
-        email: email,
-        programId: programId,
-      });
-
-      if (!participant) {
-        logger.warn(
-          `User ${usagerId} with email ${email} is not registered for program ${programId}`
-        );
-        throw new UserNotAffiliatedError();
-      }
-
-      // Get the maximum number of evaluations allowed
-      const maxEvaluations = program.numberOfEvaluationsForParticipant;
-
-      // If the limit is 0 or negative, consider there is no limit
-      if (maxEvaluations <= 0) {
-        return {
-          remainingEvaluations: -1, // Unlimited
-          message: "No evaluation limit defined for this program",
-        };
-      }
-
-      // Count the number of exams already taken by the user for this program
-      const examCount = await Exam.countDocuments({
-        usagerId: usagerId,
-        programId: programId,
-      });
-
-      // Check if the user can take another exam
-      if (examCount >= maxEvaluations) {
-        const message = `User has already taken the maximum number of evaluations (${maxEvaluations}) for this program`;
-        logger.warn(message);
-        throw new MaxEvaluationsReachedError(message);
-      }
-
-      return {
-        remainingEvaluations: maxEvaluations - examCount,
-        message: `User can take an evaluation (${examCount}/${maxEvaluations} completed)`,
-      };
-    } catch (error) {
-      logger.error(`Error checking user exams: ${error.message}`);
-      throw error; // Propagate the error to be handled by the controller
+async canUserTakeExam(usagerId, projectId) {
+  try {
+    // Get the user
+    const usager = await UsagerRepository.getUsagerById(usagerId);
+    if (!usager) {
+      logger.warn(`User not found: ${usagerId}`);
+      throw new UsagerNotFoundError();
     }
+
+    // Get the user account associated with the usager to get the email
+    const user = await User.findById(usager.user_id[0]._id);
+    if (!user) {
+      logger.warn(
+        `User account associated with usager ${usagerId} not found`
+      );
+      throw new UsagerNotFoundError(
+        "User account associated with usager not found"
+      );
+    }
+
+    // Get all program-project relationships for this project
+    const programProjects = await ProgramProject.find({ projectId });
+
+    // Si le projet n'est associé à aucun programme, on autorise l'examen sans limite
+    if (!programProjects || programProjects.length === 0) {
+      return {
+        remainingEvaluations: -1, // Unlimited
+        message: "Project not associated with any program, no evaluation limit",
+      };
+    }
+
+    // Get all programs associated with this project
+    const programIds = programProjects.map(pp => pp.programId);
+    const programs = await Program.find({ _id: { $in: programIds } });
+
+    // Check if the user is a participant in any of these programs
+    let userProgram = null;
+    let participant = null;
+
+    for (const program of programs) {
+      const tempParticipant = await Participant.findOne({
+        email: user.email,
+        programId: program._id,
+      });
+
+      if (tempParticipant) {
+        userProgram = program;
+        participant = tempParticipant;
+        break;
+      }
+    }
+
+    // Si l'utilisateur n'est pas participant dans un des programmes, on autorise quand même l'examen
+    if (!participant) {
+      return {
+        remainingEvaluations: -1, // Unlimited
+        message: "User not affiliated with any program, no evaluation limit",
+      };
+    }
+
+    // Get the maximum number of evaluations allowed from the program
+    const maxEvaluations = userProgram.numberOfEvaluationsForParticipant;
+
+    // If the limit is 0 or negative, consider there is no limit
+    if (maxEvaluations <= 0) {
+      return {
+        remainingEvaluations: -1, // Unlimited
+        message: "No evaluation limit defined for this program",
+      };
+    }
+
+    // Count the number of exams already taken by the user for this project
+    const examCount = await Exam.countDocuments({
+      usagerId: usagerId,
+      projectId: projectId,
+    });
+
+    // Check if the user can take another exam
+    if (examCount >= maxEvaluations) {
+      const message = `User has already taken the maximum number of evaluations (${maxEvaluations}) for this project`;
+      logger.warn(message);
+      throw new MaxEvaluationsReachedError(message);
+    }
+
+    return {
+      remainingEvaluations: maxEvaluations - examCount,
+      message: `User can take an evaluation (${examCount}/${maxEvaluations} completed)`,
+    };
+  } catch (error) {
+    logger.error(`Error checking user exams: ${error.message}`);
+    throw error; // Propagate the error to be handled by the controller
   }
+}
 }
 
 module.exports = new ParticipantService();
