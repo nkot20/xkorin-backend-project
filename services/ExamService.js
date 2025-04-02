@@ -27,6 +27,9 @@ const Answer = require("../models/Answer");
 const participantService = require("./ParticipantService");
 const MaxEvaluationsReachedError = require("../exceptions/exam/MaxEvaluationsReachedError");
 const CustomError = require("../exceptions/CustomError");
+const imprintService = require("./ImprintService");
+const programProjectService = require("./ProgramProjectService");
+const ProjectService = require("./ProjectService");
 const projectService = require("../services/ProjectService");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 
@@ -570,7 +573,47 @@ class ExamService {
       throw error;
     }
   }
+  async getConfidenceIndex(examId) {
+    try {
+      // Get all imprints
+      const imprints = await Imprint.find();
 
+      // Calculate each imprint's score concurrently
+      const scores = await Promise.all(
+        imprints.map((imprint) =>
+          this.calculateImprintValue(imprint.id, examId)
+        )
+      );
+
+      // Sum them to get the Confidence Index (CCI)
+      const cci = scores.reduce((sum, val) => sum + val, 0);
+      logger.info(`CCI: ${cci} for exam ${examId}`);
+
+      // Build result with imprint scores + categories
+      const imprintScores = imprints.reduce((acc, imprint, idx) => {
+        const score = scores[idx];
+        // The fix: do NOT multiply by (1/7)*1216 again;
+        // `score` is already the final rating from calculateImprintValue.
+        const category = this.determineCategory(score);
+
+        acc[imprint.id] = {
+          score,
+          category,
+        };
+        return acc;
+      }, {});
+
+      const result = {
+        imprintScores, // Each imprint + category
+        confidenceIndex: cci, // Sum of all imprint scores
+      };
+
+      return result;
+    } catch (error) {
+      logger.error(error);
+      throw new CiiCalculationError();
+    }
+  }
   async getAuditPercentageByUser(usagerId) {
     try {
       const { totalExams, auditedExams, nonAuditedExams } =
@@ -877,6 +920,154 @@ class ExamService {
       return { success: true, message: "Exam Mark to Edited" };
     } catch (error) {
       logger.error("AuditedExam Error", error);
+      throw error;
+    }
+  }
+
+  async getExamsWithCategories(usagerId) {
+    try {
+      // Get all exams for the user
+      const exams = await examRepository.findByUsagerId(usagerId);
+      if (!exams || exams.length === 0) {
+        return [];
+      }
+
+      // Filter exams without projectId
+      const examsWithProject = exams.filter((exam) => exam.projectId);
+      if (examsWithProject.length === 0) {
+        logger.warn(`No exams with projectId found for user ${usagerId}`);
+        return [];
+      }
+
+      // For each exam, get project details and confidence index category
+      const examsWithDetails = await Promise.all(
+        examsWithProject.map(async (exam) => {
+          let project = null;
+
+          try {
+            // Get project details
+            project = await ProjectService.getProjectById(exam.projectId);
+            if (!project) {
+              logger.warn(`Project not found for exam ${exam._id}`);
+              return null;
+            }
+          } catch (error) {
+            logger.warn(
+              `Error fetching project for exam ${exam._id}: ${error.message}`
+            );
+            return null;
+          }
+
+          // Get confidence index and category
+          let confidenceIndex = 0;
+          let category = "Explorer"; // Default category
+
+          try {
+            const imprintScore = await this.getConfidenceIndex(exam._id);
+            if (imprintScore && imprintScore.confidenceIndex) {
+              confidenceIndex = imprintScore.confidenceIndex;
+
+              // Get the first category from imprints (if available)
+              const imprintKeys = Object.keys(imprintScore.imprintScores);
+              if (imprintKeys.length > 0) {
+                category = imprintScore.imprintScores[imprintKeys[0]].category;
+              }
+            }
+          } catch (error) {
+            logger.error(
+              `Error getting confidence index for exam ${exam._id}:`,
+              error
+            );
+          }
+
+          return {
+            exam,
+            project,
+            score: confidenceIndex,
+            category,
+          };
+        })
+      );
+
+      // Filter out null results (projects not found)
+      return examsWithDetails.filter((item) => item !== null);
+    } catch (error) {
+      logger.error(`Error in getExamsWithCategories: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async getExamsProgramProjects(usagerId) {
+    try {
+      // Get all exams for the user
+      const exams = await examRepository.findByUsagerId(usagerId);
+      if (!exams || exams.length === 0) {
+        return [];
+      }
+
+      // Filter exams without projectId
+      const examsWithProject = exams.filter((exam) => exam.projectId);
+      if (examsWithProject.length === 0) {
+        logger.warn(`No exams with projectId found for user ${usagerId}`);
+        return [];
+      }
+
+      // Get projects associated with these exams
+      const projectIds = [
+        ...new Set(examsWithProject.map((exam) => exam.projectId.toString())),
+      ];
+
+      // For each project, get program-project relationships
+      const programProjectsByProjectId = {};
+
+      await Promise.all(
+        projectIds.map(async (projectId) => {
+          try {
+            const programProjects =
+              await programProjectService.getProgramProjectsByProjectId(
+                projectId
+              );
+            if (programProjects && programProjects.length > 0) {
+              programProjectsByProjectId[projectId] = programProjects;
+            }
+          } catch (error) {
+            logger.error(
+              `Error getting program-projects for project ${projectId}:`,
+              error
+            );
+          }
+        })
+      );
+
+      // Associate each exam with its program-project relationships
+      const results = [];
+
+      for (const exam of examsWithProject) {
+        const projectId = exam.projectId.toString();
+        const programProjects = programProjectsByProjectId[projectId] || [];
+        // last index indice du dernier exament par rapport au programme
+        // audited index indixw du dernernier exam auditer
+        // For each relationship, get index details
+        for (const programProject of programProjects) {
+          results.push({
+            exam,
+            programProject,
+            initIndex: programProject.initialIndex
+              ? programProject.initialIndex.score
+              : null,
+            auditedIndex: programProject.auditedIndex
+              ? programProject.auditedIndex.score
+              : null,
+            lastIndex: programProject.lastIndex
+              ? programProject.lastIndex.score
+              : null,
+          });
+        }
+      }
+
+      return results;
+    } catch (error) {
+      logger.error(`Error in getExamsProgramProjects: ${error.message}`);
       throw error;
     }
   }

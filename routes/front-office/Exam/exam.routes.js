@@ -11,8 +11,6 @@ const examController = require("../../../controllers/exam.controller");
 
 const examCreateSchema = Joi.object({
   usagerId: Joi.string().optional(),
-  aim: Joi.string().required(),
-  amount: Joi.number().optional(),
   projectId: Joi.string().optional(),
 });
 
@@ -112,6 +110,26 @@ router.get(
 router.get(
   "/user-monthly-cci/:usagerId",
   asyncHandler(examController.getUserMonthlyCCIForLast12Months)
+);
+
+/**
+ * @route GET /usagers/:usagerId/categories
+ * @desc Get all exams with their categories for a specific user
+ * @access Public
+ */
+router.get(
+  "/usagers/:usagerId/categories",
+  asyncHandler(examController.getExamsWithCategories)
+);
+
+/**
+ * @route GET /usagers/:usagerId/program-projects
+ * @desc Get all exams with their program-project relationships for a specific user
+ * @access Public
+ */
+router.get(
+  "/usagers/:usagerId/program-projects",
+  asyncHandler(examController.getExamsProgramProjects)
 );
 
 module.exports = router;
