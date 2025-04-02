@@ -74,7 +74,12 @@ const programSchema = Schema(
     specificObjectives: {
       type: String,
     },
-
+    imprintIds: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "imprint",
+      },
+    ],
     targetInstitutionId: { type: Schema.Types.ObjectId, ref: "institutions" },
     numberOfEvaluationsForParticipant: {
       type: Number,
