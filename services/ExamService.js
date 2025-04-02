@@ -933,7 +933,7 @@ class ExamService {
       }
 
       // Filter exams without projectId
-      const examsWithProject = exams.filter(exam => exam.projectId);
+      const examsWithProject = exams.filter((exam) => exam.projectId);
       if (examsWithProject.length === 0) {
         logger.warn(`No exams with projectId found for user ${usagerId}`);
         return [];
@@ -943,7 +943,7 @@ class ExamService {
       const examsWithDetails = await Promise.all(
         examsWithProject.map(async (exam) => {
           let project = null;
-          
+
           try {
             // Get project details
             project = await ProjectService.getProjectById(exam.projectId);
@@ -952,7 +952,9 @@ class ExamService {
               return null;
             }
           } catch (error) {
-            logger.warn(`Error fetching project for exam ${exam._id}: ${error.message}`);
+            logger.warn(
+              `Error fetching project for exam ${exam._id}: ${error.message}`
+            );
             return null;
           }
 
@@ -988,7 +990,7 @@ class ExamService {
       );
 
       // Filter out null results (projects not found)
-      return examsWithDetails.filter(item => item !== null);
+      return examsWithDetails.filter((item) => item !== null);
     } catch (error) {
       logger.error(`Error in getExamsWithCategories: ${error.message}`);
       throw error;
@@ -1004,7 +1006,7 @@ class ExamService {
       }
 
       // Filter exams without projectId
-      const examsWithProject = exams.filter(exam => exam.projectId);
+      const examsWithProject = exams.filter((exam) => exam.projectId);
       if (examsWithProject.length === 0) {
         logger.warn(`No exams with projectId found for user ${usagerId}`);
         return [];
@@ -1043,7 +1045,8 @@ class ExamService {
       for (const exam of examsWithProject) {
         const projectId = exam.projectId.toString();
         const programProjects = programProjectsByProjectId[projectId] || [];
-
+        // last index indice du dernier exament par rapport au programme
+        // audited index indixw du dernernier exam auditer
         // For each relationship, get index details
         for (const programProject of programProjects) {
           results.push({
