@@ -314,6 +314,53 @@ class ExamController {
       return res.status(500).json({ message: "Error serveur", error: error });
     }
   }
+
+  async getExamsWithCategories(req, res) {
+    try {
+      const { usagerId } = req.params;
+      const examsWithCategories = await ExamService.getExamsWithCategories(
+        usagerId
+      );
+
+      return res.status(200).json(examsWithCategories);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      }
+
+      logger.error(`Error in getExamsWithCategories: ${error.message}`);
+      return res.status(500).json({
+        message: "Internal server error while retrieving exams with categories",
+      });
+    }
+  }
+
+  async getExamsProgramProjects(req, res) {
+    try {
+      const { usagerId } = req.params;
+      const examsProgramProjects = await ExamService.getExamsProgramProjects(
+        usagerId
+      );
+
+      return res.status(200).json(examsProgramProjects);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      }
+
+      logger.error(`Error in getExamsProgramProjects: ${error.message}`);
+      return res.status(500).json({
+        message:
+          "Internal server error while retrieving exams program projects",
+      });
+    }
+  }
 }
 
 module.exports = new ExamController();
