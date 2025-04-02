@@ -208,9 +208,8 @@ class ExamController {
 
   async getAuditPercentageByUsager(req, res) {
     try {
-      const results = await ExamService.getAuditPercentageByUser(
-        req.params.usagerId
-      );
+      const usagerId = req.params.usagerId;
+      const results = await ExamService.getAuditPercentageByUsager(usagerId);
       res.status(200).json(results);
     } catch (error) {
       logger.error(
@@ -224,7 +223,8 @@ class ExamController {
         });
       } else {
         res.status(500).json({
-          message: "An error occurred while fetching audit percentage",
+          message:
+            "An error occurred while fetching audit percentage by usager",
         });
       }
     }
@@ -359,6 +359,32 @@ class ExamController {
         message:
           "Internal server error while retrieving exams program projects",
       });
+    }
+  }
+
+  /**
+   * Get project statistics for a specific user and global statistics
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   * @returns {Object} User and global project statistics
+   */
+  async getProjectStatistics(req, res) {
+    try {
+      const usagerId = req.params.usagerId;
+      const statistics = await ExamService.getProjectStatistics(usagerId);
+      res.status(200).json(statistics);
+    } catch (error) {
+      logger.error("Error in getProjectStatistics controller:", error.message);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message: "An error occurred while fetching project statistics",
+        });
+      }
     }
   }
 }

@@ -1071,6 +1071,43 @@ class ExamService {
       throw error;
     }
   }
+
+  async getAuditPercentageByUsager(usagerId) {
+    try {
+      return await examRepository.getAuditPercentageByUsager(usagerId);
+    } catch (error) {
+      logger.error(`Error in getAuditPercentageByUsager: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Get project statistics for a specific user and global statistics
+   * @param {string} usagerId - ID of the user to get statistics for
+   * @returns {Object} Object containing user and global project statistics
+   */
+  async getProjectStatistics(usagerId) {
+    try {
+      // Get user project statistics
+      const userStats = await examRepository.getProjectStatisticsByUsagerId(
+        usagerId
+      );
+
+      // Get global project statistics
+      const globalStats = await examRepository.getGlobalProjectStatistics();
+
+      return {
+        user: userStats,
+        global: globalStats,
+      };
+    } catch (error) {
+      logger.error(`Error in getProjectStatistics: ${error.message}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
 }
 
 module.exports = new ExamService();

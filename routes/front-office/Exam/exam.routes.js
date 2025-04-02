@@ -92,6 +92,20 @@ router.get(
   asyncHandler(examController.getAuditPercentageByUsager)
 );
 
+/**
+ * @route GET /project-stats/:usagerId
+ * @desc Get project statistics for a specific user and global statistics
+ * @access Public
+ * @returns {Object} Object containing:
+ *  - user: {totalProjects, statusDistribution} for the specific user
+ *  - global: {totalProjects, statusDistribution} for all projects
+ * Each statusDistribution contains count and percentage for each status (completed, in_progress, audited)
+ */
+router.get(
+  "/project-stats/:usagerId",
+  asyncHandler(examController.getProjectStatistics)
+);
+
 router.get(
   "/global-monthly-min-cci",
   asyncHandler(examController.getGlobalMonthlyMinCCIForLast12Months)
