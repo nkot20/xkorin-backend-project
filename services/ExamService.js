@@ -354,7 +354,7 @@ class ExamService {
       const today = new Date();
       const monthsData = [];
 
-      // Pour chaque mois des 12 derniers mois
+      // For each month of the last 12 months
       for (let i = 0; i < 12; i++) {
         const startDate = new Date(today);
         startDate.setMonth(today.getMonth() - i);
@@ -366,24 +366,24 @@ class ExamService {
         endDate.setDate(0);
         endDate.setHours(23, 59, 59, 999);
 
-        // Récupérer les examens pour cet utilisateur durant ce mois
+        // Get exams for this user during this month
         const exams = await examRepository.getExamsForUserInPeriod(
           usagerId,
           startDate,
           endDate
         );
 
-        // Calculer la moyenne des CCI si des examens existent
+        // Calculate average CCI if exams exist
         let averageCCI = 0;
         if (exams.length > 0) {
           const totalCCI = exams.reduce((sum, exam) => {
-            // Ici, nous supposons que vous avez un champ pour le CCI dans votre modèle d'examen
+            // Here we assume you have a CCI field in your exam model
             return sum + (exam.cci || 0);
           }, 0);
           averageCCI = totalCCI / exams.length;
         }
 
-        // Formater le nom du mois (ex: "JAN", "FEB", etc.)
+        // Format month name (e.g. "JAN", "FEB", etc.)
         const monthName = startDate
           .toLocaleString("en-US", { month: "short" })
           .toUpperCase();
@@ -407,7 +407,7 @@ class ExamService {
     const dateFrom = this.getDate12MonthsAgo();
     const dateTo = new Date();
 
-    // 1. Get all the exams for all usagers on the period
+    // 1. Get all the exams for all users in the period
     const exams = await ExamRepository.getAllExamsInPeriod(dateFrom, dateTo);
     if (!exams || exams.length === 0) {
       return []; // No exam -> return an empty array
@@ -449,13 +449,13 @@ class ExamService {
     const dateFrom = this.getDate12MonthsAgo();
     const dateTo = new Date();
 
-    // 1. Get all the exams for all usagers on the period
+    // 1. Get all the exams for all users in the period
     const exams = await ExamRepository.getAllExamsInPeriod(dateFrom, dateTo);
     if (!exams || exams.length === 0) {
       return []; // No exam -> return an empty array
     }
 
-    // 2. Calculate the CCI for each exam + group by month
+    // 2. Calculate the CCI for each exam and group by month
     const cciPromises = exams.map((exam) =>
       this.getConfidenceIndexNoCategory(exam._id)
     );
@@ -490,10 +490,10 @@ class ExamService {
     const dateFrom = this.getDate12MonthsAgo();
     const dateTo = new Date();
 
-    // 1. Get all the exams (all usagers) on the period
+    // 1. Get all the exams (all users) in the period
     const exams = await ExamRepository.getAllExamsInPeriod(dateFrom, dateTo);
     if (!exams || exams.length === 0) {
-      return []; // no exam -> return an empty array
+      return []; // No exam -> return an empty array
     }
 
     // 2. Calculate the CCI of each exam, group by month
@@ -1020,7 +1020,7 @@ class ExamService {
    */
   async getProgramConfidenceIndices(programId, usagerId) {
     try {
-      // Récupérer tous les ProgramProject pour ce programme
+      // Get all ProgramProjects for this program
       const allProgramProjects =
         await programProjectService.getProgramProjectsByProgramId(programId);
 
@@ -1037,7 +1037,7 @@ class ExamService {
         };
       }
 
-      // Préparer les résultats globaux
+      // Prepare global results
       let globalInitialIndexSum = 0;
       let globalAuditedIndexSum = 0;
       let globalLastIndexSum = 0;
@@ -1048,29 +1048,29 @@ class ExamService {
       let countLast = 0;
       let countGraduated = 0;
 
-      // Chercher les données de l'utilisateur si usagerId est fourni
+      // Look for user data if usagerId is provided
       let userData = null;
 
-      // Parcourir tous les projets du programme
+      // Loop through all program projects
       for (const pp of allProgramProjects) {
-        // Traiter initialIndex
+        // Process initialIndex
         if (pp.initialIndex && pp.initialIndex.score) {
           globalInitialIndexSum += pp.initialIndex.score;
           countInitial++;
         }
 
-        // Traiter auditedIndex
+        // Process auditedIndex
         if (pp.auditedIndex && pp.auditedIndex.score) {
           globalAuditedIndexSum += pp.auditedIndex.score;
           countAudited++;
         }
 
-        // Traiter lastIndex
+        // Process lastIndex
         if (pp.lastIndex && pp.lastIndex.score) {
           globalLastIndexSum += pp.lastIndex.score;
           countLast++;
 
-          // Calculer le graduated (différence entre lastIndex et initialIndex)
+          // Calculate graduated (difference between lastIndex and initialIndex)
           if (pp.initialIndex && pp.initialIndex.score) {
             const graduated = pp.lastIndex.score - pp.initialIndex.score;
             globalGraduatedSum += graduated;
@@ -1078,7 +1078,7 @@ class ExamService {
           }
         }
 
-        // Vérifier si ce projet appartient à l'utilisateur demandé
+        // Check if this project belongs to the requested user
         if (usagerId) {
           const project = await projectService.getProjectById(pp.projectId);
           if (
@@ -1106,7 +1106,7 @@ class ExamService {
         }
       }
 
-      // Calculer les moyennes
+      // Calculate averages
       const globalInitialAvg =
         countInitial > 0 ? Math.round(globalInitialIndexSum / countInitial) : 0;
       const globalAuditedAvg =
@@ -1118,7 +1118,7 @@ class ExamService {
           ? Math.round(globalGraduatedSum / countGraduated)
           : 0;
 
-      // Construire et retourner les résultats
+      // Build and return results
       return {
         user: userData,
         global: {

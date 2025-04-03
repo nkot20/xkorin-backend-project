@@ -2,6 +2,7 @@ const CustomError = require("../exceptions/CustomError");
 const imprintService = require("../services/ImprintService");
 const logger = require("../logger");
 const ImprintRepository = require("../repositories/ImprintRepository");
+const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
 
 class ImprintController {
   async getListImprint(req, res) {
