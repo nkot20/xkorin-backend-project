@@ -91,6 +91,26 @@ const ProgramProjectSchema = new Schema(
       type: [PhaseStatusSchema],
       default: [],
     },
+    audits: {
+      type: [
+        {
+          examId: {
+            type: Schema.Types.ObjectId,
+            ref: "Exam",
+            required: true,
+          },
+          score: {
+            type: Number,
+            required: true,
+          },
+          createdAt: {
+            type: Date,
+            default: Date.now,
+          },
+        },
+      ],
+      default: [],
+    },
     createdAt: {
       type: Date,
       default: Date.now,
