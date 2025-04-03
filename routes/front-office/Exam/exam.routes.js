@@ -106,24 +106,41 @@ router.get(
   asyncHandler(examController.getProjectStatistics)
 );
 
+/**
+ * @route GET /confidence-index-evolution/:programId/:projectId
+ * @desc Get evolution of the confidence index (min, max, avg, user) for a specific program and project
+ * @access Public
+ * @returns {Object} Monthly data containing min, max, avg and user-specific CCI values
+ */
 router.get(
-  "/global-monthly-min-cci",
-  asyncHandler(examController.getGlobalMonthlyMinCCIForLast12Months)
+  "/confidence-index-evolution/:programId/:projectId/:usagerId",
+  asyncHandler(examController.getConfidenceIndexEvolution)
 );
 
+/**
+ * @route GET /programs/:programId/confidence-indices/:usagerId?
+ * @desc Get comprehensive confidence indices for a program
+ * @access Public
+ * @returns {Object} Contains:
+ *  - user: User's initialIndex, auditedIndex, lastIndex and graduated (change from last) if usagerId provided
+ *  - global: Global stats with average initialIndex, auditedIndex, lastIndex and graduated for all users
+ */
 router.get(
-  "/global-monthly-max-cci",
-  asyncHandler(examController.getGlobalMonthlyMaxCCIForLast12Months)
+  "/programs/:programId/confidence-indices/:usagerId?",
+  asyncHandler(examController.getProgramConfidenceIndices)
 );
 
+/**
+ * @route GET /programs/:programId/projects/:projectId/confidence-indices/:usagerId?
+ * @desc Get comprehensive confidence indices for a specific program and project
+ * @access Public
+ * @returns {Object} Contains:
+ *  - user: User's initialIndex, auditedIndex, lastIndex and graduated (change from last) if usagerId provided
+ *  - global: Global stats with average initialIndex, auditedIndex, lastIndex and graduated for all users
+ */
 router.get(
-  "/global-monthly-avg-cci",
-  asyncHandler(examController.getGlobalMonthlyAvgCCIForLast12Months)
-);
-
-router.get(
-  "/user-monthly-cci/:usagerId",
-  asyncHandler(examController.getUserMonthlyCCIForLast12Months)
+  "/programs/:programId/projects/:projectId/confidence-indices/:usagerId?",
+  asyncHandler(examController.getProgramProjectConfidenceIndices)
 );
 
 /**

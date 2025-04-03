@@ -298,20 +298,151 @@ class ExamController {
   }
   async getUserMonthlyCCIForLast12Months(req, res) {
     try {
+      const usagerId = req.params.usagerId;
       const results = await ExamService.getUserMonthlyCCIForLast12Months(
-        req.params.usagerId
+        usagerId
       );
       res.status(200).json(results);
     } catch (error) {
+      logger.error(
+        "Error in getUserMonthlyCCIForLast12Months controller:",
+        error.message
+      );
       if (error instanceof CustomError) {
         res.status(error.status).json({
           code: error.code,
           message: error.getMessage(req.lang),
         });
       } else {
-        throw new GeneralInternalServerError();
+        res.status(500).json({
+          message: "An error occurred while fetching user monthly CCI",
+        });
       }
-      return res.status(500).json({ message: "Error serveur", error: error });
+    }
+  }
+
+  /**
+   * Get evolution of the confidence index (min, max, avg, user) for a specific program and project
+   * @param {Object} req - Express request object with programId, projectId and optional usagerId
+   * @param {Object} res - Express response object
+   * @returns {Object} Monthly data with min, max, avg and user-specific values
+   */
+  async getConfidenceIndexEvolution(req, res) {
+    try {
+      const { programId, projectId, usagerId } = req.params;
+
+      // Validate mandatory params
+      if (!programId || !projectId) {
+        return res.status(400).json({
+          message: "programId and projectId are required",
+        });
+      }
+
+      const results = await ExamService.getConfidenceIndexEvolution(
+        programId,
+        projectId,
+        usagerId
+      );
+      res.status(200).json(results);
+    } catch (error) {
+      logger.error(
+        "Error in getConfidenceIndexEvolution controller:",
+        error.message
+      );
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            "An error occurred while fetching confidence index evolution",
+        });
+      }
+    }
+  }
+
+  /**
+   * Get comprehensive confidence indices for a program
+   * Includes individual user stats (if usagerId provided) and global stats for all users
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProgramConfidenceIndices(req, res) {
+    try {
+      const { programId, usagerId } = req.params;
+
+      // Validate mandatory params
+      if (!programId) {
+        return res.status(400).json({
+          message: "programId is required",
+        });
+      }
+
+      const results = await ExamService.getProgramConfidenceIndices(
+        programId,
+        usagerId
+      );
+      res.status(200).json(results);
+    } catch (error) {
+      logger.error(
+        "Error in getProgramConfidenceIndices controller:",
+        error.message
+      );
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            "An error occurred while fetching program confidence indices",
+        });
+      }
+    }
+  }
+
+  /**
+   * Get comprehensive confidence indices for a specific program and project
+   * Includes individual user stats (if usagerId provided) and global stats
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProgramProjectConfidenceIndices(req, res) {
+    try {
+      const { programId, projectId, usagerId } = req.params;
+
+      // Validate mandatory params
+      if (!programId || !projectId) {
+        return res.status(400).json({
+          message: "programId and projectId are required",
+        });
+      }
+
+      const results = await ExamService.getProgramProjectConfidenceIndices(
+        programId,
+        projectId,
+        usagerId
+      );
+      res.status(200).json(results);
+    } catch (error) {
+      logger.error(
+        "Error in getProgramProjectConfidenceIndices controller:",
+        error.message
+      );
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            "An error occurred while fetching program-project confidence indices",
+        });
+      }
     }
   }
 

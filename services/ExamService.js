@@ -32,6 +32,7 @@ const programProjectService = require("./ProgramProjectService");
 const ProjectService = require("./ProjectService");
 const projectService = require("../services/ProjectService");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
+const Exam = require("../models/Exam");
 
 class ExamService {
   async createExam(payload) {
@@ -349,53 +350,57 @@ class ExamService {
   }
 
   async getUserMonthlyCCIForLast12Months(usagerId) {
-    const dateFrom = this.getDate12MonthsAgo();
-    const dateTo = new Date();
+    try {
+      const today = new Date();
+      const monthsData = [];
 
-    // 1. Recieved all the exams of the user on the period
-    const exams = await ExamRepository.getExamsForUserInPeriod(
-      usagerId,
-      dateFrom,
-      dateTo
-    );
-    if (!exams || exams.length === 0) {
-      return []; // No exams => return an empty array
-    }
+      // Pour chaque mois des 12 derniers mois
+      for (let i = 0; i < 12; i++) {
+        const startDate = new Date(today);
+        startDate.setMonth(today.getMonth() - i);
+        startDate.setDate(1);
+        startDate.setHours(0, 0, 0, 0);
 
-    // 2. Calculate the CCI for each exam, then group by month
-    // We use an object "grouped" of the form { "YYYY-MM": [cci1, cci2, ...] }
-    const grouped = {};
+        const endDate = new Date(startDate);
+        endDate.setMonth(startDate.getMonth() + 1);
+        endDate.setDate(0);
+        endDate.setHours(23, 59, 59, 999);
 
-    // Prepare the calculation in parallel:
-    const cciPromises = exams.map((exam) =>
-      this.getConfidenceIndexNoCategory(exam._id)
-    );
-    const cciResults = await Promise.all(cciPromises);
+        // Récupérer les examens pour cet utilisateur durant ce mois
+        const exams = await examRepository.getExamsForUserInPeriod(
+          usagerId,
+          startDate,
+          endDate
+        );
 
-    exams.forEach((exam, idx) => {
-      const monthKey = this.getMonthKey(exam.createdAt);
-      if (!grouped[monthKey]) {
-        grouped[monthKey] = [];
+        // Calculer la moyenne des CCI si des examens existent
+        let averageCCI = 0;
+        if (exams.length > 0) {
+          const totalCCI = exams.reduce((sum, exam) => {
+            // Ici, nous supposons que vous avez un champ pour le CCI dans votre modèle d'examen
+            return sum + (exam.cci || 0);
+          }, 0);
+          averageCCI = totalCCI / exams.length;
+        }
+
+        // Formater le nom du mois (ex: "JAN", "FEB", etc.)
+        const monthName = startDate
+          .toLocaleString("en-US", { month: "short" })
+          .toUpperCase();
+
+        monthsData.unshift({
+          month: monthName,
+          value: Math.round(averageCCI),
+        });
       }
-      // confidenceIndex for this exam
-      grouped[monthKey].push(cciResults[idx]);
-    });
 
-    // 3. For each monthKey, we calculate the average
-    const result = Object.entries(grouped).map(([month, cciValues]) => {
-      const sum = cciValues.reduce((acc, val) => acc + val, 0);
-      const avg = sum / cciValues.length;
-      return {
-        month,
-        averageCci: avg,
-        count: cciValues.length,
-      };
-    });
-
-    // 4. Optional: sort by chronological order (YYYY-MM sorts well in ASCII)
-    result.sort((a, b) => a.month.localeCompare(b.month));
-
-    return result;
+      return monthsData;
+    } catch (error) {
+      logger.error(
+        `Error in getUserMonthlyCCIForLast12Months: ${error.message}`
+      );
+      throw error;
+    }
   }
 
   async getGlobalMonthlyMinCCIForLast12Months() {
@@ -999,76 +1004,284 @@ class ExamService {
 
   async getExamsProgramProjects(usagerId) {
     try {
-      // Get all exams for the user
       const exams = await examRepository.findByUsagerId(usagerId);
-      if (!exams || exams.length === 0) {
-        return [];
-      }
-
-      // Filter exams without projectId
-      const examsWithProject = exams.filter((exam) => exam.projectId);
-      if (examsWithProject.length === 0) {
-        logger.warn(`No exams with projectId found for user ${usagerId}`);
-        return [];
-      }
-
-      // Get projects associated with these exams
-      const projectIds = [
-        ...new Set(examsWithProject.map((exam) => exam.projectId.toString())),
-      ];
-
-      // For each project, get program-project relationships
-      const programProjectsByProjectId = {};
-
-      await Promise.all(
-        projectIds.map(async (projectId) => {
-          try {
-            const programProjects =
-              await programProjectService.getProgramProjectsByProjectId(
-                projectId
-              );
-            if (programProjects && programProjects.length > 0) {
-              programProjectsByProjectId[projectId] = programProjects;
-            }
-          } catch (error) {
-            logger.error(
-              `Error getting program-projects for project ${projectId}:`,
-              error
-            );
-          }
-        })
-      );
-
-      // Associate each exam with its program-project relationships
-      const results = [];
-
-      for (const exam of examsWithProject) {
-        const projectId = exam.projectId.toString();
-        const programProjects = programProjectsByProjectId[projectId] || [];
-        // last index indice du dernier exament par rapport au programme
-        // audited index indixw du dernernier exam auditer
-        // For each relationship, get index details
-        for (const programProject of programProjects) {
-          results.push({
-            exam,
-            programProject,
-            initIndex: programProject.initialIndex
-              ? programProject.initialIndex.score
-              : null,
-            auditedIndex: programProject.auditedIndex
-              ? programProject.auditedIndex.score
-              : null,
-            lastIndex: programProject.lastIndex
-              ? programProject.lastIndex.score
-              : null,
-          });
-        }
-      }
-
-      return results;
+      return exams;
     } catch (error) {
       logger.error(`Error in getExamsProgramProjects: ${error.message}`);
       throw error;
+    }
+  }
+
+  /**
+   * Get comprehensive confidence indices for a program
+   * @param {string} programId - ID of the program
+   * @param {string} usagerId - Optional ID of the user
+   * @returns {Object} User and global statistics for the program
+   */
+  async getProgramConfidenceIndices(programId, usagerId) {
+    try {
+      // Récupérer tous les ProgramProject pour ce programme
+      const allProgramProjects =
+        await programProjectService.getProgramProjectsByProgramId(programId);
+
+      if (!allProgramProjects || allProgramProjects.length === 0) {
+        return {
+          user: null,
+          global: {
+            count: 0,
+            initialIndex: { average: 0 },
+            auditedIndex: { average: 0 },
+            lastIndex: { average: 0 },
+            graduated: { average: 0 },
+          },
+        };
+      }
+
+      // Préparer les résultats globaux
+      let globalInitialIndexSum = 0;
+      let globalAuditedIndexSum = 0;
+      let globalLastIndexSum = 0;
+      let globalGraduatedSum = 0;
+
+      let countInitial = 0;
+      let countAudited = 0;
+      let countLast = 0;
+      let countGraduated = 0;
+
+      // Chercher les données de l'utilisateur si usagerId est fourni
+      let userData = null;
+
+      // Parcourir tous les projets du programme
+      for (const pp of allProgramProjects) {
+        // Traiter initialIndex
+        if (pp.initialIndex && pp.initialIndex.score) {
+          globalInitialIndexSum += pp.initialIndex.score;
+          countInitial++;
+        }
+
+        // Traiter auditedIndex
+        if (pp.auditedIndex && pp.auditedIndex.score) {
+          globalAuditedIndexSum += pp.auditedIndex.score;
+          countAudited++;
+        }
+
+        // Traiter lastIndex
+        if (pp.lastIndex && pp.lastIndex.score) {
+          globalLastIndexSum += pp.lastIndex.score;
+          countLast++;
+
+          // Calculer le graduated (différence entre lastIndex et initialIndex)
+          if (pp.initialIndex && pp.initialIndex.score) {
+            const graduated = pp.lastIndex.score - pp.initialIndex.score;
+            globalGraduatedSum += graduated;
+            countGraduated++;
+          }
+        }
+
+        // Vérifier si ce projet appartient à l'utilisateur demandé
+        if (usagerId) {
+          const project = await projectService.getProjectById(pp.projectId);
+          if (
+            project &&
+            project.usagerId &&
+            project.usagerId.toString() === usagerId
+          ) {
+            let graduated = 0;
+            if (
+              pp.lastIndex &&
+              pp.lastIndex.score &&
+              pp.initialIndex &&
+              pp.initialIndex.score
+            ) {
+              graduated = pp.lastIndex.score - pp.initialIndex.score;
+            }
+
+            userData = {
+              initialIndex: pp.initialIndex ? pp.initialIndex.score : 0,
+              auditedIndex: pp.auditedIndex ? pp.auditedIndex.score : 0,
+              lastIndex: pp.lastIndex ? pp.lastIndex.score : 0,
+              graduated: graduated,
+            };
+          }
+        }
+      }
+
+      // Calculer les moyennes
+      const globalInitialAvg =
+        countInitial > 0 ? Math.round(globalInitialIndexSum / countInitial) : 0;
+      const globalAuditedAvg =
+        countAudited > 0 ? Math.round(globalAuditedIndexSum / countAudited) : 0;
+      const globalLastAvg =
+        countLast > 0 ? Math.round(globalLastIndexSum / countLast) : 0;
+      const globalGraduatedAvg =
+        countGraduated > 0
+          ? Math.round(globalGraduatedSum / countGraduated)
+          : 0;
+
+      // Construire et retourner les résultats
+      return {
+        user: userData,
+        global: {
+          count: allProgramProjects.length,
+          initialIndex: {
+            average: globalInitialAvg,
+            count: countInitial,
+          },
+          auditedIndex: {
+            average: globalAuditedAvg,
+            count: countAudited,
+          },
+          lastIndex: {
+            average: globalLastAvg,
+            count: countLast,
+          },
+          graduated: {
+            average: globalGraduatedAvg,
+            count: countGraduated,
+          },
+        },
+      };
+    } catch (error) {
+      logger.error(`Error in getProgramConfidenceIndices: ${error.message}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get comprehensive confidence indices for a specific program and project
+   * @param {string} programId - ID of the program
+   * @param {string} projectId - ID of the project
+   * @param {string} usagerId - Optional ID of the user
+   * @returns {Object} User and project statistics
+   */
+  async getProgramProjectConfidenceIndices(programId, projectId, usagerId) {
+    try {
+      // Get the specific program-project relationship
+      const programProject =
+        await programProjectService.getProgramProjectByProgramAndProject(
+          programId,
+          projectId
+        );
+
+      if (!programProject) {
+        throw new Error("Program-project relationship not found");
+      }
+
+      // Get all ProgramProject for this program (for global statistics)
+      const allProgramProjects =
+        await programProjectService.getProgramProjectsByProgramId(programId);
+
+      // Prepare global results
+      let globalInitialIndexSum = 0;
+      let globalAuditedIndexSum = 0;
+      let globalLastIndexSum = 0;
+      let globalGraduatedSum = 0;
+
+      let countInitial = 0;
+      let countAudited = 0;
+      let countLast = 0;
+      let countGraduated = 0;
+
+      // Loop through all projects in the program for global statistics
+      for (const pp of allProgramProjects) {
+        // Process initialIndex
+        if (pp.initialIndex && pp.initialIndex.score) {
+          globalInitialIndexSum += pp.initialIndex.score;
+          countInitial++;
+        }
+
+        // Process auditedIndex
+        if (pp.auditedIndex && pp.auditedIndex.score) {
+          globalAuditedIndexSum += pp.auditedIndex.score;
+          countAudited++;
+        }
+
+        // Process lastIndex
+        if (pp.lastIndex && pp.lastIndex.score) {
+          globalLastIndexSum += pp.lastIndex.score;
+          countLast++;
+
+          // Calculate graduated (difference between lastIndex and initialIndex)
+          if (pp.initialIndex && pp.initialIndex.score) {
+            const graduated = pp.lastIndex.score - pp.initialIndex.score;
+            globalGraduatedSum += graduated;
+            countGraduated++;
+          }
+        }
+      }
+
+      // Calculate global averages
+      const globalInitialAvg =
+        countInitial > 0 ? Math.round(globalInitialIndexSum / countInitial) : 0;
+      const globalAuditedAvg =
+        countAudited > 0 ? Math.round(globalAuditedIndexSum / countAudited) : 0;
+      const globalLastAvg =
+        countLast > 0 ? Math.round(globalLastIndexSum / countLast) : 0;
+      const globalGraduatedAvg =
+        countGraduated > 0
+          ? Math.round(globalGraduatedSum / countGraduated)
+          : 0;
+
+      // Prepare specific project data
+      let projectData = {
+        initialIndex: programProject.initialIndex
+          ? programProject.initialIndex.score
+          : 0,
+        auditedIndex: programProject.auditedIndex
+          ? programProject.auditedIndex.score
+          : 0,
+        lastIndex: programProject.lastIndex
+          ? programProject.lastIndex.score
+          : 0,
+        graduated: 0,
+      };
+
+      // Calculate graduated for the project (difference between lastIndex and initialIndex)
+      if (
+        programProject.initialIndex &&
+        programProject.initialIndex.score &&
+        programProject.lastIndex &&
+        programProject.lastIndex.score
+      ) {
+        projectData.graduated =
+          programProject.lastIndex.score - programProject.initialIndex.score;
+      }
+
+      // Prepare the result
+      const result = {
+        project: projectData,
+        global: {
+          initialIndex: globalInitialAvg,
+          auditedIndex: globalAuditedAvg,
+          lastIndex: globalLastAvg,
+          graduated: globalGraduatedAvg,
+        },
+      };
+
+      // Add user data only if usagerId is provided and the user is the project owner
+      if (usagerId) {
+        const project = await projectService.getProjectById(projectId);
+        if (
+          project &&
+          project.usagerId &&
+          project.usagerId.toString() === usagerId
+        ) {
+          result.user = projectData;
+        }
+      }
+
+      return result;
+    } catch (error) {
+      logger.error(
+        `Error in getProgramProjectConfidenceIndices: ${error.message}`
+      );
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
     }
   }
 
@@ -1102,6 +1315,135 @@ class ExamService {
       };
     } catch (error) {
       logger.error(`Error in getProjectStatistics: ${error.message}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get evolution of confidence index for a specific program and project
+   * Includes min, max, avg and user-specific values
+   * @param {string} programId - ID of the program
+   * @param {string} projectId - ID of the project
+   * @param {string} usagerId - ID of the user
+   * @returns {Object} Monthly data with min, max, avg and user values
+   */
+  async getConfidenceIndexEvolution(programId, projectId, usagerId) {
+    try {
+      // First, verify that the program-project relationship exists
+      const programProject =
+        await programProjectService.getProgramProjectByProgramAndProject(
+          programId,
+          projectId
+        );
+
+      if (!programProject) {
+        throw new Error("Program-project relationship not found");
+      }
+
+      // Get all ProgramProject for this program
+      const allProgramProjects =
+        await programProjectService.getProgramProjectsByProgramId(programId);
+
+      // Generate data for the last 12 months
+      const today = new Date();
+      const monthsData = [];
+
+      // For each month of the last 12 months
+      for (let i = 0; i < 12; i++) {
+        const startDate = new Date(today);
+        startDate.setMonth(today.getMonth() - i);
+        startDate.setDate(1);
+        startDate.setHours(0, 0, 0, 0);
+
+        const endDate = new Date(startDate);
+        endDate.setMonth(startDate.getMonth() + 1);
+        endDate.setDate(0);
+        endDate.setHours(23, 59, 59, 999);
+
+        // Collect all scores for the month
+        const scoresForMonth = [];
+
+        // Explore all programProjects to collect scores
+        for (const pp of allProgramProjects) {
+          // Check if lastIndex exists and if the exam is in the period
+          if (pp.lastIndex && pp.lastIndex.examId) {
+            // Get the exam to check the date
+            const exam = await examRepository.findById(pp.lastIndex.examId);
+            if (
+              exam &&
+              exam.createdAt >= startDate &&
+              exam.createdAt <= endDate
+            ) {
+              scoresForMonth.push(pp.lastIndex.score);
+            }
+          }
+        }
+
+        // Initialize default values
+        let min = 0;
+        let max = 0;
+        let avg = 0;
+        let user = 0;
+
+        if (scoresForMonth.length > 0) {
+          // Calculate min, max, average
+          min = Math.min(...scoresForMonth);
+          max = Math.max(...scoresForMonth);
+          avg = Math.round(
+            scoresForMonth.reduce((sum, val) => sum + val, 0) /
+              scoresForMonth.length
+          );
+        }
+
+        // Get the user's score if it exists for this month
+        if (
+          usagerId &&
+          programProject.lastIndex &&
+          programProject.lastIndex.score
+        ) {
+          const userExam = await examRepository.findById(
+            programProject.lastIndex.examId
+          );
+          if (
+            userExam &&
+            userExam.createdAt >= startDate &&
+            userExam.createdAt <= endDate
+          ) {
+            user = programProject.lastIndex.score;
+          }
+        }
+
+        // Format the month name (e.g. "JAN", "FEB", etc.)
+        const monthName = startDate
+          .toLocaleString("en-US", { month: "short" })
+          .toUpperCase();
+
+        monthsData.unshift({
+          month: monthName,
+          min,
+          max,
+          avg,
+          user,
+        });
+      }
+
+      return {
+        monthly: monthsData,
+        current: {
+          initial: programProject.initialIndex
+            ? programProject.initialIndex.score
+            : 0,
+          audited: programProject.auditedIndex
+            ? programProject.auditedIndex.score
+            : 0,
+          last: programProject.lastIndex ? programProject.lastIndex.score : 0,
+        },
+      };
+    } catch (error) {
+      logger.error(`Error in getConfidenceIndexEvolution: ${error.message}`);
       if (error instanceof CustomError) {
         throw error;
       }

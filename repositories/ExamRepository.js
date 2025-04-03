@@ -238,7 +238,7 @@ class ExamRepository {
         };
       }
 
-      // Compter les examens par statut
+      // Count the exams by status
       const todoExams = await this.countByStatus(ExamStatus.TODO);
       const inProgressExams = await this.countByStatus(ExamStatus.IN_PROGRESS);
       const completedExams = await this.countByStatus(ExamStatus.COMPLETED);
@@ -275,7 +275,7 @@ class ExamRepository {
         };
       }
 
-      // Compter les examens par statut pour cet utilisateur
+      // Count the exams by status for this user
       const todoExams = await Exam.countDocuments({
         usagerId,
         status: ExamStatus.TODO,
@@ -382,17 +382,31 @@ class ExamRepository {
         audited: true,
       });
 
-      // Calculate percentages
-      const completedPercentage = Math.round(
-        (completedCount / totalProjects) * 100
-      );
-      const inProgressPercentage = Math.round(
-        (inProgressCount / totalProjects) * 100
-      );
-      const todoPercentage = Math.round((todoCount / totalProjects) * 100);
-      const auditedPercentage = Math.round(
-        (auditedCount / totalProjects) * 100
-      );
+      // Calculate the total number of exams to normalize percentages
+      const totalExams = completedCount + inProgressCount + todoCount;
+
+      // Calculate the percentages on a base of 100%
+      const completedPercentage =
+        totalExams > 0 ? Math.round((completedCount / totalExams) * 100) : 0;
+      const inProgressPercentage =
+        totalExams > 0 ? Math.round((inProgressCount / totalExams) * 100) : 0;
+      const todoPercentage =
+        totalExams > 0 ? Math.round((todoCount / totalExams) * 100) : 0;
+
+      // Adjust the last percentage to ensure the total is 100%
+      let adjustedTodoPercentage = todoPercentage;
+      const totalPercent =
+        completedPercentage + inProgressPercentage + todoPercentage;
+      if (totalPercent !== 100 && totalExams > 0) {
+        adjustedTodoPercentage =
+          100 - completedPercentage - inProgressPercentage;
+      }
+
+      // For audited, calculate separately because it's an independent metric
+      const auditedPercentage =
+        totalProjects > 0
+          ? Math.round((auditedCount / totalProjects) * 100)
+          : 0;
 
       return {
         totalProjects,
@@ -407,7 +421,11 @@ class ExamRepository {
             count: inProgressCount,
             percentage: inProgressPercentage,
           },
-          { status: "todo", count: todoCount, percentage: todoPercentage },
+          {
+            status: "todo",
+            count: todoCount,
+            percentage: adjustedTodoPercentage,
+          },
           {
             status: "audited",
             count: auditedCount,
@@ -461,17 +479,31 @@ class ExamRepository {
         audited: true,
       });
 
-      // Calculate percentages
-      const completedPercentage = Math.round(
-        (completedCount / totalProjects) * 100
-      );
-      const inProgressPercentage = Math.round(
-        (inProgressCount / totalProjects) * 100
-      );
-      const todoPercentage = Math.round((todoCount / totalProjects) * 100);
-      const auditedPercentage = Math.round(
-        (auditedCount / totalProjects) * 100
-      );
+      // Calculate the total number of exams to normalize percentages
+      const totalExams = completedCount + inProgressCount + todoCount;
+
+      // Calculate the percentages on a base of 100%
+      const completedPercentage =
+        totalExams > 0 ? Math.round((completedCount / totalExams) * 100) : 0;
+      const inProgressPercentage =
+        totalExams > 0 ? Math.round((inProgressCount / totalExams) * 100) : 0;
+      const todoPercentage =
+        totalExams > 0 ? Math.round((todoCount / totalExams) * 100) : 0;
+
+      // Adjust the last percentage to ensure the total is 100%
+      let adjustedTodoPercentage = todoPercentage;
+      const totalPercent =
+        completedPercentage + inProgressPercentage + todoPercentage;
+      if (totalPercent !== 100 && totalExams > 0) {
+        adjustedTodoPercentage =
+          100 - completedPercentage - inProgressPercentage;
+      }
+
+      // For audited, calculate separately because it's an independent metric
+      const auditedPercentage =
+        totalProjects > 0
+          ? Math.round((auditedCount / totalProjects) * 100)
+          : 0;
 
       return {
         totalProjects,
@@ -486,7 +518,11 @@ class ExamRepository {
             count: inProgressCount,
             percentage: inProgressPercentage,
           },
-          { status: "todo", count: todoCount, percentage: todoPercentage },
+          {
+            status: "todo",
+            count: todoCount,
+            percentage: adjustedTodoPercentage,
+          },
           {
             status: "audited",
             count: auditedCount,
