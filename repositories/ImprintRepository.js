@@ -11,7 +11,8 @@ const PropositionTranslation = require("../models/PropositionTranslation");
 const Answer = require("../models/Answer");
 const Exam = require("../models/Exam");
 const Person = require("../models/Person");
-const examService = require("../services/ExamService");
+// Removing circular dependency
+// const examService = require("../services/ExamService");
 const companyService = require("../services/CompanyService");
 const subcategoryImprintRepository = require("../repositories/SubCategoryImprintRepository");
 const { ObjectId } = require("mongodb");
@@ -1259,57 +1260,65 @@ class ImprintRepository {
    */
   async getDatasForEachExamOfInstitution(institutionId, usagerId) {
     try {
-      const exams = await examService.getLatestExamByUsagerAndInstitution(
-        usagerId,
-        institutionId
-      );
-      const companyInfos = await companyService.getCompanyByUsagerId(usagerId);
-      logger.info("exam", exams);
-      const evolution = [];
-      const indexValues = [];
-      let imprintsData = [];
-      await Promise.all(
-        exams.map(async (value) => {
-          let imprints = await this.getValueToEachImprint(value._id);
-          const cii = imprints.reduce((sum, value) => sum + value, 0);
-          indexValues.push({
-            date: Helper.formatDate(value.createdAt),
-            value: cii,
-          });
-          evolution.push({
-            imprints,
-            date: Helper.formatDate(value.createdAt),
-          });
-        })
-      );
-      evolution.forEach((item) => {
-        item.imprints.forEach((imprint, index) => {
-          if (!imprintsData[index]) {
-            imprintsData[index] = [];
-          }
-          imprintsData[index].push({ date: item.date, value: imprint });
-        });
+      const company = await Company.findOne({
+        institutionId: institutionId,
       });
-      logger.info(usagerId, institutionId);
-      const latestExam = await examService.getLatestExamByUsagerAndInstitution(
-        usagerId,
-        institutionId
-      );
-      logger.info("last exam", latestExam);
-      const examDetails = await examService.getExamById(latestExam._id);
-      examDetails.company = companyInfos.name;
-      const imprintValue = await this.getValueToEachImprint(latestExam._id);
-      const variableTree = await this.buildVariableTree(latestExam._id);
-      return {
-        examDetails,
-        evolution: { indexValues, imprintsData },
-        imprintValue,
-        variableTree,
-        company: companyInfos,
+      if (!company) {
+        const foundUsers = await Institution.findById(institutionId);
+        const usersId = foundUsers.usersId;
+        const persons = await personRepository.getPersonsByIds(usersId);
+        const newData = {
+          institution: foundUsers,
+          persons: persons.map((p) => ({ person: p, exam: {} })),
+        };
+        return newData;
+      }
+      const usagers = await usager.find({ companyId: company._id });
+
+      const exams = await Exam.find({
+        usagerId: { $in: usagers.map((u) => u._id) },
+      }).sort({ createdAt: -1 });
+
+      const latestExams = {};
+      exams.forEach((exam) => {
+        const usagerId = exam.usagerId.toString();
+        if (
+          !latestExams[usagerId] ||
+          exam.createdAt > latestExams[usagerId].createdAt
+        ) {
+          latestExams[usagerId] = exam;
+        }
+      });
+
+      const usagerWithExams = [];
+      for (const u of usagers) {
+        const examLatest = latestExams[u._id.toString()];
+        if (examLatest) {
+          const examDetails = await Exam.findById(examLatest._id).populate(
+            "projectId"
+          );
+          usagerWithExams.push({
+            person: u,
+            exam: examDetails || {},
+          });
+        } else {
+          usagerWithExams.push({
+            person: u,
+            exam: {},
+          });
+        }
+      }
+
+      const newData = {
+        institution: company,
+        persons: usagerWithExams,
       };
+      return newData;
     } catch (error) {
-      logger.error("Error During Fetch", error);
-      throw new NoDataAvailableError();
+      console.error("Error in getDatasForEachExamOfInstitution:", error);
+      throw new Error(
+        "An error occurred while retrieving the data for each exam of the institution"
+      );
     }
   }
 
@@ -1320,57 +1329,38 @@ class ImprintRepository {
    */
   async getDatasForEachExamOfUsager(usagerId, isoCode) {
     try {
-      const exams = await examService.getExamByUsagerId(usagerId);
-      logger.log(
-        "info",
-        "////////////////////////////////////////////////////////////// " +
-          JSON.stringify(exams)
-      );
-      const evolution = [];
-      const indexValues = [];
-      let imprintsData = [];
-
-      await Promise.all(
-        exams.map(async (value) => {
-          let imprints = await this.getValueToEachImprint(value.exam._id);
-          const cii = imprints.reduce((sum, val) => sum + val, 0);
-          indexValues.push({
-            date: Helper.formatDate(value.exam.createdAt),
-            value: cii,
-          });
-          evolution.push({
-            imprints,
-            date: Helper.formatDate(value.exam.createdAt),
-          });
-        })
-      );
-
-      evolution.forEach((item) => {
-        item.imprints.forEach((imprint, index) => {
-          if (!imprintsData[index]) {
-            imprintsData[index] = [];
-          }
-          imprintsData[index].push({ date: item.date, value: imprint });
-        });
+      
+      const exams = await Exam.find({ usagerId: usagerId }).sort({
+        createdAt: -1,
       });
 
-      const latestExam = await examService.getLatestExam(usagerId);
-      const examDetails = await examService.getExamById(latestExam._id);
-      const imprintValue = await this.getValueToEachImprint(latestExam._id);
-      const variableTree = await this.buildVariableTree(
-        latestExam._id,
-        isoCode
-      );
+      const result = [];
+      // For each exam, we get the imprint data
+      for (const e of exams) {
+        try {
+          const exam = await Exam.findById(e._id).populate("projectId");
+          if (exam && exam.projectId) {
+            const confidenceIndex = await this.getConfidenceIndex(exam._id);
+            if (confidenceIndex) {
+              result.push({
+                confidence_index: confidenceIndex,
+                created_at: exam.createdAt,
+                project: exam.projectId,
+              });
+            }
+          }
+        } catch (error) {
+          logger.error("Error getting exam data:", error);
+          // We continue the loop even if there's an error with one exam
+        }
+      }
 
-      return {
-        examDetails,
-        evolution: { indexValues, imprintsData },
-        imprintValue,
-        variableTree,
-      };
+      return result;
     } catch (error) {
-      logger.error(error);
-      throw new VariablesFetchError();
+      console.error("Error in getDatasForEachExamOfUsager:", error);
+      throw new Error(
+        "An error occurred while retrieving the data for each exam of the user"
+      );
     }
   }
 

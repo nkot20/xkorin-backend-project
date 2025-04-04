@@ -4,7 +4,8 @@ const Variable = require("../models/Variable");
 const FileGenerationError = require("../exceptions/imprints/FileGenerationError");
 const CustomError = require("../exceptions/CustomError");
 const logger = require("../logger");
-
+const ListFetchError = require("../exceptions/imprints/ListFetchError");
+const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
 class ImprintService {
   async getListImprint() {
     try {

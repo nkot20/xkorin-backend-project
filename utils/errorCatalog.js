@@ -159,8 +159,8 @@ const ERROR_CATALOG = {
     code: "GENERAL_INTERNAL_SERVER",
     status: 500,
     messages: {
-      en: "An internal error occurred.",
-      fr: "Une erreur interne s'est produite.",
+      en: "Database error",
+      fr: "Erreur de base de données",
     },
   },
   GENERAL_SERVICE_UNAVAILABLE: {
@@ -317,8 +317,8 @@ const ERROR_CATALOG = {
     code: "SUBCATEGORY_CREATION_FAILED",
     status: 500,
     messages: {
-      en: "Failed to create the subcategory.",
-      fr: "Échec de la création de la sous-catégorie.",
+      en: "Database error",
+      fr: "Erreur de base de données",
     },
   },
   SUBCATEGORY_UPDATE_FAILED: {
