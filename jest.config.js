@@ -30,4 +30,6 @@ module.exports = {
   transformIgnorePatterns: ["/node_modules/(?!chai)/"],
   automock: false,
   unmockedModulePathPatterns: ["node_modules"],
+  forceExit: true,
+  detectOpenHandles: true,
 };
