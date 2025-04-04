@@ -23,7 +23,6 @@ const ExamState = {
   toObject: jest.fn().mockReturnValue({}),
 };
 
-// Ajouter un constructeur mock
 function ExamStateConstructor(data) {
   return {
     ...data,
@@ -32,5 +31,4 @@ function ExamStateConstructor(data) {
   };
 }
 
-// Combiner les deux
 module.exports = Object.assign(ExamState, ExamStateConstructor);

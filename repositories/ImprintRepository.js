@@ -1275,12 +1275,10 @@ class ImprintRepository {
       }
       const usagers = await usager.find({ companyId: company._id });
 
-      // Utilisez directement ExamRepository au lieu de examService
       const exams = await Exam.find({
         usagerId: { $in: usagers.map((u) => u._id) },
       }).sort({ createdAt: -1 });
 
-      // Grouper les examens par usagerId pour obtenir le plus récent pour chaque usager
       const latestExams = {};
       exams.forEach((exam) => {
         const usagerId = exam.usagerId.toString();
@@ -1331,7 +1329,7 @@ class ImprintRepository {
    */
   async getDatasForEachExamOfUsager(usagerId, isoCode) {
     try {
-      // Utilisez directement ExamRepository au lieu de examService
+      
       const exams = await Exam.find({ usagerId: usagerId }).sort({
         createdAt: -1,
       });
