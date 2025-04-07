@@ -564,12 +564,10 @@ class ProgramProjectService {
               `Error getting confidence index for exam ${exam._id}:`,
               error
             );
-            // En cas d'erreur, on garde les valeurs par défaut
             confidenceIndex = 0;
             category = "Explorer";
           }
 
-          // Retourner uniquement les informations demandées
           return {
             date: exam.createdAt,
             description: project.description,
