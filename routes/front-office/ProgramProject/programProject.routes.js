@@ -226,4 +226,37 @@ router.put(
   asyncHandler(ProgramProjectController.updateStepStatus)
 );
 
+/**
+ * @route GET /usagers/:usagerId/projects
+ * @desc Get all projects for a specific user with their indices
+ * @access Private
+ * @param {string} usagerId - User ID
+ * @returns {Array} Projects with their confidence indices
+ */
+router.get(
+  "/usagers/:usagerId/projects",
+  asyncHandler(
+    ProgramProjectController.getUserProjectsWithIndices.bind(
+      ProgramProjectController
+    )
+  )
+);
+
+/**
+ * @route GET /usagers/:usagerId/programs
+ * @desc Get all programs associated with a user's projects
+ * @access Private
+ * @param {string} usagerId - User ID
+ * @query {string} projectId - Optional project ID to filter results
+ * @returns {Array} Programs with their associated project details
+ */
+router.get(
+  "/usagers/:usagerId/programs",
+  asyncHandler(
+    ProgramProjectController.getUserProjectPrograms.bind(
+      ProgramProjectController
+    )
+  )
+);
+
 module.exports = router;
