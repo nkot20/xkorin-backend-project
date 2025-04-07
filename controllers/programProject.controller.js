@@ -397,6 +397,79 @@ class ProgramProjectController {
       }
     }
   }
+
+  /**
+   * Get all projects for a user with their indices
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getUserProjectsWithIndices(req, res) {
+    try {
+      const { usagerId } = req.params;
+
+      if (!usagerId) {
+        return res.status(400).json({
+          message: "User ID is required",
+        });
+      }
+
+      const projectsWithIndices =
+        await ProgramProjectService.getUserProjectsWithIndices(usagerId);
+
+      return res.status(200).json(projectsWithIndices);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      }
+
+      logger.error(`Error in getUserProjectsWithIndices: ${error.message}`);
+      return res.status(500).json({
+        message:
+          "Internal server error while retrieving user projects with indices",
+      });
+    }
+  }
+
+  /**
+   * Get all programs associated with a user's projects
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getUserProjectPrograms(req, res) {
+    try {
+      const { usagerId } = req.params;
+      const { projectId } = req.query;
+
+      if (!usagerId) {
+        return res.status(400).json({
+          message: "User ID is required",
+        });
+      }
+
+      const programsWithProjects =
+        await ProgramProjectService.getUserProjectPrograms(
+          usagerId,
+          projectId || null
+        );
+
+      return res.status(200).json(programsWithProjects);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      }
+
+      logger.error(`Error in getUserProjectPrograms: ${error.message}`);
+      return res.status(500).json({
+        message: "Internal server error while retrieving user project programs",
+      });
+    }
+  }
 }
 
 module.exports = new ProgramProjectController();
