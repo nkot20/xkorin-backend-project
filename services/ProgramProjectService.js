@@ -9,6 +9,12 @@ const InvalidStepIdError = require("../exceptions/step/InvalidStepIdError");
 const InvalidScoreError = require("../exceptions/programProject/InvalidScoreError");
 const InvalidIndexTypeError = require("../exceptions/programProject/InvalidIndexTypeError");
 const CustomError = require("../exceptions/CustomError");
+const ProjectService = require("./ProjectService");
+const ProgramService = require("./ProgramService");
+const ExamService = require("./ExamService");
+const { Marginal_Category } = require("../utils/enum");
+const ExamRepository = require("../repositories/ExamRepository");
+const ImprintService = require("./ImprintService");
 
 /**
  * Service class for ProgramProject
@@ -468,34 +474,230 @@ class ProgramProjectService {
   }
 
   /**
-   * Get program-project relationship with populated fields
-   * @param {string} id - ProgramProject ID
-   * @param {Array|String} fields - Fields to populate
-   * @returns {Promise<Object>} ProgramProject with populated fields
+   * Détermine la catégorie en fonction du score
+   * @param {number} score - Le score à évaluer
+   * @returns {string} La catégorie correspondante
    */
-  async getProgramProjectWithDetails(id, fields = ["programId", "projectId"]) {
+  determineCategory(score) {
+    let left = 0;
+    let right = Marginal_Category.length - 1;
+
+    // Binary search to find the appropriate category
+    while (left <= right) {
+      const mid = Math.floor((left + right) / 2);
+      if (score < Marginal_Category[mid].threshold) {
+        right = mid - 1; // recherche dans la moitié gauche
+      } else {
+        left = mid + 1; // recherche dans la moitié droite
+      }
+    }
+
+    // if the score is less than the first threshold, return the first category
+    if (right < 0) {
+      return Marginal_Category[0].name;
+    }
+
+    // return the corresponding category
+    return Marginal_Category[right].name;
+  }
+
+  /**
+   * Gets all projects for a user with their confidence indices
+   * Plus simple et directe, similaire à getExamsWithCategories
+   *
+   * @param {string} usagerId - The ID of the user
+   * @returns {Promise<Array>} Array of projects with their indices
+   */
+  async getUserProjectsWithIndices(usagerId) {
     try {
-      logger.info(
-        `Getting program-project relationship with details, ID: ${id}`
-      );
-      const programProject = await programProjectRepository.findWithPopulate(
-        { _id: id },
-        fields
-      );
-
-      if (!programProject || programProject.length === 0) {
-        logger.warn(`Program-project relationship not found with ID: ${id}`);
-        throw new ProgramProjectNotFoundError();
+      // Get all exams for the user
+      const exams = await ExamRepository.findByUsagerId(usagerId);
+      if (!exams || exams.length === 0) {
+        return [];
       }
 
-      return programProject[0];
+      // Filter exams without projectId
+      const examsWithProject = exams.filter((exam) => exam.projectId);
+      if (examsWithProject.length === 0) {
+        logger.warn(`No exams with projectId found for user ${usagerId}`);
+        return [];
+      }
+
+      // For each exam, get project details and confidence index category
+      const examsWithDetails = await Promise.all(
+        examsWithProject.map(async (exam) => {
+          let project = null;
+
+          try {
+            // Get project details
+            project = await ProjectService.getProjectById(exam.projectId);
+            if (!project) {
+              logger.warn(`Project not found for exam ${exam._id}`);
+              return null;
+            }
+          } catch (error) {
+            logger.warn(
+              `Error fetching project for exam ${exam._id}: ${error.message}`
+            );
+            return null;
+          }
+
+          // Get confidence index and category
+          let confidenceIndex = 0;
+          let category = "Explorer"; // Default category
+
+          try {
+            const imprintScore = await ImprintService.getConfidenceIndex(
+              exam._id
+            );
+            if (imprintScore && imprintScore.confidenceIndex) {
+              confidenceIndex = imprintScore.confidenceIndex;
+
+              // Get the first category from imprints (if available)
+              const imprintKeys = Object.keys(imprintScore.imprintScores || {});
+              if (imprintKeys.length > 0) {
+                category = imprintScore.imprintScores[imprintKeys[0]].category;
+              }
+            }
+          } catch (error) {
+            logger.error(
+              `Error getting confidence index for exam ${exam._id}:`,
+              error
+            );
+            confidenceIndex = 0;
+            category = "Explorer";
+          }
+
+          return {
+            date: exam.createdAt,
+            description: project.description,
+            score: confidenceIndex,
+            category,
+            status: exam.status,
+          };
+        })
+      );
+
+      // Filter out null results (projects not found)
+      return examsWithDetails.filter((item) => item !== null);
     } catch (error) {
-      if (error instanceof CustomError) {
-        throw error;
+      logger.error(`Error in getExamsWithCategories: ${error.message}`);
+    }
+  }
+
+  /**
+   * Gets all programs associated with a user's projects
+   *
+   * @param {string} usagerId - The ID of the user
+   * @param {string} projectId - Optional project ID to filter results
+   * @returns {Promise<Array>} Array of programs with their associated project details
+   */
+  async getUserProjectPrograms(usagerId, projectId = null) {
+    try {
+      // Get projects for the user
+      let projects = await ProjectService.getProjectsByUsagerId(usagerId);
+
+      if (!projects || projects.length === 0) {
+        logger.info(`No projects found for user ${usagerId}`);
+        return [];
       }
-      logger.error(
-        `Error getting program-project relationship with details: ${error.message}`
-      );
+
+      // If projectId is provided, filter to only that project
+      if (projectId) {
+        projects = projects.filter(
+          (project) => project._id.toString() === projectId
+        );
+
+        if (projects.length === 0) {
+          logger.info(`Project ${projectId} not found for user ${usagerId}`);
+          return [];
+        }
+      }
+
+      // Extract project IDs
+      const projectIds = projects.map((project) => project._id.toString());
+
+      // Get program-projects for these projects
+      let allProgramProjects = [];
+
+      for (const projectId of projectIds) {
+        const programProjects = await programProjectRepository.findByProjectId(
+          projectId
+        );
+        allProgramProjects = [...allProgramProjects, ...programProjects];
+      }
+
+      if (allProgramProjects.length === 0) {
+        logger.info(
+          `No program-project relationships found for user's projects`
+        );
+        return [];
+      }
+
+      // Group by program
+      const programMap = new Map();
+
+      for (const pp of allProgramProjects) {
+        // Find matching project
+        const project = projects.find(
+          (p) => p._id.toString() === pp.projectId.toString()
+        );
+
+        if (!project) continue;
+
+        if (!programMap.has(pp.programId.toString())) {
+          try {
+            const program = await ProgramService.getById(pp.programId);
+
+            if (!program) {
+              logger.warn(`Program not found for ID ${pp.programId}`);
+              continue;
+            }
+
+            programMap.set(pp.programId.toString(), {
+              program: {
+                _id: program._id,
+                name: program.name,
+                acronym: program.acronym || "",
+                aim: program.aim,
+              },
+              projects: [],
+            });
+          } catch (error) {
+            logger.error(
+              `Error fetching program ${pp.programId}: ${error.message}`
+            );
+            continue;
+          }
+        }
+
+        // Add project details to this program
+        const programData = programMap.get(pp.programId.toString());
+
+        // Check if project is already added to avoid duplicates
+        const existingProjectIndex = programData.projects.findIndex(
+          (p) => p.project._id.toString() === project._id.toString()
+        );
+
+        if (existingProjectIndex === -1) {
+          programData.projects.push({
+            project: {
+              _id: project._id,
+              title: project.title,
+              description: project.description,
+            },
+            initIndex: pp.initialIndex?.score || null,
+            firstAuditedIndex: pp.auditedIndex?.score || null,
+            lastAuditedIndex: pp.lastIndex?.score || null,
+            lastModificationDate: pp.updatedAt,
+          });
+        }
+      }
+
+      // Convert map to array
+      return Array.from(programMap.values());
+    } catch (error) {
+      logger.error(`Error in getUserProjectPrograms: ${error.message}`);
       throw error;
     }
   }

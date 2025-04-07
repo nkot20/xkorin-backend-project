@@ -217,6 +217,30 @@ class ProgramProjectRepository {
       { new: true }
     ).exec();
   }
+
+  /**
+   * Find all ProgramProjects by multiple project IDs
+   * @param {Array<string>} projectIds - Array of project IDs
+   * @returns {Promise<Array>} List of ProgramProjects
+   */
+  async findByProjectIds(projectIds) {
+    return await ProgramProject.find({
+      projectId: { $in: projectIds },
+    }).exec();
+  }
+
+  /**
+   * Find all ProgramProjects by program ID and multiple project IDs
+   * @param {string} programId - Program ID
+   * @param {Array<string>} projectIds - Array of project IDs
+   * @returns {Promise<Array>} List of ProgramProjects
+   */
+  async findByProgramIdAndProjectIds(programId, projectIds) {
+    return await ProgramProject.find({
+      programId,
+      projectId: { $in: projectIds },
+    }).exec();
+  }
 }
 
 module.exports = new ProgramProjectRepository();
