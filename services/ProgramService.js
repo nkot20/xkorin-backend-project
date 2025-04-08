@@ -1,5 +1,5 @@
 require("dotenv").config();
-const institutionService = require("../services/InstitutionService");
+const institutionRepository = require("../repositories/InstitutionRepository");
 const programRepository = require("../repositories/ProgramRepository");
 const INSTITUTIONNAME = require("../config/institution");
 const Program = require("../models/Program");
@@ -15,11 +15,13 @@ const GeneralInternalServerError = require("../exceptions/GeneralInternalServerE
 const ProgramAlreadyExistsError = require("../exceptions/programs/ProgramAlreadyExistsError");
 const { ProgramStatus } = require("../utils/enum");
 const UsagerRepository = require("../repositories/UsagerRepository");
+const NoOpenProgramsFoundError = require("../exceptions/programs/NoOpenProgramsFoundError");
+const OpenProgramsFetchFailedError = require("../exceptions/programs/OpenProgramsFetchFailedError");
 
 class ProgramService {
   async create(payload) {
     try {
-      const institution = await institutionService.getInstitutionById(
+      const institution = await institutionRepository.findById(
         payload.institutionId
       );
       if (!institution) {
@@ -32,27 +34,30 @@ class ProgramService {
       }
 
       if (payload.targetInstitutionId === "Nothing") {
-        const defaultInstitution =
-          await institutionService.getInstitutionByName(INSTITUTIONNAME.NAME);
+        const defaultInstitution = await institutionRepository.findByName(
+          INSTITUTIONNAME.NAME
+        );
         payload.targetInstitutionId = defaultInstitution._id;
       }
 
-      payload.status = ProgramStatus.IDENTIFICATION_OF_BENEFICIARIES;
+      payload.status = ProgramStatus.CLOSED;
 
       const newProgram = await programRepository.save(payload);
 
-      await Promise.all(
-        payload.imprintIds.map(async (imprintId) => {
-          return await programImprintService.create({
-            imprintId,
-            programId: newProgram._id,
-          });
-        })
-      );
+      if (payload.imprintIds && Array.isArray(payload.imprintIds)) {
+        await Promise.all(
+          payload.imprintIds.map(async (imprintId) => {
+            return await programImprintService.create({
+              imprintId,
+              programId: newProgram._id,
+            });
+          })
+        );
+      }
 
       return newProgram;
     } catch (error) {
-      logger.error("Error creating program:", error);
+      logger.error(`Error creating program: ${error.message}`, error);
       const knownErrors = [
         ProgramNotFoundError,
         InstitutionNotFoundError,
@@ -62,6 +67,7 @@ class ProgramService {
       if (knownErrors.some((err) => error instanceof err)) {
         throw error;
       }
+      throw error; // Rethrow other errors
     }
   }
 
@@ -448,6 +454,41 @@ class ProgramService {
         `Error incrementing general evaluation count: ${error.message}`
       );
       throw error;
+    }
+  }
+
+  /**
+   * Get all open programs with specific information
+   * @returns {Promise<Array>} List of open programs with specific details
+   */
+  async getOpenPrograms() {
+    try {
+      const programs = await programRepository.findByStatus(ProgramStatus.OPEN);
+
+      if (!programs || programs.length === 0) {
+        throw new NoOpenProgramsFoundError();
+      }
+
+      // Format the programs to include only required information
+      const formattedPrograms = programs.map((program) => ({
+        id: program._id,
+        name: program.name,
+        status: program.status,
+        acronym: program.acronym || "",
+        description: program.description || "",
+        numberOfParticipants: program.numberOfParticipants,
+        amount: program.amount,
+        endDate: program.endDate,
+        logoProgram: program.logoProgram,
+      }));
+
+      return formattedPrograms;
+    } catch (error) {
+      logger.error(`Error getting open programs: ${error.message}`);
+      if (error instanceof NoOpenProgramsFoundError) {
+        throw error;
+      }
+      throw new OpenProgramsFetchFailedError();
     }
   }
 }

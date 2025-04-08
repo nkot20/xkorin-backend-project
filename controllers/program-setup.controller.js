@@ -1,6 +1,7 @@
 const programSetupService = require("../services/ProgramSetupService");
 const logger = require("../logger");
 const CustomError = require("../exceptions/CustomError");
+const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
 
 /**
  * Controller for program setup
@@ -16,9 +17,35 @@ class ProgramSetupController {
     try {
       logger.info("Request received for creating program general information");
 
+      // Process uploaded files
+      const payload = { ...req.body };
+
+      // Handle uploaded files if they exist
+      if (req.files) {
+        // Process logo file if uploaded
+        if (req.files.logoProgram && req.files.logoProgram.length > 0) {
+          const logoFile = req.files.logoProgram[0];
+          // Store relative path to the logo file
+          payload.logoProgram = `/${logoFile.path.replace(/\\/g, "/")}`;
+        }
+
+        // Process signature file if uploaded
+        if (
+          req.files.coordinatorSignature &&
+          req.files.coordinatorSignature.length > 0
+        ) {
+          const signatureFile = req.files.coordinatorSignature[0];
+          // Store relative path to the signature file
+          payload.coordinatorSignature = `/${signatureFile.path.replace(
+            /\\/g,
+            "/"
+          )}`;
+        }
+      }
+
       // Call service
       const program = await programSetupService.createGeneralInformation(
-        req.body
+        payload
       );
 
       // Return response
@@ -29,17 +56,33 @@ class ProgramSetupController {
       });
     } catch (error) {
       logger.error(`Error creating general information: ${error.message}`);
-      const status = error instanceof CustomError ? error.statusCode : 500;
-      const message =
-        error instanceof CustomError
-          ? error.getMessage(
-              req.headers["accept-language"] === "fr" ? "fr" : "en"
-            )
-          : "An error occurred while creating program general information";
 
-      return res.status(status).json({
+      // Handle ImprintNotFoundError specifically
+      if (error instanceof ImprintNotFoundError) {
+        return res.status(404).json({
+          status: false,
+          message: "One or more selected imprints do not exist",
+          error: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      // Handle other CustomErrors
+      if (error instanceof CustomError) {
+        return res.status(error.status || 500).json({
+          status: false,
+          message: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      // Default error handling
+      return res.status(500).json({
         status: false,
-        message: message,
+        message: "An error occurred while creating program general information",
+        error: error.message,
       });
     }
   }
@@ -176,8 +219,40 @@ class ProgramSetupController {
     try {
       logger.info("Request received for complete program setup");
 
+      // Process uploaded files for the general info section
+      const payload = { ...req.body };
+
+      if (req.files) {
+        if (!payload.generalInfo) {
+          payload.generalInfo = {};
+        }
+
+        // Process logo file if uploaded
+        if (req.files.logoProgram && req.files.logoProgram.length > 0) {
+          const logoFile = req.files.logoProgram[0];
+          // Store relative path to the logo file
+          payload.generalInfo.logoProgram = `/${logoFile.path.replace(
+            /\\/g,
+            "/"
+          )}`;
+        }
+
+        // Process signature file if uploaded
+        if (
+          req.files.coordinatorSignature &&
+          req.files.coordinatorSignature.length > 0
+        ) {
+          const signatureFile = req.files.coordinatorSignature[0];
+          // Store relative path to the signature file
+          payload.generalInfo.coordinatorSignature = `/${signatureFile.path.replace(
+            /\\/g,
+            "/"
+          )}`;
+        }
+      }
+
       // Call service
-      const result = await programSetupService.setupCompleteProgram(req.body);
+      const result = await programSetupService.setupCompleteProgram(payload);
 
       // Return response
       return res.status(201).json({
@@ -187,17 +262,33 @@ class ProgramSetupController {
       });
     } catch (error) {
       logger.error(`Error during complete program setup: ${error.message}`);
-      const status = error instanceof CustomError ? error.statusCode : 500;
-      const message =
-        error instanceof CustomError
-          ? error.getMessage(
-              req.headers["accept-language"] === "fr" ? "fr" : "en"
-            )
-          : "An error occurred during complete program setup";
 
-      return res.status(status).json({
+      // Handle ImprintNotFoundError specifically
+      if (error instanceof ImprintNotFoundError) {
+        return res.status(404).json({
+          status: false,
+          message: "One or more selected imprints do not exist",
+          error: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      // Handle other CustomErrors
+      if (error instanceof CustomError) {
+        return res.status(error.status || 500).json({
+          status: false,
+          message: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      // Default error handling
+      return res.status(500).json({
         status: false,
-        message: message,
+        message: "An error occurred during complete program setup",
+        error: error.message,
       });
     }
   }

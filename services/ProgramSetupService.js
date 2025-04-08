@@ -11,6 +11,7 @@ const phaseService = require("./PhaseService");
 const standardFieldRepository = require("../repositories/StandardFieldRepository");
 const optionRepository = require("../repositories/OptionRepository");
 const programImprintService = require("./ProgramImprintService");
+const Imprint = require("../models/Imprint");
 
 // Exceptions
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
@@ -25,6 +26,7 @@ const StepIdRequiredError = require("../exceptions/programs/StepIdRequiredError"
 const StepPhaseMismatchError = require("../exceptions/programs/StepPhaseMismatchError");
 const PhaseAlreadyExistsError = require("../exceptions/programs/PhaseAlreadyExistsError");
 const InstitutionNotFoundError = require("../exceptions/Institution/InstitutionNotFoundError");
+const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
 const institutionService = require("./InstitutionService");
 
 /**
@@ -33,6 +35,30 @@ const institutionService = require("./InstitutionService");
  * assessment criteria, and phases/steps
  */
 class ProgramSetupService {
+  /**
+   * Validates that all imprints in the array exist
+   * @param {Array} imprintIds - Array of imprint IDs to validate
+   * @throws {ImprintNotFoundError} If any imprint doesn't exist
+   * @returns {Promise<boolean>} Returns true if all imprints exist
+   */
+  async validateImprints(imprintIds) {
+    if (!imprintIds || !Array.isArray(imprintIds) || imprintIds.length === 0) {
+      return true; // No imprints to validate, return true
+    }
+
+    logger.info(`Validating existence of ${imprintIds.length} imprints`);
+
+    for (const imprintId of imprintIds) {
+      const imprint = await Imprint.findById(imprintId);
+      if (!imprint) {
+        logger.error(`Imprint with ID ${imprintId} not found`);
+        throw new ImprintNotFoundError();
+      }
+    }
+
+    return true;
+  }
+
   /**
    * Step 1: Creation of program general information
    * @param {Object} programData - General program data
@@ -57,6 +83,11 @@ class ProgramSetupService {
         programData.targetInstitutionId = defaultInstitution._id;
       }
 
+      // Validate imprints before creating the program
+      if (programData.imprintIds) {
+        await this.validateImprints(programData.imprintIds);
+      }
+
       // Create program
       const newProgram = await programRepository.save(programData);
 
@@ -76,6 +107,15 @@ class ProgramSetupService {
       return newProgram;
     } catch (error) {
       logger.error(`Error creating general information: ${error.message}`);
+
+      // Rethrow specific errors
+      if (
+        error instanceof InstitutionNotFoundError ||
+        error instanceof ImprintNotFoundError
+      ) {
+        throw error;
+      }
+
       throw new ProgramCreationFailedError();
     }
   }
@@ -292,69 +332,77 @@ class ProgramSetupService {
   }
 
   /**
-   * Complete program setup in a single operation
-   * @param {Object} programSetupData - Complete program data
-   * @returns {Promise<Object>} Configured program with all associated data
+   * Complete setup of a program in a single operation
+   * @param {Object} programSetupData - Complete program setup data
+   * @returns {Promise<Object>} Setup result with program and created elements
    */
   async setupCompleteProgram(programSetupData) {
-    const session = await mongoose.startSession();
-    session.startTransaction();
-
     try {
-      // Step 1: General information
-      const program = await this.createGeneralInformation(
-        programSetupData.generalInfo
-      );
+      logger.info("Setting up complete program");
+      const result = {};
 
-      // Step 2: Eligibility criteria (if provided)
-      let eligibilityCriteria = [];
-      if (
-        programSetupData.eligibilityCriteria &&
-        programSetupData.eligibilityCriteria.length > 0
-      ) {
-        eligibilityCriteria = await this.addEligibilityCriteria(
-          program._id,
-          programSetupData.eligibilityCriteria
+      // Step 1: Create general information
+      if (programSetupData.generalInfo) {
+        // Validate imprints before creating the program
+        if (programSetupData.generalInfo.imprintIds) {
+          await this.validateImprints(programSetupData.generalInfo.imprintIds);
+        }
+
+        const program = await this.createGeneralInformation(
+          programSetupData.generalInfo
         );
+        result.program = program;
+        const programId = program._id;
+
+        // Step 2: Add eligibility criteria if provided
+        if (
+          programSetupData.eligibilityCriteria &&
+          programSetupData.eligibilityCriteria.length > 0
+        ) {
+          result.eligibilityCriteria = await this.addEligibilityCriteria(
+            programId,
+            programSetupData.eligibilityCriteria
+          );
+        }
+
+        // Step 3: Add assessment criteria if provided
+        if (
+          programSetupData.assessmentCriteria &&
+          programSetupData.assessmentCriteria.length > 0
+        ) {
+          result.assessmentCriteria = await this.addAssessmentCriteria(
+            programId,
+            programSetupData.assessmentCriteria
+          );
+        }
+
+        // Step 4: Setup phases if provided
+        if (programSetupData.phases && programSetupData.phases.length > 0) {
+          result.phases = await this.setupProgramPhases(
+            programId,
+            programSetupData.phases
+          );
+        }
+      } else {
+        throw new Error("General information is required for program setup");
       }
 
-      // Step 3: Assessment criteria (if provided)
-      let assessmentCriteria = [];
-      if (
-        programSetupData.assessmentCriteria &&
-        programSetupData.assessmentCriteria.length > 0
-      ) {
-        assessmentCriteria = await this.addAssessmentCriteria(
-          program._id,
-          programSetupData.assessmentCriteria
-        );
-      }
-
-      // Step 4: Phases and steps (if provided)
-      let programPhases = [];
-      if (programSetupData.phases && programSetupData.phases.length > 0) {
-        programPhases = await this.setupProgramPhases(
-          program._id,
-          programSetupData.phases
-        );
-      }
-
-      await session.commitTransaction();
-      session.endSession();
-
-      logger.info(`Program ${program._id} configured successfully`);
-
-      // Return object with all data
-      return {
-        program,
-        eligibilityCriteria,
-        assessmentCriteria,
-        programPhases,
-      };
+      logger.info("Complete program setup successful");
+      return result;
     } catch (error) {
-      await session.abortTransaction();
-      session.endSession();
       logger.error(`Error during complete program setup: ${error.message}`);
+
+      // Rethrow specific errors
+      if (
+        error instanceof InstitutionNotFoundError ||
+        error instanceof ImprintNotFoundError ||
+        error instanceof ProgramNotFoundError ||
+        error instanceof StandardFieldNotFoundError ||
+        error instanceof OptionNotFoundError
+      ) {
+        throw error;
+      }
+
       throw error;
     }
   }

@@ -1,5 +1,10 @@
 const ProgramRepository = require("../repositories/ProgramRepository");
 const ProgramService = require("../services/ProgramService");
+const logger = require("../logger");
+const NoOpenProgramsFoundError = require("../exceptions/programs/NoOpenProgramsFoundError");
+const OpenProgramsFetchFailedError = require("../exceptions/programs/OpenProgramsFetchFailedError");
+const CustomError = require("../exceptions/CustomError");
+const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 
 class ProgramController {
   async listProgramsByInstitution(req, res, next) {
@@ -46,18 +51,59 @@ class ProgramController {
     try {
       const { institutionId } = req.params;
       const payload = { ...req.body, institutionId };
+
+      // Convert imprintIds to array if it's a string
+      if (payload.imprintIds && !Array.isArray(payload.imprintIds)) {
+        if (typeof payload.imprintIds === "string") {
+          payload.imprintIds = [payload.imprintIds];
+        }
+      }
+
+      // Handle uploaded files if they exist
+      if (req.files) {
+        // Process logo file if uploaded
+        if (req.files.logoProgram && req.files.logoProgram.length > 0) {
+          const logoFile = req.files.logoProgram[0];
+          // Store relative path to the logo file
+          payload.logoProgram = `/${logoFile.path.replace(/\\/g, "/")}`;
+        }
+
+        // Process signature file if uploaded
+        if (
+          req.files.coordinatorSignature &&
+          req.files.coordinatorSignature.length > 0
+        ) {
+          const signatureFile = req.files.coordinatorSignature[0];
+          // Store relative path to the signature file
+          payload.coordinatorSignature = `/${signatureFile.path.replace(
+            /\\/g,
+            "/"
+          )}`;
+        }
+      }
+
       const program = await ProgramService.create(payload);
-      res
-        .status(200)
-        .json({ message: "Program created successfully", program });
+      res.status(200).json({
+        message: "Program created successfully",
+        program: {
+          id: program._id,
+          name: program.name,
+          status: program.status,
+          createdAt: program.createdAt,
+        },
+      });
     } catch (error) {
+      logger.error(`Error creating program: ${error.message}`);
       if (error instanceof CustomError) {
         res.status(error.status).json({
           code: error.code,
-          message: error.getMessage(req.lang),
+          message: error.getMessage(req.lang || "fr"),
         });
       } else {
-        res.status(500).json({ message: error || "Error during user signin." });
+        res.status(500).json({
+          code: "PROGRAM_CREATION_FAILED",
+          message: error.message || "Error creating program.",
+        });
       }
     }
   }
@@ -72,12 +118,59 @@ class ProgramController {
     try {
       const programId = req.params.id;
       const payload = req.body;
+
+      // Convert imprintIds to array if it's a string
+      if (payload.imprintIds && !Array.isArray(payload.imprintIds)) {
+        if (typeof payload.imprintIds === "string") {
+          payload.imprintIds = [payload.imprintIds];
+        }
+      }
+
+      // Handle uploaded files if they exist
+      if (req.files) {
+        // Process logo file if uploaded
+        if (req.files.logoProgram && req.files.logoProgram.length > 0) {
+          const logoFile = req.files.logoProgram[0];
+          // Store relative path to the logo file
+          payload.logoProgram = `/${logoFile.path.replace(/\\/g, "/")}`;
+        }
+
+        // Process signature file if uploaded
+        if (
+          req.files.coordinatorSignature &&
+          req.files.coordinatorSignature.length > 0
+        ) {
+          const signatureFile = req.files.coordinatorSignature[0];
+          // Store relative path to the signature file
+          payload.coordinatorSignature = `/${signatureFile.path.replace(
+            /\\/g,
+            "/"
+          )}`;
+        }
+      }
+
       const updatedProgram = await ProgramService.update(programId, payload);
-      res
-        .status(200)
-        .json({ message: "Program updated successfully", updatedProgram });
+      res.status(200).json({
+        message: "Program updated successfully",
+        program: {
+          id: updatedProgram._id,
+          name: updatedProgram.name,
+          status: updatedProgram.status,
+          updatedAt: updatedProgram.updatedAt,
+        },
+      });
     } catch (error) {
-      next(error);
+      logger.error(`Error updating program: ${error.message}`);
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
+        });
+      }
+      res.status(500).json({
+        code: "PROGRAM_UPDATE_FAILED",
+        message: error.message || "Failed to update program",
+      });
     }
   }
 
@@ -331,6 +424,32 @@ class ProgramController {
       return res.status(500).json({
         success: false,
         message: error.message || "Failed to get programs with usagers",
+      });
+    }
+  }
+
+  /**
+   * Get all open programs with specific information
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getOpenPrograms(req, res) {
+    try {
+      const programs = await ProgramService.getOpenPrograms();
+      return res.status(200).json(programs);
+    } catch (error) {
+      logger.error(`Error in getOpenPrograms controller: ${error.message}`);
+
+      if (error && typeof error === "object" && error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      }
+
+      return res.status(500).json({
+        code: "SERVER_INTERNAL_ERROR",
+        message: error.message || "Failed to get programs open",
       });
     }
   }
