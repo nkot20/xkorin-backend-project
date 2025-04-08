@@ -1,0 +1,334 @@
+const axios = require('axios');
+const KeycloakCreationFailedError = require('../exceptions/KeycloakCreationFailedError');
+const KeycloakUserNotFoundError = require('../exceptions/KeycloakUserNotFoundError');
+const KeycloakRoleAssignmentFailedError = require('../exceptions/KeycloakRoleAssignmentFailedError');
+const KeycloakServiceUnavailableError = require('../exceptions/KeycloakServiceUnavailableError');
+const logger = require('../logger');
+const KeycloakUpdateError = require('../exceptions/KeycloakUpdateError');
+const AuthInvalidCredentialsError = require('../exceptions/AuthInvalidCredentialsError');
+
+class KeycloakService {
+  constructor() {
+    const { keycloak } = require('../config/config');
+    this.baseUrl = keycloak.baseUrl;
+    this.realm = keycloak.realm;
+    this.clientId = keycloak.clientId;
+    this.clientSecret = keycloak.clientSecret;
+    this.adminClientId = keycloak.adminClientId;
+    this.adminClientSecret = keycloak.adminClientSecret;
+  }
+
+  // Verify Information (old Password)
+  async authenticateUser(email, password) {
+    try {
+      const response = await axios.post(
+        `${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/token`,
+        new URLSearchParams({
+          grant_type: 'password',
+          client_id: this.clientId,
+          client_secret: this.clientSecret,
+          username: email,
+          password: password,
+        }),
+        { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+      );
+
+      logger.info(`User ${email} authenticated successfully.`);
+      return response.data;
+    } catch (error) {
+      logger.error('Invalid credentials provided:', error);
+      throw new AuthInvalidCredentialsError();
+    }
+  }
+
+  async getAdminAccessToken() {
+    try {
+      const tokenResponse = await axios.post(
+        `${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/token`,
+        new URLSearchParams({
+          grant_type: 'client_credentials',
+          client_id: this.clientId,
+          client_secret: this.clientSecret
+        }),
+        { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+      );
+      return tokenResponse.data.access_token;
+    } catch (error) {
+      throw new KeycloakServiceUnavailableError();
+    }
+  }
+
+  async createUserInKeycloak(email, password, adminAccessToken) {
+    try {
+      await axios.post(
+        `${this.baseUrl}/admin/realms/${this.realm}/users`,
+        {
+          username: email.toLowerCase(),
+          email: email.toLowerCase(),
+          enabled: true,
+          credentials: [{
+            type: 'client_credentials',
+            value: password,
+            temporary: false
+          }]
+        },
+        { headers: { 'Authorization': `Bearer ${adminAccessToken}`, 'Content-Type': 'application/json' } }
+      );
+    } catch (error) {
+      throw new KeycloakCreationFailedError();
+    }
+  }
+
+  async findKeycloakUserByEmail(email, adminAccessToken) {
+    try {
+      const getUserResponse = await axios.get(
+        `${this.baseUrl}/admin/realms/${this.realm}/users?email=${encodeURIComponent(email.toLowerCase())}`,
+        { headers: { 'Authorization': `Bearer ${adminAccessToken}` } }
+      );
+      const user = getUserResponse.data.find(u => u.email.toLowerCase() === email.toLowerCase());
+      if (!user) {
+        throw new KeycloakUserNotFoundError();
+      }
+      return user;
+    } catch (error) {
+      if (error instanceof KeycloakUserNotFoundError) throw error;
+      throw new KeycloakServiceUnavailableError();
+    }
+  }
+
+  async assignRolesToUser(userId, rolesToAssign, adminAccessToken) {
+    try {
+      const rolesResponse = await axios.get(
+        `${this.baseUrl}/admin/realms/${this.realm}/roles`,
+        { headers: { 'Authorization': `Bearer ${adminAccessToken}` } }
+      );
+      const roles = rolesResponse.data.filter(role => rolesToAssign.includes(role.name));
+
+      await axios.post(
+        `${this.baseUrl}/admin/realms/${this.realm}/users/${userId}/role-mappings/realm`,
+        roles,
+        { headers: { 'Authorization': `Bearer ${adminAccessToken}`, 'Content-Type': 'application/json' } }
+      );
+
+      return roles.map(r => r.name);
+    } catch (error) {
+      throw new KeycloakRoleAssignmentFailedError();
+    }
+  }
+
+  async updatePassword(userId, newPassword, adminAccessToken) {
+    try {
+      await axios.put(
+        `${this.baseUrl}/admin/realms/${this.realm}/users/${userId}/reset-password`,
+        {
+          type: 'password',
+          temporary: false,
+          value: newPassword,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${adminAccessToken}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+
+      logger.info(`Password updated successfully for user ${userId}`);
+    } catch (error) {
+      logger.error('Error updating password:', error.response?.data || error.message);
+      throw new Error('Failed to update password');
+    }
+  }
+
+  async sendResetPasswordEmail(keycloakId) {
+    try {
+      const adminAccessToken = await this.getAdminAccessToken();
+
+      const actions = ['UPDATE_PASSWORD'];
+
+      await axios.put(
+        `${this.baseUrl}/admin/realms/${this.realm}/users/${keycloakId}/execute-actions-email`,
+        actions,
+        {
+          headers: {
+            Authorization: `Bearer ${adminAccessToken}`,
+            'Content-Type': 'application/json',
+          },
+          params: {
+            client_id: this.clientId, // Keycloak requiert parfois ce paramètre
+          },
+        }
+      );
+
+    } catch (error) {
+      logger.error('Error sending reset password email from Keycloak:', error.response?.data || error.message);
+      throw new Error('Failed to send reset password email');
+    }
+  }
+
+  async deleteUserFromKeycloak(userId, adminAccessToken) {
+    try {
+      await axios.delete(
+        `${this.baseUrl}/admin/realms/${this.realm}/users/${userId}`,
+        { headers: { 'Authorization': `Bearer ${adminAccessToken}` } }
+      );
+    } catch (error) {
+      logger.error('Failed to delete user from Keycloak:', error.response?.data || error.message);
+    }
+  }
+
+  async updateUserInKeycloak(keycloakId, dataKeycloak, adminAccessToken) {
+    try {
+      await axios.put(
+        `${this.baseUrl}/admin/realms/${this.realm}/users/${keycloakId}`,
+        dataKeycloak,
+        {
+          headers: {
+            Authorization: `Bearer ${adminAccessToken}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+    } catch (error) {
+      logger.error("Erreur lors de la mise à jour de l'utilisateur dans Keycloak :", error.response?.data || error.message);
+      throw new KeycloakUpdateError();
+    }
+  }
+  async logoutUser(refreshToken) {
+    try {
+      const params = new URLSearchParams();
+      params.append('client_id', this.clientId);
+      params.append('client_secret', this.clientSecret);
+      params.append('refresh_token', refreshToken);
+
+      await axios.post(
+        `${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/logout`,
+        params,
+        { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+      );
+
+      logger.info('User successfully logged out from Keycloak.');
+    } catch (error) {
+      logger.error('Error while logging out from Keycloak:', error.response?.data || error.message);
+      throw new Error('Failed to logout from Keycloak.');
+    }
+  }
+  
+  async introspectToken(accessToken) {
+    try {
+      const params = new URLSearchParams();
+      params.append('token', accessToken);
+      params.append('client_id', this.clientId);
+      params.append('client_secret', this.clientSecret);
+
+      const response = await axios.post(
+        `${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/token/introspect`,
+        params,
+        {
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+        }
+      );
+      return response.data;
+    } catch (error) {
+      logger.error('Error during token introspection:', error.response?.data || error.message);
+      throw new Error('Failed to introspect token');
+    }
+  }
+
+  async refreshToken(refreshToken) {
+    try {
+      const data = new URLSearchParams();
+      data.append('grant_type', 'refresh_token');
+      data.append('client_id', this.clientId);
+      data.append('client_secret', this.clientSecret);
+      data.append('refresh_token', refreshToken);
+
+      const response = await axios.post(
+        `${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/token`,
+        data,
+        {
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        }
+      );
+      return response.data; 
+    } catch (error) {
+        logger.error('Error while refreshing token Service:', error);
+        throw new KeycloakServiceUnavailableError(); 
+    }
+  }
+
+
+  async getUserIdByEmail(email, adminAccessToken) {
+    try {
+      const response = await axios.get(
+        `${this.baseUrl}/admin/realms/${this.realm}/users`,
+        {
+          params: { email },
+          headers: { Authorization: `Bearer ${adminAccessToken}` },
+        }
+      );
+      if (response.data.length === 0) {
+        throw new Error('User not found');
+      }
+      return response.data[0].id; // On suppose que l'email est unique
+    } catch (error) {
+      throw new Error('Failed to retrieve user ID by email');
+    }
+  }
+
+  async generateNewAccessTokenForUser(keycloakId) {
+    try {
+      const tokenResponse = await axios.post(
+        `${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/token`,
+        new URLSearchParams({
+          grant_type: 'client_credentials',
+          client_id: this.clientId,
+          client_secret: this.clientSecret,
+        }),
+        { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+      );
+      return tokenResponse.data.access_token;
+    } catch (error) {
+      throw new Error(`Failed to generate new access token for user ID ${keycloakId}`);
+    }
+  }
+
+  async getUserAccessTokenById(keycloakId) {
+    try {
+      const newAccessToken = await this.generateNewAccessTokenForUser(keycloakId);
+      return newAccessToken;
+    } catch (error) {
+      throw new Error(`Failed to process token for Keycloak ID ${keycloakId}: ${error.message}`);
+    }
+  }
+
+  async setEmailVerified(keycloakId) {
+    try {
+      const adminAccessToken = await this.getAdminAccessToken();
+      await axios.put(
+        `${this.baseUrl}/admin/realms/${this.realm}/users/${keycloakId}`,
+        { emailVerified: true }, 
+        {
+          headers: {
+            Authorization: `Bearer ${adminAccessToken}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+  
+      logger.info(`Email verified for user ID ${keycloakId}`);
+    } catch (error) {
+      logger.error(
+        `Failed to set email verified for user ID ${keycloakId}:`,
+        error.response?.data || error.message
+      );
+      throw new KeycloakUpdateError(`Unable to verify email for user ID ${keycloakId}`);
+    }
+  }
+
+
+}
+
+module.exports = new KeycloakService();

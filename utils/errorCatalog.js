@@ -1,0 +1,1319 @@
+const ERROR_CATALOG = {
+  // Sign-Up Errors
+  AUTH_MISSING_FIELD: {
+    code: "AUTH_MISSING_FIELD",
+    status: 400,
+    messages: {
+      en: "The 'email' field is required.",
+      fr: "Le champ 'email' est obligatoire.",
+    },
+  },
+  AUTH_INVALID_EMAIL: {
+    code: "AUTH_INVALID_EMAIL",
+    status: 400,
+    messages: {
+      en: "The email format is invalid.",
+      fr: "Le format de l'email est invalide.",
+    },
+  },
+
+  AUT_USER_NOTCONFIRMED: {
+    code: "AUT_USER_NOTCONFIRMED",
+    status: 400,
+    messages: {
+      en: "L'email de l'utilisateur n'est pas confirme",
+      fr: " User email is not confirmed",
+    },
+  },
+  AUTH_INVALID_TOKEN: {
+    code: "AUTH_INVALID_TOKEN",
+    status: 401,
+    messages: {
+      en: "The provided token is invalid or has expired.",
+      fr: "Le token fourni est invalide ou a expiré.",
+    },
+  },
+  AUTH_WEAK_PASSWORD: {
+    code: "AUTH_WEAK_PASSWORD",
+    status: 400,
+    messages: {
+      en: "The password is too weak.",
+      fr: "Le mot de passe est trop faible.",
+    },
+  },
+  AUTH_USER_EXISTS: {
+    code: "AUTH_USER_EXISTS",
+    status: 409,
+    messages: {
+      en: "A user with this email already exists.",
+      fr: "Un utilisateur avec cet email existe déjà.",
+    },
+  },
+  SERVER_INTERNAL_ERROR: {
+    code: "SERVER_INTERNAL_ERROR",
+    status: 500,
+    messages: {
+      en: "An internal error occurred.",
+      fr: "Une erreur interne s'est produite.",
+    },
+  },
+  SERVER_UNAVAILABLE: {
+    code: "SERVER_UNAVAILABLE",
+    status: 503,
+    messages: {
+      en: "Service unavailable. Please try again later.",
+      fr: "Service indisponible. Veuillez réessayer plus tard.",
+    },
+  },
+
+  // Sign-In Errors
+  AUTH_INVALID_CREDENTIALS: {
+    code: "AUTH_INVALID_CREDENTIALS",
+    status: 401,
+    messages: {
+      en: "Invalid credentials.",
+      fr: "Identifiants incorrects.",
+    },
+  },
+  AUTH_ACCOUNT_LOCKED: {
+    code: "AUTH_ACCOUNT_LOCKED",
+    status: 403,
+    messages: {
+      en: "Your account is locked.",
+      fr: "Votre compte est verrouillé.",
+    },
+  },
+  AUTH_ACCOUNT_NOT_ACTIVATED: {
+    code: "AUTH_ACCOUNT_NOT_ACTIVATED",
+    status: 403,
+    messages: {
+      en: "Your account is not activated.",
+      fr: "Votre compte n'est pas activé.",
+    },
+  },
+
+  // Forgot Password Errors
+  PASSWORD_RESET_USER_NOT_FOUND: {
+    code: "PASSWORD_RESET_USER_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "No account is associated with this email.",
+      fr: "Aucun compte n'est associé à cet email.",
+    },
+  },
+  PASSWORD_RESET_TOO_MANY_REQUESTS: {
+    code: "PASSWORD_RESET_TOO_MANY_REQUESTS",
+    status: 429,
+    messages: {
+      en: "Too many requests. Please try again later.",
+      fr: "Trop de demandes. Veuillez réessayer plus tard.",
+    },
+  },
+
+  // Email Sending Errors
+  EMAIL_SENDING_FAILED: {
+    code: "EMAIL_SENDING_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to send the email.",
+      fr: "Échec de l'envoi de l'email.",
+    },
+  },
+
+  // Profile Update Errors
+  PROFILE_INVALID_INPUT: {
+    code: "PROFILE_INVALID_INPUT",
+    status: 400,
+    messages: {
+      en: "Invalid data provided for the program imprint.",
+      fr: "Données invalides fournies pour l'empreinte du programme.",
+    },
+  },
+  PROFILE_UNAUTHORIZED: {
+    code: "PROFILE_UNAUTHORIZED",
+    status: 401,
+    messages: {
+      en: "Authentication is required.",
+      fr: "Une authentification est requise.",
+    },
+  },
+  PROFILE_FORBIDDEN_ACTION: {
+    code: "PROFILE_FORBIDDEN_ACTION",
+    status: 403,
+    messages: {
+      en: "Unauthorized action.",
+      fr: "Action non autorisée.",
+    },
+  },
+  PROFILE_DATABASE_ERROR: {
+    code: "PROFILE_DATABASE_ERROR",
+    status: 500,
+    messages: {
+      en: "Database error.",
+      fr: "Erreur de base de données.",
+    },
+  },
+
+  // General Errors
+  GENERAL_INTERNAL_SERVER: {
+    code: "GENERAL_INTERNAL_SERVER",
+    status: 500,
+    messages: {
+      en: "Database error",
+      fr: "Erreur de base de données",
+    },
+  },
+  GENERAL_SERVICE_UNAVAILABLE: {
+    code: "GENERAL_SERVICE_UNAVAILABLE",
+    status: 503,
+    messages: {
+      en: "Service unavailable. Please try again later.",
+      fr: "Service indisponible. Veuillez réessayer plus tard.",
+    },
+  },
+  KEYCLOAK_CREATION_FAILED: {
+    code: "KEYCLOAK_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create user in Keycloak.",
+      fr: "Échec de la création de l'utilisateur dans Keycloak.",
+    },
+  },
+  KEYCLOAK_USER_NOT_FOUND: {
+    code: "KEYCLOAK_USER_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "User not found in Keycloak.",
+      fr: "Utilisateur non trouvé dans Keycloak.",
+    },
+  },
+  KEYCLOAK_ROLE_ASSIGNMENT_FAILED: {
+    code: "KEYCLOAK_ROLE_ASSIGNMENT_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to assign roles in Keycloak.",
+      fr: "Échec de l'attribution des rôles dans Keycloak.",
+    },
+  },
+  KEYCLOAK_PASSWORD_UPDATE_FAILED: {
+    code: "KEYCLOAK_PASSWORD_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update the password in Keycloak.",
+      fr: "Échec de la mise à jour du mot de passe dans Keycloak.",
+    },
+  },
+  KEYCLOAK_SERVICE_UNAVAILABLE: {
+    code: "KEYCLOAK_SERVICE_UNAVAILABLE",
+    status: 503,
+    messages: {
+      en: "Keycloak service is unavailable. Please try again later.",
+      fr: "Le service Keycloak est indisponible. Veuillez réessayer plus tard.",
+    },
+  },
+  USER_NOT_FOUND: {
+    code: "USER_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "User not found.",
+      fr: "Utilisateur non trouvé.",
+    },
+  },
+
+  INVALID_GRANT: {
+    code: "INVALID_GRANT",
+    status: 401,
+    messages: {
+      en: "Invalid user credentials",
+      fr: "Identifiant incorrect",
+    },
+  },
+
+  INVALID_STATUS_TRANSITION: {
+    code: "INVALID_STATUS_TRANSITION",
+    status: 400,
+    messages: {
+      en: "Invalid status transition from '{currentStatus}' to '{newStatus}'",
+      fr: "Transition de statut invalide de '{currentStatus}' à '{newStatus}'",
+    },
+  },
+
+  KEYCLOAK_UPDATE_FAILED: {
+    code: "KEYCLOAK_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update user in Keycloak.",
+      fr: "Échec de la mise à jour de l'utilisateur dans Keycloak.",
+    },
+  },
+  AUTH_TOKEN_EXPIRED: {
+    code: "AUTH_TOKEN_EXPIRED",
+    status: 401,
+    messages: {
+      en: "The token has expired.",
+      fr: "Le jeton a expiré.",
+    },
+  },
+  REFRESH_TOKEN_NOT_PROVIDED: {
+    code: "REFRESH_TOKEN_NOT_PROVIDED",
+    status: 401,
+    messages: {
+      en: "Refresh token not provided",
+      fr: "Jeton d'actualisation non fourni",
+    },
+  },
+  AUTH_INVALID_REGISTRATION_TYPE: {
+    code: "AUTH_INVALID_REGISTRATION_TYPE",
+    status: 400,
+    messages: {
+      en: "Invalid registration type.",
+      fr: "Type d'inscription invalide.",
+    },
+  },
+  // Category Errors
+  CATEGORY_NOT_FOUND: {
+    code: "CATEGORY_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "The requested category was not found.",
+      fr: "La catégorie demandée est introuvable.",
+    },
+  },
+  CATEGORY_CREATION_FAILED: {
+    code: "CATEGORY_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create the category.",
+      fr: "Échec de la création de la catégorie.",
+    },
+  },
+  CATEGORY_UPDATE_FAILED: {
+    code: "CATEGORY_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update the category.",
+      fr: "Échec de la mise à jour de la catégorie.",
+    },
+  },
+  CATEGORY_DELETE_FAILED: {
+    code: "CATEGORY_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete the category.",
+      fr: "Échec de la suppression de la catégorie.",
+    },
+  },
+
+  // Subcategory Errors
+  SUBCATEGORY_NOT_FOUND: {
+    code: "SUBCATEGORY_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "The requested subcategory was not found.",
+      fr: "La sous-catégorie demandée est introuvable.",
+    },
+  },
+  SUBCATEGORY_CREATION_FAILED: {
+    code: "SUBCATEGORY_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Database error",
+      fr: "Erreur de base de données",
+    },
+  },
+  SUBCATEGORY_UPDATE_FAILED: {
+    code: "SUBCATEGORY_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update the subcategory.",
+      fr: "Échec de la mise à jour de la sous-catégorie.",
+    },
+  },
+  SUBCATEGORY_DELETE_FAILED: {
+    code: "SUBCATEGORY_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete the subcategory.",
+      fr: "Échec de la suppression de la sous-catégorie.",
+    },
+  },
+
+  // Profile Errors
+  PROFIL_NOT_FOUND: {
+    code: "PROFIL_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "The requested profile was not found.",
+      fr: "Le profil demandé est introuvable.",
+    },
+  },
+  PROFIL_CREATION_FAILED: {
+    code: "PROFIL_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create the profile.",
+      fr: "Échec de la création du profil.",
+    },
+  },
+  PROFIL_UPDATE_FAILED: {
+    code: "PROFIL_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update the profile.",
+      fr: "Échec de la mise à jour du profil.",
+    },
+  },
+  PROFIL_DELETE_FAILED: {
+    code: "PROFIL_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete the profile.",
+      fr: "Échec de la suppression du profil.",
+    },
+  },
+
+  // Imprints Errors
+  IMPRINT_CALCULATION_FAILED: {
+    code: "IMPRINT_CALCULATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to calculate imprint value",
+      fr: "Échec du calcul de l'empreinte",
+    },
+  },
+
+  IMPRINT_VARIABLE_NOT_FOUND: {
+    code: "IMPRINT_VARIABLE_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Required variables not found for imprint calculation",
+      fr: "Variables requises non trouvées pour le calcul de l'empreinte",
+    },
+  },
+
+  EXAM_NOT_FOUND: {
+    code: "EXAM_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Exam not found",
+      fr: "Examen non trouvé",
+    },
+  },
+
+  STATISTICS_CALCULATION_ERROR: {
+    code: "STATISTICS_CALCULATION_ERROR",
+    status: 500,
+    messages: {
+      en: "Error calculating imprint statistics",
+      fr: "Erreur lors du calcul des statistiques d'empreinte",
+    },
+  },
+
+  INSTITUTION_NOT_FOUND: {
+    code: "INSTITUTION_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Institution not found",
+      fr: "Institution non trouvée",
+    },
+  },
+
+  PERSON_NOT_FOUND: {
+    code: "PERSON_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Person not found",
+      fr: "Personne non trouvée",
+    },
+  },
+
+  FILE_GENERATION_ERROR: {
+    code: "FILE_GENERATION_ERROR",
+    status: 500,
+    messages: {
+      en: "Error generating certificate or dashboard file",
+      fr: "Erreur lors de la génération du certificat ou du tableau de bord",
+    },
+  },
+
+  PROFILE_NOT_FOUND: {
+    code: "PROFILE_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Profile not found",
+      fr: "Profil non trouvé",
+    },
+  },
+
+  INVALID_ISO_CODE: {
+    code: "INVALID_ISO_CODE",
+    status: 400,
+    messages: {
+      en: "Invalid language ISO code",
+      fr: "Code ISO de langue invalide",
+    },
+  },
+
+  VARIABLES_FETCH_ERROR: {
+    code: "VARIABLES_FETCH_ERROR",
+    status: 500,
+    messages: {
+      en: "Error retrieving variables",
+      fr: "Erreur lors de la récupération des variables",
+    },
+  },
+
+  LIST_FETCH_ERROR: {
+    code: "LIST_FETCH_ERROR",
+    status: 500,
+    messages: {
+      en: "Error retrieving imprints list",
+      fr: "Erreur lors de la récupération de la liste des empreintes",
+    },
+  },
+
+  IMPRINT_NOT_FOUND: {
+    code: "IMPRINT_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Imprint not found",
+      fr: "Empreinte non trouvée",
+    },
+  },
+
+  VARIABLE_TREE_BUILD_ERROR: {
+    code: "VARIABLE_TREE_BUILD_ERROR",
+    status: 500,
+    messages: {
+      en: "Error building variable tree",
+      fr: "Erreur lors de la construction de l'arbre des variables",
+    },
+  },
+
+  EXAM_INCOMPLETE: {
+    code: "EXAM_INCOMPLETE",
+    status: 400,
+    messages: {
+      en: "Cannot generate files for incomplete exam",
+      fr: "Impossible de générer les fichiers pour un examen incomplet",
+    },
+  },
+
+  NO_DATA_AVAILABLE: {
+    code: "NO_DATA_AVAILABLE",
+    status: 404,
+    messages: {
+      en: "No exam data available for statistics",
+      fr: "Aucune donnée d'examen disponible pour les statistiques",
+    },
+  },
+
+  NO_EXAMS_FOUND: {
+    code: "NO_EXAMS_FOUND",
+    status: 404,
+    messages: {
+      en: "No exams found for this person in this institution",
+      fr: "Aucun examen trouvé pour cette personne dans cette institution",
+    },
+  },
+
+  UNAUTHORIZED_ACCESS_EXAM: {
+    code: "UNAUTHORIZED_ACCESS_EXAM",
+    status: 403,
+    messages: {
+      en: "Unauthorized access to exam data",
+      fr: "Accès non autorisé aux données de l'examen",
+    },
+  },
+
+  UNAUTHORIZED_ACCESS_INSTITUTION: {
+    code: "UNAUTHORIZED_ACCESS_INSTITUTION",
+    status: 403,
+    messages: {
+      en: "Unauthorized access to institution data",
+      fr: "Accès non autorisé aux données de l'institution",
+    },
+  },
+
+  INVALID_PARAMETER_FORMAT: {
+    code: "INVALID_PARAMETER_FORMAT",
+    status: 400,
+    messages: {
+      en: "Invalid parameter format",
+      fr: "Format de paramètre invalide",
+    },
+  },
+
+  INVALID_ID_FORMAT: {
+    code: "INVALID_ID_FORMAT",
+    status: 400,
+    messages: {
+      en: "Invalid ID format",
+      fr: "Format d'identifiant invalide",
+    },
+  },
+
+  RATE_LIMIT_EXCEEDED: {
+    code: "RATE_LIMIT_EXCEEDED",
+    status: 429,
+    messages: {
+      en: "Too many requests, please try again later",
+      fr: "Trop de requêtes, veuillez réessayer plus tard",
+    },
+  },
+
+  QUOTA_EXCEEDED: {
+    code: "QUOTA_EXCEEDED",
+    status: 429,
+    messages: {
+      en: "Monthly quota exceeded",
+      fr: "Quota mensuel dépassé",
+    },
+  },
+
+  CORRUPTED_DATA: {
+    code: "CORRUPTED_DATA",
+    status: 500,
+    messages: {
+      en: "Data corruption detected",
+      fr: "Corruption de données détectée",
+    },
+  },
+
+  INCOMPLETE_CALCULATION_DATA: {
+    code: "INCOMPLETE_CALCULATION_DATA",
+    status: 400,
+    messages: {
+      en: "Insufficient data for calculation",
+      fr: "Données insuffisantes pour le calcul",
+    },
+  },
+  CII_CALCULATION_ERROR: {
+    code: "CII_CALCULATION_ERROR",
+    status: 500,
+    messages: {
+      en: "Error calculating Confidence Inclusive Index",
+      fr: "Erreur lors du calcul de l'Indice de Confiance Inclusif",
+    },
+  },
+  INSUFFICIENT_DATA: {
+    code: "INSUFFICIENT_DATA",
+    status: 400,
+    messages: {
+      en: "Insufficient data to calculate CII",
+      fr: "Données insuffisantes pour calculer l'ICC",
+    },
+  },
+  IMPRINT_VALUES_NOT_FOUND: {
+    code: "IMPRINT_VALUES_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Imprint values not found for this exam",
+      fr: "Valeurs d'empreinte non trouvées pour cet examen",
+    },
+  },
+
+  CALCULATION_ERROR: {
+    code: "CALCULATION_ERROR",
+    status: 500,
+    messages: {
+      en: "Error calculating imprint values",
+      fr: "Erreur lors du calcul des valeurs d'empreinte",
+    },
+  },
+
+  USER_COMPANY_NOT_FOUND: {
+    code: "USER_COMPANY_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "No company associated with this user.",
+      fr: "Aucune compagnie associée à cet utilisateur.",
+    },
+  },
+
+  INSTITUTION_CREATION_FAILED: {
+    code: "INSTITUTION_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create institution.",
+      fr: "Échec de la création de l'institution.",
+    },
+  },
+  INSTITUTION_UPDATE_FAILED: {
+    code: "INSTITUTION_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update institution.",
+      fr: "Échec de la mise à jour de l'institution.",
+    },
+  },
+
+  INSTITUTION_FETCH_FAILED: {
+    code: "INSTITUTION_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch institutions.",
+      fr: "Échec de la récupération des institutions.",
+    },
+  },
+
+  OPTION_CREATION_FAILED: {
+    code: "OPTION_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create the option.",
+      fr: "Échec de la création de l'option.",
+    },
+  },
+  OPTION_LABEL_NOT_AVAILABLE: {
+    code: "OPTION_LABEL_NOT_AVAILABLE",
+    status: 400,
+    messages: {
+      en: "Label not available for the requested language.",
+      fr: "Label non disponible pour la langue demandée.",
+    },
+  },
+  OPTION_PROCESSING_FAILED: {
+    code: "OPTION_PROCESSING_FAILED",
+    status: 500,
+    messages: {
+      en: "An error occurred while processing options.",
+      fr: "Une erreur s'est produite lors du traitement des options.",
+    },
+  },
+  ANSWERS_INVALID_ARRAY: {
+    code: "ANSWERS_INVALID_ARRAY",
+    status: 400,
+    messages: {
+      en: "Invalid answers array: either empty or missing examId.",
+      fr: "Tableau de réponses invalide : vide ou examId manquant.",
+    },
+  },
+
+  QUESTION_NOT_FOUND: {
+    code: "QUESTION_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Question not found.",
+      fr: "Question introuvable.",
+    },
+  },
+  EXAM_STATE_ERROR: {
+    code: "EXAM_STATE_ERROR",
+    status: 500,
+    messages: {
+      en: "Error while updating or creating exam state.",
+      fr: "Erreur lors de la mise à jour ou la création de l'état de l'examen.",
+    },
+  },
+  ANSWER_CREATION_FAILED: {
+    code: "ANSWER_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Error creating answers.",
+      fr: "Erreur lors de la création des réponses.",
+    },
+  },
+
+  EXAM_CREATION_FAILED: {
+    code: "EXAM_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create the exam.",
+      fr: "Échec de la création de l'examen.",
+    },
+  },
+
+  PROGRAM_NOT_FOUND: {
+    code: "PROGRAM_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Program not found.",
+      fr: "Programme introuvable.",
+    },
+  },
+
+  COMPANY_NOT_FOUND: {
+    code: "COMPANY_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Company not found.",
+      fr: "Entreprise introuvable.",
+    },
+  },
+
+  USAGER_NOT_FOUND: {
+    code: "USAGER_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "This usager doesn't exist.",
+      fr: "Cet usager n'existe pas.",
+    },
+  },
+
+  EXAM_PROFILE_NOT_FOUND: {
+    code: "EXAM_PROFILE_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Exam or person profile not found.",
+      fr: "Examen ou profil de la personne introuvable.",
+    },
+  },
+
+  USAGER_COMPANY_CREATION_FAILED: {
+    code: "USAGER_COMPANY_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create or update UsagerCompany.",
+      fr: "Échec de la création ou de la mise à jour de UsagerCompany.",
+    },
+  },
+  USAGER_COMPANY_NOT_FOUND: {
+    code: "USAGER_COMPANY_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "UsagerCompany not found.",
+      fr: "UsagerCompany introuvable.",
+    },
+  },
+  USAGER_COMPANY_DELETE_FAILED: {
+    code: "USAGER_COMPANY_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete UsagerCompany.",
+      fr: "Échec de la suppression de UsagerCompany.",
+    },
+  },
+  USAGER_COMPANY_FETCH_FAILED: {
+    code: "USAGER_COMPANY_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch UsagerCompany data.",
+      fr: "Échec de la récupération des données de UsagerCompany.",
+    },
+  },
+
+  USAGER_CREATION_FAILED: {
+    code: "USAGER_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create the usager.",
+      fr: "Échec de la création de l'usager.",
+    },
+  },
+  USAGER_INVALID_DATA: {
+    code: "USAGER_INVALID_DATA",
+    status: 400,
+    messages: {
+      en: "Invalid data provided for usager.",
+      fr: "Données fournies invalides pour l'usager.",
+    },
+  },
+
+  USAGER_FETCH_FAILED: {
+    code: "USAGER_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch usager data.",
+      fr: "Échec de la récupération des données de l'usager.",
+    },
+  },
+  USAGER_UPDATE_FAILED: {
+    code: "USAGER_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update the usager.",
+      fr: "Échec de la mise à jour de l'usager.",
+    },
+  },
+  USAGER_DELETE_FAILED: {
+    code: "USAGER_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete the usager.",
+      fr: "Échec de la suppression de l'usager.",
+    },
+  },
+
+  EMAIL_CONFIRMATION_SENT: {
+    code: "EMAIL_CONFIRMATION_SENT",
+    status: 200,
+    messages: {
+      en: "A confirmation email has been sent to your email address. Please confirm your account.",
+      fr: "Un email de confirmation a été envoyé à votre adresse email. Veuillez confirmer votre compte.",
+    },
+  },
+
+  PROGRAM_CREATION_FAILED: {
+    code: "PROGRAM_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create the program imprint.",
+      fr: "Échec de la création de l'empreinte du programme.",
+    },
+  },
+  PROGRAM_PARTICIPANTS_FETCH_FAILED: {
+    code: "PROGRAM_PARTICIPANTS_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch participants for the program imprint.",
+      fr: "Échec de la récupération des participants pour l'empreinte du programme.",
+    },
+  },
+  PROGRAM_COMPANIES_FETCH_FAILED: {
+    code: "PROGRAM_COMPANIES_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch companies for the program imprint.",
+      fr: "Échec de la récupération des entreprises pour l'empreinte du programme.",
+    },
+  },
+  IMPRINT_NO_PROGRAM_CREATION_FAILED: {
+    code: "IMPRINT_NO_PROGRAM_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create imprint without a program.",
+      fr: "Échec de la création de l'empreinte sans programme.",
+    },
+  },
+
+  IMPRINT_NO_PROGRAM_INVALID_DATA: {
+    code: "IMPRINT_NO_PROGRAM_INVALID_DATA",
+    status: 400,
+    messages: {
+      en: "Invalid data provided for imprint without a program.",
+      fr: "Données invalides fournies pour l'empreinte sans programme.",
+    },
+  },
+  PROGRAM_UPDATE_FAILED: {
+    code: "PROGRAM_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update the program.",
+      fr: "Échec de la mise à jour du programme.",
+    },
+  },
+  PROGRAM_DELETE_FAILED: {
+    code: "PROGRAM_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete the program.",
+      fr: "Échec de la suppression du programme.",
+    },
+  },
+
+  PROGRAM_ALREADY_EXISTS: {
+    code: "PROGRAM_ALREADY_EXISTS",
+    status: 409,
+    messages: {
+      en: "Program already exists.",
+      fr: "Le programme existe déjà.",
+    },
+  },
+
+  ANSWER_ALREADY_EXISTS: {
+    code: "ANSWER_ALREADY_EXISTS",
+    status: 409,
+    messages: {
+      en: "An answer already exists for this question in this exam.",
+      fr: "Une réponse existe déjà pour cette question dans cette évaluation.",
+    },
+  },
+
+  VARIABLE_NOT_FOUND: {
+    code: "VARIABLE_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Variable associated with the question not found.",
+      fr: "Variable associée à la question non trouvée.",
+    },
+  },
+
+  EXAM_STATE_CREATION_FAILED: {
+    code: "EXAM_STATE_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create or update exam state.",
+      fr: "Échec de la création ou de la mise à jour de l'état de l'examen.",
+    },
+  },
+
+  ANSWER_VALIDATION_FAILED: {
+    code: "ANSWER_VALIDATION_FAILED",
+    status: 400,
+    messages: {
+      en: "Answer validation failed: missing or invalid data.",
+      fr: "Échec de la validation de la réponse : données manquantes ou invalides.",
+    },
+  },
+
+  // Participant Errors
+  PARTICIPANT_NOT_FOUND: {
+    code: "PARTICIPANT-001",
+    status: 404,
+    messages: {
+      en: "Participant not found.",
+      fr: "Participant non trouvé.",
+    },
+  },
+
+  PARTICIPANT_CREATION_FAILED: {
+    code: "PARTICIPANT-002",
+    status: 500,
+    messages: {
+      en: "Failed to create participant.",
+      fr: "Échec de la création du participant.",
+    },
+  },
+
+  PARTICIPANT_ALREADY_EXISTS: {
+    code: "PARTICIPANT-003",
+    status: 409,
+    messages: {
+      en: "A participant with this email already exists for this program.",
+      fr: "Un participant avec cet email existe déjà pour ce programme.",
+    },
+  },
+
+  INVALID_CSV_FORMAT: {
+    code: "PARTICIPANT-004",
+    status: 400,
+    messages: {
+      en: "The CSV file format is invalid or empty.",
+      fr: "Le format du fichier CSV est invalide ou vide.",
+    },
+  },
+
+  // Exam errors for evaluations
+  MAX_EVALUATIONS_REACHED: {
+    code: "MAX_EVALUATIONS_REACHED",
+    status: 403,
+    messages: {
+      fr: "L'utilisateur a atteint le nombre maximum d'évaluations pour ce programme",
+      en: "The user has reached the maximum number of evaluations for this program",
+    },
+  },
+
+  USER_NOT_AFFILIATED: {
+    code: "USER_NOT_AFFILIATED",
+    status: 403,
+    messages: {
+      fr: "L'utilisateur n'est pas affilié à ce programme",
+      en: "The user is not affiliated with this program",
+    },
+  },
+
+  // Certificate Template Errors
+  TEMPLATE_NOT_FOUND: {
+    code: "TEMPLATE_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Certificate template not found",
+      fr: "Modèle de certificat introuvable",
+    },
+  },
+
+  TEMPLATE_CREATION_FAILED: {
+    code: "TEMPLATE_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create certificate template",
+      fr: "Échec de la création du modèle de certificat",
+    },
+  },
+
+  TEMPLATE_UPDATE_FAILED: {
+    code: "TEMPLATE_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update certificate template",
+      fr: "Échec de la mise à jour du modèle de certificat",
+    },
+  },
+
+  TEMPLATE_DELETE_FAILED: {
+    code: "TEMPLATE_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete certificate template",
+      fr: "Échec de la suppression du modèle de certificat",
+    },
+  },
+
+  DEFAULT_TEMPLATE_DELETE_ERROR: {
+    code: "DEFAULT_TEMPLATE_DELETE_ERROR",
+    status: 400,
+    messages: {
+      en: "Cannot delete the default template",
+      fr: "Impossible de supprimer le modèle par défaut",
+    },
+  },
+
+  // Project Errors
+  PROJECT_NOT_FOUND: {
+    code: "PROJECT_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Project not found",
+      fr: "Projet non trouvé",
+    },
+  },
+  PROJECT_CREATION_FAILED: {
+    code: "PROJECT_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create project",
+      fr: "Échec de la création du projet",
+    },
+  },
+  PROJECT_UPDATE_FAILED: {
+    code: "PROJECT_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update project",
+      fr: "Échec de la mise à jour du projet",
+    },
+  },
+  PROJECT_DELETE_FAILED: {
+    code: "PROJECT_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete project",
+      fr: "Échec de la suppression du projet",
+    },
+  },
+
+  // ProgramProject Errors
+  PROGRAM_PROJECT_NOT_FOUND: {
+    code: "PROGRAM_PROJECT_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Program-Project relationship not found",
+      fr: "Relation Programme-Projet non trouvée",
+    },
+  },
+  PROGRAM_PROJECT_CREATION_FAILED: {
+    code: "PROGRAM_PROJECT_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create program-project relationship",
+      fr: "Échec de la création de la relation programme-projet",
+    },
+  },
+  PROGRAM_PROJECT_UPDATE_FAILED: {
+    code: "PROGRAM_PROJECT_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update program-project relationship",
+      fr: "Échec de la mise à jour de la relation programme-projet",
+    },
+  },
+  PROGRAM_PROJECT_DELETE_FAILED: {
+    code: "PROGRAM_PROJECT_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete program-project relationship",
+      fr: "Échec de la suppression de la relation programme-projet",
+    },
+  },
+  PROGRAM_PROJECT_PHASE_UPDATE_FAILED: {
+    code: "PROGRAM_PROJECT_PHASE_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update phase status",
+      fr: "Échec de la mise à jour du statut de la phase",
+    },
+  },
+  PROGRAM_PROJECT_STEP_UPDATE_FAILED: {
+    code: "PROGRAM_PROJECT_STEP_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update step status",
+      fr: "Échec de la mise à jour du statut de l'étape",
+    },
+  },
+  PROGRAM_PROJECT_INDEX_UPDATE_FAILED: {
+    code: "PROGRAM_PROJECT_INDEX_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update index score",
+      fr: "Échec de la mise à jour du score d'indice",
+    },
+  },
+
+  // Phase Errors
+  PHASE_NOT_FOUND: {
+    code: "PHASE_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Phase not found",
+      fr: "Phase non trouvée",
+    },
+  },
+
+  // Step Errors
+  STEP_NOT_FOUND: {
+    code: "STEP_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Step not found",
+      fr: "Étape non trouvée",
+    },
+  },
+
+  // Program Project ID validation errors
+  INVALID_PROGRAM_ID: {
+    code: "INVALID_PROGRAM_ID",
+    status: 400,
+    messages: {
+      en: "Invalid program ID format",
+      fr: "Format d'identifiant de programme invalide",
+    },
+  },
+
+  INVALID_PROJECT_ID: {
+    code: "INVALID_PROJECT_ID",
+    status: 400,
+    messages: {
+      en: "Invalid project ID format",
+      fr: "Format d'identifiant de projet invalide",
+    },
+  },
+
+  INVALID_EXAM_ID: {
+    code: "INVALID_EXAM_ID",
+    status: 400,
+    messages: {
+      en: "Invalid exam ID format",
+      fr: "Format d'identifiant d'examen invalide",
+    },
+  },
+
+  INVALID_PHASE_ID: {
+    code: "INVALID_PHASE_ID",
+    status: 400,
+    messages: {
+      en: "Invalid phase ID format",
+      fr: "Format d'identifiant de phase invalide",
+    },
+  },
+
+  INVALID_STEP_ID: {
+    code: "INVALID_STEP_ID",
+    status: 400,
+    messages: {
+      en: "Invalid step ID format",
+      fr: "Format d'identifiant d'étape invalide",
+    },
+  },
+
+  INVALID_SCORE: {
+    code: "INVALID_SCORE",
+    status: 400,
+    messages: {
+      en: "Score must be a number between 0 and 100",
+      fr: "Le score doit être un nombre entre 0 et 100",
+    },
+  },
+
+  INVALID_INDEX_TYPE: {
+    code: "INVALID_INDEX_TYPE",
+    status: 400,
+    messages: {
+      en: "Index type must be 'initialIndex' or 'finalIndex'",
+      fr: "Le type d'index doit être 'initialIndex' ou 'finalIndex'",
+    },
+  },
+
+  PROGRAM_ELIGIBILITY_CRITERIA_CREATION_FAILED: {
+    code: "PROGRAM_ELIGIBILITY_CRITERIA_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create eligibility criteria for the program.",
+      fr: "Échec de la création des critères d'éligibilité pour le programme.",
+    },
+  },
+
+  PROGRAM_ASSESSMENT_CRITERIA_CREATION_FAILED: {
+    code: "PROGRAM_ASSESSMENT_CRITERIA_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create assessment criteria for the program.",
+      fr: "Échec de la création des critères d'évaluation pour le programme.",
+    },
+  },
+
+  PROGRAM_PHASES_SETUP_FAILED: {
+    code: "PROGRAM_PHASES_SETUP_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to set up phases for the program.",
+      fr: "Échec de la configuration des phases pour le programme.",
+    },
+  },
+
+  PROGRAM_COMPLETE_SETUP_FAILED: {
+    code: "PROGRAM_COMPLETE_SETUP_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to complete program setup.",
+      fr: "Échec de la configuration complète du programme.",
+    },
+  },
+
+  STANDARD_FIELD_NOT_FOUND: {
+    code: "STANDARD_FIELD_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Standard field not found",
+      fr: "Champ standard non trouvé",
+    },
+  },
+
+  OPTION_NOT_FOUND: {
+    code: "OPTION_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Option not found",
+      fr: "Option non trouvée",
+    },
+  },
+
+  PHASE_ID_REQUIRED: {
+    code: "PHASE_ID_REQUIRED",
+    status: 400,
+    messages: {
+      en: "Phase ID is required",
+      fr: "L'ID de la phase est requis",
+    },
+  },
+
+  STEP_ID_REQUIRED: {
+    code: "STEP_ID_REQUIRED",
+    status: 400,
+    messages: {
+      en: "Step ID is required",
+      fr: "L'ID de l'étape est requis",
+    },
+  },
+
+  STEP_PHASE_MISMATCH: {
+    code: "STEP_PHASE_MISMATCH",
+    status: 400,
+    messages: {
+      en: "Step does not belong to the specified phase",
+      fr: "L'étape n'appartient pas à la phase spécifiée",
+    },
+  },
+
+  PHASE_ALREADY_EXISTS: {
+    code: "PHASE_ALREADY_EXISTS",
+    status: 400,
+    messages: {
+      en: "Phase is already associated with this program",
+      fr: "La phase est déjà associée à ce programme",
+    },
+  },
+};
+
+module.exports = { ERROR_CATALOG };

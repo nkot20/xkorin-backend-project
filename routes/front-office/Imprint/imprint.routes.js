@@ -1,0 +1,163 @@
+const Joi = require("joi");
+const express = require("express");
+const router = express.Router();
+const ImprintRepository = require("../../../repositories/ImprintRepository");
+const logger = require("../../../logger");
+const asyncHandler = require("../../../middlewares/asyncHandler");
+const imprintController = require("../../../controllers/imprint.controller");
+
+/**
+ * @route GET /variable-questions/:profilId/:subcategoryId/:isoCode
+ * @desc Get variable questions for imprints
+ * @access Public
+ * @param {string} profilId - The ID of the profile
+ * @param {string} subcategoryId - The ID of the subcategory
+ * @param {string} isoCode - The ISO code for the language
+ */
+router.get(
+  "/variable-questions/:profilId/:imprintId",
+  asyncHandler(imprintController.getVariableQuestions)
+);
+
+/**
+ * @route GET /imprints/list
+ * @desc Get imprints list
+ * @access Public
+ */
+router.get("/list", asyncHandler(imprintController.getListImprint));
+
+/**
+ * @route GET /population-imprint
+ * @desc Calculate imprint for a population based on the latest exams
+ * @access Public
+ * @returns {Object} Population imprint data with importance values by variable
+ */
+router.get(
+  "/population-imprint",
+  asyncHandler(imprintController.calculatePopulationImprint)
+);
+
+/**
+ * @route GET /remaining-variables/:profilId/:subcategoryId/:examId
+ * @desc Get remaining variables for imprints
+ * @access Public
+ */
+router.get(
+  "/remaining-variables/:profilId/:subcategoryId/:examId",
+  asyncHandler(imprintController.getRemainingVariables)
+);
+
+/**
+ * @route GET /continue-evaluation-full/:subcategoryId/:profilId/:examId
+ * @description Retrieves the complete structure of imprints for an exam with evaluation status
+ * @access Public
+ * @param {string} subcategoryId - The ID of the subcategory
+ * @param {string} profilId - The ID of the profile
+ * @param {string} examId - The ID of the exam
+ * @returns {Object} JSON object containing the evaluation data
+ */
+router.get(
+  "/continue-evaluation-full/:imprintId/:profilId/:examId",
+  asyncHandler(imprintController.continueEvaluationFull)
+);
+
+/**
+ * @route GET /is-exam-complete/:subcategoryId/:examId
+ * @desc Check if an exam is complete
+ * @access Public
+ */
+router.get(
+  "/is-exam-complete/:subcategoryId/:examId",
+  asyncHandler(imprintController.checkExamComplete)
+);
+
+/**
+ * @route GET /score/:id
+ * @desc Calculate an imprint score
+ * @access Public
+ */
+router.get(
+  "/score/:imprintId/:examId",
+  asyncHandler(imprintController.calculateImprintScore)
+);
+
+/**
+ * @route GET /dashboard/:examId
+ * @desc Build a variable tree for a specific exam
+ * @access Public
+ */
+router.get(
+  "/dashboard/:examId",
+  asyncHandler(imprintController.getDashboardData)
+);
+
+/**
+ * @route GET /get-certificate-and-dashboard/:examId
+ * @desc Get generated files (certificate, dashboard) for an exam
+ * @access Public
+ */
+router.get(
+  "/get-certificate-and-dashboard/:examId",
+  asyncHandler(imprintController.getCertificateAndDashboard)
+);
+
+/**
+ * @route GET /cii/:examId
+ * @desc Get confidence inclusive index (CCI) for a specific exam
+ * @access Public
+ */
+router.get("/cii/:examId", asyncHandler(imprintController.getConfidenceIndex));
+
+/**
+ * @route GET /statistics
+ * @desc Get statistics for all exams (min, max, average, etc.)
+ * @access Public
+ */
+router.get("/statistics", asyncHandler(imprintController.getImprintStatistics));
+
+/**
+ * @route GET /imprints-values/:examId
+ * @desc Get values for each imprint in a specific exam
+ * @access Public
+ */
+router.get(
+  "/imprints-values/:examId",
+  asyncHandler(imprintController.getImprintsValues)
+);
+
+/**
+ * @route GET /:institutionId/evolution/:usagerId
+ * @desc Get confidence index evolution for all exams of an institution for a given person
+ * @access Public
+ */
+//done
+router.get(
+  "/:institutionId/evolution/:usagerId",
+  asyncHandler(imprintController.getEvolutionForInstitution)
+);
+
+/**
+ * @route GET /evolution/:usagerId
+ * @desc Get confidence index evolution for a person across all their exams
+ * @access Public
+ */
+//done
+router.get(
+  "/evolution/:usagerId",
+  asyncHandler(imprintController.getEvolutionForUsager)
+);
+
+/**
+ * @route GET /population-imprint/:imprintId/:examId
+ * @desc Calculate imprint for a specific exam using population importance weights
+ * @access Public
+ * @param {string} imprintId - The ID of the imprint to calculate
+ * @param {string} examId - The ID of the exam
+ * @returns {Object} Calculated imprint value using population importance weights
+ */
+router.get(
+  "/population-imprint/:imprintId/:examId",
+  asyncHandler(imprintController.calculatePopulationImprintForExam)
+);
+
+module.exports = router;

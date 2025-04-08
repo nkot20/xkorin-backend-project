@@ -1,0 +1,2008 @@
+require("dotenv").config();
+const mongoose = require("mongoose");
+const Imprint = require("../models/Imprint");
+const Variable = require("../models/Variable");
+const Question = require("../models/Question");
+const Option = require("../models/Option");
+const Language = require("../models/Language");
+const QuestionTranslation = require("../models/QuestionTranslation");
+const VariableTranslation = require("../models/VariableTranslation");
+const PropositionTranslation = require("../models/PropositionTranslation");
+const Answer = require("../models/Answer");
+const Exam = require("../models/Exam");
+const Person = require("../models/Person");
+// Removing circular dependency
+// const examService = require("../services/ExamService");
+const companyService = require("../services/CompanyService");
+const subcategoryImprintRepository = require("../repositories/SubCategoryImprintRepository");
+const { ObjectId } = require("mongodb");
+const Helper = require("../common/Helper");
+const fs = require("fs");
+const { setCache, getCache, clearCache } = require("../common/cache");
+const Examen = require("../models/Exam");
+const Institution = require("../models/Institution");
+const Company = require("../models/Company");
+const ExamState = require("../models/ExamState");
+const imprintInstitutionRepository = require("../repositories/ImprintInstitutionRepository");
+const InvalidIsoCodeError = require("../exceptions/imprints/InvalidIsoCodeError");
+const NoDataAvailableError = require("../exceptions/imprints/NoDataAvailableError");
+const VariableTreeBuildError = require("../exceptions/imprints/VariableTreeBuildError");
+const logger = require("../logger");
+const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
+const ListFetchError = require("../exceptions/imprints/ListFetchError");
+const VariablesFetchError = require("../exceptions/imprints/VariablesFetchError");
+const ExamIncomplete = require("../exceptions/imprints/ExamIncompleteError");
+const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
+const ImprintCalculationFailedError = require("../exceptions/imprints/ImprintCalculationFailedError");
+const CiiCalculation = require("../exceptions/imprints/CiiCalculationError");
+const CiiCalculationError = require("../exceptions/imprints/CiiCalculationError");
+const StatisticsCalculationError = require("../exceptions/imprints/StatisticsCalculationError");
+const FileGenerationError = require("../exceptions/imprints/FileGenerationError");
+const ExamRepository = require("./ExamRepository");
+const personRepository = require("./PersonRepository");
+const CustomError = require("../exceptions/CustomError");
+const precomputedImprint = require("../models/PrecomputedImprint");
+const PrecomputedImprintRepository = require("./PrecomputedImprintRepository");
+const { Marginal_Category } = require("../utils/enum");
+const usager = require("../models/Usager");
+
+class ImprintRepository {
+  async createImprint(datas) {
+    try {
+      const imprint = await Imprint.create(datas);
+      if (datas.isAddedForAnInstitution) {
+        const imprintInstitution = {
+          imprintId: imprint._id,
+          institutionId: datas.institutionId,
+          status: "Able",
+          isAddedForAnInstitution: true,
+        };
+        await imprintInstitutionRepository.create(imprintInstitution);
+      }
+      return imprint;
+    } catch (error) {
+      logger.error("Erreur lors de la création de l'empreinte:", error);
+      throw GeneralInternalServerError();
+    }
+  }
+
+  async getListImprint() {
+    try {
+      return await Imprint.find();
+    } catch (error) {
+      throw ListFetchError();
+    }
+  }
+
+  selectLabel(obj, isoCode) {
+    if (!obj) return obj;
+
+    const { fr, en, ...rest } = obj; // Exclure fr et en
+    const label = isoCode === "fr" ? fr : en;
+    return {
+      ...rest,
+      label: label || obj.name || "", // Fallback sur `name` si `fr`/`en` est absent
+    };
+  }
+
+  /**
+   * Retrieves the variables of a single imprint, along with their
+   * children (up to the leaf variables), and the translated questions
+   * for each leaf variable, using the `label` field.
+   */
+
+  async getVariablesForImprints(imprintId, isoCode, profilId) {
+    try {
+      // 1. Fetch the imprint
+      const imprint = await Imprint.findById(imprintId).lean();
+      if (!imprint) {
+        throw new ImprintNotFoundError(isoCode); // Imprint not found
+      }
+
+      // 2. Retrieve root variables (those without a parent)
+      const variables = await Variable.find({
+        imprintId: imprint._id,
+        parent: null,
+      }).lean();
+
+      if (!variables || variables.length === 0) {
+        throw new NoDataAvailableError(isoCode); // No variables found
+      }
+
+      // 3. Build the list of variables with their children (up to leaf nodes)
+      const variablesWithFirstChild = await Promise.all(
+        variables.map(async (variable) => {
+          // Fetch direct children
+          const firstsChild = await Variable.find({
+            parent: variable._id,
+          }).lean();
+
+          // Fetch leaf children
+          const orphanVariables = await this.getLastChildrenForOrphans(
+            firstsChild,
+            isoCode
+          );
+
+          return {
+            variable: this.selectLabel(variable, isoCode),
+            children: orphanVariables,
+          };
+        })
+      );
+
+      // 4. Function to fetch translated question(s) for a variable
+      const getTranslatedQuestionForVariable = async (variableId) => {
+        const questions = await Question.find({ variableId, profilId }).lean();
+
+        // Transform each question using `selectLabel`
+        return questions.map((question) => this.selectLabel(question, isoCode));
+      };
+
+      // 5. Iterate through orphan variables to inject translations
+      const updatedOrphanVariables = await Promise.all(
+        variablesWithFirstChild.map(async (variableObj) => {
+          const updatedChildren = await Promise.all(
+            variableObj.children.map(async (child) => {
+              const translatedChild = this.selectLabel(child, isoCode);
+
+              // `child.leaves` contains all the leaves
+              // Retrieve their questions:
+              const updatedLeaves = await Promise.all(
+                (child.leaves || []).map(async (leaf) => {
+                  const translatedLeaf = this.selectLabel(leaf, isoCode);
+                  const questions = await getTranslatedQuestionForVariable(
+                    leaf._id
+                  );
+                  return { ...translatedLeaf, questions };
+                })
+              );
+
+              // Also retrieve possible questions on `child` itself
+              const childQuestions = await getTranslatedQuestionForVariable(
+                child._id
+              );
+
+              // Merge questions (child + leaves)
+              const allQuestions = [
+                ...childQuestions,
+                ...updatedLeaves.flatMap((leafObj) => leafObj.questions),
+              ];
+
+              // Do not return `leaves` or `lastChildren` ⇒ remove them
+              return {
+                ...translatedChild,
+                questions: allQuestions,
+              };
+            })
+          );
+
+          // Replace `children` with `updatedChildren`
+          return {
+            ...variableObj,
+            children: updatedChildren,
+          };
+        })
+      );
+
+      // 6. Translate the imprint if necessary (optional)
+      // If the imprint contains `fr` and `en` fields, apply `selectLabel`.
+      // Otherwise, leave it as is or add a label based on `imprint.name`.
+      const transformedImprint = this.selectLabel(imprint, isoCode);
+
+      // 7. Return the final result
+      return {
+        imprint: transformedImprint,
+        variables: updatedOrphanVariables,
+      };
+    } catch (error) {
+      console.error("Error fetching variables for imprints:", error);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new VariableTreeBuildError(isoCode); // Wrap unexpected errors
+    }
+  }
+
+  /**
+   * Retrieve the last children (leaf variables) for an array of orphan variables.
+   * Uses the `label` field according to `isoCode`.
+   */
+  async getLastChildrenForOrphans(orphanVariables, isoCode) {
+    try {
+      // Recursive function to find the leaf nodes
+      const findLastChildrenWithoutChildren = async (variableId) => {
+        const children = await Variable.find({ parent: variableId }).lean();
+        if (!children) throw new VariablesFetchError();
+
+        if (children.length === 0) {
+          // It is a leaf node
+          const variable = await Variable.findById(variableId).lean();
+          if (!variable) throw new ImprintNotFoundError();
+          return [this.selectLabel(variable, isoCode)];
+        }
+
+        // Otherwise, go deeper
+        const lastChildrenArrays = await Promise.all(
+          children.map((child) => findLastChildrenWithoutChildren(child._id))
+        );
+        return lastChildrenArrays.flat();
+      };
+
+      // Iterate through each orphan variable
+      const responsePromises = orphanVariables.map(async (variable) => {
+        const transformedVariable = this.selectLabel(variable, isoCode);
+
+        // **Here**, we DO NOT return `lastChildren`,
+        // we return `leaves` or another suitable structure
+        return {
+          ...transformedVariable,
+        };
+      });
+
+      return await Promise.all(responsePromises);
+    } catch (error) {
+      console.error("Error fetching last children for orphans:", error);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new VariableTreeBuildError();
+    }
+  }
+
+  getVariableLabelByIsoCode(variable, isoCode) {
+    if (!variable) return "";
+    if (isoCode === "fr" && variable.fr) {
+      return variable.fr;
+    } else if (isoCode === "en" && variable.en) {
+      return variable.en;
+    }
+    // Possible fallback to a default "name"
+    return variable.name || "";
+  }
+
+  async buildVariableTreeForImprint(imprintId, examId) {
+    try {
+      const imprint = await Imprint.findById(imprintId);
+
+      // Step 1: Retrieve all variables associated with the imprint
+      const variables = await Variable.find({ imprintId }).lean();
+      const variableMap = new Map();
+
+      // Create a map for quick access by ID
+      variables.forEach((variable) => {
+        variableMap.set(variable._id.toString(), {
+          ...variable,
+          children: [],
+          value: 0,
+        });
+      });
+
+      // Step 2: Build the tree structure
+      const rootVariables = [];
+      variables.forEach((variable) => {
+        if (variable.parent) {
+          const parentVariable = variableMap.get(variable.parent.toString());
+          if (parentVariable) {
+            parentVariable.children.push(
+              variableMap.get(variable._id.toString())
+            );
+          }
+        } else {
+          rootVariables.push(variableMap.get(variable._id.toString()));
+        }
+      });
+
+      const profilId = await ExamRepository.aggregateUsagerProfile(examId);
+
+      // Step 3: Retrieve all questions and answers in a single query
+      const questions = await Question.find({
+        variableId: { $in: variables.map((v) => v._id) },
+        weighting: false,
+        profilId,
+      }).lean();
+      const answers = await Answer.find({
+        questionId: { $in: questions.map((q) => q._id) },
+        examId,
+      }).lean();
+
+      // Create a map for options by ID
+      const options = await Option.find({
+        _id: { $in: answers.map((a) => a.optionId) },
+      }).lean();
+      const optionMap = new Map(
+        options.map((option) => [option._id.toString(), option])
+      );
+
+      // Step 4: Compute values for leaf variables
+      let countAnswer = 0;
+      const leafVariables = variables.filter(
+        (variable) => !variable.children.length
+      );
+
+      leafVariables.forEach((variable) => {
+        const variableQuestions = questions.filter(
+          (q) => q.variableId.toString() === variable._id.toString()
+        );
+        const variableAnswers = variableQuestions.map((q) =>
+          answers.find((a) => a.questionId.toString() === q._id.toString())
+        );
+        const values = variableAnswers.map((answer) => {
+          if (answer) {
+            countAnswer++;
+            const option = optionMap.get(answer.optionId.toString());
+            return option ? option.value : 0;
+          }
+          return 0;
+        });
+
+        // Compute the value of the leaf variable
+        variableMap.get(variable._id.toString()).value = Math.ceil(
+          values.reduce((sum, val) => sum + val, 0) / values.length
+        );
+      });
+
+      if (countAnswer === leafVariables.length) {
+        logger.info("Completed");
+      }
+
+      // Step 5: Compute values for parent variables
+      function calculateParentValues(variable) {
+        if (variable.children.length > 0) {
+          variable.children.forEach(calculateParentValues);
+
+          const totalValue = variable.children.reduce(
+            (sum, child) => sum + child.value,
+            0
+          );
+          variable.value = Math.ceil(totalValue / variable.children.length);
+        }
+      }
+      rootVariables.forEach(calculateParentValues);
+
+      // Step 6: Build the subtree with root variables and their direct children
+      function getRootWithFirstChildren(variable) {
+        return {
+          ...variable,
+          children: variable.children,
+        };
+      }
+      const variablesResponse = rootVariables.map(getRootWithFirstChildren);
+
+      // Return the root variables with only their direct children
+      if (variablesResponse.length > 0) {
+        Helper.exportDashboardExamAsPdf(
+          {
+            date: Helper.formatDate(new Date()),
+            dateExpiration: Helper.formatDate(
+              Helper.addYearsToDate(new Date(), 1)
+            ),
+            imprintName: imprint.name + " imprint",
+            variables: variablesResponse,
+            // diamantlogo: this.imageFileToBase64('./public/logos/diamant_logo.jpg'),
+            imprintIsAvailable:
+              countAnswer === leafVariables.length && leafVariables.length > 0,
+          },
+          examId,
+          imprint.name
+        ).then(() => {});
+      }
+
+      return {
+        isAvailable:
+          countAnswer === leafVariables.length && leafVariables.length > 0,
+        variables: variablesResponse,
+      };
+    } catch (error) {
+      logger.error("error build", error);
+      throw new VariableTreeBuildError();
+    }
+  }
+
+  /**
+   *
+   * @param imprintId
+   * @param isoCode (language)
+   * @param profilId
+   * @param examId
+   * @returns {Promise<*[]>}
+   */
+
+  async getRemainingVariablesForImprints(imprintId, isoCode, profilId, examId) {
+    try {
+      // Get the imprint with the given ID
+      const imprint = await Imprint.findById(imprintId);
+      if (!imprint) throw new ImprintNotFoundError(isoCode);
+
+      // Helper to check if a variable (by its _id) has already been evaluated
+      const isVariableEvaluated = async (variableId) => {
+        // First check if the ExamState exists
+        const examStateExists = await ExamState.exists({ variableId, examId });
+
+        // If ExamState doesn't exist, the variable is certainly not evaluated
+        if (!examStateExists) {
+          return false;
+        }
+
+        // Get all questions for this variable
+        const questions = await Question.find({ variableId, profilId }).lean();
+
+        // If there are no questions, consider the variable as evaluated
+        if (!questions || questions.length === 0) {
+          return true;
+        }
+
+        // Check that all questions have answers
+        let allQuestionsAnswered = true;
+        for (const question of questions) {
+          const answered = await Answer.exists({
+            questionId: question._id,
+            examId,
+          });
+
+          // If a question has no answer, the variable is not completely evaluated
+          if (!answered) {
+            allQuestionsAnswered = false;
+          }
+        }
+
+        // All questions have answers
+        return allQuestionsAnswered;
+      };
+
+      // Function to retrieve and translate questions associated with a variable
+      const getTranslatedQuestionForVariable = async (variableId) => {
+        const questions = await Question.find({ variableId, profilId }).lean();
+        // Use selectLabel for each question
+        return questions.map((question) => this.selectLabel(question, isoCode));
+      };
+
+      // Recursive function to process a variable and its potential children
+      // Only leaf nodes (variables without children) will receive the 'finished' property and translated questions
+      const processVariable = async (variable) => {
+        // Search for children of the current variable
+        const children = await Variable.find({ parent: variable._id });
+        if (children && children.length > 0) {
+          // If the variable has children, process them recursively
+          const processedChildren = await Promise.all(
+            children.map((child) => processVariable(child))
+          );
+          return {
+            ...variable.toObject(),
+            children: processedChildren,
+          };
+        } else {
+          // The variable is a leaf: add 'finished' status and translated questions
+          const finished = await isVariableEvaluated(variable._id);
+          const questions = await getTranslatedQuestionForVariable(
+            variable._id
+          );
+          return {
+            ...variable.toObject(),
+            finished: !!finished,
+            questions,
+          };
+        }
+      };
+
+      // Get root variables (without parent) associated with the imprint
+      const rootVariables = await Variable.find({ imprintId, parent: null });
+      const processedVariables = await Promise.all(
+        rootVariables.map((v) => processVariable(v))
+      );
+
+      return {
+        imprint,
+        variables: processedVariables,
+      };
+    } catch (error) {
+      console.error("Error fetching remaining variables:", error);
+      throw new VariablesFetchError(isoCode);
+    }
+  }
+
+  /**
+   * @description Check if exam is complete
+   * @param {String} subcategoryId
+   * @param {String} examId
+   * @param {String} isoCode
+   * @returns {Promise<Boolean>}
+   */
+  async isExamComplete(subcategoryId, examId, isoCode) {
+    try {
+      // 1. Get all imprint IDs for the given subcategory
+      const imprintIds =
+        await subcategoryImprintRepository.findImprintIdsBySubcategoryId(
+          subcategoryId
+        );
+
+      // 2. Retrieve the corresponding imprints, sorted by their "number" field
+      const imprints = await Imprint.find({ _id: { $in: imprintIds } })
+        .sort({ number: 1 })
+        .lean();
+
+      // 3. This array will hold all variable IDs (leaf nodes) that need to be answered
+      let allVariableIds = [];
+
+      // 4. For each imprint, fetch the root variables (those without a parent)
+      await Promise.all(
+        imprints.map(async (imprint) => {
+          const rootVariables = await Variable.find({
+            imprintId: imprint._id,
+            parent: null,
+          }).lean();
+
+          await Promise.all(
+            rootVariables.map(async (variable) => {
+              const firstLevelChildren = await Variable.find({
+                parent: mongoose.Types.ObjectId(variable._id),
+              }).lean();
+
+              // Pass the isoCode instead of languageId
+              const orphanVariables = await this.getLastChildrenForOrphans(
+                firstLevelChildren,
+                isoCode
+              );
+
+              // Ensure orphanVariables is an array and has _id
+              if (Array.isArray(orphanVariables)) {
+                orphanVariables.forEach((child) => {
+                  if (child && child._id) {
+                    allVariableIds.push(child._id.toString());
+                  }
+                });
+              }
+            })
+          );
+        })
+      );
+
+      // 6. Get the IDs of all variables that have already been answered
+      const answeredVariableIds = await ExamState.find({ examId }).distinct(
+        "variableId"
+      );
+
+      // 7. Check if every required variable ID is in the list of answered variable IDs
+      const isComplete = allVariableIds.every((variableId) =>
+        answeredVariableIds.includes(variableId)
+      );
+
+      return isComplete;
+    } catch (error) {
+      logger.error("Error in isExamComplete:", error);
+      // Example: Throw a custom error indicating the exam might be incomplete or invalid
+      throw new ExamIncomplete(isoCode);
+    }
+  }
+
+  /**
+   * @description Add a variable to an imprint
+   * @param {String} footprintId
+   * @param {String} variableId
+   * @returns {Promise<Object>}
+   */
+  async addVariableToFootprint(footprintId, variableId) {
+    try {
+      logger.log("info", "variable " + variableId);
+      const footprint = await Imprint.findById(footprintId);
+
+      // Check if imprint exists
+      if (!footprint) {
+        // Throw a custom error if imprint doesn't exist
+        throw new ImprintNotFoundError();
+      }
+
+      // Add the variable ID to the imprint
+      let variables = [];
+      if (!Array.isArray(footprint.variables)) {
+        variables.push(variableId);
+      } else {
+        variables = footprint.variables;
+        variables.push(variableId);
+      }
+
+      let newData = {
+        name: footprint.name,
+        variables: variables,
+      };
+      logger.log("info", newData);
+
+      // Save changes
+      return await Imprint.updateOne({ _id: footprint._id }, newData, {
+        new: true,
+      });
+    } catch (error) {
+      logger.error(
+        "Erreur lors de l'ajout de la variable à l'empreinte:",
+        error
+      );
+      throw new VariablesFetchError();
+    }
+  }
+
+  /**
+   * @description Get all imprints
+   * @returns {Promise<Array>}
+   */
+  async getAll() {
+    try {
+      return await Imprint.find();
+    } catch (error) {
+      throw new VariablesFetchError();
+    }
+  }
+
+  /**
+   * @description Build the variable tree for each imprint
+   * @returns {Promise<Array>}
+   */
+  async getFootprintVariableTree() {
+    try {
+      // Retrieve all imprints
+      const imprints = await Imprint.find({});
+
+      // Use Promise.all to process them in parallel
+      return await Promise.all(
+        imprints.map(async (fp) => {
+          // Retrieve root variables for this imprint
+          const rootVariables = await Variable.find({
+            imprintId: fp._id,
+            parent: null,
+          });
+
+          // Recursive function to build the variable tree
+          let heightTree = 0;
+          const buildVariableTree = async (parentId, imprintId) => {
+            const children = await Variable.find({
+              imprintId: fp._id,
+              parent: parentId,
+            });
+            if (children.length === 0) {
+              return [];
+            }
+
+            const tree = [];
+            await Promise.all(
+              children.map(async (child) => {
+                const subtree = await buildVariableTree(child._id, imprintId);
+
+                if (subtree.length === 0 && child.isFactor) {
+                  tree.push({
+                    text: child.name,
+                    value: child._id + "-" + fp._id + "-leaf",
+                    children: subtree,
+                  });
+                } else {
+                  tree.push({
+                    text: child.name,
+                    value: child._id + "-" + fp._id,
+                    children: subtree,
+                  });
+                }
+              })
+            );
+            return tree;
+          };
+
+          const tree = await buildVariableTree(null);
+
+          // Return the imprint + the variable tree
+          return {
+            text: fp.name,
+            value: fp._id + "-" + "imprint",
+            children: tree,
+          };
+        })
+      );
+    } catch (error) {
+      logger.error(
+        "Erreur lors de la récupération de l'arbre de variables:",
+        error
+      );
+      throw new VariablesFetchError();
+    }
+  }
+
+  /**
+   * @description Build the variable tree for each imprint associated with an exam
+   * @param {String} examId
+   * @returns {Promise<Array>}
+   */
+  async buildVariableTree(examId, isoCode) {
+    try {
+      // Fetch all imprints at once
+      const imprints = await Imprint.find().lean();
+      logger.info("id imprint", imprints);
+      // Map imprints to variable trees
+      return await Promise.all(
+        imprints.map((imprint) =>
+          this.buildVariableTreeForImprint(imprint._id, examId, isoCode).then(
+            ({ isAvailable, variables }) => ({
+              imprint,
+              isAvailable,
+              variables,
+            })
+          )
+        )
+      );
+    } catch (error) {
+      logger.error("error duiring fetch", error);
+      throw new VariablesFetchError();
+    }
+  }
+
+  /**
+   * @description Build the variable tree for a specific imprint
+   * @param {String} imprintId
+   * @param {String} examId
+   * @returns {Promise<Object>}
+   */
+  async calculateImprintValue(imprintId, examId) {
+    // Cache key based on examId and imprintId
+    const cacheKey = `${examId}_${imprintId}`;
+
+    try {
+      // 1. Check the cache first
+      const cachedData = await getCache(cacheKey);
+      if (cachedData) {
+        return cachedData;
+      }
+
+      // Convert examId and imprintId to ObjectId if needed
+      const examObjectId =
+        typeof examId === "string" ? mongoose.Types.ObjectId(examId) : examId;
+      const imprintObjectId =
+        typeof imprintId === "string"
+          ? mongoose.Types.ObjectId(imprintId)
+          : imprintId;
+
+      // Aggregate from the "Variable" collection (or the corresponding Mongoose model),
+      // targeting only "leaf" variables (where children is absent or empty).
+      const result = await Variable.aggregate([
+        // Match variables for the given imprint
+        {
+          $match: { imprintId: imprintObjectId },
+        },
+        // Keep only leaf variables
+        {
+          $match: {
+            $or: [{ children: { $exists: false } }, { children: { $size: 0 } }],
+          },
+        },
+        // Lookup questions for each variable
+        {
+          $lookup: {
+            from: "questions",
+            localField: "_id",
+            foreignField: "variableId",
+            as: "questions",
+          },
+        },
+        // Unwind the questions array
+        {
+          $unwind: {
+            path: "$questions",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Lookup answers for each question, then look up their options
+        {
+          $lookup: {
+            from: "answers",
+            let: { qId: "$questions._id" },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $and: [
+                      { $eq: ["$questionId", "$$qId"] },
+                      { $eq: ["$examId", examObjectId] },
+                    ],
+                  },
+                },
+              },
+              {
+                $lookup: {
+                  from: "options",
+                  localField: "optionId",
+                  foreignField: "_id",
+                  as: "option",
+                },
+              },
+              {
+                $unwind: {
+                  path: "$option",
+                  preserveNullAndEmptyArrays: true,
+                },
+              },
+            ],
+            as: "answers",
+          },
+        },
+        // Unwind the answers array to compute values at the variable level
+        {
+          $unwind: {
+            path: "$answers",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Group by variable ID to aggregate weight and value
+        {
+          $group: {
+            _id: "$_id", // _id here corresponds to the variable
+            // Use $max if multiple questions with "weighting = true" exist,
+            // so we don't overwrite it with the last value.
+            // (Here we assume there is only one "weighted" question per variable, otherwise adapt logic)
+            weight: {
+              $max: {
+                $cond: ["$questions.weighting", "$answers.option.value", 0],
+              },
+            },
+            // Same logic for the "non-weighted" value
+            value: {
+              $max: {
+                $cond: [
+                  { $not: "$questions.weighting" },
+                  "$answers.option.value",
+                  0,
+                ],
+              },
+            },
+          },
+        },
+        // Second grouping to get the total sum of weights and collect all variables
+        {
+          $group: {
+            _id: null,
+            totalWeight: { $sum: "$weight" },
+            variables: {
+              $push: {
+                weight: "$weight",
+                value: "$value",
+              },
+            },
+          },
+        },
+        // Project only the required fields
+        {
+          $project: {
+            _id: 0,
+            totalWeight: 1,
+            variables: 1,
+          },
+        },
+      ]);
+
+      let score = 0;
+      if (result && result.length > 0) {
+        const { totalWeight, variables } = result[0];
+
+        // Compute the overall score: weighted sum, then normalization
+        const weightedSum = variables.reduce((sum, v) => {
+          // Avoid division by zero
+          if (!totalWeight) return sum;
+          return sum + (v.weight / totalWeight) * v.value;
+        }, 0);
+
+        score = Math.ceil((weightedSum / 7) * 1216);
+
+        // Handle NaN score
+        if (isNaN(score)) {
+          score = 0;
+        }
+      }
+
+      // 4. update the cache
+      await setCache(cacheKey, score);
+
+      return score;
+    } catch (error) {
+      logger.error(error);
+      throw new ImprintCalculationFailedError();
+    }
+  }
+
+  /**
+   * @description Get confidence index to the exam
+   * @param {String} examId
+   * @returns {Promise<Number>}
+   */
+  async getConfidenceIndex(examId) {
+    try {
+      // Get all imprints
+      const imprints = await Imprint.find();
+
+      // Calculate each imprint's score concurrently
+      const scores = await Promise.all(
+        imprints.map((imprint) =>
+          this.calculateImprintValue(imprint.id, examId)
+        )
+      );
+
+      // Sum them to get the Confidence Index (CCI)
+      const cci = scores.reduce((sum, val) => sum + val, 0);
+      logger.info(`CCI: ${cci} for exam ${examId}`);
+
+      // Build result with imprint scores + categories
+      const imprintScores = imprints.reduce((acc, imprint, idx) => {
+        const score = scores[idx];
+        // The fix: do NOT multiply by (1/7)*1216 again;
+        // `score` is already the final rating from calculateImprintValue.
+        const category = this.determineCategory(score);
+
+        acc[imprint.id] = {
+          score,
+          category,
+        };
+        return acc;
+      }, {});
+
+      const result = {
+        imprintScores, // Each imprint + category
+        confidenceIndex: cci, // Sum of all imprint scores
+      };
+
+      return result;
+    } catch (error) {
+      logger.error(error);
+      throw new CiiCalculationError();
+    }
+  }
+  async getConfidenceIndexNoCategory(examId) {
+    try {
+      return new Promise(async (resolve, reject) => {
+        const cacheKey = `${examId}_cci`;
+
+        // Vérifier le cache
+        const cachedData = await getCache(cacheKey);
+        if (cachedData) {
+          return resolve(cachedData);
+        } else {
+          // Si les données ne sont pas dans le cache, les calculer
+          const imprints = await Imprint.find();
+          let response = [];
+
+          await Promise.all(
+            imprints.map(async (imprint) => {
+              this.calculateImprintValue(imprint.id, examId).then((value) => {
+                response.push(value);
+              });
+            })
+          );
+          const cci = response.reduce((sum, value) => sum + value, 0);
+          console.log(
+            "CCI ------------------------------------------------------------------",
+            cci,
+            examId
+          );
+          resolve(cci);
+        }
+      });
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  determineCategory(score) {
+    let left = 0;
+    let right = Marginal_Category.length - 1;
+
+    // binary search to find the appropriate category
+    while (left <= right) {
+      const mid = Math.floor((left + right) / 2);
+      if (score < Marginal_Category[mid].threshold) {
+        right = mid - 1; // search in the left half
+      } else {
+        left = mid + 1; // search in the right half
+      }
+    }
+
+    // if the score is less than the first threshold, return the first category
+    if (right < 0) {
+      return Marginal_Category[0].name;
+    }
+
+    // return the corresponding category
+    return Marginal_Category[right].name;
+  }
+
+  /**
+   * @description Calculate imprint statistics for all exams
+   * @returns {Promise<Array>}
+   */
+  async calculateImprintStatisticsForAllExams() {
+    try {
+      // Step 1: Retrieve all exams and imprints in parallel
+      const [exams, imprints] = await Promise.all([
+        Exam.find().lean(),
+        Imprint.find().lean(),
+      ]);
+
+      // Sort imprints by number
+      imprints.sort((a, b) => {
+        if (a.number > b.number) return -1;
+        else return 1;
+      });
+
+      // Dictionary to store the values of imprints for each exam
+      const imprintValuesMap = new Map();
+
+      // Step 3: Calculate values for each exam
+      await Promise.allSettled(
+        exams.map(async (exam) => {
+          const examId = exam._id;
+          const imprintValues = await Promise.all(
+            imprints.map(async (imprint) => {
+              const value = await this.calculateImprintValue(
+                imprint._id,
+                examId
+              );
+              return { imprint: imprint.name, value };
+            })
+          );
+
+          imprintValues.forEach(({ imprint, value }) => {
+            if (!imprintValuesMap.has(imprint)) {
+              imprintValuesMap.set(imprint, []);
+            }
+            imprintValuesMap.get(imprint).push(value);
+          });
+        })
+      );
+
+      // Compute statistics
+      const imprintStatistics = Array.from(imprintValuesMap.entries()).map(
+        ([imprint, values]) => {
+          const validValues = values.filter((value) => !isNaN(value));
+          const minValue = Math.min(...validValues);
+          const maxValue = Math.max(...validValues);
+          const averageValue =
+            validValues.reduce((sum, val) => sum + val, 0) / validValues.length;
+
+          return {
+            imprint,
+            minValue,
+            maxValue,
+            averageValue,
+          };
+        }
+      );
+
+      return imprintStatistics;
+    } catch (error) {
+      logger.error(
+        "Erreur lors du calcul des statistiques des empreintes pour tous les examens:",
+        error
+      );
+      throw new StatisticsCalculationError();
+    }
+  }
+
+  /**
+   * @description Get value for each imprint in the exam
+   * @param {String} examId
+   * @returns {Promise<Array>}
+   */
+  async getValueToEachImprint(examId) {
+    try {
+      let imprints = await Imprint.find();
+      imprints = imprints.sort((a, b) => {
+        if (a.number > b.number) return 1;
+        else return -1;
+      });
+      logger.info("Imprint sorted", imprints);
+      let response = [];
+
+      await Promise.all(
+        imprints.map(async (imprint) => {
+          const exam = await Exam.findById(examId);
+          logger.info(
+            "Exam find out/////////////////////////////////////////////////////",
+            exam
+          );
+          const usager = await usager.findById(exam.usagerId);
+          await this.calculateImprintValue(imprint.id, examId).then((value) => {
+            response.push({ imprint, value });
+          });
+        })
+      ).then(async (value) => {
+        //await Helper.combinePdfs("./public/certificats/imprints/"+examId, "./public/certificats/imprints-fusion/"+examId+".pdf")
+      });
+      response = response.sort((a, b) => {
+        if (a.imprint.number > b.imprint.number) return 1;
+        else return -1;
+      });
+      let imprintsValues = [];
+      response.forEach((item) => {
+        imprintsValues.push(item.value);
+      });
+      return imprintsValues;
+    } catch (error) {
+      logger.info(error);
+      throw new VariablesFetchError();
+    }
+  }
+
+  /**
+   * @description Print certificates for exam
+   * @param {String} examId
+   * @returns {Promise<Array>}
+   */
+  async printCertificate(examId, isoCode) {
+    try {
+      let imprints = await Imprint.find();
+      imprints = imprints.sort((a, b) => {
+        if (a.number > b.number) return 1;
+        else return -1;
+      });
+      logger.info("Imprint sorted", imprints);
+      let response = [];
+
+      await Promise.all(
+        imprints.map(async (imprint) => {
+          const exam = await Exam.findById(examId);
+          const person = await Person.findById(exam.personId);
+          await this.calculateImprintValue(imprint.id, examId).then(
+            async (value) => {
+              const institution = await ExamRepository.aggregateInstitution(
+                examId
+              );
+
+              const basePathGrades = "./public/grades";
+              let gradeLogo = basePathGrades + "/1.PNG";
+              if (value > 0 && value < 174)
+                gradeLogo = basePathGrades + "/1.PNG";
+              if (value > 175 && value < 195)
+                gradeLogo = basePathGrades + "/2.PNG";
+              if (value > 196 && value < 386)
+                gradeLogo = basePathGrades + "/3.PNG";
+              if (value > 387 && value < 577)
+                gradeLogo = basePathGrades + "/4.PNG";
+              if (value > 578 && value < 896)
+                gradeLogo = basePathGrades + "/5.PNG";
+              if (value > 897 && value < 1215)
+                gradeLogo = basePathGrades + "/6.PNG";
+              if (value >= 1215 && value < 1217)
+                gradeLogo = basePathGrades + "/7.PNG";
+              logger.info(gradeLogo, value);
+              Helper.exportCertificatExamAsPdf(
+                {
+                  date: Helper.formatDate(new Date()),
+                  dateExpiration: Helper.formatDate(
+                    Helper.addYearsToDate(new Date(), 1)
+                  ),
+                  lastname: person.name,
+                  firstname: "",
+                  formation: imprint.name + " imprint",
+                  points: value,
+                  qrcode: Helper.imageFileToBase64(
+                    "./public/qrcode/" +
+                      imprint.name +
+                      "_" +
+                      examId +
+                      "_" +
+                      person._id +
+                      ".png"
+                  ),
+                  logoentetegauche: institution.customization.logo,
+                  logoentetedroit: Helper.imageFileToBase64(
+                    "./public/logos/wellbin.PNG"
+                  ),
+                  diamantlogo: Helper.imageFileToBase64(gradeLogo),
+                  humanbetlogo: Helper.imageFileToBase64(
+                    "./public/logos/humanbet_logo.jpg"
+                  ),
+                  mmlogo: Helper.imageFileToBase64(
+                    "./public/logos/mm_logo.jpg"
+                  ),
+                  signature1: Helper.imageFileToBase64(
+                    "./public/logos/signaturebossou.PNG"
+                  ),
+                  signature2: Helper.imageFileToBase64(
+                    "./public/logos/signaturemondo.PNG"
+                  ),
+                },
+                examId,
+                imprint.name,
+                person._id
+              );
+
+              response.push({ imprint, value });
+            }
+          );
+        })
+      );
+      response = response.sort((a, b) => {
+        if (a.imprint.number > b.imprint.number) return 1;
+        else return -1;
+      });
+      let imprintsValues = [];
+      response.forEach((item) => {
+        imprintsValues.push(item.value);
+      });
+      return imprintsValues;
+    } catch (error) {
+      logger.error(error);
+      throw new FileGenerationError();
+    }
+  }
+
+  /**
+   * @description Get available exam
+   * @param {String} examId
+   * @returns {Promise<Boolean>}
+   */
+  async getAvailableExam(examId, isoCode) {
+    try {
+      const imprints = await Imprint.find();
+      let response = [];
+
+      await Promise.all(
+        imprints.map(async (imprint) => {
+          const { isAvailable } = await this.buildVariableTreeForImprint(
+            imprint.id,
+            examId,
+            isoCode
+          );
+          response.push(isAvailable);
+        })
+      );
+      return response.every((value) => value);
+    } catch (error) {
+      throw new VariablesFetchError();
+    }
+  }
+
+  /**
+   * @description Get index and imprints for all exam that we allow to have graphic evolution
+   * @param {String} institutionId
+   * @param {String} usagerId
+   * @returns {Promise<Object>}
+   */
+  async getDatasForEachExamOfInstitution(institutionId, usagerId) {
+    try {
+      const company = await Company.findOne({
+        institutionId: institutionId,
+      });
+      if (!company) {
+        const foundUsers = await Institution.findById(institutionId);
+        const usersId = foundUsers.usersId;
+        const persons = await personRepository.getPersonsByIds(usersId);
+        const newData = {
+          institution: foundUsers,
+          persons: persons.map((p) => ({ person: p, exam: {} })),
+        };
+        return newData;
+      }
+      const usagers = await usager.find({ companyId: company._id });
+
+      const exams = await Exam.find({
+        usagerId: { $in: usagers.map((u) => u._id) },
+      }).sort({ createdAt: -1 });
+
+      const latestExams = {};
+      exams.forEach((exam) => {
+        const usagerId = exam.usagerId.toString();
+        if (
+          !latestExams[usagerId] ||
+          exam.createdAt > latestExams[usagerId].createdAt
+        ) {
+          latestExams[usagerId] = exam;
+        }
+      });
+
+      const usagerWithExams = [];
+      for (const u of usagers) {
+        const examLatest = latestExams[u._id.toString()];
+        if (examLatest) {
+          const examDetails = await Exam.findById(examLatest._id).populate(
+            "projectId"
+          );
+          usagerWithExams.push({
+            person: u,
+            exam: examDetails || {},
+          });
+        } else {
+          usagerWithExams.push({
+            person: u,
+            exam: {},
+          });
+        }
+      }
+
+      const newData = {
+        institution: company,
+        persons: usagerWithExams,
+      };
+      return newData;
+    } catch (error) {
+      console.error("Error in getDatasForEachExamOfInstitution:", error);
+      throw new Error(
+        "An error occurred while retrieving the data for each exam of the institution"
+      );
+    }
+  }
+
+  /**
+   * @description Get data for each exam of a person
+   * @param {String} usagerId
+   * @returns {Promise<Object>}
+   */
+  async getDatasForEachExamOfUsager(usagerId, isoCode) {
+    try {
+      
+      const exams = await Exam.find({ usagerId: usagerId }).sort({
+        createdAt: -1,
+      });
+
+      const result = [];
+      // For each exam, we get the imprint data
+      for (const e of exams) {
+        try {
+          const exam = await Exam.findById(e._id).populate("projectId");
+          if (exam && exam.projectId) {
+            const confidenceIndex = await this.getConfidenceIndex(exam._id);
+            if (confidenceIndex) {
+              result.push({
+                confidence_index: confidenceIndex,
+                created_at: exam.createdAt,
+                project: exam.projectId,
+              });
+            }
+          }
+        } catch (error) {
+          logger.error("Error getting exam data:", error);
+          // We continue the loop even if there's an error with one exam
+        }
+      }
+
+      return result;
+    } catch (error) {
+      console.error("Error in getDatasForEachExamOfUsager:", error);
+      throw new Error(
+        "An error occurred while retrieving the data for each exam of the user"
+      );
+    }
+  }
+
+  /**
+   * @description Get files for an exam
+   * @param {String} examId
+   * @returns {Promise<void>}
+   */
+  async getFiles(examId, isoCode) {
+    try {
+      await this.printCertificate(examId, isoCode).then(async (value) => {
+        return await Helper.combinePdfs(
+          "public/certificats/imprints/" + examId,
+          "public/dashboard/" + examId,
+          "public/certificats/imprints-fusion/" + examId + ".pdf"
+        );
+      });
+    } catch (error) {
+      throw new FileGenerationError(isoCode);
+    }
+  }
+
+  async findImprintIdsBySubcategoryId(subcategoryId) {
+    return subcategoryImprintRepository.findImprintIdsBySubcategoryId(
+      subcategoryId
+    );
+  }
+
+  async findLanguageByIsoCode(isoCode) {
+    return Language.findOne({ isoCode });
+  }
+
+  async findImprintsByIds(imprintIds) {
+    return Imprint.find({ _id: { $in: imprintIds } }).sort({ number: 1 });
+  }
+
+  async findVariablesByImprint(imprintId) {
+    return Variable.find({ imprintId, parent: null });
+  }
+
+  async findChildVariables(parentId) {
+    return Variable.find({ parent: parentId });
+  }
+
+  async findQuestionsByVariableAndProfile(variableId, profilId) {
+    return Question.find({ variableId, profilId });
+  }
+
+  async findQuestionTranslations(questionIds, languageId) {
+    return QuestionTranslation.find({
+      questionId: { $in: questionIds },
+      languageId,
+    });
+  }
+
+  async isVariableEvaluated(variableId, examId) {
+    return ExamState.exists({ variableId, examId });
+  }
+
+  // Retrieve imprint IDs associated with a subcategory
+  async getImprintIdsBySubcategoryId(subcategoryId) {
+    return subcategoryImprintRepository.getImprintIdBySubcategoryId(
+      subcategoryId
+    );
+  }
+
+  // Fetch root variables for a specific imprint
+  async findRootVariablesByImprint(imprintId) {
+    return Variable.find({ imprintId, parent: null });
+  }
+
+  // Fetch children for a variable (leaf nodes)
+  async findLastChildrenWithoutChildren(variableId) {
+    return Variable.find({ parent: variableId });
+  }
+
+  // Fetch the translation for a variable in a specific language
+  async findVariableTranslation(variableId, languageId) {
+    const translation = await VariableTranslation.findOne({
+      variableId,
+      languageId,
+    });
+    return translation ? translation.label : null;
+  }
+
+  // Fetch IDs of variables already answered in the exam
+  async findAnsweredVariableIds(examId) {
+    try {
+      return ExamState.find({ examId }).distinct("variableId");
+    } catch (error) {
+      logger.error("Error in findAnsweredVariableIds:", error);
+      throw error;
+    }
+  }
+  async findVariablesByImprintId(imprintId) {
+    return Variable.find({ imprintId }).lean();
+  }
+
+  // Fetch questions by variable IDs
+  async findQuestionsByVariableIds(variableIds) {
+    return Question.find({ variableId: { $in: variableIds } }).lean();
+  }
+
+  // Fetch answers by question IDs and exam ID
+  async findAnswersByQuestionIdsAndExamId(questionIds, examId) {
+    return Answer.find({ questionId: { $in: questionIds }, examId }).lean();
+  }
+
+  // Fetch options by option IDs
+  async findOptionsByIds(optionIds) {
+    return Option.find({ _id: { $in: optionIds } }).lean();
+  }
+
+  // Retrieve cached data
+  async getCachedData(key) {
+    return getCache(key);
+  }
+
+  // Set data in cache
+  async setCachedData(key, value) {
+    return setCache(key, value);
+  }
+
+  // Fetch exams by person ID
+  async getExamsByPersonId(personId) {
+    return Exam.find({ personId }).lean();
+  }
+
+  // Fetch the latest exam by person ID
+  async getLatestExamByUsagerId(usagerId) {
+    return Exam.findOne({ usagerId }).sort({ createdAt: -1 }).lean();
+  }
+
+  // Fetch exam details by exam ID
+  async getExamById(examId) {
+    return Exam.findById(examId).lean();
+  }
+
+  // Fetch all imprints
+  async getAllImprints() {
+    return Imprint.find().sort({ number: 1 }).lean();
+  }
+
+  // Fetch person by ID
+  async getPersonById(personId) {
+    return Person.findById(personId).lean();
+  }
+
+  /**
+   * @description Get variables of an imprint with their evaluation status
+   * @param {String} imprintId
+   * @param {String} isoCode
+   * @param {String} profilId
+   * @param {String} examId
+   * @returns {Promise<Object>}
+   */
+  async getVariablesWithEvaluationStatus(imprintId, isoCode, profilId, examId) {
+    try {
+      // 1. Fetch the imprint
+      const imprint = await Imprint.findById(imprintId).lean();
+      if (!imprint) {
+        throw new ImprintNotFoundError(isoCode);
+      }
+
+      // 2. Get root variables (those without a parent)
+      const variables = await Variable.find({
+        imprintId: imprint._id,
+        parent: null,
+      }).lean();
+
+      if (!variables || variables.length === 0) {
+        throw new NoDataAvailableError(isoCode);
+      }
+
+      // 3. Function to check if a variable has been evaluated
+      const isVariableEvaluated = async (variableId) => {
+        // First check if the ExamState exists
+        const examStateExists = await ExamState.exists({ variableId, examId });
+
+        // If ExamState doesn't exist, the variable is certainly not evaluated
+        if (!examStateExists) {
+          return false;
+        }
+
+        // Get all questions for this variable
+        const questions = await Question.find({ variableId, profilId }).lean();
+
+        // If there are no questions, consider the variable as evaluated
+        if (!questions || questions.length === 0) {
+          return true;
+        }
+
+        // Check that all questions have answers
+        let allQuestionsAnswered = true;
+        for (const question of questions) {
+          const answered = await Answer.exists({
+            questionId: question._id,
+            examId,
+          });
+
+          // If a question has no answer, the variable is not completely evaluated
+          if (!answered) {
+            allQuestionsAnswered = false;
+          }
+        }
+
+        // All questions have answers
+        return allQuestionsAnswered;
+      };
+
+      // 4. Function to get translated questions for a variable
+      const getTranslatedQuestionForVariable = async (variableId) => {
+        const questions = await Question.find({ variableId, profilId }).lean();
+
+        // For each question, check if it's been answered
+        const questionsWithAnswerStatus = await Promise.all(
+          questions.map(async (question) => {
+            const answered = await Answer.exists({
+              questionId: question._id,
+              examId,
+            });
+
+            return {
+              ...this.selectLabel(question, isoCode),
+              finished: !!answered,
+            };
+          })
+        );
+
+        return questionsWithAnswerStatus;
+      };
+
+      // 5. Build the list of variables with their children (up to leaf nodes)
+      const variablesWithFirstChild = await Promise.all(
+        variables.map(async (variable) => {
+          // Get direct children
+          const firstsChild = await Variable.find({
+            parent: variable._id,
+          }).lean();
+
+          // Get leaf children
+          const orphanVariables = await this.getLastChildrenForOrphans(
+            firstsChild,
+            isoCode
+          );
+
+          return {
+            variable: this.selectLabel(variable, isoCode),
+            children: orphanVariables,
+          };
+        })
+      );
+
+      // 6. Iterate through orphan variables to inject translations and evaluation status
+      const updatedOrphanVariables = await Promise.all(
+        variablesWithFirstChild.map(async (variableObj) => {
+          const updatedChildren = await Promise.all(
+            variableObj.children.map(async (child) => {
+              const translatedChild = this.selectLabel(child, isoCode);
+
+              // Check if this variable is a leaf (has no children)
+              const hasChildren = await Variable.exists({ parent: child._id });
+
+              // If it's a leaf, check if it has been evaluated
+              let finished = false;
+              if (!hasChildren) {
+                finished = await isVariableEvaluated(child._id);
+              }
+
+              // Get questions for this variable
+              const childQuestions = await getTranslatedQuestionForVariable(
+                child._id
+              );
+
+              // Process any leaf nodes of this variable
+              const updatedLeaves = await Promise.all(
+                (child.leaves || []).map(async (leaf) => {
+                  const translatedLeaf = this.selectLabel(leaf, isoCode);
+                  const leafFinished = await isVariableEvaluated(leaf._id);
+                  const questions = await getTranslatedQuestionForVariable(
+                    leaf._id
+                  );
+                  return {
+                    ...translatedLeaf,
+                    questions,
+                    finished: !!leafFinished,
+                  };
+                })
+              );
+
+              // Merge questions (child + leaves)
+              const allQuestions = [
+                ...childQuestions,
+                ...updatedLeaves.flatMap((leafObj) => leafObj.questions),
+              ];
+
+              // Don't return `leaves` or `lastChildren` => remove them
+              return {
+                ...translatedChild,
+                questions: allQuestions,
+                finished: !!finished,
+              };
+            })
+          );
+
+          // Replace `children` with `updatedChildren`
+          return {
+            ...variableObj,
+            children: updatedChildren,
+          };
+        })
+      );
+
+      // 7. Translate the imprint if necessary
+      const transformedImprint = this.selectLabel(imprint, isoCode);
+
+      // 8. Return the final result
+      return {
+        imprint: transformedImprint,
+        variables: updatedOrphanVariables,
+      };
+    } catch (error) {
+      console.error(
+        "Error while fetching variables with evaluation status:",
+        error
+      );
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new VariableTreeBuildError(isoCode);
+    }
+  }
+
+  /**
+   * Calculate imprint for a population
+   * @description Calculates the imprint based on the latest exams of each evaluated project
+   * @returns {Promise<Object>} Population imprint data
+   */
+  async calculatePopulationImprint() {
+    try {
+      logger.info("Starting population imprint calculation");
+
+      // 1. First, retrieve all unique projects that have exams
+      const exams = await Exam.find({}).lean();
+
+      // Create a Map to store the latest exam for each project
+      const projectExamMap = new Map();
+
+      // Find the latest exam for each project
+      for (const exam of exams) {
+        const projectId = exam.projectId ? exam.projectId.toString() : null;
+
+        // Ignore exams without projectId
+        if (!projectId) continue;
+
+        // If this project has no exam recorded or if this exam is more recent
+        if (
+          !projectExamMap.has(projectId) ||
+          new Date(exam.createdAt) >
+            new Date(projectExamMap.get(projectId).createdAt)
+        ) {
+          // Keep only completed or audited exams
+          if (exam.status === "completed") {
+            projectExamMap.set(projectId, exam);
+          }
+        }
+      }
+
+      // Convert the Map to an array of latest exams
+      const latestExams = Array.from(projectExamMap.values());
+
+      logger.info(`Found ${latestExams.length} latest exams for projects`);
+
+      // 2. Retrieve all importance questions (weighting=true)
+      const weightingQuestions = await Question.find({
+        weighting: true,
+      }).lean();
+
+      logger.info(`Found ${weightingQuestions.length} weighting questions`);
+
+      // List of IDs of exams and questions for step 3
+      const examIds = latestExams.map((exam) => exam._id);
+      const questionIds = weightingQuestions.map((q) => q._id);
+
+      // 3. Retrieve the answers for these exams and these questions
+      const answers = await Answer.find({
+        examId: { $in: examIds },
+        questionId: { $in: questionIds },
+      }).lean();
+
+      logger.info(
+        `Found ${answers.length} answers for latest exams and weighting questions`
+      );
+
+      // Retrieve the IDs of options for these answers
+      const optionIds = answers.map((answer) => answer.optionId);
+
+      // Retrieve the important options
+      const importantOptions = await Option.find({
+        _id: { $in: optionIds },
+        isItImportant: true,
+      }).lean();
+
+      logger.info(`Found ${importantOptions.length} important options`);
+
+      // Create a Set of IDs of important options for faster search
+      const importantOptionIds = new Set(
+        importantOptions.map((option) => option._id.toString())
+      );
+
+      // Filter to keep only the answers with important options
+      const importantAnswers = answers.filter(
+        (answer) =>
+          answer.optionId && importantOptionIds.has(answer.optionId.toString())
+      );
+
+      logger.info(`Found ${importantAnswers.length} important answers`);
+
+      // Create a Map of options to easily access their values
+      const optionMap = new Map(
+        importantOptions.map((option) => [option._id.toString(), option])
+      );
+
+      // Create a Map of questions to easily retrieve the variable ID associated with each question
+      const questionVariableMap = new Map(
+        weightingQuestions.map((question) => [
+          question._id.toString(),
+          question.variableId.toString(),
+        ])
+      );
+
+      // 4. Build the importance dictionary by variable
+      const importances = {};
+
+      for (const answer of importantAnswers) {
+        // Retrieve the variable ID associated with this question
+        const questionId = answer.questionId.toString();
+        const variableId = questionVariableMap.get(questionId);
+
+        if (!variableId) {
+          logger.warn(`Could not find variable for question ${questionId}`);
+          continue;
+        }
+
+        // Retrieve the importance value of the option
+        const optionId = answer.optionId.toString();
+        const option = optionMap.get(optionId);
+
+        if (!option) {
+          logger.warn(`Could not find option ${optionId}`);
+          continue;
+        }
+
+        const importanceValue = option.value;
+
+        // Add to the importance dictionary with sum and counter
+        if (importances[variableId]) {
+          importances[variableId].sum += importanceValue;
+          importances[variableId].count += 1;
+        } else {
+          importances[variableId] = {
+            sum: importanceValue,
+            count: 1,
+          };
+        }
+      }
+
+      logger.info(
+        `Built importance dictionary for ${
+          Object.keys(importances).length
+        } variables`
+      );
+
+      // Return the collected data
+      return {
+        latestExams,
+        weightingQuestions,
+        importantAnswers,
+        importances,
+      };
+    } catch (error) {
+      logger.error("Error calculating population imprint:", error);
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Calculate imprint for a specific exam using population importance values
+   * @description Calculates the imprint value for a specific exam using the importance values from the population
+   * @param {String} imprintId - ID of the imprint to calculate
+   * @param {String} examId - ID of the exam
+   * @returns {Promise<Object>} Calculated imprint value and related data
+   */
+  async calculatePopulationImprintForExam(imprintId, examId) {
+    try {
+      logger.info(
+        `Calculating population imprint for exam ${examId} and imprint ${imprintId}`
+      );
+
+      // 1. Get the importance dictionary
+      const { importances } = await this.calculatePopulationImprint();
+
+      logger.info(
+        `Got importance dictionary with ${
+          Object.keys(importances).length
+        } variables`
+      );
+
+      // 2. Find all leaf variables of the imprint
+      const allVariables = await Variable.find({ imprintId }).lean();
+
+      // Identify leaf variables (those without children)
+      const leafVariableIds = [];
+      const variableMap = new Map();
+
+      // Create a map for quick access
+      allVariables.forEach((variable) => {
+        variableMap.set(variable._id.toString(), variable);
+      });
+
+      // Find the leaves (variables without children)
+      for (const variable of allVariables) {
+        const variableId = variable._id.toString();
+        let hasChildren = false;
+
+        for (const potentialChild of allVariables) {
+          if (
+            potentialChild.parent &&
+            potentialChild.parent.toString() === variableId
+          ) {
+            hasChildren = true;
+            break;
+          }
+        }
+
+        if (!hasChildren) {
+          leafVariableIds.push(variable._id);
+        }
+      }
+
+      logger.info(
+        `Found ${leafVariableIds.length} leaf variables for imprint ${imprintId}`
+      );
+
+      // 3. Find all questions related to these variables (with weighting=false)
+      const questions = await Question.find({
+        variableId: { $in: leafVariableIds },
+        weighting: false,
+      }).lean();
+
+      logger.info(`Found ${questions.length} questions with weighting=false`);
+
+      // 4. Create mapping from questions to variables
+      const variableQuestion = {};
+      for (const question of questions) {
+        variableQuestion[question._id.toString()] =
+          question.variableId.toString();
+      }
+
+      // 5. Find all answers for this exam
+      const answers = await Answer.find({
+        examId,
+        questionId: { $in: questions.map((q) => q._id) },
+      }).lean();
+
+      logger.info(`Found ${answers.length} answers for exam ${examId}`);
+
+      // 6. Retrieve options to get their values
+      const optionIds = answers.map((answer) => answer.optionId);
+      const options = await Option.find({ _id: { $in: optionIds } }).lean();
+
+      // Create a map of options for quick access
+      const optionMap = new Map();
+      options.forEach((option) => {
+        optionMap.set(option._id.toString(), option);
+      });
+
+      // 7. Calculate the imprint
+      let sumProd = 0;
+      let totalPound = 0;
+
+      for (const answer of answers) {
+        const questionId = answer.questionId.toString();
+        const variableId = variableQuestion[questionId];
+
+        // Get the value of the option
+        const optionId = answer.optionId.toString();
+        const option = optionMap.get(optionId);
+        if (!option) {
+          logger.warn(`Option ${optionId} not found for answer`);
+          continue;
+        }
+
+        const value = option.value;
+
+        // Get the importance weight for this variable
+        if (!importances[variableId]) {
+          logger.warn(`No importance found for variable ${variableId}`);
+          continue;
+        }
+
+        const pound =
+          importances[variableId].sum / importances[variableId].count;
+
+        // Add to calculation
+        sumProd += value * pound;
+        totalPound += pound;
+
+        logger.debug(
+          `Answer for question ${questionId}: value=${value}, pound=${pound}`
+        );
+      }
+
+      // Calculate final imprint value
+      let imprintValue = 0;
+      if (totalPound > 0) {
+        imprintValue = sumProd / totalPound;
+        // Normalize without rounding (real value)
+        imprintValue = (imprintValue / 7) * 1216;
+      }
+      const category = this.determineCategory(imprintValue);
+      logger.info(
+        `Calculated imprint value for exam ${examId}: ${imprintValue}`
+      );
+
+      return {
+        imprintId,
+        examId,
+        imprintValue,
+        category,
+        calculationDetails: {
+          sumProd,
+          totalPound,
+          numberOfAnswers: answers.length,
+          numberOfQuestions: questions.length,
+        },
+      };
+    } catch (error) {
+      logger.error(`Error calculating population imprint for exam: ${error}`);
+      throw new ImprintCalculationFailedError();
+    }
+  }
+}
+
+module.exports = new ImprintRepository();
