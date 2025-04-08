@@ -474,9 +474,9 @@ class ProgramProjectService {
   }
 
   /**
-   * Détermine la catégorie en fonction du score
-   * @param {number} score - Le score à évaluer
-   * @returns {string} La catégorie correspondante
+   * Determine the category based on the score
+   * @param {number} score - The score to evaluate
+   * @returns {string} The corresponding category
    */
   determineCategory(score) {
     let left = 0;
@@ -486,9 +486,9 @@ class ProgramProjectService {
     while (left <= right) {
       const mid = Math.floor((left + right) / 2);
       if (score < Marginal_Category[mid].threshold) {
-        right = mid - 1; // recherche dans la moitié gauche
+        right = mid - 1; // search in the left half
       } else {
-        left = mid + 1; // recherche dans la moitié droite
+        left = mid + 1; // search in the right half
       }
     }
 
@@ -503,7 +503,6 @@ class ProgramProjectService {
 
   /**
    * Gets all projects for a user with their confidence indices
-   * Plus simple et directe, similaire à getExamsWithCategories
    *
    * @param {string} usagerId - The ID of the user
    * @returns {Promise<Array>} Array of projects with their indices
@@ -542,7 +541,6 @@ class ProgramProjectService {
             return null;
           }
 
-          // Get confidence index and category
           let confidenceIndex = 0;
           let category = "Explorer"; // Default category
 
