@@ -1,4 +1,3 @@
-// services/SubCategoryImprintService.js
 const SubCategoryImprintRepository = require("../repositories/SubCategoryImprintRepository");
 
 class SubCategoryImprintService {
