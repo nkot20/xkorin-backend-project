@@ -9,15 +9,12 @@ const { ObjectId } = require("mongodb");
 const logger = require("../logger");
 const InstitutionNotFoundError = require("../exceptions/Institution/InstitutionNotFoundError");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
-const ProgramCreationFailedError = require("../exceptions/programs/ProgramCreationFailedError");
 const ProgramUpdateFailedError = require("../exceptions/programs/ProgramUpdateFailedError");
 const ProgramDeleteFailedError = require("../exceptions/programs/ProgramDeleteFailedError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const ProgramAlreadyExistsError = require("../exceptions/programs/ProgramAlreadyExistsError");
 const { ProgramStatus } = require("../utils/enum");
 const UsagerRepository = require("../repositories/UsagerRepository");
-const companyRepository = require("../repositories/CompanyRepository");
-const CompanyNotFoundError = require("../exceptions/Company/CompanyNotFoundError");
 
 class ProgramService {
   async create(payload) {
