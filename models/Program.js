@@ -26,7 +26,7 @@ const programSchema = Schema(
       type: String,
       enum: Object.values(ProgramStatus),
       required: true,
-      default: ProgramStatus.IDENTIFICATION_OF_BENEFICIARIES,
+      default: ProgramStatus.CLOSED,
     },
     aim: {
       type: String,

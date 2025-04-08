@@ -1,13 +1,15 @@
-const Joi = require('joi');
-const express = require('express');
+const Joi = require("joi");
+const express = require("express");
 const router = express.Router();
-const asyncHandler = require('../../../middlewares/asyncHandler');
-const programService = require('../../../services/ProgramService');
-const logger = require('../../../logger');
+const asyncHandler = require("../../../middlewares/asyncHandler");
+const programService = require("../../../services/ProgramService");
+const logger = require("../../../logger");
 const validateSchema = require("../../../middlewares/validationSchema");
-const ProgramController = require('../../../controllers/program.controller');
+const ProgramController = require("../../../controllers/program.controller");
+const { uploadProgramImages } = require("../../../middlewares/upload");
 
-
+// Note: logoProgram and coordinatorSignature are handled by multer and not by Joi
+// By default, all fields not specified in the schema are allowed (but ignored by Joi)
 const programCreateSchema = Joi.object({
   name: Joi.string().trim().min(3).max(255).required(),
   targetInstitutionId: Joi.string().length(24),
@@ -17,20 +19,31 @@ const programCreateSchema = Joi.object({
   aim: Joi.string().required(),
   acronym: Joi.string().trim().uppercase().min(2).max(10),
   startDate: Joi.date().iso(),
-  endDate: Joi.date().iso().greater(Joi.ref('startDate')),
-  logoProgram: Joi.string().uri(),
+  endDate: Joi.date().iso().greater(Joi.ref("startDate")),
   coordinatorName: Joi.string().trim().min(3).max(100),
   description: Joi.string().trim().max(500),
-  imprintIds: Joi.array().items(Joi.string().length(24)).unique().required()
+  generalObjectives: Joi.string().trim().required(),
+  specificObjectives: Joi.string().trim(),
+  imprintIds: Joi.array().items(Joi.string().length(24)).unique().required(),
 });
 
 const programUpdateSchema = Joi.object({
-    _id: Joi.string(),
-    name: Joi.string(),
-    institutionId: Joi.string(),
-    targetInstitutionId: Joi.string(),
-    numberOfParticipants: Joi.number(),
-    amount: Joi.number()
+  _id: Joi.string(),
+  name: Joi.string(),
+  institutionId: Joi.string(),
+  targetInstitutionId: Joi.string(),
+  numberOfParticipants: Joi.number(),
+  amount: Joi.number(),
+  status: Joi.string(),
+  aim: Joi.string(),
+  acronym: Joi.string().trim().uppercase().min(2).max(10),
+  startDate: Joi.date().iso(),
+  endDate: Joi.date().iso(),
+  coordinatorName: Joi.string().trim().min(3).max(100),
+  description: Joi.string().trim().max(500),
+  generalObjectives: Joi.string().trim(),
+  specificObjectives: Joi.string().trim(),
+  imprintIds: Joi.array().items(Joi.string().length(24)).unique(),
 });
 
 /**
@@ -40,12 +53,15 @@ const programUpdateSchema = Joi.object({
  * @param {string} name - The name of the program
  * @param {string} institutionId - The ID of the institution
  * @param {string} targetInstitutionId - The ID of the target institution
+ * @param {file} logoProgram - The logo of the program (optional)
+ * @param {file} coordinatorSignature - The signature of the coordinator (optional)
  */
 router.post(
-    '/create/:institutionId',
-    validateSchema(programCreateSchema),
-    asyncHandler(ProgramController.create)
-  );
+  "/create/:institutionId",
+  uploadProgramImages,
+  validateSchema(programCreateSchema),
+  asyncHandler(ProgramController.create)
+);
 
 /**
  * @route PATCH /update/:id
@@ -53,13 +69,15 @@ router.post(
  * @access Public
  * @param {string} id - The ID of the program to update
  * @param {Object} body - The data to update the program with
+ * @param {file} logoProgram - The logo of the program (optional)
+ * @param {file} coordinatorSignature - The signature of the coordinator (optional)
  */
 router.patch(
-    '/update/:id',
-    validateSchema(programUpdateSchema),
-    asyncHandler(ProgramController.update)
-  );
-
+  "/update/:id",
+  uploadProgramImages,
+  validateSchema(programUpdateSchema),
+  asyncHandler(ProgramController.update)
+);
 
 /**
  * @route GET /:institutionId/no-pagination/
@@ -68,9 +86,17 @@ router.patch(
  * @param {string} institutionId - The ID of the institution
  */
 router.get(
-    '/:institutionId/no-pagination/',
-    asyncHandler(ProgramController.listWithoutPagination)
-  );
+  "/:institutionId/no-pagination/",
+  asyncHandler(ProgramController.listWithoutPagination)
+);
+
+/**
+ * @route GET /open-programs
+ * @desc Get all open programs with specific information
+ * @access Public
+ */
+router.get("/open-programs", asyncHandler(ProgramController.getOpenPrograms));
+
 /**
  * @route GET /:institutionId
  * @desc List programs by institution with pagination
@@ -84,8 +110,8 @@ router.get(
  */
 
 router.get(
-    '/:institutionId',
-    asyncHandler(ProgramController.listProgramsByInstitution)
+  "/:institutionId",
+  asyncHandler(ProgramController.listProgramsByInstitution)
 );
 
 /**
@@ -94,19 +120,13 @@ router.get(
  * @access Public
  * @param {string} id - The ID of the program to archive
  */
-router.patch(
-  '/archived/:id',
-  asyncHandler(ProgramController.archive)
-);
+router.patch("/archived/:id", asyncHandler(ProgramController.archive));
 /**
  * @route GET /
  * @desc Get all programs
  * @access Public
  */
-router.get(
-    '/',
-    asyncHandler( ProgramController.getAll)
-  );
+router.get("/", asyncHandler(ProgramController.getAll));
 
 /**
  * @route GET /details/:id
@@ -114,17 +134,12 @@ router.get(
  * @access Public
  * @param {string} id - The ID of the program
  */
+router.get("/details/:id", asyncHandler(ProgramController.getDetails));
+
 router.get(
-    '/details/:id',
-    asyncHandler(ProgramController.getDetails)
-  );
-
-  router.get(
-    '/detailsByCode/:code',
-    asyncHandler(ProgramController.getDetailsByCode)
-  );
-
-
+  "/detailsByCode/:code",
+  asyncHandler(ProgramController.getDetailsByCode)
+);
 
 /**
  * @route GET /participants/:id
@@ -138,54 +153,55 @@ router.get(
  * @param {string} [sort='createdAt'] - Field to sort by
  */
 router.get(
-    '/participants/list/:id',
-    asyncHandler(async (req, res) => {
-        const options = {
-            page: parseInt(req.query.page) || 1,
-            limit: parseInt(req.query.limit) || 10,
-            search: req.query.search || '',
-            sortDirection: req.query.order === 'asc' ? -1 : 1,
-            sortBy: req.query.sort || 'createdAt',
-        };
-        const response = await programService.getDetails(req.params.id, options);
-        const pagination = {
-            hasNextPage: response.pagination.hasNextPage,
-            hasPrevPage: response.pagination.hasPrevPage,
-            limit: response.pagination.limit,
-            nextPage: response.pagination.nextPage,
-            page: response.pagination.page - 1,
-            pagingCounter: response.pagination.pagingCounter,
-            prevPage: response.pagination.prevPage,
-            totalDocs: response.pagination.totalDocs,
-            totalPages: response.pagination.totalPages,
-        };
-        res.status(200).send({ participants: response.participantsWithCompany, pagination });
-    }),
+  "/participants/list/:id",
+  asyncHandler(async (req, res) => {
+    const options = {
+      page: parseInt(req.query.page) || 1,
+      limit: parseInt(req.query.limit) || 10,
+      search: req.query.search || "",
+      sortDirection: req.query.order === "asc" ? -1 : 1,
+      sortBy: req.query.sort || "createdAt",
+    };
+    const response = await programService.getDetails(req.params.id, options);
+    const pagination = {
+      hasNextPage: response.pagination.hasNextPage,
+      hasPrevPage: response.pagination.hasPrevPage,
+      limit: response.pagination.limit,
+      nextPage: response.pagination.nextPage,
+      page: response.pagination.page - 1,
+      pagingCounter: response.pagination.pagingCounter,
+      prevPage: response.pagination.prevPage,
+      totalDocs: response.pagination.totalDocs,
+      totalPages: response.pagination.totalPages,
+    };
+    res
+      .status(200)
+      .send({ participants: response.participantsWithCompany, pagination });
+  }),
 
+  //newwww
+  router.get(
+    "/:programId/average",
+    asyncHandler(ProgramController.getProgramPopulationAverage)
+  ),
 
-    //newwww
-    router.get(
-      '/:programId/average',
-      asyncHandler(ProgramController.getProgramPopulationAverage)
-    ),
-    
-    router.get(
-      '/:programId/user/:examId/index',
-      asyncHandler(ProgramController.getProgramUserIndex)
-    ),
-    
-    router.get(
-      '/user/:userId/programs',
-      asyncHandler(ProgramController.getUserPrograms)
-    ),
-    //done
-    router.get(
-      '/stats/status-counts',
-      asyncHandler(ProgramController.countProgramsByStatus)
-    ),
-    router.get(
-      '/affiliatedProgramsByUsagerId/:usagerId',
-      asyncHandler(ProgramController.getProgramsAffiliatedByUsagerId)
+  router.get(
+    "/:programId/user/:examId/index",
+    asyncHandler(ProgramController.getProgramUserIndex)
+  ),
+
+  router.get(
+    "/user/:userId/programs",
+    asyncHandler(ProgramController.getUserPrograms)
+  ),
+  //done
+  router.get(
+    "/stats/status-counts",
+    asyncHandler(ProgramController.countProgramsByStatus)
+  ),
+  router.get(
+    "/affiliatedProgramsByUsagerId/:usagerId",
+    asyncHandler(ProgramController.getProgramsAffiliatedByUsagerId)
   )
 );
 

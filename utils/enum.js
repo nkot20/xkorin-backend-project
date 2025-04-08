@@ -43,11 +43,8 @@ const Marginal_Category = [
 ];
 
 const ProgramStatus = Object.freeze({
-  IDENTIFICATION_OF_BENEFICIARIES: "Identification of the beneficiaries",
-  PRE_ALLOCATION_OF_RESSOURCES_SUPPORT: "Pre-allocation of ressources support",
-  ALLOCATION_OF_RESSOURCES_SUPPORT: "Allocation of ressources support",
-  POST_ALLOCATION_OF_RESSOURCES_SUPPORT:
-    "Post-allocation of ressources support",
+  OPEN: "Open",
+  CLOSED: "Not open",
 });
 
 const OptionType = Object.freeze({
