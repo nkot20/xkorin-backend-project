@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const programSetupController = require("../../../controllers/program-setup.controller");
 const Joi = require("joi");
+const { uploadProgramImages } = require("../../../middlewares/upload");
 
 // Validation middleware with Joi
 const validateRequest = (schema) => {
@@ -206,6 +207,7 @@ const completeSetupSchema = Joi.object({
  */
 router.post(
   "/general",
+  uploadProgramImages,
   validateRequest(generalInfoSchema),
   programSetupController.createGeneralInformation
 );
@@ -253,6 +255,7 @@ router.post(
  */
 router.post(
   "/complete",
+  uploadProgramImages,
   validateRequest(completeSetupSchema),
   programSetupController.setupCompleteProgram
 );

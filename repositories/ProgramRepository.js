@@ -104,6 +104,14 @@ class ProgramRepository {
     return Program.countDocuments({ status });
   }
 
+  async findByStatus(status) {
+    try {
+      return await Program.find({ status }).exec();
+    } catch (error) {
+      throw error;
+    }
+  }
+
   async findDistinctProgramIdsByUsagerId(usagerId) {
     return Exam.distinct("programId", { usagerId });
   }

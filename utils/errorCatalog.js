@@ -911,6 +911,24 @@ const ERROR_CATALOG = {
     },
   },
 
+  NO_OPEN_PROGRAMS_FOUND: {
+    code: "NO_OPEN_PROGRAMS_FOUND",
+    status: 404,
+    messages: {
+      en: "No open programs found.",
+      fr: "Aucun programme ouvert trouvé.",
+    },
+  },
+
+  OPEN_PROGRAMS_FETCH_FAILED: {
+    code: "OPEN_PROGRAMS_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch open programs.",
+      fr: "Échec de la récupération des programmes ouverts.",
+    },
+  },
+
   ANSWER_ALREADY_EXISTS: {
     code: "ANSWER_ALREADY_EXISTS",
     status: 409,
