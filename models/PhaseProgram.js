@@ -20,6 +20,15 @@ const PhaseProgramStepSchema = new Schema(
       type: Date,
       required: true,
     },
+    status: {
+      type: String,
+      enum: ["No Start", "In Progress", "Completed", "Locked"],
+      default: "Locked",
+    },
+    description: {
+      type: String,
+      default: "",
+    },
   },
   { _id: false }
 );
@@ -51,6 +60,15 @@ const PhaseProgramSchema = new Schema(
     steps: {
       type: [PhaseProgramStepSchema],
       default: [],
+    },
+    status: {
+      type: String,
+      enum: ["Current Phase", "Locked", "Completed"],
+      default: "Locked",
+    },
+    order: {
+      type: Number,
+      default: 0,
     },
   },
   {

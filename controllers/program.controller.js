@@ -266,31 +266,21 @@ class ProgramController {
   }
 
   /**
-   * Get program details by ID.
+   * Get comprehensive program details by ID.
    * @param {Object} req - Express request object.
    * @param {Object} res - Express response object.
    * @param {Function} next - Express next middleware function.
    */
-  async getDetails(req, res, next) {
+  async getProgramDetails(req, res) {
     try {
       const programId = req.params.id;
-      const details = await ProgramService.getById(programId);
+      const details = await ProgramService.getProgramCompleteDetails(programId);
       res.status(200).json(details);
     } catch (error) {
-      next(error);
+      res.status(400).json({ message: error.message });
     }
   }
 
-  async getDetailsByCode(req, res, next) {
-    try {
-      const programCode = req.params.code;
-      const details = await ProgramService.getDetailsByCode(programCode);
-      res.status(200).json(details);
-    } catch (error) {
-      next(error);
-    }
-  }
-  /// newwww
   async getUserPrograms(req, res) {
     try {
       const { userId } = req.params;

@@ -17,6 +17,10 @@ const { ProgramStatus } = require("../utils/enum");
 const UsagerRepository = require("../repositories/UsagerRepository");
 const NoOpenProgramsFoundError = require("../exceptions/programs/NoOpenProgramsFoundError");
 const OpenProgramsFetchFailedError = require("../exceptions/programs/OpenProgramsFetchFailedError");
+const CriteriaEligibility = require("../models/CriteriaEligibility");
+const CriteriaAssessment = require("../models/CriteriaAssessment");
+const PhaseProgram = require("../models/PhaseProgram");
+const Imprint = require("../models/Imprint");
 
 class ProgramService {
   async create(payload) {
@@ -489,6 +493,111 @@ class ProgramService {
         throw error;
       }
       throw new OpenProgramsFetchFailedError();
+    }
+  }
+
+  /**
+   * Get complete program details by ID with all related data
+   * @param {string} programId - Program ID
+   * @returns {Object} Complete program details with eligibility criteria, assessment criteria, and phases
+   */
+  async getProgramCompleteDetails(programId) {
+    try {
+      // Get base program data
+      const program = await programRepository.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // Get eligibility criteria
+      const eligibilityCriteria = await CriteriaEligibility.find({
+        programId: programId,
+      }).populate("standardFieldId");
+
+      // Get assessment criteria
+      const assessmentCriteria = await CriteriaAssessment.find({
+        programId: programId,
+      }).populate("optionId");
+
+      // Get program phases with steps
+      const phasePrograms = await PhaseProgram.find({
+        programId: programId,
+      })
+        .populate({
+          path: "phaseId",
+          model: "Phase",
+        })
+        .populate({
+          path: "steps.stepId",
+          model: "Step",
+        })
+        .sort({ startDate: 1 });
+
+      // Get imprints data
+      let imprints = [];
+      if (program.imprintIds && program.imprintIds.length > 0) {
+        imprints = await Imprint.find({
+          _id: { $in: program.imprintIds },
+        });
+      }
+
+      // Get institution data
+      const institution = await Institution.findById(program.institutionId);
+
+      // Format phases for frontend display with current status
+      const formattedPhases = phasePrograms.map((phaseProgram) => {
+        // Determine phase status (Current, Locked, Completed)
+        let status = "Locked";
+        const now = new Date();
+
+        if (now >= phaseProgram.startDate && now <= phaseProgram.endDate) {
+          status = "Current";
+        } else if (now > phaseProgram.endDate) {
+          status = "Completed";
+        }
+
+        // Format steps with status
+        const formattedSteps = phaseProgram.steps.map((step) => {
+          let stepStatus = "Locked";
+
+          if (now >= step.startDate && now <= step.endDate) {
+            stepStatus = "No Start"; // Default when in timeframe but not started
+            // Logic for determining if in progress or completed would be added here
+            // based on application data or other factors
+          } else if (now > step.endDate) {
+            stepStatus = "Completed";
+          }
+
+          return {
+            ...step.toObject(),
+            status: stepStatus,
+          };
+        });
+
+        return {
+          ...phaseProgram.toObject(),
+          status,
+          steps: formattedSteps,
+        };
+      });
+
+      return {
+        program,
+        eligibilityCriteria,
+        assessmentCriteria,
+        phases: formattedPhases,
+        imprints,
+        institution: institution || null,
+        targetInstitution: program.targetInstitutionId
+          ? await Institution.findById(program.targetInstitutionId)
+          : null,
+      };
+    } catch (error) {
+      logger.error(
+        `Error fetching complete program details: ${error.message}`,
+        error
+      );
+      throw new GeneralInternalServerError();
     }
   }
 }
