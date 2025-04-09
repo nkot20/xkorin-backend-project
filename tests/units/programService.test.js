@@ -158,7 +158,7 @@ describe("ProgramService", () => {
 
   describe("listProgramsByInstitution", () => {
     it("should retrieve programs by institution with pagination", async () => {
-      const institutionId = new ObjectId("64f9993ebfb5c0001a00000a"); // Simulé comme un ObjectId valide
+      const institutionId = new ObjectId("64f9993ebfb5c0001a00000a");
       const options = {
         page: 1,
         limit: 10,
