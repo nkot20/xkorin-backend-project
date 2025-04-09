@@ -98,6 +98,14 @@ router.get(
 router.get("/open-programs", asyncHandler(ProgramController.getOpenPrograms));
 
 /**
+ * @route GET /api/programs/details/:id
+ * @desc Get complete program details by ID including eligibility criteria, assessment criteria and phases
+ * @access Public
+ * @param {string} id - The ID of the program
+ */
+router.get("/details/:id", asyncHandler(ProgramController.getProgramDetails));
+
+/**
  * @route GET /:institutionId
  * @desc List programs by institution with pagination
  * @access Public
@@ -127,19 +135,6 @@ router.patch("/archived/:id", asyncHandler(ProgramController.archive));
  * @access Public
  */
 router.get("/", asyncHandler(ProgramController.getAll));
-
-/**
- * @route GET /details/:id
- * @desc Get program details by ID
- * @access Public
- * @param {string} id - The ID of the program
- */
-router.get("/details/:id", asyncHandler(ProgramController.getDetails));
-
-router.get(
-  "/detailsByCode/:code",
-  asyncHandler(ProgramController.getDetailsByCode)
-);
 
 /**
  * @route GET /participants/:id
