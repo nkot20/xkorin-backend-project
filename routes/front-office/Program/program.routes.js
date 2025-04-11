@@ -7,6 +7,7 @@ const logger = require("../../../logger");
 const validateSchema = require("../../../middlewares/validationSchema");
 const ProgramController = require("../../../controllers/program.controller");
 const { uploadProgramImages } = require("../../../middlewares/upload");
+const candidaterController = require("../../../controllers/candidater.controller.js");
 
 // Note: logoProgram and coordinatorSignature are handled by multer and not by Joi
 // By default, all fields not specified in the schema are allowed (but ignored by Joi)
@@ -136,6 +137,41 @@ router.patch("/archived/:id", asyncHandler(ProgramController.archive));
  */
 router.get("/", asyncHandler(ProgramController.getAll));
 
+//newwww
+router.get(
+  "/:programId/average",
+  asyncHandler(ProgramController.getProgramPopulationAverage)
+),
+  router.get(
+    "/:programId/user/:examId/index",
+    asyncHandler(ProgramController.getProgramUserIndex)
+  ),
+  router.get(
+    "/user/:userId/programs",
+    asyncHandler(ProgramController.getUserPrograms)
+  ),
+  //done
+  router.get(
+    "/stats/status-counts",
+    asyncHandler(ProgramController.countProgramsByStatus)
+  ),
+  router.get(
+    "/affiliatedProgramsByUsagerId/:usagerId",
+    asyncHandler(ProgramController.getProgramsAffiliatedByUsagerId)
+  );
+
+/**
+ * @route POST /:programId/candidater
+ * @desc Apply to a program with a project
+ * @access Public
+ * @param {string} programId - The ID of the program
+ * @param {Object} body - User ID, project ID and form data
+ */
+router.post(
+  "/:programId/candidater/:usagerId",
+  asyncHandler(candidaterController)
+);
+
 /**
  * @route GET /participants/:id
  * @desc List programs by institution with pagination
@@ -172,32 +208,29 @@ router.get(
     res
       .status(200)
       .send({ participants: response.participantsWithCompany, pagination });
-  }),
+  })
+);
 
-  //newwww
-  router.get(
-    "/:programId/average",
-    asyncHandler(ProgramController.getProgramPopulationAverage)
-  ),
+/**
+ * @route GET /programs/:programId/eligibility-criteria
+ * @desc Get eligibility criteria for a program
+ * @access Public
+ * @param {string} programId - The ID of the program
+ */
+router.get(
+  "/:programId/eligibility-criteria",
+  asyncHandler(ProgramController.getEligibilityCriteria)
+);
 
-  router.get(
-    "/:programId/user/:examId/index",
-    asyncHandler(ProgramController.getProgramUserIndex)
-  ),
-
-  router.get(
-    "/user/:userId/programs",
-    asyncHandler(ProgramController.getUserPrograms)
-  ),
-  //done
-  router.get(
-    "/stats/status-counts",
-    asyncHandler(ProgramController.countProgramsByStatus)
-  ),
-  router.get(
-    "/affiliatedProgramsByUsagerId/:usagerId",
-    asyncHandler(ProgramController.getProgramsAffiliatedByUsagerId)
-  )
+/**
+ * @route GET /programs/:programId/phases
+ * @desc Get all phases and steps of a program
+ * @access Public
+ * @param {string} programId - The ID of the program
+ */
+router.get(
+  "/:programId/phases",
+  asyncHandler(ProgramController.getProgramPhases)
 );
 
 module.exports = router;

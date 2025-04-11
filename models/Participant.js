@@ -57,6 +57,10 @@ const participantSchema = new Schema(
       type: Date,
       default: null,
     },
+    formData: {
+      type: Schema.Types.Mixed,
+      default: {},
+    },
   },
   {
     timestamps: true,
