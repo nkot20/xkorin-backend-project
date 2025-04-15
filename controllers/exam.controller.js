@@ -3,6 +3,13 @@ const GeneralInternalServerError = require("../exceptions/GeneralInternalServerE
 const logger = require("../logger");
 const ImprintRepository = require("../repositories/ImprintRepository");
 const ExamService = require("../services/ExamService");
+const Usager = require("../models/Usager");
+const Project = require("../models/Project");
+const ProgramProject = require("../models/ProgramProject");
+const Participant = require("../models/Participant");
+const UserNotFoundError = require("../exceptions/UserNotFoundError");
+const User = require("../models/User");
+const Program = require("../models/Program");
 
 class ExamController {
   async createExam(req, res) {
@@ -516,6 +523,46 @@ class ExamController {
           message: "An error occurred while fetching project statistics",
         });
       }
+    }
+  }
+
+  /**
+   * Get programs that user has applied to with their statuses
+   *
+   * @param {Object} req - Request object
+   * @param {Object} res - Response object
+   * @returns {Object} List of programs the user has applied to with statuses
+   */
+  async getUserAppliedPrograms(req, res) {
+    try {
+      const { usagerId } = req.params;
+
+      const candidatureService = require("../services/CandidatureService");
+      const result = await candidatureService.getUserAppliedPrograms(usagerId);
+
+      return res.status(200).json({
+        success: true,
+        count: result.count,
+        data: result.data,
+      });
+    } catch (error) {
+      logger.error(`Error fetching user applied programs: ${error.message}`, {
+        error,
+      });
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(),
+        });
+      }
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to fetch user applied programs",
+        error: error.message,
+      });
     }
   }
 }

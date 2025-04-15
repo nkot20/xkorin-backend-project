@@ -5,6 +5,11 @@ const NoOpenProgramsFoundError = require("../exceptions/programs/NoOpenProgramsF
 const OpenProgramsFetchFailedError = require("../exceptions/programs/OpenProgramsFetchFailedError");
 const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
+const CriteriaEligibility = require("../models/CriteriaEligibility");
+const User = require("../models/User");
+const Usager = require("../models/Usager");
+const PhaseProgram = require("../models/PhaseProgram");
+const Program = require("../models/Program");
 
 class ProgramController {
   async listProgramsByInstitution(req, res, next) {
@@ -440,6 +445,171 @@ class ProgramController {
       return res.status(500).json({
         code: "SERVER_INTERNAL_ERROR",
         message: error.message || "Failed to get programs open",
+      });
+    }
+  }
+
+  /**
+   * Get eligibility criteria for a program
+   *
+   * @param {Object} req - Express request
+   * @param {Object} res - Express response
+   * @returns {Object} Response with eligibility criteria and their match with user data
+   */
+  async getEligibilityCriteria(req, res) {
+    try {
+      const { programId } = req.params;
+      const { userId } = req.query;
+
+      // Check if program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        return res.status(404).json({
+          success: false,
+          message: "Program not found",
+        });
+      }
+
+      // Get active eligibility criteria for this program
+      const eligibilityCriteria = await CriteriaEligibility.find({
+        programId,
+        isActive: true,
+      }).populate("standardFieldId");
+
+      if (!eligibilityCriteria || eligibilityCriteria.length === 0) {
+        return res.status(200).json({
+          success: true,
+          message: "No eligibility criteria defined for this program",
+          criteria: [],
+        });
+      }
+
+      // If userId is provided, get user information
+      let userFields = {};
+      if (userId) {
+        const user = await User.findById(userId);
+        const usager = await Usager.findOne({ user_id: userId });
+
+        if (user && usager) {
+          userFields = {
+            ...user.toObject(),
+            ...usager.toObject(),
+          };
+
+          // Remove sensitive fields
+          delete userFields.password;
+          delete userFields.salt;
+          delete userFields.resetToken;
+          delete userFields.resetTokenExpiration;
+          delete userFields.validationToken;
+          delete userFields.validationExpirationToken;
+        }
+      }
+
+      // Transform criteria for frontend
+      const formattedCriteria = eligibilityCriteria.map((criterion) => {
+        const standardField = criterion.standardFieldId;
+        const fieldName = standardField.name;
+
+        // Check if value is available in user data
+        const userValue = userFields[fieldName];
+        const hasUserValue = userValue !== undefined && userValue !== null;
+
+        return {
+          id: criterion._id,
+          fieldId: standardField._id,
+          fieldName: fieldName,
+          displayName: criterion.name || standardField.name,
+          description: criterion.description || standardField.description,
+          type: standardField.type,
+          options: standardField.options,
+          validationRules: criterion.validationRules,
+          userValue: hasUserValue ? userValue : null,
+          isPreFilled: hasUserValue,
+        };
+      });
+
+      return res.status(200).json({
+        success: true,
+        criteria: formattedCriteria,
+      });
+    } catch (error) {
+      return res.status(500).json({
+        success: false,
+        message: "An error occurred while retrieving eligibility criteria",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get all phases and steps of a program
+   *
+   * @param {Object} req - Express request
+   * @param {Object} res - Express response
+   * @returns {Object} Program phases and steps
+   */
+  async getProgramPhases(req, res) {
+    try {
+      const { programId } = req.params;
+
+      // Check if program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        return res.status(404).json({
+          success: false,
+          message: "Program not found",
+        });
+      }
+
+      // Get all program phases, sorted by order
+      const phases = await PhaseProgram.find({ programId })
+        .sort({ order: 1 })
+        .populate("phaseId")
+        .populate("steps.stepId");
+
+      if (!phases || phases.length === 0) {
+        return res.status(200).json({
+          success: true,
+          message: "No phases defined for this program",
+          phases: [],
+        });
+      }
+
+      // Format response for frontend
+      const formattedPhases = phases.map((phase) => {
+        return {
+          id: phase._id,
+          phaseId: phase.phaseId._id,
+          phaseName: phase.phaseId.name || "Unnamed Phase",
+          description: phase.phaseId.description || "",
+          startDate: phase.startDate,
+          endDate: phase.endDate,
+          status: phase.status,
+          order: phase.order,
+          steps: phase.steps.map((step) => ({
+            stepId: step.stepId._id,
+            stepName: step.stepId.name || "Unnamed Step",
+            description: step.description || step.stepId.description || "",
+            startDate: step.startDate,
+            endDate: step.endDate,
+            status: step.status,
+          })),
+        };
+      });
+
+      return res.status(200).json({
+        success: true,
+        phases: formattedPhases,
+      });
+    } catch (error) {
+      logger.error(`Error retrieving program phases: ${error.message}`, {
+        error,
+      });
+      return res.status(500).json({
+        success: false,
+        message: "An error occurred while retrieving program phases",
+        error: error.message,
       });
     }
   }
