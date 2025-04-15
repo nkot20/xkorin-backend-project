@@ -5,6 +5,9 @@ const ParticipantAlreadyExistsError = require("./participant/ParticipantAlreadyE
 const InvalidCSVFormatError = require("./participant/InvalidCSVFormatError");
 const InvalidStatusTransitionError = require("./participant/InvalidStatusTransitionError");
 
+// Candidater exceptions
+const candidaterExceptions = require("./candidater");
+
 module.exports = {
   // Participant exceptions
   ParticipantNotFoundError,
@@ -12,4 +15,7 @@ module.exports = {
   ParticipantAlreadyExistsError,
   InvalidCSVFormatError,
   InvalidStatusTransitionError,
+
+  // Candidater exceptions
+  ...candidaterExceptions,
 };

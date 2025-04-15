@@ -1332,6 +1332,143 @@ const ERROR_CATALOG = {
       fr: "La phase est déjà associée à ce programme",
     },
   },
+
+  // Application Errors
+  APPLICATION_MISSING_PARAMETERS: {
+    code: "APPLICATION_MISSING_PARAMETERS",
+    status: 400,
+    messages: {
+      en: "Missing required parameters for application",
+      fr: "Paramètres requis manquants pour la candidature",
+    },
+  },
+
+  APPLICATION_PROGRAM_CLOSED: {
+    code: "APPLICATION_PROGRAM_CLOSED",
+    status: 400,
+    messages: {
+      en: "This program is not open for applications",
+      fr: "Ce programme n'est pas ouvert aux candidatures",
+    },
+  },
+
+  APPLICATION_UNAUTHORIZED_PROJECT: {
+    code: "APPLICATION_UNAUTHORIZED_PROJECT",
+    status: 403,
+    messages: {
+      en: "You are not authorized to use this project",
+      fr: "Vous n'êtes pas autorisé à utiliser ce projet",
+    },
+  },
+
+  APPLICATION_ALREADY_EXISTS: {
+    code: "APPLICATION_ALREADY_EXISTS",
+    status: 400,
+    messages: {
+      en: "You have already applied to this program",
+      fr: "Vous avez déjà postulé à ce programme",
+    },
+  },
+
+  APPLICATION_CRITERIA_NOT_MET: {
+    code: "APPLICATION_CRITERIA_NOT_MET",
+    status: 400,
+    messages: {
+      en: "Some eligibility criteria are not met",
+      fr: "Certains critères d'éligibilité ne sont pas respectés",
+    },
+  },
+
+  APPLICATION_CREATION_FAILED: {
+    code: "APPLICATION_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create application",
+      fr: "Échec de la création de la candidature",
+    },
+  },
+
+  ELIGIBILITY_CRITERIA_NOT_FOUND: {
+    code: "ELIGIBILITY_CRITERIA_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "No eligibility criteria defined for this program",
+      fr: "Aucun critère d'éligibilité défini pour ce programme",
+    },
+  },
+
+  PROGRAM_PHASES_NOT_FOUND: {
+    code: "PROGRAM_PHASES_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "No phases defined for this program",
+      fr: "Aucune phase n'est définie pour ce programme",
+    },
+  },
+
+  // Candidater Controller Errors (Application Processing)
+  CANDIDATER_MISSING_PARAMETERS: {
+    code: "CANDIDATER_MISSING_PARAMETERS",
+    status: 400,
+    messages: {
+      en: "Program ID, user ID, and project ID are required",
+      fr: "L'ID du programme, l'ID de l'utilisateur et l'ID du projet sont requis",
+    },
+  },
+
+  CANDIDATER_PROGRAM_CLOSED: {
+    code: "CANDIDATER_PROGRAM_CLOSED",
+    status: 400,
+    messages: {
+      en: "This program is not open for applications",
+      fr: "Ce programme n'est pas ouvert aux candidatures",
+    },
+  },
+
+  CANDIDATER_UNAUTHORIZED_PROJECT: {
+    code: "CANDIDATER_UNAUTHORIZED_PROJECT",
+    status: 403,
+    messages: {
+      en: "You are not authorized to use this project",
+      fr: "Vous n'êtes pas autorisé à utiliser ce projet",
+    },
+  },
+
+  CANDIDATER_CRITERIA_NOT_MET: {
+    code: "CANDIDATER_CRITERIA_NOT_MET",
+    status: 400,
+    messages: {
+      en: "Some eligibility criteria are not met",
+      fr: "Certains critères d'éligibilité ne sont pas respectés",
+    },
+  },
+
+  CANDIDATER_ALREADY_APPLIED: {
+    code: "CANDIDATER_ALREADY_APPLIED",
+    status: 400,
+    messages: {
+      en: "You have already applied to this program",
+      fr: "Vous avez déjà postulé à ce programme",
+    },
+  },
+
+  CANDIDATER_CREATION_FAILED: {
+    code: "CANDIDATER_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "An error occurred while processing the application",
+      fr: "Une erreur s'est produite lors du traitement de la candidature",
+    },
+  },
+
+  CANDIDATER_SUCCESS: {
+    code: "CANDIDATER_SUCCESS",
+    status: 201,
+    messages: {
+      en: "Application submitted successfully",
+      fr: "Candidature soumise avec succès",
+    },
+  },
 };
 
 module.exports = { ERROR_CATALOG };

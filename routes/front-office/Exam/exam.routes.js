@@ -163,4 +163,14 @@ router.get(
   asyncHandler(examController.getExamsProgramProjects)
 );
 
+/**
+ * @route GET /usagers/:usagerId/applied-programs
+ * @desc Get all programs that a user has applied to with their statuses
+ * @access Public
+ */
+router.get(
+  "/usagers/:usagerId/applied-programs",
+  asyncHandler(examController.getUserAppliedPrograms)
+);
+
 module.exports = router;
