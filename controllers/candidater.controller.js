@@ -35,9 +35,7 @@ const candidaterController = async (req, res) => {
   } catch (error) {
     logger.error(`Error in candidaterController: ${error.message}`, { error });
 
-    // Gestion spécifique des erreurs selon le code
     if (error.code) {
-      // Récupération des messages d'erreur appropriés
       return res.status(error.status).json({
         success: false,
         code: error.code,

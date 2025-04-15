@@ -171,7 +171,7 @@ class CandidaterService {
     } catch (error) {
       logger.error(`Error during application: ${error.message}`, { error });
 
-      // Vérification basée sur le code d'erreur plutôt que sur instanceof
+      // Check based on error code rather than instanceof
       if (error.code) {
         throw error;
       }
