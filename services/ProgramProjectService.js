@@ -15,12 +15,73 @@ const ExamService = require("./ExamService");
 const { Marginal_Category } = require("../utils/enum");
 const ExamRepository = require("../repositories/ExamRepository");
 const ImprintService = require("./ImprintService");
+const mongoose = require("mongoose");
+const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
+const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
+const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
+
+// Cache pour les indices de confiance
+const confidenceIndexCache = {
+  data: new Map(),
+  expiration: new Map(),
+  CACHE_DURATION: 24 * 60 * 60 * 1000, // 24 heures en millisecondes
+
+  // Ajouter une entrée au cache
+  set(examId, data) {
+    this.data.set(examId, data);
+    this.expiration.set(examId, Date.now() + this.CACHE_DURATION);
+  },
+
+  // Récupérer une entrée du cache
+  get(examId) {
+    // Vérifier si l'entrée existe et n'est pas expirée
+    if (this.data.has(examId) && Date.now() < this.expiration.get(examId)) {
+      return this.data.get(examId);
+    }
+    return null;
+  },
+
+  // Vérifier si une entrée est dans le cache et valide
+  has(examId) {
+    return this.data.has(examId) && Date.now() < this.expiration.get(examId);
+  },
+
+  // Supprimer une entrée du cache
+  delete(examId) {
+    this.data.delete(examId);
+    this.expiration.delete(examId);
+  },
+
+  // Nettoyer les entrées expirées
+  cleanup() {
+    const now = Date.now();
+    for (const [examId, expiry] of this.expiration.entries()) {
+      if (now > expiry) {
+        this.delete(examId);
+      }
+    }
+  },
+};
+
+// Nettoyer le cache toutes les heures
+setInterval(() => {
+  confidenceIndexCache.cleanup();
+}, 3600000); // 1 heure en millisecondes
 
 /**
  * Service class for ProgramProject
  * Contains business logic for program-project relationship operations
  */
 class ProgramProjectService {
+  /**
+   * Validates MongoDB ObjectId format
+   * @param {string} id - ID to validate
+   * @returns {boolean} - True if valid
+   */
+  isValidObjectId(id) {
+    return mongoose.Types.ObjectId.isValid(id);
+  }
+
   /**
    * Create a new program-project relationship
    * @param {Object} programProjectData - ProgramProject data
@@ -30,51 +91,111 @@ class ProgramProjectService {
     try {
       const { programId, projectId } = programProjectData;
 
-      // Validate programId and projectId are valid MongoDB IDs
-      if (!programId || !programId.match(/^[0-9a-fA-F]{24}$/)) {
-        logger.error(`Invalid programId: ${programId}`);
+      // Check if required fields are present
+      if (!programId) {
+        logger.error("Missing required field: programId");
         throw new InvalidProgramIdError();
       }
 
-      if (!projectId || !projectId.match(/^[0-9a-fA-F]{24}$/)) {
-        logger.error(`Invalid projectId: ${projectId}`);
+      if (!projectId) {
+        logger.error("Missing required field: projectId");
         throw new InvalidProjectIdError();
       }
 
-      // Validate exam ID if provided
       if (
-        programProjectData.initialIndex &&
-        programProjectData.initialIndex.examId
+        !programProjectData.initialIndex ||
+        !programProjectData.initialIndex.examId
       ) {
-        const examIdPattern = /^[0-9a-fA-F]{24}$/;
-        if (!examIdPattern.test(programProjectData.initialIndex.examId)) {
-          logger.error(
-            `Invalid examId: ${programProjectData.initialIndex.examId}`
-          );
-          throw new InvalidExamIdError();
-        }
+        logger.error("Missing required field: initialIndex.examId");
+        throw new InvalidExamIdError();
       }
 
-      // Validate phase IDs if provided
+      // Make sure phases_status is present and contains at least one phase
       if (
-        programProjectData.phases_status &&
-        Array.isArray(programProjectData.phases_status)
+        !programProjectData.phases_status ||
+        !Array.isArray(programProjectData.phases_status) ||
+        programProjectData.phases_status.length === 0
       ) {
-        for (const phase of programProjectData.phases_status) {
-          const phaseIdPattern = /^[0-9a-fA-F]{24}$/;
-          if (phase.phaseId && !phaseIdPattern.test(phase.phaseId)) {
-            logger.error(`Invalid phaseId: ${phase.phaseId}`);
-            throw new InvalidPhaseIdError();
-          }
+        logger.error("Missing required field: phases_status");
+        throw new InvalidPhaseIdError();
+      }
 
-          // Validate step IDs if provided
-          if (phase.steps && Array.isArray(phase.steps)) {
-            for (const step of phase.steps) {
-              const stepIdPattern = /^[0-9a-fA-F]{24}$/;
-              if (step.stepId && !stepIdPattern.test(step.stepId)) {
-                logger.error(`Invalid stepId: ${step.stepId}`);
-                throw new InvalidStepIdError();
-              }
+      // Validate the first phase has a phaseId
+      if (!programProjectData.phases_status[0].phaseId) {
+        logger.error("Missing required field: phases_status[0].phaseId");
+        throw new InvalidPhaseIdError();
+      }
+
+      // Validate the first phase has steps and the first step has a stepId
+      if (
+        !programProjectData.phases_status[0].steps ||
+        !Array.isArray(programProjectData.phases_status[0].steps) ||
+        programProjectData.phases_status[0].steps.length === 0 ||
+        !programProjectData.phases_status[0].steps[0].stepId
+      ) {
+        logger.error("Missing required field: steps or stepId");
+        throw new CustomError("MISSING_STEP_ID", 400, {
+          en: "Step ID is required",
+          fr: "L'ID de l'étape est requis",
+        });
+      }
+
+      // Validate programId format and existence
+      if (!this.isValidObjectId(programId)) {
+        logger.error(`Invalid programId format: ${programId}`);
+        throw new ProgramNotFoundError();
+      }
+
+      // Verify program exists
+      try {
+        await ProgramService.getProgramById(programId);
+      } catch (error) {
+        logger.error(`Program not found: ${programId}`);
+        throw new ProgramNotFoundError();
+      }
+
+      // Validate projectId format and existence
+      if (!this.isValidObjectId(projectId)) {
+        logger.error(`Invalid projectId format: ${projectId}`);
+        throw new ProjectNotFoundError();
+      }
+
+      // Verify project exists
+      try {
+        await ProjectService.getProjectById(projectId);
+      } catch (error) {
+        logger.error(`Project not found: ${projectId}`);
+        throw new ProjectNotFoundError();
+      }
+
+      // Validate exam ID format and existence
+      const examId = programProjectData.initialIndex.examId;
+      if (!this.isValidObjectId(examId)) {
+        logger.error(`Invalid examId format: ${examId}`);
+        throw new InvalidExamIdError();
+      }
+
+      // Verify exam exists
+      try {
+        await ExamService.getExamById(examId);
+      } catch (error) {
+        logger.error(`Exam not found: ${examId}`);
+        throw new InvalidExamIdError();
+      }
+
+      // Validate phase and step IDs
+      for (const phase of programProjectData.phases_status) {
+        if (!this.isValidObjectId(phase.phaseId)) {
+          logger.error(`Invalid phaseId format: ${phase.phaseId}`);
+          throw new InvalidPhaseIdError();
+        }
+
+        // Validate step IDs
+        if (phase.steps && Array.isArray(phase.steps)) {
+          for (const step of phase.steps) {
+            if (!this.isValidObjectId(step.stepId)) {
+              logger.error(`Invalid stepId format: ${step.stepId}`);
+              throw new InvalidStepIdError();
             }
           }
         }
@@ -105,6 +226,9 @@ class ProgramProjectService {
       );
       return programProject;
     } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
       logger.error(
         `Error creating program-project relationship: ${error.message}`
       );
@@ -502,6 +626,51 @@ class ProgramProjectService {
   }
 
   /**
+   * Récupère l'indice de confiance pour un examen avec gestion de cache
+   * @param {string} examId - ID de l'examen
+   * @returns {Promise<Object>} - Indice de confiance et catégorie
+   */
+  async getConfidenceIndexWithCache(examId) {
+    // Vérifier si l'indice est dans le cache
+    const cachedIndex = confidenceIndexCache.get(examId);
+    if (cachedIndex) {
+      logger.debug(`Confidence index for exam ${examId} retrieved from cache`);
+      return cachedIndex;
+    }
+
+    try {
+      // Récupérer l'indice depuis le service
+      const imprintScore = await ImprintService.getConfidenceIndex(examId);
+
+      let result = {
+        confidenceIndex: 0,
+        category: "Explorer",
+      };
+
+      if (imprintScore && imprintScore.confidenceIndex) {
+        result.confidenceIndex = imprintScore.confidenceIndex;
+
+        // Récupérer la première catégorie des empreintes (si disponible)
+        const imprintKeys = Object.keys(imprintScore.imprintScores || {});
+        if (imprintKeys.length > 0) {
+          result.category = imprintScore.imprintScores[imprintKeys[0]].category;
+        }
+      }
+
+      // Mettre en cache le résultat
+      confidenceIndexCache.set(examId, result);
+
+      return result;
+    } catch (error) {
+      logger.error(`Error getting confidence index for exam ${examId}:`, error);
+      return {
+        confidenceIndex: 0,
+        category: "Explorer",
+      };
+    }
+  }
+
+  /**
    * Gets all projects for a user with their confidence indices
    *
    * @param {string} usagerId - The ID of the user
@@ -522,56 +691,60 @@ class ProgramProjectService {
         return [];
       }
 
-      // For each exam, get project details and confidence index category
+      // Récupérer tous les projets en une seule requête
+      const projectIds = [
+        ...new Set(examsWithProject.map((exam) => exam.projectId.toString())),
+      ];
+      const projects = await Promise.all(
+        projectIds.map((id) => ProjectService.getProjectById(id))
+      );
+
+      // Créer un map des projets pour un accès rapide
+      const projectsMap = {};
+      projects.forEach((project) => {
+        if (project) {
+          projectsMap[project._id.toString()] = project;
+        }
+      });
+
+      // Traiter chaque examen
       const examsWithDetails = await Promise.all(
         examsWithProject.map(async (exam) => {
-          let project = null;
+          const examId = exam._id.toString();
+          const projectId = exam.projectId.toString();
+          const project = projectsMap[projectId];
 
-          try {
-            // Get project details
-            project = await ProjectService.getProjectById(exam.projectId);
-            if (!project) {
-              logger.warn(`Project not found for exam ${exam._id}`);
-              return null;
-            }
-          } catch (error) {
-            logger.warn(
-              `Error fetching project for exam ${exam._id}: ${error.message}`
-            );
+          if (!project) {
+            logger.warn(`Project not found for exam ${examId}`);
             return null;
           }
 
-          let confidenceIndex = 0;
-          let category = "Explorer"; // Default category
-
-          try {
-            const imprintScore = await ImprintService.getConfidenceIndex(
-              exam._id
-            );
-            if (imprintScore && imprintScore.confidenceIndex) {
-              confidenceIndex = imprintScore.confidenceIndex;
-
-              // Get the first category from imprints (if available)
-              const imprintKeys = Object.keys(imprintScore.imprintScores || {});
-              if (imprintKeys.length > 0) {
-                category = imprintScore.imprintScores[imprintKeys[0]].category;
-              }
-            }
-          } catch (error) {
-            logger.error(
-              `Error getting confidence index for exam ${exam._id}:`,
-              error
-            );
-            confidenceIndex = 0;
-            category = "Explorer";
-          }
+          // Récupérer l'indice de confiance avec cache
+          const { confidenceIndex, category } =
+            await this.getConfidenceIndexWithCache(examId);
 
           return {
+            _id: project._id,
             date: exam.createdAt,
+            title: project.title,
             description: project.description,
             score: confidenceIndex,
             category,
             status: exam.status,
+            exam: {
+              _id: exam._id,
+              createdAt: exam.createdAt,
+              updatedAt: exam.updatedAt,
+              status: exam.status,
+              completionRate: exam.completionRate || 0,
+              lastQuestionAnswered: exam.lastQuestionAnswered,
+              totalQuestions: exam.totalQuestions,
+              type: exam.type || "standard",
+              programId: exam.programId,
+              projectId: exam.projectId,
+              usagerId: exam.usagerId,
+              audited: exam.audited,
+            },
           };
         })
       );
@@ -579,7 +752,8 @@ class ProgramProjectService {
       // Filter out null results (projects not found)
       return examsWithDetails.filter((item) => item !== null);
     } catch (error) {
-      logger.error(`Error in getExamsWithCategories: ${error.message}`);
+      logger.error(`Error in getUserProjectsWithIndices: ${error.message}`);
+      return [];
     }
   }
 
@@ -592,7 +766,19 @@ class ProgramProjectService {
    */
   async getUserProjectPrograms(usagerId, projectId = null) {
     try {
-      // Get projects for the user
+      // Validate usagerId format
+      if (!usagerId || !this.isValidObjectId(usagerId)) {
+        logger.warn(`Invalid usager ID format: ${usagerId}`);
+        throw new UsagerNotFoundError();
+      }
+
+      // If projectId is provided, validate the format
+      if (projectId && !this.isValidObjectId(projectId)) {
+        logger.warn(`Invalid project ID format: ${projectId}`);
+        throw new ProjectNotFoundError();
+      }
+
+      // Get projects for the user (ProjectService already checks usager existence)
       let projects = await ProjectService.getProjectsByUsagerId(usagerId);
 
       if (!projects || projects.length === 0) {
@@ -608,7 +794,7 @@ class ProgramProjectService {
 
         if (projects.length === 0) {
           logger.info(`Project ${projectId} not found for user ${usagerId}`);
-          return [];
+          throw new ProjectNotFoundError();
         }
       }
 

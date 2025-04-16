@@ -6,6 +6,8 @@ const CustomError = require("../exceptions/CustomError");
 const logger = require("../logger");
 const ListFetchError = require("../exceptions/imprints/ListFetchError");
 const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
+const ExamNotFoundError = require("../exceptions/exam/ExamNotFoundError");
+const ImprintCalculationFailedError = require("../exceptions/imprints/ImprintCalculationFailedError");
 class ImprintService {
   async getListImprint() {
     try {
@@ -415,6 +417,65 @@ class ImprintService {
 
   formatDate(date) {
     return new Date(date).toISOString().split("T")[0]; // Format: YYYY-MM-DD
+  }
+
+  /**
+   * Calculate population imprint for a specific exam
+   * Verifies both imprint and exam existence before calculation
+   *
+   * @param {String} imprintId - ID of the imprint to calculate
+   * @param {String} examId - ID of the exam
+   * @param {String} isoCode - Language code (optional)
+   * @returns {Promise<Object>} - Calculated imprint value and related data
+   */
+  async calculatePopulationImprintForExam(imprintId, examId, isoCode = "fr") {
+    try {
+      logger.info(
+        `Service: Calculating population imprint for exam ${examId} and imprint ${imprintId}`
+      );
+
+      const mongoose = require("mongoose");
+      if (!mongoose.Types.ObjectId.isValid(imprintId)) {
+        logger.warn(`Invalid imprint ID format: ${imprintId}`);
+        throw new ImprintNotFoundError(isoCode);
+      }
+
+      if (!mongoose.Types.ObjectId.isValid(examId)) {
+        logger.warn(`Invalid exam ID format: ${examId}`);
+        throw new ExamNotFoundError();
+      }
+
+      // Verify imprint exists using repository methods
+      const imprintExists = await ImprintRepository.findImprintById(imprintId);
+      if (!imprintExists) {
+        logger.warn(`Imprint not found: ${imprintId}`);
+        throw new ImprintNotFoundError(isoCode);
+      }
+
+      // Verify exam exists using repository methods
+      const examExists = await ImprintRepository.getExamById(examId);
+      if (!examExists) {
+        logger.warn(`Exam not found: ${examId}`);
+        throw new ExamNotFoundError();
+      }
+
+      // If both exist, proceed with calculation
+      const result = await ImprintRepository.calculatePopulationImprintForExam(
+        imprintId,
+        examId
+      );
+      return result;
+    } catch (error) {
+      logger.error(`Error calculating population imprint for exam: ${error}`);
+
+      // Rethrow custom errors so they can be properly handled in the controller
+      if (error instanceof CustomError) {
+        throw error;
+      }
+
+      // Wrap generic errors in a specific error type
+      throw new ImprintCalculationFailedError(isoCode);
+    }
   }
 }
 
