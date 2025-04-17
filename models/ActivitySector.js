@@ -54,10 +54,9 @@ const ActivitySchema = new Schema(
 );
 
 /**
- * Activity Sector schema
- * Represents a business activity sector with its activities and translations
+ * Activity Sector Content schema
  */
-const ActivitySectorSchema = new Schema(
+const ActivitySectorContentSchema = new Schema(
   {
     Title: {
       type: TranslatedTitleSchema,
@@ -69,20 +68,34 @@ const ActivitySectorSchema = new Schema(
       default: [],
     },
   },
+  { _id: false }
+);
+
+/**
+ * Activity Sector schema
+ * Represents a business activity sector with its activities and translations
+ */
+const ActivitySectorSchema = new Schema(
+  {
+    ACTIVITY_SECTOR: {
+      type: ActivitySectorContentSchema,
+      required: true,
+    },
+  },
   {
     timestamps: true,
   }
 );
 
 // Create index on NAF codes to ensure uniqueness across all sectors
-ActivitySectorSchema.index({ "ACTIVITY.NAF": 1 });
+ActivitySectorSchema.index({ "ACTIVITY_SECTOR.ACTIVITY.NAF": 1 });
 
 // Create indexes for text search on titles and activities in both languages
 ActivitySectorSchema.index({
-  "Title.fr": "text",
-  "Title.en": "text",
-  "ACTIVITY.activity.fr": "text",
-  "ACTIVITY.activity.en": "text",
+  "ACTIVITY_SECTOR.Title.fr": "text",
+  "ACTIVITY_SECTOR.Title.en": "text",
+  "ACTIVITY_SECTOR.ACTIVITY.activity.fr": "text",
+  "ACTIVITY_SECTOR.ACTIVITY.activity.en": "text",
 });
 
 module.exports = mongoose.model("ActivitySector", ActivitySectorSchema);
