@@ -93,7 +93,7 @@ class ParticipantController {
     try {
       const programId = req.params.programId;
 
-      // Paramètre obligatoire
+      // Required parameter
       if (!programId) {
         return res.status(404).json({
           success: false,
@@ -114,7 +114,7 @@ class ParticipantController {
         error.stack
       );
 
-      // Gestion spécifique pour l'erreur de programme non trouvé
+      // Specific handling for the program not found error
       if (
         error instanceof ProgramNotFoundError ||
         error.name === "ProgramNotFoundError"
@@ -126,7 +126,7 @@ class ParticipantController {
         });
       }
 
-      // Gestion des erreurs CastError de MongoDB (ID invalide)
+      // Handling of MongoDB CastError (invalid ID)
       if (error.name === "CastError" && error.kind === "ObjectId") {
         return res.status(404).json({
           success: false,
@@ -135,7 +135,7 @@ class ParticipantController {
         });
       }
 
-      // Autres erreurs personnalisées
+      // Other custom errors
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           success: false,
@@ -144,7 +144,7 @@ class ParticipantController {
         });
       }
 
-      // Erreur générique
+      // Generic error
       const internalError = new GeneralInternalServerError();
       return res.status(internalError.status).json({
         success: false,

@@ -137,7 +137,7 @@ class ProjectController {
           `Service error in getProjectsByUsagerId: ${serviceError.message}`
         );
 
-        // Vérifier si c'est une erreur UsagerNotFoundError
+        // Check if it's a UsagerNotFoundError error
         if (
           serviceError instanceof UsagerNotFoundError ||
           serviceError.message.includes("usager doesn't exist") ||
@@ -150,7 +150,7 @@ class ProjectController {
           });
         }
 
-        // Propager l'erreur pour qu'elle soit traitée par le bloc catch externe
+        // Propagate the error so it can be handled by the outer catch block
         throw serviceError;
       }
     } catch (error) {
@@ -158,7 +158,7 @@ class ProjectController {
         `Error in getProjectsByUsagerId controller: ${error.message || error}`
       );
 
-      // Vérifier si c'est une erreur UsagerNotFoundError
+      // Check if it's a UsagerNotFoundError error
       if (
         error instanceof UsagerNotFoundError ||
         (error.message && error.message.includes("usager doesn't exist")) ||
@@ -177,7 +177,7 @@ class ProjectController {
           message: error.getMessage(req.lang),
         });
       } else {
-        // Pour le debugging
+        // For debugging
         logger.error(
           `Unhandled error type: ${typeof error}, Stack: ${
             error.stack || "No stack trace"
@@ -186,7 +186,7 @@ class ProjectController {
 
         const internalError = new GeneralInternalServerError();
         return res.status(404).json({
-          // Forcer 404 pour le test
+          // Force 404 for the test
           code: "USAGER_NOT_FOUND",
           message: "Usager not found",
         });

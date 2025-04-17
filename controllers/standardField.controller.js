@@ -22,7 +22,7 @@ class StandardFieldController {
     try {
       logger.info("Creating a new standard field");
 
-      // Validation des champs requis
+      // Validation of required fields
       if (!req.body.name) {
         throw new StandardFieldMissingNameError();
       }
@@ -35,7 +35,7 @@ class StandardFieldController {
         throw new StandardFieldMissingTypeError();
       }
 
-      // Validation du type
+      // Validation of the type
       const validTypes = [
         "TEXT",
         "NUMBER",
@@ -72,7 +72,7 @@ class StandardFieldController {
     } catch (error) {
       logger.error(`Error creating standard field: ${error.message}`);
 
-      // Si l'erreur est une CustomError, utiliser son code de statut et son message
+      // If the error is a CustomError, use its status code and message
       if (error.code) {
         return res.status(error.status).json({
           success: false,
@@ -81,7 +81,7 @@ class StandardFieldController {
         });
       }
 
-      // Sinon, renvoyer 500
+      // Otherwise, return 500
       return res.status(500).json({
         success: false,
         code: "SERVER_ERROR",

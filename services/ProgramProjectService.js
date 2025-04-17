@@ -631,7 +631,7 @@ class ProgramProjectService {
    * @returns {Promise<Object>} - Indice de confiance et catégorie
    */
   async getConfidenceIndexWithCache(examId) {
-    // Vérifier si l'indice est dans le cache
+    // Check if the index is in the cache
     const cachedIndex = confidenceIndexCache.get(examId);
     if (cachedIndex) {
       logger.debug(`Confidence index for exam ${examId} retrieved from cache`);
@@ -639,7 +639,7 @@ class ProgramProjectService {
     }
 
     try {
-      // Récupérer l'indice depuis le service
+      // Retrieve the index from the service
       const imprintScore = await ImprintService.getConfidenceIndex(examId);
 
       let result = {
@@ -650,14 +650,14 @@ class ProgramProjectService {
       if (imprintScore && imprintScore.confidenceIndex) {
         result.confidenceIndex = imprintScore.confidenceIndex;
 
-        // Récupérer la première catégorie des empreintes (si disponible)
+        // Retrieve the first category of the imprints (if available)
         const imprintKeys = Object.keys(imprintScore.imprintScores || {});
         if (imprintKeys.length > 0) {
           result.category = imprintScore.imprintScores[imprintKeys[0]].category;
         }
       }
 
-      // Mettre en cache le résultat
+      // Cache the result
       confidenceIndexCache.set(examId, result);
 
       return result;
@@ -691,7 +691,7 @@ class ProgramProjectService {
         return [];
       }
 
-      // Récupérer tous les projets en une seule requête
+      // Retrieve all projects in a single query
       const projectIds = [
         ...new Set(examsWithProject.map((exam) => exam.projectId.toString())),
       ];
@@ -699,7 +699,7 @@ class ProgramProjectService {
         projectIds.map((id) => ProjectService.getProjectById(id))
       );
 
-      // Créer un map des projets pour un accès rapide
+      // Create a map of projects for quick access
       const projectsMap = {};
       projects.forEach((project) => {
         if (project) {
@@ -707,7 +707,7 @@ class ProgramProjectService {
         }
       });
 
-      // Traiter chaque examen
+      // Process each exam
       const examsWithDetails = await Promise.all(
         examsWithProject.map(async (exam) => {
           const examId = exam._id.toString();
@@ -719,7 +719,7 @@ class ProgramProjectService {
             return null;
           }
 
-          // Récupérer l'indice de confiance avec cache
+          // Retrieve the confidence index with cache
           const { confidenceIndex, category } =
             await this.getConfidenceIndexWithCache(examId);
 
