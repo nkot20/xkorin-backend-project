@@ -1,6 +1,12 @@
 const StandardFieldRepository = require("../repositories/StandardFieldRepository");
 const logger = require("../logger");
-const CustomError = require("../exceptions/CustomError");
+const {
+  StandardFieldMissingNameError,
+  StandardFieldMissingDescriptionError,
+  StandardFieldMissingTypeError,
+  StandardFieldInvalidTypeError,
+  StandardFieldAlreadyExistsError,
+} = require("../exceptions/standardField");
 
 /**
  * Controller for standard fields management
@@ -16,15 +22,43 @@ class StandardFieldController {
     try {
       logger.info("Creating a new standard field");
 
+      // Validation of required fields
+      if (!req.body.name) {
+        throw new StandardFieldMissingNameError();
+      }
+
+      if (!req.body.description || req.body.description.trim() === "") {
+        throw new StandardFieldMissingDescriptionError();
+      }
+
+      if (!req.body.type) {
+        throw new StandardFieldMissingTypeError();
+      }
+
+      // Validation of the type
+      const validTypes = [
+        "TEXT",
+        "NUMBER",
+        "DATE",
+        "BOOLEAN",
+        "SELECT",
+        "MULTI_SELECT",
+        "RANGE",
+        "EMAIL",
+        "PHONE",
+        "URL",
+      ];
+
+      if (!validTypes.includes(req.body.type)) {
+        throw new StandardFieldInvalidTypeError();
+      }
+
       // Check if a field with the same name already exists
       const existingField = await StandardFieldRepository.findByName(
         req.body.name
       );
       if (existingField) {
-        throw new CustomError("STANDARD_FIELD_ALREADY_EXISTS", 400, {
-          en: `Standard field with name '${req.body.name}' already exists`,
-          fr: `Un champ standard avec le nom '${req.body.name}' existe déjà`,
-        });
+        throw new StandardFieldAlreadyExistsError();
       }
 
       const standardField = await StandardFieldRepository.create(req.body);
@@ -37,10 +71,21 @@ class StandardFieldController {
       });
     } catch (error) {
       logger.error(`Error creating standard field: ${error.message}`);
-      return res.status(error.statusCode || 500).json({
+
+      // If the error is a CustomError, use its status code and message
+      if (error.code) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(),
+        });
+      }
+
+      // Otherwise, return 500
+      return res.status(500).json({
         success: false,
-        message: error.message,
-        error: error.code || "SERVER_ERROR",
+        code: "SERVER_ERROR",
+        message: "Error creating standard field",
       });
     }
   }

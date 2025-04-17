@@ -10,12 +10,9 @@ const validateRequest = (schema) => {
 
     if (error) {
       return res.status(400).json({
-        status: false,
-        message: "Invalid data",
-        errors: error.details.map((detail) => ({
-          msg: detail.message,
-          param: detail.path.join("."),
-        })),
+        success: false,
+        message: error.details.map((detail) => detail.message).join(", "),
+        error: "MISSING_REQUIRED_FIELDS",
       });
     }
 
@@ -28,10 +25,19 @@ const createStandardFieldSchema = Joi.object({
     "string.empty": "Standard field name is required",
     "any.required": "Standard field name is required",
   }),
-  description: Joi.string().required().messages({
-    "string.empty": "Standard field description is required",
-    "any.required": "Standard field description is required",
-  }),
+  description: Joi.string()
+    .required()
+    .custom((value, helpers) => {
+      if (!value || value.trim().length === 0) {
+        return helpers.error("string.empty");
+      }
+      return value;
+    })
+    .messages({
+      "string.empty":
+        "Standard field description is required and cannot be empty",
+      "any.required": "Standard field description is required",
+    }),
   type: Joi.string()
     .valid(
       "TEXT",

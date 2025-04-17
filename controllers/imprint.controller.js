@@ -3,6 +3,13 @@ const imprintService = require("../services/ImprintService");
 const logger = require("../logger");
 const ImprintRepository = require("../repositories/ImprintRepository");
 const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
+const Imprint = require("../models/Imprint");
+const Variable = require("../models/Variable");
+const Question = require("../models/Question");
+const Option = require("../models/Option");
+const Answer = require("../models/Answer");
+const Exam = require("../models/Exam");
+const { ERROR_CATALOG } = require("../utils/errorCatalog");
 
 class ImprintController {
   async getListImprint(req, res) {
@@ -366,6 +373,7 @@ class ImprintController {
       );
 
       const { imprintId, examId } = req.params;
+      const isoCode = req.lang || "fr";
 
       // Validate parameters
       if (!imprintId || !examId) {
@@ -377,9 +385,11 @@ class ImprintController {
       }
 
       // Call the service to calculate the imprint
-      const result = await ImprintRepository.calculatePopulationImprintForExam(
+      // The service will handle all validations (imprint and exam existence)
+      const result = await imprintService.calculatePopulationImprintForExam(
         imprintId,
-        examId
+        examId,
+        isoCode
       );
 
       return res.status(200).json({
@@ -390,6 +400,15 @@ class ImprintController {
       });
     } catch (error) {
       logger.error(`Error calculating population imprint for exam: ${error}`);
+
+      // Handle custom errors based on their status and code
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage ? error.getMessage() : error.message,
+        });
+      }
 
       return res.status(500).json({
         success: false,

@@ -119,19 +119,44 @@ class ParticipantService {
    * @param {string} code - unique code of participant
    * @returns {Promise<Object>} participant
    * @throws {ParticipantNotFoundError} if participant not found
+   * @throws {ProgramNotFoundError} if the program associated doesn't exist
    */
   async getParticipantByCode(code) {
     try {
+      // Check that the code is valid (not empty or undefined)
+      if (!code) {
+        throw new ParticipantNotFoundError();
+      }
+
       const participant = await Participant.findOne({ code });
+
       if (!participant) {
         throw new ParticipantNotFoundError();
       }
+
+      // Check that the associated program exists
+      if (participant.programId) {
+        const program = await Program.findById(participant.programId);
+        if (!program) {
+          logger.warn(
+            `Program with ID ${participant.programId} not found for participant with code ${code}`
+          );
+          throw new ProgramNotFoundError();
+        }
+      }
+
       return participant;
     } catch (error) {
       logger.error(`Failed to get participant by code: ${error.message}`);
-      if (error instanceof ParticipantNotFoundError) {
+
+      // Propagate specific errors
+      if (
+        error instanceof ParticipantNotFoundError ||
+        error instanceof ProgramNotFoundError
+      ) {
         throw error;
       }
+
       throw new GeneralInternalServerError();
     }
   }

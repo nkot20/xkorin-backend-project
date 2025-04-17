@@ -484,6 +484,10 @@ class ProgramService {
         amount: program.amount,
         endDate: program.endDate,
         logoProgram: program.logoProgram,
+        specificObjectives: program.specificObjectives || "",
+        projectManagerName: program.projectManagerName || "",
+        coordinatorName: program.coordinatorName || "",
+        generalObjectives: program.generalObjectives || "",
       }));
 
       return formattedPrograms;
@@ -508,6 +512,16 @@ class ProgramService {
       if (!program) {
         throw new ProgramNotFoundError();
       }
+
+      // Vérifier que toutes les informations demandées sont accessibles
+      const programData = {
+        ...program.toObject(),
+        // S'assurer que ces champs sont bien présents, même s'ils sont null ou vides
+        logoProgram: program.logoProgram || "",
+        specificObjectives: program.specificObjectives || "",
+        projectManagerName: program.projectManagerName || "",
+        coordinatorName: program.coordinatorName || "",
+      };
 
       // Get eligibility criteria
       const eligibilityCriteria = await CriteriaEligibility.find({
@@ -582,7 +596,7 @@ class ProgramService {
       });
 
       return {
-        program,
+        program: programData,
         eligibilityCriteria,
         assessmentCriteria,
         phases: formattedPhases,
