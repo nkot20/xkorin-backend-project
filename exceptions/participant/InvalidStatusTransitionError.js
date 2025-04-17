@@ -1,4 +1,4 @@
-const errorCatalog = require("../../utils/errorCatalog");
+const { ERROR_CATALOG } = require("../../utils/errorCatalog");
 const CustomError = require("../CustomError");
 
 class InvalidStatusTransitionError extends CustomError {
@@ -8,7 +8,7 @@ class InvalidStatusTransitionError extends CustomError {
    * @param {string} newStatus - New status
    */
   constructor(currentStatus, newStatus) {
-    const { code, status, messages } = errorCatalog.INVALID_STATUS_TRANSITION;
+    const { code, status, messages } = ERROR_CATALOG.INVALID_STATUS_TRANSITION;
 
     // Replace placeholders in messages
     const formattedMessages = {

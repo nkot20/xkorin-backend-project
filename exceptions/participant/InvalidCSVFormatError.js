@@ -1,9 +1,9 @@
 const CustomError = require("../CustomError");
-const errorCatalog = require("../../utils/errorCatalog");
+const { ERROR_CATALOG } = require("../../utils/errorCatalog");
 
 class InvalidCSVFormatError extends CustomError {
   constructor(lang = "en") {
-    const { code, status, messages } = errorCatalog.INVALID_CSV_FORMAT;
+    const { code, status, messages } = ERROR_CATALOG.INVALID_CSV_FORMAT;
     super(code, status, messages);
   }
 }
