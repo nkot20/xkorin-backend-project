@@ -1526,6 +1526,70 @@ const ERROR_CATALOG = {
       fr: "Un champ standard avec ce nom existe déjà",
     },
   },
+
+  // Activity Sector Errors
+  ACTIVITY_SECTOR_NOT_FOUND: {
+    code: "ACTIVITY_SECTOR_NOT_FOUND",
+    status: 404,
+    messages: {
+      fr: "Le secteur d'activité demandé n'existe pas.",
+      en: "The requested activity sector does not exist.",
+    },
+  },
+
+  ACTIVITY_SECTOR_FETCH_FAILED: {
+    code: "ACTIVITY_SECTOR_FETCH_FAILED",
+    status: 500,
+    messages: {
+      fr: "Une erreur est survenue lors de la récupération des secteurs d'activité.",
+      en: "An error occurred while retrieving activity sectors.",
+    },
+  },
+
+  ACTIVITY_SECTOR_SEARCH_FAILED: {
+    code: "ACTIVITY_SECTOR_SEARCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to search activity sectors.",
+      fr: "Échec de la recherche des secteurs d'activité.",
+    },
+  },
+
+  // Project Detail Errors
+  PROJECT_DETAIL_FETCH_FAILED: {
+    code: "PROJECT_DETAIL_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch project details.",
+      fr: "Échec de la récupération des détails du projet.",
+    },
+  },
+
+  PROJECT_ASSOCIATED_PROGRAMS_FETCH_FAILED: {
+    code: "PROJECT_ASSOCIATED_PROGRAMS_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch programs associated with project.",
+      fr: "Échec de la récupération des programmes associés au projet.",
+    },
+  },
+
+  PROJECT_EXAMS_FETCH_FAILED: {
+    code: "PROJECT_EXAMS_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch exams for project.",
+      fr: "Échec de la récupération des examens pour le projet.",
+    },
+  },
+
+  INVALID_PROJECT_ID_FORMAT: {
+    code: "INVALID_PROJECT_ID_FORMAT",
+    status: 400,
+    messages: {
+      en: "Invalid project ID format.",
+    },
+  },
 };
 
 module.exports = { ERROR_CATALOG };
