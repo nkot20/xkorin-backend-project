@@ -1,16 +1,50 @@
 const projectRepository = require("../repositories/ProjectRepository");
+const usagerRepository = require("../repositories/UsagerRepository");
 const logger = require("../logger");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 const CustomError = require("../exceptions/CustomError");
 const ProjectCreationFailedError = require("../exceptions/project/ProjectCreationFailedError");
 const ProjectUpdateFailedError = require("../exceptions/project/ProjectUpdateFailedError");
 const ProjectDeleteFailedError = require("../exceptions/project/ProjectDeleteFailedError");
+const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
+const mongoose = require("mongoose");
 
 /**
  * Service class for Project
  * Contains business logic for project operations
  */
 class ProjectService {
+  /**
+   * Validates MongoDB ObjectId format
+   * @param {string} id - ID to validate
+   * @returns {boolean} - True if valid
+   */
+  isValidObjectId(id) {
+    return mongoose.Types.ObjectId.isValid(id);
+  }
+
+  /**
+   * Verifies if usager exists
+   * @param {string} usagerId - Usager ID
+   * @throws {UsagerNotFoundError} - If usager not found or ID invalid
+   */
+  async verifyUsagerExists(usagerId) {
+    // First check if ID is valid MongoDB ObjectID
+    if (!this.isValidObjectId(usagerId)) {
+      logger.warn(`Invalid usager ID format: ${usagerId}`);
+      throw new UsagerNotFoundError();
+    }
+
+    // Then check if usager exists in database
+    const usager = await usagerRepository.getUsagerById(usagerId);
+    if (!usager) {
+      logger.warn(`Usager not found with ID: ${usagerId}`);
+      throw new UsagerNotFoundError();
+    }
+
+    return usager;
+  }
+
   /**
    * Create a new project
    * @param {string} usagerId - Usager ID from URL parameter
@@ -21,6 +55,9 @@ class ProjectService {
     try {
       logger.info(`Creating new project for usager: ${usagerId}`);
 
+      // Verify usager exists
+      await this.verifyUsagerExists(usagerId);
+
       // Combine the usagerId with project data
       const projectWithUsager = {
         ...projectData,
@@ -30,7 +67,7 @@ class ProjectService {
       // Verify activitySector is a valid ID
       if (
         !projectWithUsager.activitySector ||
-        !projectWithUsager.activitySector.match(/^[0-9a-fA-F]{24}$/)
+        !this.isValidObjectId(projectWithUsager.activitySector)
       ) {
         logger.error(
           `Invalid activitySector ID: ${projectWithUsager.activitySector}`
@@ -62,6 +99,13 @@ class ProjectService {
   async getProjectById(id) {
     try {
       logger.info(`Getting project by ID: ${id}`);
+
+      // Check if ID is valid MongoDB ObjectID
+      if (!this.isValidObjectId(id)) {
+        logger.warn(`Invalid project ID format: ${id}`);
+        throw new ProjectNotFoundError();
+      }
+
       const project = await projectRepository.findById(id);
       if (!project) {
         logger.warn(`Project not found with ID: ${id}`);
@@ -101,9 +145,16 @@ class ProjectService {
   async getProjectsByUsagerId(usagerId) {
     try {
       logger.info(`Getting projects for usager: ${usagerId}`);
+
+      // Verify usager exists
+      await this.verifyUsagerExists(usagerId);
+
       const projects = await projectRepository.findByUsagerId(usagerId);
       return projects;
     } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
       logger.error(`Error getting projects for usager: ${error.message}`);
       throw error;
     }
@@ -161,12 +212,56 @@ class ProjectService {
     try {
       logger.info(`Updating project with ID: ${id}`);
 
+      // Verify project ID is valid
+      if (!this.isValidObjectId(id)) {
+        logger.warn(`Invalid project ID format: ${id}`);
+        throw new ProjectNotFoundError();
+      }
+
       // Verify project exists
       const existingProject = await projectRepository.findById(id);
       if (!existingProject) {
         logger.warn(`Project not found for update with ID: ${id}`);
         throw new ProjectNotFoundError();
       }
+
+      // Always verify usagerId permissions - changed to mandatory check
+      if (!updateData.usagerId) {
+        logger.warn(`UsagerId is required for project update`);
+        throw new CustomError("MISSING_USAGER_ID", 400, {
+          en: "Usager ID is required to update a project",
+          fr: "L'ID de l'usager est requis pour mettre à jour un projet",
+        });
+      }
+
+      // Verify usager exists and ID is valid
+      await this.verifyUsagerExists(updateData.usagerId);
+
+      // Verify usager has permission to update this project
+      logger.info(`Existing project usagerId: ${existingProject.usagerId}`);
+      logger.info(`Update request usagerId: ${updateData.usagerId}`);
+
+      // Convert IDs to strings for comparison
+      const existingUsagerId = existingProject.usagerId.toString();
+      const requestUsagerId = updateData.usagerId.toString();
+
+      logger.info(`Comparing: ${existingUsagerId} === ${requestUsagerId}`);
+
+      if (existingUsagerId !== requestUsagerId) {
+        logger.warn(
+          `AUTHORIZATION FAILURE: Usager ${requestUsagerId} does not own project ${id} (owned by ${existingUsagerId})`
+        );
+
+        // Always throw the unauthorized error for non-matching IDs
+        throw new CustomError("UNAUTHORIZED_PROJECT_UPDATE", 401, {
+          en: "You are not authorized to update this project",
+          fr: "Vous n'êtes pas autorisé à mettre à jour ce projet",
+        });
+      }
+
+      logger.info(
+        `Authorization check passed for usager ${requestUsagerId} on project ${id}`
+      );
 
       const updatedProject = await projectRepository.update(id, updateData);
       if (!updatedProject) {
@@ -244,6 +339,33 @@ class ProjectService {
       }
       logger.error(`Error getting project with details: ${error.message}`);
       throw error;
+    }
+  }
+
+  /**
+   * Checks if an usager exists without returning the usager object
+   * @param {string} usagerId - Usager ID
+   * @returns {Promise<boolean>} True if exists, false otherwise
+   */
+  async checkUsagerExists(usagerId) {
+    try {
+      // For empty string or undefined/null, return false immediately
+      if (!usagerId) {
+        return false;
+      }
+
+      // Check if ID is valid MongoDB ObjectID
+      if (!this.isValidObjectId(usagerId)) {
+        logger.warn(`Invalid usager ID format: ${usagerId}`);
+        return false;
+      }
+
+      const usager = await usagerRepository.getUsagerById(usagerId);
+      return !!usager;
+    } catch (error) {
+      logger.error(`Error checking if usager exists: ${error.message}`);
+      // Never throw errors, just return false to ensure 404 response
+      return false;
     }
   }
 }

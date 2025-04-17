@@ -12,6 +12,7 @@ const {
   InvalidStatusTransitionError,
 } = require("../exceptions");
 const config = require("../config/config");
+const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
 
 class ParticipantController {
   /**
@@ -91,21 +92,65 @@ class ParticipantController {
   async getParticipantsByProgram(req, res) {
     try {
       const programId = req.params.programId;
+
+      // Required parameter
+      if (!programId) {
+        return res.status(404).json({
+          success: false,
+          code: "PROGRAM_NOT_FOUND",
+          message: "Program ID is required",
+        });
+      }
+
       const participants = await ParticipantService.getParticipantsByProgram(
         programId
       );
 
-      res.status(200).json(participants);
+      return res.status(200).json(participants);
     } catch (error) {
-      logger.error("Error in getParticipantsByProgram controller:", error);
+      logger.error(
+        "Error in getParticipantsByProgram controller:",
+        error.message,
+        error.stack
+      );
+
+      // Specific handling for the program not found error
+      if (
+        error instanceof ProgramNotFoundError ||
+        error.name === "ProgramNotFoundError"
+      ) {
+        return res.status(404).json({
+          success: false,
+          code: "PROGRAM_NOT_FOUND",
+          message: "Program not found",
+        });
+      }
+
+      // Handling of MongoDB CastError (invalid ID)
+      if (error.name === "CastError" && error.kind === "ObjectId") {
+        return res.status(404).json({
+          success: false,
+          code: "INVALID_PROGRAM_ID",
+          message: "Invalid program ID format",
+        });
+      }
+
+      // Other custom errors
       if (error instanceof CustomError) {
-        res.status(error.status).json({
+        return res.status(error.status).json({
+          success: false,
           code: error.code,
           message: error.getMessage(req.lang),
         });
-      } else {
-        throw new GeneralInternalServerError();
       }
+
+      // Generic error
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang),
+      });
     }
   }
 
@@ -123,12 +168,16 @@ class ParticipantController {
     } catch (error) {
       logger.error("Error in getParticipantByCode controller:", error.message);
       if (error instanceof CustomError) {
-        res.status(error.status).json({
+        return res.status(error.status).json({
           code: error.code,
           message: error.getMessage(req.lang),
         });
       } else {
-        throw new GeneralInternalServerError();
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          code: internalError.code,
+          message: internalError.getMessage(req.lang),
+        });
       }
     }
   }

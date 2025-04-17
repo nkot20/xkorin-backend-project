@@ -1100,6 +1100,22 @@ const ERROR_CATALOG = {
       fr: "Échec de la suppression du projet",
     },
   },
+  PROJECT_UNAUTHORIZED_UPDATE: {
+    code: "PROJECT_UNAUTHORIZED_UPDATE",
+    status: 401,
+    messages: {
+      en: "You are not authorized to update this project",
+      fr: "Vous n'êtes pas autorisé à mettre à jour ce projet",
+    },
+  },
+  PROJECT_MISSING_REQUIRED_FIELDS: {
+    code: "PROJECT_MISSING_REQUIRED_FIELDS",
+    status: 400,
+    messages: {
+      en: "Request body is required",
+      fr: "Le corps de la requête est requis",
+    },
+  },
 
   // ProgramProject Errors
   PROGRAM_PROJECT_NOT_FOUND: {
@@ -1467,6 +1483,47 @@ const ERROR_CATALOG = {
     messages: {
       en: "Application submitted successfully",
       fr: "Candidature soumise avec succès",
+    },
+  },
+
+  STANDARD_FIELD_MISSING_NAME: {
+    code: "STANDARD_FIELD_MISSING_NAME",
+    status: 400,
+    messages: {
+      en: "Standard field name is required",
+      fr: "Le nom du champ standard est requis",
+    },
+  },
+  STANDARD_FIELD_MISSING_DESCRIPTION: {
+    code: "STANDARD_FIELD_MISSING_DESCRIPTION",
+    status: 400,
+    messages: {
+      en: "Standard field description is required and cannot be empty",
+      fr: "La description du champ standard est requise et ne peut pas être vide",
+    },
+  },
+  STANDARD_FIELD_MISSING_TYPE: {
+    code: "STANDARD_FIELD_MISSING_TYPE",
+    status: 400,
+    messages: {
+      en: "Standard field type is required",
+      fr: "Le type du champ standard est requis",
+    },
+  },
+  STANDARD_FIELD_INVALID_TYPE: {
+    code: "STANDARD_FIELD_INVALID_TYPE",
+    status: 400,
+    messages: {
+      en: "Invalid field type. Must be one of: TEXT, NUMBER, DATE, BOOLEAN, SELECT, MULTI_SELECT, RANGE, EMAIL, PHONE, URL",
+      fr: "Type de champ invalide. Doit être l'un des suivants : TEXT, NUMBER, DATE, BOOLEAN, SELECT, MULTI_SELECT, RANGE, EMAIL, PHONE, URL",
+    },
+  },
+  STANDARD_FIELD_ALREADY_EXISTS: {
+    code: "STANDARD_FIELD_ALREADY_EXISTS",
+    status: 409,
+    messages: {
+      en: "A standard field with this name already exists",
+      fr: "Un champ standard avec ce nom existe déjà",
     },
   },
 };

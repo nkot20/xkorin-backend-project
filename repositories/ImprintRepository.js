@@ -1329,7 +1329,6 @@ class ImprintRepository {
    */
   async getDatasForEachExamOfUsager(usagerId, isoCode) {
     try {
-      
       const exams = await Exam.find({ usagerId: usagerId }).sort({
         createdAt: -1,
       });
@@ -1499,9 +1498,14 @@ class ImprintRepository {
     return Exam.findById(examId).lean();
   }
 
-  // Fetch all imprints
+  // Fetch imprint by ID
+  async findImprintById(imprintId) {
+    return Imprint.findById(imprintId).lean();
+  }
+
+  // Get all imprints
   async getAllImprints() {
-    return Imprint.find().sort({ number: 1 }).lean();
+    return Imprint.find({}).sort({ number: 1 }).lean();
   }
 
   // Fetch person by ID

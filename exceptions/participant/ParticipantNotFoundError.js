@@ -1,9 +1,9 @@
 const CustomError = require("../CustomError");
-const errorCatalog = require("../../utils/errorCatalog");
+const { ERROR_CATALOG } = require("../../utils/errorCatalog");
 
 class ParticipantNotFoundError extends CustomError {
   constructor(lang = "en") {
-    const { code, status, messages } = errorCatalog.PARTICIPANT_NOT_FOUND;
+    const { code, status, messages } = ERROR_CATALOG.PARTICIPANT_NOT_FOUND;
     super(code, status, messages);
   }
 }

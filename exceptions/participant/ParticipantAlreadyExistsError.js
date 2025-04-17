@@ -1,9 +1,9 @@
 const CustomError = require("../CustomError");
-const errorCatalog = require("../../utils/errorCatalog");
+const { ERROR_CATALOG } = require("../../utils/errorCatalog");
 
 class ParticipantAlreadyExistsError extends CustomError {
   constructor(lang = "en") {
-    const { code, status, messages } = errorCatalog.PARTICIPANT_ALREADY_EXISTS;
+    const { code, status, messages } = ERROR_CATALOG.PARTICIPANT_ALREADY_EXISTS;
     super(code, status, messages);
   }
 }
