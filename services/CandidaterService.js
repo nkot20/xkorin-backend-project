@@ -8,7 +8,7 @@ const {
   CandidaterAlreadyAppliedError,
   CandidaterCreationFailedError,
 } = require("../exceptions/candidater");
-const { UserNotFoundError } = require("../exceptions");
+const { UserNotFoundError } = require("../exceptions/UserNotFoundError");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
 const logger = require("../logger");
@@ -171,8 +171,17 @@ class CandidaterService {
     } catch (error) {
       logger.error(`Error during application: ${error.message}`, { error });
 
-      // Check based on error code rather than instanceof
-      if (error.code) {
+      // Check for specific error types using instanceof
+      if (
+        error instanceof CandidaterMissingParametersError ||
+        error instanceof CandidaterProgramClosedError ||
+        error instanceof CandidaterUnauthorizedProjectError ||
+        error instanceof CandidaterCriteriaNotMetError ||
+        error instanceof CandidaterAlreadyAppliedError ||
+        error instanceof UserNotFoundError ||
+        error instanceof ProjectNotFoundError ||
+        error instanceof ProgramNotFoundError
+      ) {
         throw error;
       }
 
