@@ -4,6 +4,7 @@ const { v4: uuidv4 } = require("uuid");
 const logger = require("../logger");
 const emailService = require("./emailService");
 const { ParticipantStatus } = require("../utils/enum");
+const mongoose = require('mongoose');
 const {
   ParticipantNotFoundError,
   ParticipantCreationFailedError,
@@ -16,12 +17,16 @@ const Exam = require("../models/Exam");
 const Usager = require("../models/Usager");
 const User = require("../models/User");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
+const MissingRequiredFieldError = require("../exceptions/participant/MissingRequiredFieldError");
+
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
 const UserNotAffiliatedError = require("../exceptions/exam/UserNotAffiliatedError");
 const MaxEvaluationsReachedError = require("../exceptions/exam/MaxEvaluationsReachedError");
 const UsagerRepository = require("../repositories/UsagerRepository");
 const ProgramProject = require("../models/ProgramProject");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
+const ParticipantRepository = require("../repositories/ParticipantRepository");
+const ProgramRepository = require("../repositories/ProgramRepository");
 
 class ParticipantService {
   /**
@@ -113,6 +118,144 @@ class ParticipantService {
       throw error;
     }
   }
+
+  
+  /**
+   * Creates multiple participants from an array of participant data
+   * @param {Array<Object>} participantsDataArray - Array of participant data objects
+   * @returns {Promise<Array<Object>>} Array of creation results with status and data
+   */
+  async createMultipleParticipants(participantsDataArray) {
+    const { validParticipants, errors } = await this.validateAndPrepareParticipants(participantsDataArray);
+
+    if (!validParticipants.length) return errors;
+
+    try {
+      const createdParticipants = await ParticipantRepository.bulkCreate(validParticipants);
+      this.sendInvitationsAsync(createdParticipants);
+      
+      return [
+        ...this.formatSuccessResults(createdParticipants),
+        ...errors
+      ];
+    } catch (error) {
+      return [
+        ...this.handleBulkCreateError(error, validParticipants),
+        ...errors
+      ];
+    }
+  }
+
+  // ************Helpers**/
+  async validateAndPrepareParticipants(participantsData) {
+    const validParticipants = [];
+    const errors = [];
+  
+    for (const data of participantsData) {
+      try {
+        const validated = await this.validateData(data);
+        validParticipants.push({
+          ...validated,
+          code: uuidv4().substring(0, 8).toUpperCase(),
+          status: ParticipantStatus.PENDING
+        });
+      } catch (error) {
+        errors.push(this.formatError(error, data));
+      }
+    }
+  
+    return { validParticipants, errors };
+  }
+
+  async validateData(data) {
+    // Verification of the obligated fields
+    if (!data.email) throw new MissingRequiredFieldError('email');
+    if (!data.programId) throw new MissingRequiredFieldError('programId');
+  
+    // Validation of the format of ObjectId
+    if (!mongoose.Types.ObjectId.isValid(data.programId)) {
+      throw new InvalidProgramIdError(data.programId);
+    }
+  
+    // Verification the existence of the program
+    const programExists = await ProgramRepository.findById(data.programId);
+    if (!programExists) throw new ProgramNotFoundError(data.programId);
+  
+    return {
+      email: data.email,
+      programId: data.programId,
+      tel: data.tel || null,
+      promoterName: data.promoterName || null,
+      companyName: data.companyName || null
+    };
+  }
+
+  formatError(error, data) {
+    const baseError = {
+      status: 'error',
+      email: data?.email || 'unknown',
+      programId: data?.programId || 'unknown',
+      details: error.message
+    };
+  
+    if (error instanceof MissingRequiredFieldError || 
+        error instanceof ProgramNotFoundError) {
+      return { ...baseError, error: error.message };
+    }
+  
+    return { 
+      ...baseError, 
+      error: 'Validation failed',
+      stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+    };
+  }
+
+  formatSuccessResults(participants) {
+    return participants.map(p => ({
+      status: 'success',
+      data: p,
+      email: p.email,
+      message: 'Participant created successfully'
+    }));
+  }
+
+  handleBulkCreateError(error, participants) {
+    return error.code === 11000
+      ? participants.map(p => this.formatDuplicateError(p))
+      : participants.map(p => this.formatDatabaseError(p, error));
+  }
+
+  formatDuplicateError(participant) {
+    return {
+      status: 'error',
+      email: participant.email,
+      error: 'Participant already exists',
+      details: 'Duplicate key error'
+    };
+  }
+
+  formatDatabaseError(participant, error) {
+    return {
+      status: 'error',
+      email: participant.email,
+      error: 'Database operation failed',
+      details: error.message
+    };
+  }
+
+  async sendInvitationsAsync(participants) {
+    try {
+      await Promise.all(participants.map(p => 
+        emailService.sendMailForInvitation({
+          email: p.email,
+          signupUrl: `${process.env.CONFIRM_ACCOUNT_LINK}/register?code=${p.code}`
+        })
+      ));
+    } catch (emailError) {
+      logger.error('Batch email sending failed', emailError);
+    }
+  }
+  //******Helpers end **/
 
   /**
    * retrieve participant by code

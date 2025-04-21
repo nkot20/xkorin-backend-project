@@ -236,6 +236,104 @@ describe("ParticipantService", () => {
     });
   });
 
+  describe("createMultipleParticipants", () => {
+    const mockProgramId = "669519b09fe0fbcbcff9a469";
+    const mockInput = [
+      { "tel": "+33123456789", email: "test1@example.com", "programId" : "programId123" },
+      { "companyName": "ACME Corp", email: "test2@example.com", "programId" : "programId123" },
+    ];
+  
+    const mockParticipants = mockInput.map((input, index) => ({
+      _id: `participant${index}`,
+      email: input.email,
+      code: `code${index}`,
+      programId: mockProgramId,
+      status: ParticipantStatus.PENDING,
+      save: jest.fn().mockResolvedValue(true),
+    }));
+  
+    beforeEach(() => {
+      jest.clearAllMocks();
+    });
+  
+    it("should create multiple participants successfully", async () => {
+      // Mock DB calls
+      Program.findById = jest.fn().mockResolvedValue({ _id: mockProgramId });
+      Participant.findOne = jest.fn().mockResolvedValue(null);
+      // @ts-ignore
+      Participant.mockImplementation((data) => {
+        return {
+          ...mockParticipants.find(p => p.email === data.email),
+          ...data,
+          save: jest.fn().mockResolvedValue(true),
+        };
+      });
+  
+      // Mock email service
+      emailService.sendMailForInvitation = jest.fn().mockResolvedValue(true);
+  
+      // Mock service method if needed
+      const result = await ParticipantService.createParticipant(
+        mockInput
+      );
+  
+      expect(result).toHaveLength(2);
+      expect(Participant.findOne).toHaveBeenCalledTimes(2);
+      expect(emailService.sendMailForInvitation).toHaveBeenCalledTimes(2);
+    });
+  
+    it("should skip already existing participants", async () => {
+      Participant.findOne = jest
+        .fn()
+        .mockImplementation(({ email }) =>
+          email === "test1@example.com" ? { _id: "existingParticipant" } : null
+        );
+      // @ts-ignore
+      Participant.mockImplementation((data) => ({
+        ...mockParticipants.find(p => p.email === data.email),
+        ...data,
+        save: jest.fn().mockResolvedValue(true),
+      }));
+      emailService.sendMailForInvitation = jest.fn().mockResolvedValue(true);
+  
+      const result = await ParticipantService.createMultipleParticipants(
+        mockInput
+      );
+  
+      expect(result).toHaveLength(1); // Only one new participant
+      // @ts-ignore
+      expect(result[0].email).toBe("test2@example.com");
+    });
+  
+    it("should continue even if email sending fails", async () => {
+      Participant.findOne = jest.fn().mockResolvedValue(null);
+      // @ts-ignore
+      Participant.mockImplementation((data) => ({
+        ...mockParticipants.find(p => p.email === data.email),
+        ...data,
+        save: jest.fn().mockResolvedValue(true),
+      }));
+      emailService.sendMailForInvitation = jest
+        .fn()
+        .mockRejectedValue(new Error("SMTP error"));
+  
+      const result = await ParticipantService.createMultipleParticipants(
+        mockInput
+      );
+  
+      expect(result).toHaveLength(2);
+      expect(emailService.sendMailForInvitation).toHaveBeenCalledTimes(2);
+    });
+  
+    it("should throw if program is not found", async () => {
+      Program.findById = jest.fn().mockResolvedValue(null);
+  
+      await expect(
+        ParticipantService.createMultipleParticipants(mockInput)
+      ).rejects.toThrow(ParticipantCreationFailedError);
+    });
+  });
+
   describe("getParticipantsByProgram", () => {
     const mockProgramId = "program123";
     const mockParticipants = [

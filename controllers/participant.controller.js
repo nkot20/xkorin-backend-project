@@ -52,6 +52,58 @@ class ParticipantController {
       }
     }
   }
+  
+  async createMultipleParticipants(req, res) {
+    try {
+      
+      if (!Array.isArray(req.body)) {
+        throw new BadRequestError('Input must be an array of participants');
+      }
+
+      // Formatage of the data
+      const participantsData = req.body.map(item => ({
+        email: item.email,
+        tel: item.tel || null,
+        programId: item.programId,
+        promoterName: item.promoterName || null,
+        companyName: item.companyName || null,
+      }));
+
+      // Creation of the participants
+      const results = await ParticipantService.createMultipleParticipants(
+        participantsData
+      );
+
+      // Calcul of the statistics
+      const successCount = results.filter(r => r.status === 'success').length;
+      const errorCount = results.length - successCount;
+
+      return res.status(207).json({
+        success: true,
+        message: `Batch creation completed (${successCount} succeeded, ${errorCount} failed)`,
+        data: results,
+        counts: {
+          total: results.length,
+          success: successCount,
+          error: errorCount
+        }
+      });
+    } catch (error) {
+      logger.error(`Error in createMultipleParticipants: ${error.message}`);
+
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        
+        logger.error(`Unexpected error: ${error.stack}`);
+        throw new GeneralInternalServerError();
+      }
+    }
+  }
+  
 
   /**
    * @route POST /import
