@@ -9,7 +9,7 @@ class ParticipantRepository {
 
   async bulkCreate(participantsData) {
     const invalid = participantsData.some(p => !p.email || !p.programId);
-    if (invalid) throw new Error('Invalide data detected');
+    if (invalid) throw new Error('Invalid data detected');
   
     return await Participant.insertMany(participantsData);
   }
