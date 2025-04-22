@@ -367,54 +367,124 @@ class ImprintController {
    * @returns {Promise<Object>} - JSON response
    */
   async calculatePopulationImprintForExam(req, res) {
+    const isoCode = req.lang;
     try {
-      logger.info(
-        `Received request to calculate population imprint for exam: ${req.params.examId} and imprint: ${req.params.imprintId}`
-      );
-
       const { imprintId, examId } = req.params;
-      const isoCode = req.lang || "fr";
-
-      // Validate parameters
-      if (!imprintId || !examId) {
-        return res.status(400).json({
-          success: false,
-          message: "parameters are missing",
-          data: null,
-        });
-      }
-
-      // Call the service to calculate the imprint
-      // The service will handle all validations (imprint and exam existence)
       const result = await imprintService.calculatePopulationImprintForExam(
         imprintId,
         examId,
         isoCode
       );
-
-      return res.status(200).json({
-        success: true,
-        message:
-          "Imprint calculated successfully using population importance weights",
-        data: result,
-      });
+      return res.status(200).json(result);
     } catch (error) {
-      logger.error(`Error calculating population imprint for exam: ${error}`);
-
-      // Handle custom errors based on their status and code
       if (error instanceof CustomError) {
-        return res.status(error.status).json({
-          success: false,
+        res.status(error.status).json({
           code: error.code,
-          message: error.getMessage ? error.getMessage() : error.message,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while calculating population imprint for the exam.",
         });
       }
+    }
+  }
 
-      return res.status(500).json({
-        success: false,
-        message: "Error calculating imprint",
-        error: error.message,
-      });
+  /**
+   * Calculate the index for the total population
+   * @description Controller for calculating the index for the total population
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async calculateGlobalPopulationIndex(req, res) {
+    const isoCode = req.lang;
+    try {
+      const { examId } = req.params;
+      const result = await imprintService.calculateGlobalPopulationIndex(
+        examId,
+        isoCode
+      );
+      return res.status(200).json(result);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while calculating the index for the total population.",
+        });
+      }
+    }
+  }
+
+  /**
+   * Calculate the index for a specific program
+   * @description Controller for calculating the index for a specific program
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async calculateProgramPopulationIndex(req, res) {
+    const isoCode = req.lang;
+    try {
+      const { examId, programId } = req.params;
+      const result = await imprintService.calculateProgramPopulationIndex(
+        examId,
+        programId || null,
+        isoCode
+      );
+      return res.status(200).json(result);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while calculating the index for the program.",
+        });
+      }
+    }
+  }
+
+  /**
+   * Calculate the index for the audited exams in a specific program
+   * @description Controller for calculating the index for the audited exams in a specific program
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async calculateAuditedProgramPopulationIndex(req, res) {
+    const isoCode = req.lang;
+    try {
+      const { examId, programId } = req.params;
+      const result =
+        await imprintService.calculateAuditedProgramPopulationIndex(
+          examId,
+          programId,
+          isoCode
+        );
+      return res.status(200).json(result);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while calculating the index for the audited exams in the program.",
+        });
+      }
     }
   }
 }
