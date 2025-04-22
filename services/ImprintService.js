@@ -430,50 +430,112 @@ class ImprintService {
    */
   async calculatePopulationImprintForExam(imprintId, examId, isoCode = "fr") {
     try {
-      logger.info(
-        `Service: Calculating population imprint for exam ${examId} and imprint ${imprintId}`
-      );
-
-      const mongoose = require("mongoose");
-      if (!mongoose.Types.ObjectId.isValid(imprintId)) {
-        logger.warn(`Invalid imprint ID format: ${imprintId}`);
-        throw new ImprintNotFoundError(isoCode);
-      }
-
-      if (!mongoose.Types.ObjectId.isValid(examId)) {
-        logger.warn(`Invalid exam ID format: ${examId}`);
-        throw new ExamNotFoundError();
-      }
-
-      // Verify imprint exists using repository methods
-      const imprintExists = await ImprintRepository.findImprintById(imprintId);
-      if (!imprintExists) {
-        logger.warn(`Imprint not found: ${imprintId}`);
-        throw new ImprintNotFoundError(isoCode);
-      }
-
-      // Verify exam exists using repository methods
-      const examExists = await ImprintRepository.getExamById(examId);
-      if (!examExists) {
-        logger.warn(`Exam not found: ${examId}`);
-        throw new ExamNotFoundError();
-      }
-
-      // If both exist, proceed with calculation
       const result = await ImprintRepository.calculatePopulationImprintForExam(
         imprintId,
         examId
       );
+
+      if (!result) {
+        throw new ImprintCalculationFailedError(isoCode);
+      }
+
       return result;
     } catch (error) {
-      logger.error(`Error calculating population imprint for exam: ${error}`);
+      logger.error("Error calculating population imprint for exam:", error);
+      throw error;
+    }
+  }
 
-      // Rethrow custom errors so they can be properly handled in the controller
+  /**
+   * Calculate the index for the total population
+   * @description Calculate the imprint index for a given exam using the population importance dictionary
+   * @param {String} examId - ID of the exam to evaluate
+   * @param {String} isoCode - Language code
+   * @returns {Promise<Object>} Calculated indices for all imprints
+   */
+  async calculateGlobalPopulationIndex(examId, isoCode = "en") {
+    try {
+      const result = await ImprintRepository.calculateGlobalPopulationIndex(
+        examId
+      );
+
+      if (!result) {
+        throw new ImprintCalculationFailedError(isoCode);
+      }
+
+      return result;
+    } catch (error) {
+      logger.error("Error calculating global population index:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Calculate the index for a specific program
+   * @description Calculate the imprint index using only the exams of a specific program
+   * @param {String} examId - ID of the exam to evaluate
+   * @param {String} programId - ID of the program to consider (optional)
+   * @param {String} isoCode - Language code
+   * @returns {Promise<Object>} Calculated indices for all imprints
+   */
+  async calculateProgramPopulationIndex(
+    examId,
+    programId = null,
+    isoCode = "en"
+  ) {
+    try {
+      const result = await ImprintRepository.calculateProgramPopulationIndex(
+        examId,
+        programId
+      );
+
+      if (!result) {
+        throw new ImprintCalculationFailedError(isoCode);
+      }
+
+      return result;
+    } catch (error) {
       if (error instanceof CustomError) {
         throw error;
       }
+      logger.error("Error calculating program population index:", error);
+      throw new ImprintCalculationFailedError(isoCode);
+    }
+  }
 
-      // Wrap generic errors in a specific error type
+  /**
+   * Calculate the index for the audited exams in a specific program
+   * @description Calculate the imprint index using only the audited exams of a specific program
+   * @param {String} examId - ID of the exam to evaluate
+   * @param {String} programId - ID of the program to consider
+   * @param {String} isoCode - Language code
+   * @returns {Promise<Object>} Calculated indices for all imprints
+   */
+  async calculateAuditedProgramPopulationIndex(
+    examId,
+    programId,
+    isoCode = "en"
+  ) {
+    try {
+      const result =
+        await ImprintRepository.calculateAuditedProgramPopulationIndex(
+          examId,
+          programId
+        );
+
+      if (!result) {
+        throw new ImprintCalculationFailedError(isoCode);
+      }
+
+      return result;
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error(
+        "Error calculating audited program population index:",
+        error
+      );
       throw new ImprintCalculationFailedError(isoCode);
     }
   }
