@@ -8,6 +8,7 @@ const validateSchema = require("../../../middlewares/validationSchema");
 const ProgramController = require("../../../controllers/program.controller");
 const { uploadProgramImages } = require("../../../middlewares/upload");
 const candidaterController = require("../../../controllers/candidater.controller.js");
+const mongoose = require("mongoose");
 
 // Note: logoProgram and coordinatorSignature are handled by multer and not by Joi
 // By default, all fields not specified in the schema are allowed (but ignored by Joi)
@@ -247,6 +248,40 @@ router.get(
 router.get(
   "/:institutionId/with-pagination",
   asyncHandler(ProgramController.listProgramsWithParticipantCount)
+);
+
+/**
+ * @route GET /:programId/candidatures/:usagerId
+ * @desc Get list of candidatures of a user for a program with detailed information
+ * @access Public
+ * @param {string} programId - The ID of the program
+ * @param {string} usagerId - The ID of the user
+ */
+router.get(
+  "/:programId/candidatures/:usagerId",
+  asyncHandler(ProgramController.getUserCandidatures)
+);
+
+/**
+ * @route GET /application/:usagerId
+ * @desc Get list of all application of a user across all programs with detailed information
+ * @access Public
+ * @param {string} usagerId - The ID of the user
+ */
+router.get(
+  "/application/:usagerId",
+  asyncHandler(ProgramController.getAllUserCandidatures)
+);
+
+/**
+ * @route GET /application/:programProjectId/detail
+ * @desc Get detailed information about a specific application including program, project, and phase information
+ * @access Public
+ * @param {string} programProjectId - The ID of the program-project relationship (candidature)
+ */
+router.get(
+  "/application/:programProjectId/detail",
+  asyncHandler(ProgramController.getCandidatureDetail)
 );
 
 module.exports = router;

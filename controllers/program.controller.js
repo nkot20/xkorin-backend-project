@@ -642,6 +642,90 @@ class ProgramController {
       next(error);
     }
   }
+
+  /**
+   * Get candidatures of a user for a program
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getUserCandidatures(req, res) {
+    try {
+      const { programId, usagerId } = req.params;
+      const candidatures = await ProgramService.getUserCandidatures(
+        programId,
+        usagerId
+      );
+      res.status(200).json({ candidatures });
+    } catch (error) {
+      logger.error("Error fetching user candidatures:", error);
+      res.status(500).json({
+        message: "Erreur lors de la récupération des candidatures",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get all candidatures of a user across all programs
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getAllUserCandidatures(req, res) {
+    try {
+      const { usagerId } = req.params;
+      const candidatures = await ProgramService.getAllUserCandidatures(
+        usagerId
+      );
+      res.status(200).json({ candidatures });
+    } catch (error) {
+      logger.error("Error fetching all user candidatures:", error);
+
+      // Handle specific error types
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      }
+
+      // Default error response
+      res.status(500).json({
+        message: "Erreur lors de la récupération des candidatures",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get detailed information about a specific candidature (application)
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getCandidatureDetail(req, res) {
+    try {
+      const { programProjectId } = req.params;
+      const candidatureDetail = await ProgramService.getCandidatureDetail(
+        programProjectId
+      );
+      res.status(200).json({ candidatureDetail });
+    } catch (error) {
+      logger.error("Error fetching candidature details:", error);
+
+      // Handle specific error types
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      }
+
+      // Default error response
+      res.status(500).json({
+        message: "Erreur lors de la récupération des détails de la candidature",
+        error: error.message,
+      });
+    }
+  }
 }
 
 module.exports = new ProgramController();

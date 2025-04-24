@@ -1002,70 +1002,69 @@ const ERROR_CATALOG = {
     },
   },
 
-  
   INVALID_PARTICIPANTS_ARRAY: {
-    code: 'PARTICIPANTS_001',
+    code: "PARTICIPANTS_001",
     status: 400,
     messages: {
-        en: 'Invalid participants array format',
-        fr: 'Format du tableau de participants invalide'
-    }
+      en: "Invalid participants array format",
+      fr: "Format du tableau de participants invalide",
+    },
   },
   PARTICIPANTS_BATCH_LIMIT_EXCEEDED: {
-      code: 'PARTICIPANTS_002',
-      status: 413,
-      messages: {
-          en: 'Participants batch size exceeded maximum limit',
-          fr: 'La taille du lot de participants dépasse la limite maximale'
-      }
+    code: "PARTICIPANTS_002",
+    status: 413,
+    messages: {
+      en: "Participants batch size exceeded maximum limit",
+      fr: "La taille du lot de participants dépasse la limite maximale",
+    },
   },
   DUPLICATE_IN_BATCH: {
-      code: 'PARTICIPANTS_003',
-      status: 400,
-      messages: {
-          en: 'Duplicate emails found in batch',
-          fr: 'Emails en double trouvés dans le lot'
-      }
+    code: "PARTICIPANTS_003",
+    status: 400,
+    messages: {
+      en: "Duplicate emails found in batch",
+      fr: "Emails en double trouvés dans le lot",
+    },
   },
   PARTIAL_BATCH_CREATION: {
-      code: 'PARTICIPANTS_004',
-      status: 207,
-      messages: {
-          en: 'Partial batch creation completed with some errors',
-          fr: 'Création partielle du lot terminée avec certaines erreurs'
-      }
+    code: "PARTICIPANTS_004",
+    status: 207,
+    messages: {
+      en: "Partial batch creation completed with some errors",
+      fr: "Création partielle du lot terminée avec certaines erreurs",
+    },
   },
   INVALID_EMAIL_FORMAT: {
-    code: 'VALIDATION_001',
+    code: "VALIDATION_001",
     status: 400,
     messages: {
-        en: 'Invalid email format',
-        fr: 'Format d\'email invalide'
-    }
+      en: "Invalid email format",
+      fr: "Format d'email invalide",
+    },
   },
   INVALID_PHONE_FORMAT: {
-      code: 'VALIDATION_002',
-      status: 400,
-      messages: {
-          en: 'Phone number must be in international format (+XX)',
-          fr: 'Le numéro de téléphone doit être au format international (+XX)'
-      }
-  },
-  MISSING_REQUIRED_FIELD: {
-    code: 'VALIDATION_005',
+    code: "VALIDATION_002",
     status: 400,
     messages: {
-        en: 'Missing required field',
-        fr: 'Champ obligatoire manquant'
-    }
+      en: "Phone number must be in international format (+XX)",
+      fr: "Le numéro de téléphone doit être au format international (+XX)",
+    },
+  },
+  MISSING_REQUIRED_FIELD: {
+    code: "VALIDATION_005",
+    status: 400,
+    messages: {
+      en: "Missing required field",
+      fr: "Champ obligatoire manquant",
+    },
   },
   PROGRAM_NOT_FOUND: {
-    code: 'PROGRAM_001',
+    code: "PROGRAM_001",
     status: 404,
     messages: {
-        en: 'Program not found',
-        fr: 'Programme non trouvé'
-    }
+      en: "Program not found",
+      fr: "Programme non trouvé",
+    },
   },
 
   // Exam errors for evaluations
@@ -1654,6 +1653,52 @@ const ERROR_CATALOG = {
     status: 400,
     messages: {
       en: "Invalid project ID format.",
+    },
+  },
+
+  // Candidatures (Applications) fetch errors
+  CANDIDATURES_FETCH_FAILED: {
+    code: "CANDIDATURES_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch user applications",
+      fr: "Échec de la récupération des candidatures de l'utilisateur",
+    },
+  },
+
+  CANDIDATURES_NOT_FOUND: {
+    code: "CANDIDATURES_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "No applications found for this user",
+      fr: "Aucune candidature trouvée pour cet utilisateur",
+    },
+  },
+
+  CANDIDATURE_DETAIL_NOT_FOUND: {
+    code: "CANDIDATURE_DETAIL_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Application detail not found",
+      fr: "Détail de la candidature non trouvé",
+    },
+  },
+
+  CANDIDATURES_SCHEMA_ERROR: {
+    code: "CANDIDATURES_SCHEMA_ERROR",
+    status: 500,
+    messages: {
+      en: "Error with database schema when fetching applications",
+      fr: "Erreur avec le schéma de base de données lors de la récupération des candidatures",
+    },
+  },
+
+  CANDIDATURES_PROJECT_NOT_FOUND: {
+    code: "CANDIDATURES_PROJECT_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Project not found for this application",
+      fr: "Projet non trouvé pour cette candidature",
     },
   },
 };
