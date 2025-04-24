@@ -233,4 +233,20 @@ router.get(
   asyncHandler(ProgramController.getProgramPhases)
 );
 
+/**
+ * @route GET /:institutionId/with-pagination
+ * @desc List programs by institution with pagination and participant count
+ * @access Public
+ * @param {string} institutionId - The ID of the institution
+ * @param {number} [page=1] - The page number for pagination
+ * @param {number} [limit=10] - The number of items per page
+ * @param {string} [search=''] - Search query
+ * @param {string} [order='asc'] - Sorting order
+ * @param {string} [sort='createdAt'] - Field to sort by
+ */
+router.get(
+  "/:institutionId/with-pagination",
+  asyncHandler(ProgramController.listProgramsWithParticipantCount)
+);
+
 module.exports = router;

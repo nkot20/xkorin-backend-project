@@ -107,13 +107,15 @@ router.get(
 );
 
 /**
- * @route GET /confidence-index-evolution/:programId/:projectId
- * @desc Get evolution of the confidence index (min, max, avg, user) for a specific program and project
+ * @route GET /confidence-index-evolution/:usagerId/:programId?/:projectId?
+ * @desc Get evolution of the confidence index (min, max, avg, user)
+ * @desc if programId and projectId are provided: indices for specific program and project
+ * @desc if programId and projectId are not provided: global indices for all exams
  * @access Public
  * @returns {Object} Monthly data containing min, max, avg and user-specific CCI values
  */
 router.get(
-  "/confidence-index-evolution/:programId/:projectId/:usagerId",
+  "/confidence-index-evolution/:usagerId/:programId?/:projectId?",
   asyncHandler(examController.getConfidenceIndexEvolution)
 );
 

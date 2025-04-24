@@ -194,4 +194,36 @@ router.get(
   asyncHandler(programController.getProgramsWithUsagers)
 );
 
+/**
+ * @route GET /:institutionId/with-participant-count
+ * @desc List programs by institution with pagination and participant count
+ * @access Public
+ * @param {string} institutionId - The ID of the institution
+ * @param {number} [page=1] - The page number for pagination
+ * @param {number} [limit=10] - The number of items per page
+ * @param {string} [search=''] - Search query
+ * @param {string} [order='asc'] - Sorting order
+ * @param {string} [sort='createdAt'] - Field to sort by
+ */
+router.get(
+  "/:institutionId/with-participant-count",
+  asyncHandler(async (req, res) => {
+    const options = {
+      page: parseInt(req.query.page) || 1,
+      limit: parseInt(req.query.limit) || 10,
+      search: req.query.search || "",
+      sortDirection: req.query.order === "asc" ? 1 : -1,
+      sortBy: req.query.sort || "createdAt",
+    };
+
+    const response =
+      await programService.listProgramsByInstitutionWithPagination(
+        req.params.institutionId,
+        options
+      );
+
+    res.status(200).send(response);
+  })
+);
+
 module.exports = router;
