@@ -613,6 +613,35 @@ class ProgramController {
       });
     }
   }
+
+  /**
+   * List programs by institution with the new pagination method that includes participant count.
+   * @param {Object} req - Express request object.
+   * @param {Object} res - Express response object.
+   * @param {Function} next - Express next middleware function.
+   */
+  async listProgramsWithParticipantCount(req, res, next) {
+    try {
+      const institutionId = req.params.institutionId;
+      const options = {
+        page: parseInt(req.query.page) || 1,
+        limit: parseInt(req.query.limit) || 10,
+        search: req.query.search || "",
+        sortDirection: req.query.order === "asc" ? 1 : -1,
+        sortBy: req.query.sort || "createdAt",
+      };
+
+      const response =
+        await ProgramService.listProgramsByInstitutionWithPagination(
+          institutionId,
+          options
+        );
+
+      res.status(200).json(response);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new ProgramController();

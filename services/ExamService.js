@@ -24,7 +24,7 @@ const GeneralInternalServerError = require("../exceptions/GeneralInternalServerE
 const { ExamStatus } = require("../models/Exam");
 const Question = require("../models/Question");
 const Answer = require("../models/Answer");
-const participantService = require("./ParticipantService");                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         
+const participantService = require("./ParticipantService");
 const MaxEvaluationsReachedError = require("../exceptions/exam/MaxEvaluationsReachedError");
 const CustomError = require("../exceptions/CustomError");
 const imprintService = require("./ImprintService");
@@ -1324,124 +1324,285 @@ class ExamService {
 
   /**
    * Get evolution of confidence index for a specific program and project
+   * If programId and projectId are not provided, returns global evolution
    * Includes min, max, avg and user-specific values
-   * @param {string} programId - ID of the program
-   * @param {string} projectId - ID of the project
-   * @param {string} usagerId - ID of the user
+   * @param {string} programId - Optional ID of the program
+   * @param {string} projectId - Optional ID of the project
+   * @param {string} usagerId - Optional ID of the user
    * @returns {Object} Monthly data with min, max, avg and user values
    */
   async getConfidenceIndexEvolution(programId, projectId, usagerId) {
     try {
-      // First, verify that the program-project relationship exists
-      const programProject =
-        await programProjectService.getProgramProjectByProgramAndProject(
-          programId,
-          projectId
-        );
-
-      if (!programProject) {
-        throw new Error("Program-project relationship not found");
-      }
-
-      // Get all ProgramProject for this program
-      const allProgramProjects =
-        await programProjectService.getProgramProjectsByProgramId(programId);
-
       // Generate data for the last 12 months
       const today = new Date();
       const monthsData = [];
+      const dateFrom = this.getDate12MonthsAgo();
 
-      // For each month of the last 12 months
-      for (let i = 0; i < 12; i++) {
-        const startDate = new Date(today);
-        startDate.setMonth(today.getMonth() - i);
-        startDate.setDate(1);
-        startDate.setHours(0, 0, 0, 0);
+      // If programId and projectId are provided, use the existing logic
+      if (programId && projectId) {
+        // First, verify that the program-project relationship exists
+        const programProject =
+          await programProjectService.getProgramProjectByProgramAndProject(
+            programId,
+            projectId
+          );
 
-        const endDate = new Date(startDate);
-        endDate.setMonth(startDate.getMonth() + 1);
-        endDate.setDate(0);
-        endDate.setHours(23, 59, 59, 999);
+        if (!programProject) {
+          throw new Error("Program-project relationship not found");
+        }
 
-        // Collect all scores for the month
-        const scoresForMonth = [];
+        // Get all ProgramProject for this program
+        const allProgramProjects =
+          await programProjectService.getProgramProjectsByProgramId(programId);
 
-        // Explore all programProjects to collect scores
-        for (const pp of allProgramProjects) {
-          // Check if lastIndex exists and if the exam is in the period
-          if (pp.lastIndex && pp.lastIndex.examId) {
-            // Get the exam to check the date
-            const exam = await examRepository.findById(pp.lastIndex.examId);
+        // For each month of the last 12 months
+        for (let i = 0; i < 12; i++) {
+          const startDate = new Date(today);
+          startDate.setMonth(today.getMonth() - i);
+          startDate.setDate(1);
+          startDate.setHours(0, 0, 0, 0);
+
+          const endDate = new Date(startDate);
+          endDate.setMonth(startDate.getMonth() + 1);
+          endDate.setDate(0);
+          endDate.setHours(23, 59, 59, 999);
+
+          // Collect all scores for the month
+          const scoresForMonth = [];
+
+          // Explore all programProjects to collect scores
+          for (const pp of allProgramProjects) {
+            // Check if lastIndex exists and if the exam is in the period
+            if (pp.lastIndex && pp.lastIndex.examId) {
+              // Get the exam to check the date
+              const exam = await examRepository.findById(pp.lastIndex.examId);
+              if (
+                exam &&
+                exam.createdAt >= startDate &&
+                exam.createdAt <= endDate
+              ) {
+                scoresForMonth.push(pp.lastIndex.score);
+              }
+            }
+          }
+
+          // Initialize default values
+          let min = 0;
+          let max = 0;
+          let avg = 0;
+          let user = 0;
+
+          if (scoresForMonth.length > 0) {
+            // Calculate min, max, average
+            min = Math.min(...scoresForMonth);
+            max = Math.max(...scoresForMonth);
+            avg = Math.round(
+              scoresForMonth.reduce((sum, val) => sum + val, 0) /
+                scoresForMonth.length
+            );
+          }
+
+          // Get the user's score if it exists for this month
+          if (
+            usagerId &&
+            programProject.lastIndex &&
+            programProject.lastIndex.score
+          ) {
+            const userExam = await examRepository.findById(
+              programProject.lastIndex.examId
+            );
             if (
-              exam &&
-              exam.createdAt >= startDate &&
-              exam.createdAt <= endDate
+              userExam &&
+              userExam.createdAt >= startDate &&
+              userExam.createdAt <= endDate
             ) {
-              scoresForMonth.push(pp.lastIndex.score);
+              user = programProject.lastIndex.score;
+            }
+          }
+
+          // Format the month name (e.g. "JAN", "FEB", etc.)
+          const monthName = startDate
+            .toLocaleString("en-US", { month: "short" })
+            .toUpperCase();
+
+          monthsData.unshift({
+            month: monthName,
+            min,
+            max,
+            avg,
+            user,
+          });
+        }
+
+        return {
+          monthly: monthsData,
+          current: {
+            initial: programProject.initialIndex
+              ? programProject.initialIndex.score
+              : 0,
+            audited: programProject.auditedIndex
+              ? programProject.auditedIndex.score
+              : 0,
+            last: programProject.lastIndex ? programProject.lastIndex.score : 0,
+          },
+        };
+      }
+      // If programId and projectId are not provided, display the global evolution of all exams
+      else {
+        // Get all exams over the last 12 months
+        const allExams = await examRepository.getAllExamsInPeriod(
+          dateFrom,
+          today
+        );
+
+        if (!allExams || allExams.length === 0) {
+          // Return empty data if no exam found
+          for (let i = 0; i < 12; i++) {
+            const startDate = new Date(today);
+            startDate.setMonth(today.getMonth() - i);
+
+            const monthName = startDate
+              .toLocaleString("en-US", { month: "short" })
+              .toUpperCase();
+
+            monthsData.unshift({
+              month: monthName,
+              min: 0,
+              max: 0,
+              avg: 0,
+              user: 0,
+              count: 0,
+            });
+          }
+
+          return {
+            monthly: monthsData,
+            current: {
+              initial: 0,
+              audited: 0,
+              last: 0,
+            },
+          };
+        }
+
+        // Calculate the confidence indices for all exams
+        const cciPromises = allExams.map((exam) =>
+          this.getConfidenceIndexNoCategory(exam._id)
+        );
+        const cciResults = await Promise.all(cciPromises);
+
+        // Organize the results by month
+        const grouped = {};
+        allExams.forEach((exam, index) => {
+          // Extract the month from the date
+          const date = new Date(exam.createdAt);
+          const monthName = date
+            .toLocaleString("en-US", { month: "short" })
+            .toUpperCase();
+
+          if (!grouped[monthName]) {
+            grouped[monthName] = [];
+          }
+
+          grouped[monthName].push({
+            score: cciResults[index],
+            examId: exam._id,
+            usagerId: exam.usagerId,
+          });
+        });
+
+        // For each month of the last 12 months
+        for (let i = 0; i < 12; i++) {
+          const startDate = new Date(today);
+          startDate.setMonth(today.getMonth() - i);
+
+          const monthName = startDate
+            .toLocaleString("en-US", { month: "short" })
+            .toUpperCase();
+
+          const scoresThisMonth = grouped[monthName] || [];
+
+          // Initialize default values
+          let min = 0;
+          let max = 0;
+          let avg = 0;
+          let user = 0;
+          let count = scoresThisMonth.length;
+
+          if (count > 0) {
+            // Extract all scores for this month
+            const scores = scoresThisMonth.map((item) => item.score);
+
+            // Calculate min, max, average
+            min = Math.min(...scores);
+            max = Math.max(...scores);
+            avg = Math.round(scores.reduce((sum, val) => sum + val, 0) / count);
+
+            // If a usagerId is provided, find their score for this month
+            if (usagerId) {
+              const userExam = scoresThisMonth.find(
+                (item) =>
+                  item.usagerId &&
+                  item.usagerId.toString() === usagerId.toString()
+              );
+
+              if (userExam) {
+                user = userExam.score;
+              }
+            }
+          }
+
+          monthsData.unshift({
+            month: monthName,
+            min,
+            max,
+            avg,
+            user,
+            count,
+          });
+        }
+
+        // Calculate the current global values (averages)
+        const allScores = cciResults.filter((score) => score > 0);
+        const totalScore = allScores.reduce((sum, val) => sum + val, 0);
+        const avgScore =
+          allScores.length > 0 ? Math.round(totalScore / allScores.length) : 0;
+
+        // User score if provided
+        let userScore = 0;
+        if (usagerId) {
+          const userExams = allExams.filter(
+            (exam) =>
+              exam.usagerId && exam.usagerId.toString() === usagerId.toString()
+          );
+
+          if (userExams.length > 0) {
+            // Take the latest score
+            const latestExam = userExams.sort(
+              (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+            )[0];
+
+            const latestIndex = allExams.findIndex(
+              (exam) => exam._id.toString() === latestExam._id.toString()
+            );
+
+            if (latestIndex !== -1) {
+              userScore = cciResults[latestIndex];
             }
           }
         }
 
-        // Initialize default values
-        let min = 0;
-        let max = 0;
-        let avg = 0;
-        let user = 0;
-
-        if (scoresForMonth.length > 0) {
-          // Calculate min, max, average
-          min = Math.min(...scoresForMonth);
-          max = Math.max(...scoresForMonth);
-          avg = Math.round(
-            scoresForMonth.reduce((sum, val) => sum + val, 0) /
-              scoresForMonth.length
-          );
-        }
-
-        // Get the user's score if it exists for this month
-        if (
-          usagerId &&
-          programProject.lastIndex &&
-          programProject.lastIndex.score
-        ) {
-          const userExam = await examRepository.findById(
-            programProject.lastIndex.examId
-          );
-          if (
-            userExam &&
-            userExam.createdAt >= startDate &&
-            userExam.createdAt <= endDate
-          ) {
-            user = programProject.lastIndex.score;
-          }
-        }
-
-        // Format the month name (e.g. "JAN", "FEB", etc.)
-        const monthName = startDate
-          .toLocaleString("en-US", { month: "short" })
-          .toUpperCase();
-
-        monthsData.unshift({
-          month: monthName,
-          min,
-          max,
-          avg,
-          user,
-        });
+        return {
+          monthly: monthsData,
+          current: {
+            initial: 0, // No concept of initial index in global
+            audited: 0, // No concept of audited index in global
+            last: avgScore,
+            user: userScore,
+          },
+          totalExams: allExams.length,
+        };
       }
-
-      return {
-        monthly: monthsData,
-        current: {
-          initial: programProject.initialIndex
-            ? programProject.initialIndex.score
-            : 0,
-          audited: programProject.auditedIndex
-            ? programProject.auditedIndex.score
-            : 0,
-          last: programProject.lastIndex ? programProject.lastIndex.score : 0,
-        },
-      };
     } catch (error) {
       logger.error(`Error in getConfidenceIndexEvolution: ${error.message}`);
       if (error instanceof CustomError) {

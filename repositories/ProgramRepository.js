@@ -1,6 +1,7 @@
 const Program = require("../models/Program");
 const mongoose = require("mongoose");
 const Exam = require("../models/Exam");
+const Participant = require("../models/Participant");
 
 class ProgramRepository {
   async findOneByName(name) {
@@ -62,7 +63,23 @@ class ProgramRepository {
 
   async findByInstitutionWithoutPagination(institutionId) {
     try {
-      return await Program.find({ institutionId });
+      const programs = await Program.find({ institutionId });
+
+      // Get the number of participants for each program
+      const programsWithParticipantCount = await Promise.all(
+        programs.map(async (program) => {
+          const participantCount = await Participant.countDocuments({
+            programId: program._id,
+          });
+
+          return {
+            ...program.toObject(),
+            actualParticipantCount: participantCount,
+          };
+        })
+      );
+
+      return programsWithParticipantCount;
     } catch (error) {
       throw error;
     }
@@ -142,6 +159,79 @@ class ProgramRepository {
       { $inc: { nombre_evaluations: 1 } },
       { new: true }
     ).exec();
+  }
+
+  async findByInstitutionWithPagination(institutionId, options) {
+    try {
+      const {
+        page = 1,
+        limit = 10,
+        search = "",
+        sortBy = "createdAt",
+        sortDirection = -1,
+      } = options;
+      const skip = (page - 1) * limit;
+
+      // Create a regular expression for the search
+      const searchRegex = new RegExp(search, "i");
+
+      // Query to find programs
+      const query = {
+        institutionId: new mongoose.Types.ObjectId(institutionId),
+        $or: [
+          { name: { $regex: searchRegex } },
+          { targetName: { $regex: searchRegex } },
+        ],
+      };
+
+      // Get programs with pagination and sorting
+      const programs = await Program.find(query)
+        .select(
+          "code name archived createdAt updatedAt targetInstitutionId numberOfParticipants amount status"
+        )
+        .sort({ [sortBy]: sortDirection })
+        .skip(skip)
+        .limit(limit);
+
+      // Get the total number of programs to calculate pagination
+      const totalPrograms = await Program.countDocuments(query);
+
+      // Enrich each program with the actual number of participants
+      const programsWithParticipantCount = await Promise.all(
+        programs.map(async (program) => {
+          const participantCount = await Participant.countDocuments({
+            programId: program._id,
+          });
+
+          return {
+            ...program.toObject(),
+            actualParticipantCount: participantCount,
+          };
+        })
+      );
+
+      // Calculate pagination information
+      const totalPages = Math.ceil(totalPrograms / limit);
+      const hasNextPage = page < totalPages;
+      const hasPrevPage = page > 1;
+
+      return {
+        programs: programsWithParticipantCount,
+        pagination: {
+          hasNextPage,
+          hasPrevPage,
+          limit,
+          nextPage: hasNextPage ? page + 1 : null,
+          page,
+          pagingCounter: skip + 1,
+          prevPage: hasPrevPage ? page - 1 : null,
+          totalDocs: totalPrograms,
+          totalPages,
+        },
+      };
+    } catch (error) {
+      throw error;
+    }
   }
 }
 
