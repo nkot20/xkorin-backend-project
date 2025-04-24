@@ -218,6 +218,47 @@ class ProgramService {
     }
   }
 
+  async listProgramsByInstitutionWithPagination(institutionId, options) {
+    try {
+      const result = await programRepository.findByInstitutionWithPagination(
+        institutionId,
+        options
+      );
+
+      // If we need to enrich the results with information on the target institutions
+      if (result.programs && result.programs.length > 0) {
+        const targetInstitutionIds = result.programs
+          .map((program) => program.targetInstitutionId)
+          .filter((id) => id);
+
+        if (targetInstitutionIds.length > 0) {
+          const institutions = await Institution.find({
+            _id: { $in: targetInstitutionIds },
+          }).select("name _id");
+
+          // Associate institution data to programs
+          result.programs = result.programs.map((program) => {
+            const targetInstitution = institutions.find((inst) =>
+              inst._id.equals(program.targetInstitutionId)
+            );
+
+            return {
+              ...program,
+              targetInstitution: targetInstitution
+                ? { _id: targetInstitution._id, name: targetInstitution.name }
+                : null,
+            };
+          });
+        }
+      }
+
+      return result;
+    } catch (error) {
+      logger.error("Error listing programs with pagination:", error);
+      throw new GeneralInternalServerError();
+    }
+  }
+
   async getDetailsByCode(codeId) {
     try {
       return await programRepository.findByCode(codeId);

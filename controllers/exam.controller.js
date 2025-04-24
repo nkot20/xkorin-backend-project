@@ -329,25 +329,27 @@ class ExamController {
   }
 
   /**
-   * Get evolution of the confidence index (min, max, avg, user) for a specific program and project
-   * @param {Object} req - Express request object with programId, projectId and optional usagerId
+   * Get evolution of the confidence index (min, max, avg, user)
+   * Works in two modes:
+   * 1. With programId and projectId: for a specific program and project
+   * 2. Without programId and projectId: global evolution across all exams
+   * @param {Object} req - Express request object with usagerId and optional programId/projectId
    * @param {Object} res - Express response object
    * @returns {Object} Monthly data with min, max, avg and user-specific values
    */
   async getConfidenceIndexEvolution(req, res) {
     try {
-      const { programId, projectId, usagerId } = req.params;
+      const { usagerId, programId, projectId } = req.params;
 
-      // Validate mandatory params
-      if (!programId || !projectId) {
+      if (!usagerId) {
         return res.status(400).json({
-          message: "programId and projectId are required",
+          message: "usagerId is required",
         });
       }
 
       const results = await ExamService.getConfidenceIndexEvolution(
-        programId,
-        projectId,
+        programId || null,
+        projectId || null,
         usagerId
       );
       res.status(200).json(results);
