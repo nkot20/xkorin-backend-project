@@ -388,64 +388,52 @@ class ProgramRepository {
           institutionsMap[institution._id.toString()] = institution;
         });
 
-        // Fetch PhaseProgram information for all programs
-        const phasePrograms = await PhaseProgram.find({
-          programId: { $in: programIds },
-        })
-          .populate("phaseId")
-          .populate("steps.stepId")
-          .sort({ order: 1 });
-
-        // Create maps for phases and steps by program
-        const phaseProgramsMap = {};
-        phasePrograms.forEach((phaseProgram) => {
-          const programId = phaseProgram.programId.toString();
-          if (!phaseProgramsMap[programId]) {
-            phaseProgramsMap[programId] = [];
-          }
-          phaseProgramsMap[programId].push(phaseProgram);
-        });
-
-        // Create map for projects
-        const projectsMap = {};
-        userProjects.forEach((project) => {
-          projectsMap[project._id.toString()] = project;
-        });
-
+        // Get all phase and step IDs
         const phaseIds = [];
         const stepIds = [];
 
         programProjects.forEach((pp) => {
           if (pp.phases_status && pp.phases_status.length > 0) {
             pp.phases_status.forEach((phase) => {
-              phaseIds.push(phase.phaseId);
+              if (phase.phaseId) phaseIds.push(phase.phaseId);
+
               if (phase.steps && phase.steps.length > 0) {
                 phase.steps.forEach((step) => {
-                  stepIds.push(step.stepId);
+                  if (step.stepId) stepIds.push(step.stepId);
                 });
               }
             });
           }
         });
 
-        const phasesData = await mongoose.connection
+        // Fetch phases separately
+        const phases = await mongoose.connection
           .collection("phases")
           .find({ _id: { $in: phaseIds } })
           .toArray();
 
-        const stepsData = await mongoose.connection
+        // Create map for quick lookup
+        const phasesMap = {};
+        phases.forEach((phase) => {
+          phasesMap[phase._id.toString()] = phase;
+        });
+
+        // Fetch steps separately
+        const steps = await mongoose.connection
           .collection("steps")
           .find({ _id: { $in: stepIds } })
           .toArray();
 
-        const phasesDataMap = {};
-        phasesData.forEach((phase) => {
-          phasesDataMap[phase._id.toString()] = phase;
+        // Create map for quick lookup
+        const stepsMap = {};
+        steps.forEach((step) => {
+          stepsMap[step._id.toString()] = step;
         });
 
-        const stepsDataMap = {};
-        stepsData.forEach((step) => {
-          stepsDataMap[step._id.toString()] = step;
+        // Create map for projects
+        const projectsMap = {};
+        userProjects.forEach((project) => {
+          projectsMap[project._id.toString()] = project;
         });
 
         // Format the candidatures
@@ -459,6 +447,10 @@ class ProgramRepository {
             const program = programsMap[pp.programId.toString()];
             const project = projectsMap[pp.projectId.toString()];
 
+            if (!project) {
+              throw new CandidaturesProjectNotFoundError();
+            }
+
             let institutionName = null;
             if (
               program.institutionId &&
@@ -468,127 +460,51 @@ class ProgramRepository {
                 institutionsMap[program.institutionId.toString()].name;
             }
 
-            // Get relevant PhaseProgram entries for this program
-            const relevantPhasePrograms =
-              phaseProgramsMap[program._id.toString()] || [];
-
-            // Create lookup maps for phase and step info from PhaseProgram
-            const phaseInfoMap = {};
-            relevantPhasePrograms.forEach((phaseProgram) => {
-              if (phaseProgram.phaseId) {
-                phaseInfoMap[phaseProgram.phaseId._id.toString()] = {
-                  name: phaseProgram.phaseId.name,
-                  order: phaseProgram.order,
-                };
-
-                // Map steps for this phase
-                phaseProgram.steps.forEach((step) => {
-                  if (step.stepId) {
-                    const stepKey = `${phaseProgram.phaseId._id.toString()}_${step.stepId._id.toString()}`;
-                    phaseInfoMap[stepKey] = {
-                      name: step.stepId.name,
-                      description: step.description || step.stepId.description,
-                    };
-                  }
-                });
-              }
-            });
-
             // Find current phase (in_progress)
             let currentPhase = null;
             if (pp.phases_status && pp.phases_status.length > 0) {
-              const phaseObject =
+              const phaseObj =
                 pp.phases_status.find((p) => p.status === "in_progress") ||
                 pp.phases_status[0];
 
-              if (phaseObject && phaseObject.phaseId) {
-                const phaseId = phaseObject.phaseId.toString();
-                const phaseInfo = phaseInfoMap[phaseId];
-
-                if (phaseInfo) {
-                  currentPhase = {
-                    phaseId: phaseObject.phaseId,
-                    phaseName: phaseInfo.name,
-                    phaseStatus: phaseObject.status,
-                  };
-                } else {
-                  // If the data is not in PhaseProgram, use the preloaded data
-                  const phaseData = phasesDataMap[phaseId];
-
-                  if (phaseData) {
-                    currentPhase = {
-                      phaseId: phaseObject.phaseId,
-                      phaseName: phaseData.name || "Phase",
-                      phaseStatus: phaseObject.status,
-                    };
-                  } else {
-                    // Fallback simple if no data is found
-                    currentPhase = {
-                      phaseId: phaseObject.phaseId,
-                      phaseName: "Phase " + phaseId.substring(0, 5),
-                      phaseStatus: phaseObject.status,
-                    };
-                  }
-                }
+              if (
+                phaseObj &&
+                phaseObj.phaseId &&
+                phasesMap[phaseObj.phaseId.toString()]
+              ) {
+                currentPhase = {
+                  phaseId: phaseObj.phaseId,
+                  phaseName: phasesMap[phaseObj.phaseId.toString()].name,
+                  phaseStatus: phaseObj.status,
+                };
               }
             }
 
             // Find current step (in_progress)
             let currentStep = null;
             if (currentPhase && pp.phases_status) {
-              const phaseObject = pp.phases_status.find(
+              const phaseObj = pp.phases_status.find(
                 (p) => p.phaseId.toString() === currentPhase.phaseId.toString()
               );
 
-              if (
-                phaseObject &&
-                phaseObject.steps &&
-                phaseObject.steps.length > 0
-              ) {
-                const stepObject =
-                  phaseObject.steps.find((s) => s.status === "in_progress") ||
-                  phaseObject.steps[0];
+              if (phaseObj && phaseObj.steps && phaseObj.steps.length > 0) {
+                const stepObj =
+                  phaseObj.steps.find((s) => s.status === "in_progress") ||
+                  phaseObj.steps[0];
 
-                if (stepObject && stepObject.stepId) {
-                  const stepId = stepObject.stepId.toString();
-                  const stepKey = `${phaseObject.phaseId.toString()}_${stepId}`;
-                  const stepInfo = phaseInfoMap[stepKey];
-
-                  if (stepInfo) {
-                    currentStep = {
-                      stepId: stepObject.stepId,
-                      stepName: stepInfo.name,
-                      stepStatus: stepObject.status,
-                    };
-                  } else {
-                    // If the data is not in PhaseProgram, use the preloaded data
-                    const stepData = stepsDataMap[stepId];
-
-                    if (stepData) {
-                      currentStep = {
-                        stepId: stepObject.stepId,
-                        stepName: stepData.name || "Étape",
-                        stepStatus: stepObject.status,
-                      };
-                    } else {
-                      // Fallback simple if no data is found
-                      currentStep = {
-                        stepId: stepObject.stepId,
-                        stepName: "Étape " + stepId.substring(0, 5),
-                        stepStatus: stepObject.status,
-                      };
-                    }
-                  }
+                if (
+                  stepObj &&
+                  stepObj.stepId &&
+                  stepsMap[stepObj.stepId.toString()]
+                ) {
+                  currentStep = {
+                    stepId: stepObj.stepId,
+                    stepName: stepsMap[stepObj.stepId.toString()].name,
+                    stepStatus: stepObj.status,
+                  };
                 }
               }
             }
-
-            // Determine application status using new helper method with PhaseProgram data
-            const phases = this.formatPhasesFromProgramProject(
-              pp,
-              phaseInfoMap
-            );
-            const status = this.getApplicationStatus(pp, phases);
 
             return {
               programProjectId: pp._id,
@@ -606,7 +522,6 @@ class ProgramRepository {
               initialIndex: pp.initialIndex,
               auditedIndex: pp.auditedIndex,
               lastIndex: pp.lastIndex,
-              status: status,
             };
           });
 
@@ -623,7 +538,6 @@ class ProgramRepository {
         ) {
           throw schemaError;
         }
-        console.error("Schema error in getAllUserCandidatures:", schemaError);
         throw new CandidaturesSchemaError();
       }
     } catch (error) {
@@ -635,7 +549,6 @@ class ProgramRepository {
       ) {
         throw error;
       }
-      console.error("Error in getAllUserCandidatures:", error);
       // Wrap unknown errors
       throw new CandidaturesFetchFailedError();
     }
