@@ -507,21 +507,40 @@ class ProgramRepository {
             }
 
             return {
-              programProjectId: pp._id,
-              programId: program._id,
-              programName: program.name,
-              programAcronym: program.acronym,
-              programLogo: program.logoProgram,
-              institutionName: institutionName,
-              projectId: project._id,
-              projectTitle: project.title,
-              submissionDate: project.createdAt,
-              requestedAmount: project.financingNeeds,
-              currentPhase: currentPhase,
-              currentStep: currentStep,
-              initialIndex: pp.initialIndex,
-              auditedIndex: pp.auditedIndex,
-              lastIndex: pp.lastIndex,
+              programProject: {
+                _id: pp._id,
+                initialIndex: pp.initialIndex,
+                auditedIndex: pp.auditedIndex,
+                lastIndex: pp.lastIndex,
+              },
+              program: {
+                _id: program._id,
+                name: program.name,
+                acronym: program.acronym,
+                logoProgram: program.logoProgram,
+                institutionId: program.institutionId,
+                institutionName: institutionName,
+              },
+              project: {
+                _id: project._id,
+                title: project.title,
+                financingNeeds: project.financingNeeds,
+                createdAt: project.createdAt,
+              },
+              currentPhase: currentPhase
+                ? {
+                    _id: currentPhase.phaseId,
+                    name: currentPhase.phaseName,
+                    status: currentPhase.phaseStatus,
+                  }
+                : null,
+              currentStep: currentStep
+                ? {
+                    _id: currentStep.stepId,
+                    name: currentStep.stepName,
+                    status: currentStep.stepStatus,
+                  }
+                : null,
             };
           });
 
@@ -936,11 +955,9 @@ class ProgramRepository {
         projectHasBusinessPlan: project.hasBusinessPlan,
         projectActivitySector: project.activitySector, // Would need to populate this in a real scenario
         phases: phases,
-        indexes: {
-          initialIndex: programProject.initialIndex,
-          auditedIndex: programProject.auditedIndex,
-          lastIndex: programProject.lastIndex,
-        },
+        initialIndex: programProject.initialIndex,
+        auditedIndex: programProject.auditedIndex,
+        lastIndex: programProject.lastIndex,
         status: this.getApplicationStatus(programProject, phases),
       };
     } catch (error) {
