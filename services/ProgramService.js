@@ -670,7 +670,7 @@ class ProgramService {
 
       // Get program details, but only select what we need
       const programDetails = await this.getProgramDetailsForCandidature(
-        candidatureDetail.programId
+        candidatureDetail.program._id
       );
 
       // Combine the information without duplicate phases

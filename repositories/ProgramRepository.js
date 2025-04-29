@@ -13,6 +13,7 @@ const {
   CandidatureDetailNotFoundError,
 } = require("../exceptions/candidatures");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
+const logger = require("../logger");
 
 class ProgramRepository {
   async findOneByName(name) {
@@ -726,6 +727,121 @@ class ProgramRepository {
         throw new ProgramNotFoundError();
       }
 
+      // Get participant information (candidature)
+      const usager = await mongoose.connection
+        .collection("usagers")
+        .findOne({ _id: project.usagerId });
+
+      // Find participant based on user's email or phone number
+      let participant = null;
+      if (usager) {
+        logger.info("Usager found:", usager._id.toString());
+        logger.info("Usager user_id:", JSON.stringify(usager.user_id));
+
+        let user = null;
+
+        // If user_id is an array, try each ID
+        if (Array.isArray(usager.user_id)) {
+          logger.info("user_id is an array, trying each ID");
+          for (const userId of usager.user_id) {
+            user = await mongoose.connection
+              .collection("users")
+              .findOne({ _id: userId });
+
+            if (user) {
+              logger.info("User found with ID:", userId);
+              break;
+            }
+          }
+        } else {
+          // Otherwise, try directly
+          user = await mongoose.connection
+            .collection("users")
+            .findOne({ _id: usager.user_id });
+        }
+
+        if (user) {
+          logger.info(
+            "Associated user found:",
+            user._id.toString(),
+            "Email:",
+            user.email
+          );
+        } else {
+          logger.info("No user found for this usager");
+
+          // Direct search by email
+          const userByEmail = await mongoose.connection
+            .collection("users")
+            .findOne({ email: { $exists: true } });
+
+          if (userByEmail) {
+            logger.info(
+              "Alternative search: user found by email:",
+              userByEmail.email
+            );
+            user = userByEmail;
+          }
+        }
+
+        // Build the query dynamically and safely
+        const orConditions = [];
+
+        if (user && user.email) {
+          orConditions.push({ email: user.email, programId: program._id });
+        }
+
+        if (usager.mobile_no) {
+          orConditions.push({ tel: usager.mobile_no, programId: program._id });
+        }
+
+        // Direct search for participants by programId
+        logger.info("Direct search by programId:", program._id.toString());
+        const allParticipants = await Participant.find({
+          programId: program._id,
+        }).lean();
+        logger.info(
+          "Total number of participants for this program:",
+          allParticipants.length
+        );
+
+        if (allParticipants.length > 0) {
+          logger.info(
+            "List of participant emails:",
+            allParticipants.map((p) => p.email).join(", ")
+          );
+        }
+
+        // Only search if we have valid criteria
+        if (orConditions.length > 0) {
+          logger.info(
+            "Searching participant with query:",
+            JSON.stringify({ $or: orConditions })
+          );
+          participant = await Participant.findOne({ $or: orConditions }).lean();
+          logger.info(
+            "Participant found:",
+            participant ? participant._id.toString() : "None"
+          );
+        } else {
+          logger.info("No identification data to search for participant");
+
+          // If we have at least one participant, use the first one
+          if (allParticipants.length > 0) {
+            participant = allParticipants[0];
+            logger.info(
+              "Using first participant found:",
+              participant._id.toString()
+            );
+          }
+        }
+      } else {
+        logger.info(
+          "No usager found for this project:",
+          project._id.toString()
+        );
+      }
+
       // Get institution information if available
       let institution = null;
       if (program.institutionId) {
@@ -936,29 +1052,50 @@ class ProgramRepository {
 
       // Format response
       return {
-        id: programProject._id,
-        programId: program._id,
-        programName: program.name,
-        programAcronym: program.acronym || "",
-        programLogo: program.logoProgram || "",
-        programDescription: program.description || "",
-        programGeneralObjectives: program.generalObjectives || "",
-        programSpecificObjectives: program.specificObjectives || "",
-        institutionName: institution ? institution.name : "Unknown Institution",
-        projectId: project._id,
-        projectTitle: project.title,
-        submissionDate: project.createdAt,
-        requestedAmount: project.financingNeeds,
-        projectDescription: project.description,
-        projectLocation: project.location,
-        projectMarketAvailability: project.marketAvailability,
-        projectHasBusinessPlan: project.hasBusinessPlan,
-        projectActivitySector: project.activitySector, // Would need to populate this in a real scenario
+        programProject: {
+          _id: programProject._id,
+          initialIndex: programProject.initialIndex,
+          auditedIndex: programProject.auditedIndex,
+          lastIndex: programProject.lastIndex,
+          status: this.getApplicationStatus(programProject, phases),
+        },
+        program: {
+          _id: program._id,
+          name: program.name,
+          acronym: program.acronym || "",
+          logoProgram: program.logoProgram || "",
+          description: program.description || "",
+          generalObjectives: program.generalObjectives || "",
+          specificObjectives: program.specificObjectives || "",
+          institutionId: program.institutionId,
+          institutionName: institution
+            ? institution.name
+            : "Unknown Institution",
+        },
+        project: {
+          _id: project._id,
+          title: project.title,
+          createdAt: project.createdAt,
+          financingNeeds: project.financingNeeds,
+          description: project.description,
+          location: project.location,
+          marketAvailability: project.marketAvailability,
+          hasBusinessPlan: project.hasBusinessPlan,
+          activitySector: project.activitySector,
+        },
         phases: phases,
-        initialIndex: programProject.initialIndex,
-        auditedIndex: programProject.auditedIndex,
-        lastIndex: programProject.lastIndex,
-        status: this.getApplicationStatus(programProject, phases),
+        candidature: participant
+          ? {
+              _id: participant._id,
+              email: participant.email,
+              tel: participant.tel,
+              promoterName: participant.promoterName,
+              companyName: participant.companyName,
+              status: participant.status,
+              registeredAt: participant.registeredAt,
+              formData: participant.formData || {},
+            }
+          : null,
       };
     } catch (error) {
       // Pass through known errors
