@@ -81,11 +81,10 @@ class CandidaterRepository {
   /**
    * Save participant
    * @param {Object} participantData - Participant data
-   * @returns {Promise<Object>} - Created participant
+   * @returns {Promise<Object>} - Saved participant
    */
   async saveParticipant(participantData) {
-    const participant = new Participant(participantData);
-    return await participant.save();
+    return await Participant.create(participantData);
   }
 
   /**
@@ -110,6 +109,28 @@ class CandidaterRepository {
       { $addToSet: { usagers: usagerId } },
       { new: true }
     );
+  }
+
+  /**
+   * Generic method to find one document in any model
+   * @param {string} modelName - Model name (e.g., "ProgramProject")
+   * @param {Object} query - Query object
+   * @returns {Promise<Object>} - Found document or null
+   */
+  async findOne(modelName, query) {
+    switch (modelName) {
+      case "ProgramProject":
+        return await ProgramProject.findOne(query);
+      case "Participant":
+        return await Participant.findOne(query);
+      case "Program":
+        return await Program.findOne(query);
+      case "Project":
+        return await Project.findOne(query);
+      default:
+        logger.error(`Invalid model name: ${modelName}`);
+        return null;
+    }
   }
 }
 
