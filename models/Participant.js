@@ -15,12 +15,10 @@ const participantSchema = new Schema(
       required: true,
       lowercase: true,
       trim: true,
-      unique: true,
     },
     tel: {
       type: String,
       trim: true,
-      unique: true,
     },
     code: {
       type: String,
@@ -99,6 +97,8 @@ participantSchema.pre("save", async function (next) {
   }
   next();
 });
+
+participantSchema.index({ tel: 1, programId: 1 }, { unique: true });
 
 participantSchema.plugin(aggregatePaginate);
 

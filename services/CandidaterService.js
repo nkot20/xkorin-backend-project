@@ -81,17 +81,51 @@ class CandidaterService {
         throw new CandidaterCriteriaNotMetError(validationErrors);
       }
 
-      // 7. Check if user is already a participant in this program
-      const existingParticipant = await candidaterRepository.findParticipant({
-        $or: [
-          { email: userEmail, programId },
-          { tel: userTel, programId },
-        ],
-      });
+      // 7. Check if user has already applied to this program with this project
+      // Build the query dynamically to avoid including conditions with null/undefined values
+      const participantQuery = { programId };
+      const orConditions = [];
 
-      if (existingParticipant) {
+      if (userEmail) {
+        orConditions.push({ email: userEmail, programId });
+      }
+
+      if (userTel) {
+        orConditions.push({ tel: userTel, programId });
+      }
+
+      // Only use $or if there are conditions to check
+      let existingParticipant = null;
+      if (orConditions.length > 0) {
+        existingParticipant = await candidaterRepository.findParticipant({
+          $or: orConditions,
+        });
+      }
+
+      // Also check if there already exists a program-project link for this project
+      const existingProgramProject = await candidaterRepository.findOne(
+        "ProgramProject",
+        {
+          programId,
+          projectId,
+        }
+      );
+
+      logger.info(
+        `Query for participant: ${JSON.stringify({ $or: orConditions })}`
+      );
+      logger.info(`Participant found: ${existingParticipant ? "yes" : "no"}`);
+
+      logger.info(
+        `Query for programProject: ${JSON.stringify({ programId, projectId })}`
+      );
+      logger.info(
+        `ProgramProject found: ${existingProgramProject ? "yes" : "no"}`
+      );
+
+      if (existingParticipant || existingProgramProject) {
         logger.info(
-          `User has already applied to program: ${programId}, user: ${usagerId}`
+          `User has already applied to program: ${programId}, user: ${usagerId}, project: ${projectId}`
         );
         throw new CandidaterAlreadyAppliedError();
       }
