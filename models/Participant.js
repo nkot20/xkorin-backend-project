@@ -98,7 +98,6 @@ participantSchema.pre("save", async function (next) {
   next();
 });
 
-// Ajouter cet index en plus de celui existant
 participantSchema.index({ tel: 1, programId: 1 }, { unique: true });
 
 participantSchema.plugin(aggregatePaginate);
