@@ -242,7 +242,11 @@ class KeycloakService {
         "Error while logging out from Keycloak:",
         error.response?.data || error.message
       );
-      throw new Error("Failed to logout from Keycloak.");
+
+      // Pass the response object along with the error
+      const customError = new Error("Failed to logout from Keycloak.");
+      customError.response = error.response;
+      throw customError;
     }
   }
 
