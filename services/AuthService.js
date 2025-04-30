@@ -645,7 +645,7 @@ class AuthService {
 
   async requestPasswordReset(email) {
     try {
-      // Validation de base du format d'email
+      // Validate format of email
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(email)) {
         throw new AuthMissingFieldError();
