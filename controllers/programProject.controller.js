@@ -523,6 +523,7 @@ class ProgramProjectController {
    * Get all programs associated with a user's projects
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
+   * @returns {Array} Array of projects with their associated programs
    */
   async getUserProjectPrograms(req, res) {
     try {
@@ -535,13 +536,13 @@ class ProgramProjectController {
         });
       }
 
-      const programsWithProjects =
+      const projectsWithPrograms =
         await ProgramProjectService.getUserProjectPrograms(
           usagerId,
           projectId || null
         );
 
-      return res.status(200).json(programsWithProjects);
+      return res.status(200).json(projectsWithPrograms);
     } catch (error) {
       if (error instanceof CustomError) {
         return res.status(error.status).json({

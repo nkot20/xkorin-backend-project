@@ -473,10 +473,14 @@ class ProgramRepository {
                 phaseObj.phaseId &&
                 phasesMap[phaseObj.phaseId.toString()]
               ) {
+                const phaseData = phasesMap[phaseObj.phaseId.toString()];
                 currentPhase = {
                   phaseId: phaseObj.phaseId,
-                  phaseName: phasesMap[phaseObj.phaseId.toString()].name,
+                  phaseName: phaseData.name,
                   phaseStatus: phaseObj.status,
+                  number: phaseData.number || 0,
+                  createdAt: phaseObj.createdAt || phaseData.createdAt,
+                  updatedAt: phaseObj.updatedAt || phaseData.updatedAt,
                 };
               }
             }
@@ -498,10 +502,14 @@ class ProgramRepository {
                   stepObj.stepId &&
                   stepsMap[stepObj.stepId.toString()]
                 ) {
+                  const stepData = stepsMap[stepObj.stepId.toString()];
                   currentStep = {
                     stepId: stepObj.stepId,
-                    stepName: stepsMap[stepObj.stepId.toString()].name,
+                    stepName: stepData.name,
                     stepStatus: stepObj.status,
+                    number: stepData.number || 0,
+                    createdAt: stepObj.createdAt || stepData.createdAt,
+                    updatedAt: stepObj.updatedAt || stepData.updatedAt,
                   };
                 }
               }
@@ -533,6 +541,9 @@ class ProgramRepository {
                     _id: currentPhase.phaseId,
                     name: currentPhase.phaseName,
                     status: currentPhase.phaseStatus,
+                    number: currentPhase.number,
+                    createdAt: currentPhase.createdAt,
+                    updatedAt: currentPhase.updatedAt,
                   }
                 : null,
               currentStep: currentStep
@@ -540,6 +551,9 @@ class ProgramRepository {
                     _id: currentStep.stepId,
                     name: currentStep.stepName,
                     status: currentStep.stepStatus,
+                    number: currentStep.number,
+                    createdAt: currentStep.createdAt,
+                    updatedAt: currentStep.updatedAt,
                   }
                 : null,
             };
@@ -634,15 +648,18 @@ class ProgramRepository {
             phaseId: phaseStatus.phaseId,
             phaseName: phaseInfo.name,
             phaseOrder: phaseInfo.order,
+            number: phaseInfo.number,
             status: phaseStatus.status,
             steps: formattedSteps,
             isCurrentPhase: phaseStatus.status === "in_progress",
+            createdAt: phaseStatus.createdAt,
+            updatedAt: phaseStatus.updatedAt,
           });
         }
       });
 
       // Sort phases by their order from the program
-      phases.sort((a, b) => a.phaseOrder - b.phaseOrder);
+      phases.sort((a, b) => a.order - b.order);
     }
 
     return phases;
@@ -863,6 +880,11 @@ class ProgramRepository {
           phaseInfoMap[phaseProgram.phaseId._id.toString()] = {
             name: phaseProgram.phaseId.name,
             order: phaseProgram.order,
+            number: phaseProgram.phaseId.number || 0,
+            startDate: phaseProgram.startDate,
+            endDate: phaseProgram.endDate,
+            createdAt: phaseProgram.createdAt,
+            updatedAt: phaseProgram.updatedAt,
           };
         }
       });
@@ -898,7 +920,7 @@ class ProgramRepository {
           .find({ _id: { $in: stepIds } })
           .toArray();
 
-        // Create maps for direct lookup
+        // Create maps for easier lookup
         const phasesDataMap = {};
         phasesData.forEach((phase) => {
           phasesDataMap[phase._id.toString()] = phase;
@@ -909,14 +931,11 @@ class ProgramRepository {
           stepsDataMap[step._id.toString()] = step;
         });
 
-        // For each phase status in the candidature
+        // Format phases for response
         programProject.phases_status.forEach((phaseStatus, phaseIndex) => {
           const phaseId = phaseStatus.phaseId.toString();
-
-          // First try to get info from phaseInfoMap
           const phaseInfo = phaseInfoMap[phaseId];
 
-          // If not found in phaseInfoMap, use direct data from MongoDB
           if (phaseInfo) {
             // Use phaseInfo as before
             const formattedSteps = [];
@@ -935,6 +954,9 @@ class ProgramRepository {
                     stepInfoMap[step.stepId._id.toString()] = {
                       name: step.stepId.name,
                       description: step.description || step.stepId.description,
+                      number: step.stepId.number || 0,
+                      startDate: step.startDate,
+                      endDate: step.endDate,
                     };
                   }
                 });
@@ -943,14 +965,20 @@ class ProgramRepository {
                 phaseStatus.steps.forEach((stepStatus) => {
                   const stepId = stepStatus.stepId.toString();
                   const stepInfo = stepInfoMap[stepId];
+                  const stepData = stepsDataMap[stepId] || {};
 
                   if (stepInfo) {
                     formattedSteps.push({
-                      stepId: stepStatus.stepId,
-                      stepName: stepInfo.name,
-                      stepDescription: stepInfo.description,
+                      _id: stepStatus.stepId,
+                      name: stepInfo.name,
+                      description: stepInfo.description,
                       status: stepStatus.status,
                       isCurrentStep: false, // Will be updated below
+                      number: stepData.number || 0,
+                      startDate: stepInfo.startDate,
+                      endDate: stepInfo.endDate,
+                      createdAt: stepStatus.createdAt || stepData.createdAt,
+                      updatedAt: stepStatus.updatedAt || stepData.updatedAt,
                     });
                   }
                 });
@@ -958,12 +986,17 @@ class ProgramRepository {
             }
 
             phases.push({
-              phaseId: phaseStatus.phaseId,
-              phaseName: phaseInfo.name,
-              phaseOrder: phaseInfo.order,
+              _id: phaseStatus.phaseId,
+              name: phaseInfo.name,
+              order: phaseInfo.order,
+              number: phaseInfo.number || 0,
               status: phaseStatus.status,
               steps: formattedSteps,
               isCurrentPhase: phaseStatus.status === "in_progress",
+              startDate: phaseInfo.startDate,
+              endDate: phaseInfo.endDate,
+              createdAt: phaseStatus.createdAt || phaseInfo.createdAt,
+              updatedAt: phaseStatus.updatedAt || phaseInfo.updatedAt,
             });
           } else {
             // Fallback to direct MongoDB data
@@ -979,31 +1012,40 @@ class ProgramRepository {
 
                   if (stepData) {
                     formattedSteps.push({
-                      stepId: stepStatus.stepId,
-                      stepName: stepData.name || "Step",
-                      stepDescription: stepData.description || "",
+                      _id: stepStatus.stepId,
+                      name: stepData.name || "Step",
+                      description: stepData.description || "",
                       status: stepStatus.status,
                       isCurrentStep: stepStatus.status === "in_progress",
+                      number: stepData.number || 0,
+                      createdAt: stepStatus.createdAt || stepData.createdAt,
+                      updatedAt: stepStatus.updatedAt || stepData.updatedAt,
                     });
                   } else {
                     // Fallback for step
                     formattedSteps.push({
-                      stepId: stepStatus.stepId,
-                      stepName: "Step " + stepId.substring(0, 5),
+                      _id: stepStatus.stepId,
+                      name: "Step " + stepId.substring(0, 5),
                       status: stepStatus.status,
                       isCurrentStep: stepStatus.status === "in_progress",
+                      number: 0,
+                      createdAt: stepStatus.createdAt,
+                      updatedAt: stepStatus.updatedAt,
                     });
                   }
                 });
               }
 
               phases.push({
-                phaseId: phaseStatus.phaseId,
-                phaseName: phaseData.name || "Phase",
-                phaseOrder: phaseIndex, // Use the array index as order
+                _id: phaseStatus.phaseId,
+                name: phaseData.name || "Phase",
+                order: phaseIndex, // Use the array index as order
+                number: phaseData.number || 0,
                 status: phaseStatus.status,
                 steps: formattedSteps,
                 isCurrentPhase: phaseStatus.status === "in_progress",
+                createdAt: phaseStatus.createdAt || phaseData.createdAt,
+                updatedAt: phaseStatus.updatedAt || phaseData.updatedAt,
               });
             } else {
               // Ultimate fallback if neither source has the phase info
@@ -1012,33 +1054,41 @@ class ProgramRepository {
               if (phaseStatus.steps && phaseStatus.steps.length > 0) {
                 phaseStatus.steps.forEach((stepStatus, stepIndex) => {
                   formattedSteps.push({
-                    stepId: stepStatus.stepId,
-                    stepName: "Step " + (stepIndex + 1),
+                    _id: stepStatus.stepId,
+                    name: "Step " + (stepIndex + 1),
                     status: stepStatus.status,
                     isCurrentStep: stepStatus.status === "in_progress",
+                    number: stepIndex + 1,
+                    createdAt: stepStatus.createdAt,
+                    updatedAt: stepStatus.updatedAt,
                   });
                 });
               }
 
               phases.push({
-                phaseId: phaseStatus.phaseId,
-                phaseName: "Phase " + (phaseIndex + 1),
-                phaseOrder: phaseIndex, // Use the array index as order
+                _id: phaseStatus.phaseId,
+                name: "Phase " + (phaseIndex + 1),
+                order: phaseIndex, // Use the array index as order
+                number: phaseIndex + 1,
                 status: phaseStatus.status,
                 steps: formattedSteps,
                 isCurrentPhase: phaseStatus.status === "in_progress",
+                createdAt: phaseStatus.createdAt,
+                updatedAt: phaseStatus.updatedAt,
               });
             }
           }
         });
 
         // Sort phases by their order from the program
-        phases.sort((a, b) => a.phaseOrder - b.phaseOrder);
+        phases.sort((a, b) => a.order - b.order);
 
         // Find current phase and step
         const currentPhase = phases.find((p) => p.isCurrentPhase);
+        let currentStep = null;
+
         if (currentPhase && currentPhase.steps.length > 0) {
-          const currentStep = currentPhase.steps.find(
+          currentStep = currentPhase.steps.find(
             (s) => s.status === "in_progress"
           );
           if (currentStep) {
@@ -1046,6 +1096,7 @@ class ProgramRepository {
           } else {
             // If no in_progress step is found, mark the first step
             currentPhase.steps[0].isCurrentStep = true;
+            currentStep = currentPhase.steps[0];
           }
         }
       }
@@ -1058,6 +1109,9 @@ class ProgramRepository {
           auditedIndex: programProject.auditedIndex,
           lastIndex: programProject.lastIndex,
           status: this.getApplicationStatus(programProject, phases),
+          createdAt: programProject.createdAt,
+          updatedAt: programProject.updatedAt,
+          submissionDate: programProject.createdAt, // Date de soumission de la candidature
         },
         program: {
           _id: program._id,
@@ -1071,11 +1125,15 @@ class ProgramRepository {
           institutionName: institution
             ? institution.name
             : "Unknown Institution",
+          createdAt: program.createdAt,
+          updatedAt: program.updatedAt,
         },
         project: {
           _id: project._id,
           title: project.title,
           createdAt: project.createdAt,
+          updatedAt: project.updatedAt,
+          submissionDate: project.createdAt, // Date de création du projet
           financingNeeds: project.financingNeeds,
           description: project.description,
           location: project.location,
@@ -1084,6 +1142,8 @@ class ProgramRepository {
           activitySector: project.activitySector,
         },
         phases: phases,
+        currentPhase: currentPhase,
+        currentStep: currentStep,
         candidature: participant
           ? {
               _id: participant._id,
