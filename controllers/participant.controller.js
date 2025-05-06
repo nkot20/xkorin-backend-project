@@ -261,6 +261,197 @@ class ParticipantController {
       }
     }
   }
+
+  /**
+   * @route GET /institution/:institutionId/participants
+   * @desc Get all participants from programs of an institution
+   * @access Private
+   */
+  async getParticipantsByInstitutionId(req, res) {
+    try {
+      const { institutionId } = req.params;
+      
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          message: "Institution ID is required",
+        });
+      }
+      
+      const participants = await ParticipantService.getParticipantsByInstitutionId(institutionId);
+      
+      return res.status(200).json({
+        success: true,
+        data: participants,
+        count: participants.length,
+        message: `Retrieved ${participants.length} participants for institution ID: ${institutionId}`
+      });
+      
+    } catch (error) {
+      logger.error(`Error in getParticipantsByInstitutionId: ${error.stack}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang),
+        });
+      }
+    }
+  }
+
+  /**
+   * @route GET /institution/:institutionId/participants/evolution
+   * @desc Get the evolution of participant count for an institution
+   * @access Private
+   */
+  async getParticipantCountEvolution(req, res) {
+    try {
+      const { institutionId } = req.params;
+      const { period = 'day', days = 1 } = req.query;
+      
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          message: "Institution ID is required",
+        });
+      }
+      
+      // Convert days to number
+      const daysInterval = parseInt(days, 10);
+      
+      // Validate parameters
+      if (isNaN(daysInterval) || daysInterval < 1) {
+        return res.status(400).json({
+          success: false,
+          message: "Days parameter must be a positive number",
+        });
+      }
+      
+      if (!['day', 'week', 'month'].includes(period)) {
+        return res.status(400).json({
+          success: false,
+          message: "Period must be 'day', 'week', or 'month'",
+        });
+      }
+      
+      const evolutionData = await ParticipantService.getParticipantEvolutionByPeriod(
+        institutionId, 
+        period,
+        daysInterval
+      );
+      
+      return res.status(200).json({
+        success: true,
+        data: evolutionData,
+        message: `Retrieved ${period}ly participant evolution for institution ID: ${institutionId}`
+      });
+      
+    } catch (error) {
+      logger.error(`Error in getParticipantCountEvolution: ${error.stack}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang),
+        });
+      }
+    }
+  }
+
+  /**
+   * @route GET /institution/:institutionId/participants/selection-rate
+   * @desc Get the selection rate of participants for an institution
+   * @access Private
+   */
+  async getParticipantSelectionRate(req, res) {
+    try {
+      const { institutionId } = req.params;
+      
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          message: "Institution ID is required",
+        });
+      }
+      
+      const selectionRateData = await ParticipantService.getParticipantSelectionRate(institutionId);
+      
+      return res.status(200).json({
+        success: true,
+        data: selectionRateData,
+        message: `Retrieved participant selection rate for institution ID: ${institutionId}`
+      });
+      
+    } catch (error) {
+      logger.error(`Error in getParticipantSelectionRate: ${error.stack}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang),
+        });
+      }
+    }
+  }
+
+  /**
+   * @route GET /participants/global-selection-rate
+   * @desc Get the global selection rate of participants across all programs
+   * @access Private
+   */
+  async getGlobalParticipantSelectionRate(req, res) {
+    try {
+      const selectionRateData = await ParticipantService.getGlobalParticipantSelectionRate();
+      
+      return res.status(200).json({
+        success: true,
+        data: selectionRateData,
+        message: `Retrieved global participant selection rate`
+      });
+      
+    } catch (error) {
+      logger.error(`Error in getGlobalParticipantSelectionRate: ${error.stack}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang),
+        });
+      }
+    }
+  }
 }
 
 module.exports = new ParticipantController();
