@@ -85,4 +85,44 @@ router.post(
   asyncHandler(participantController.linkUsagerToParticipant)
 );
 
+/**
+ * @route GET /institution/:institutionId/participants
+ * @desc Get all participants from programs of an institution
+ * @access Private
+ */
+router.get(
+  "/institution/:institutionId/participants",
+  asyncHandler(participantController.getParticipantsByInstitutionId)
+);
+
+/**
+ * @route GET /institution/:institutionId/participants/evolution
+ * @desc Get the evolution of participant count for an institution
+ * @access Private
+ */
+router.get(
+  "/institution/:institutionId/participants/evolution",
+  asyncHandler(participantController.getParticipantCountEvolution)
+);
+
+/**
+ * @route GET /institution/:institutionId/participants/selection-rate
+ * @desc Get the selection rate of participants for an institution
+ * @access Private
+ */
+router.get(
+  "/institution/:institutionId/participants/selection-rate",
+  asyncHandler(participantController.getParticipantSelectionRate)
+);
+
+/**
+ * @route GET /participants/global-selection-rate
+ * @desc Get the global selection rate of participants across all programs
+ * @access Private
+ */
+router.get(
+  "/participants/global-selection-rate",
+  asyncHandler(participantController.getGlobalParticipantSelectionRate)
+);
+
 module.exports = router;
