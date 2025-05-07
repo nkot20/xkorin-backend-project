@@ -11,10 +11,16 @@ const PhaseSchema = new Schema(
       type: String,
       required: true,
     },
+    number: {
+      type: Number,
+    },
   },
   {
     timestamps: true,
   }
 );
+
+// Create an index for order to improve sorting performance
+PhaseSchema.index({ order: 1 });
 
 module.exports = mongoose.model("Phase", PhaseSchema);

@@ -244,11 +244,11 @@ router.get(
 
 /**
  * @route GET /usagers/:usagerId/programs
- * @desc Get all programs associated with a user's projects
+ * @desc Get all projects of a user with their associated programs
  * @access Private
  * @param {string} usagerId - User ID
  * @query {string} projectId - Optional project ID to filter results
- * @returns {Array} Programs with their associated project details
+ * @returns {Array} Projects with their associated program details
  */
 router.get(
   "/usagers/:usagerId/programs",
