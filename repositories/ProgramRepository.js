@@ -1111,7 +1111,7 @@ class ProgramRepository {
           status: this.getApplicationStatus(programProject, phases),
           createdAt: programProject.createdAt,
           updatedAt: programProject.updatedAt,
-          submissionDate: programProject.createdAt, // Date de soumission de la candidature
+          submissionDate: programProject.createdAt,
         },
         program: {
           _id: program._id,
@@ -1133,7 +1133,7 @@ class ProgramRepository {
           title: project.title,
           createdAt: project.createdAt,
           updatedAt: project.updatedAt,
-          submissionDate: project.createdAt, // Date de création du projet
+          submissionDate: project.createdAt,
           financingNeeds: project.financingNeeds,
           description: project.description,
           location: project.location,
