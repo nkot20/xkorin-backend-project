@@ -798,38 +798,35 @@ class ProgramProjectService {
         }
       }
 
-      // Extract project IDs
-      const projectIds = projects.map((project) => project._id.toString());
+      // Structure to store results grouped by project
+      const projectResults = {};
 
-      // Get program-projects for these projects
-      let allProgramProjects = [];
+      // Process each project
+      for (const project of projects) {
+        const projectId = project._id.toString();
 
-      for (const projectId of projectIds) {
+        // Get all program-projects for this project
         const programProjects = await programProjectRepository.findByProjectId(
           projectId
         );
-        allProgramProjects = [...allProgramProjects, ...programProjects];
-      }
 
-      if (allProgramProjects.length === 0) {
-        logger.info(
-          `No program-project relationships found for user's projects`
-        );
-        return [];
-      }
+        if (programProjects.length === 0) {
+          // No programs associated with this project
+          projectResults[projectId] = {
+            project: {
+              _id: project._id,
+              title: project.title,
+              description: project.description,
+            },
+            programs: [],
+          };
+          continue;
+        }
 
-      // Group by program
-      const programMap = new Map();
+        // Get programs associated with this project
+        const programsForProject = [];
 
-      for (const pp of allProgramProjects) {
-        // Find matching project
-        const project = projects.find(
-          (p) => p._id.toString() === pp.projectId.toString()
-        );
-
-        if (!project) continue;
-
-        if (!programMap.has(pp.programId.toString())) {
+        for (const pp of programProjects) {
           try {
             const program = await ProgramService.getById(pp.programId);
 
@@ -838,14 +835,15 @@ class ProgramProjectService {
               continue;
             }
 
-            programMap.set(pp.programId.toString(), {
-              program: {
-                _id: program._id,
-                name: program.name,
-                acronym: program.acronym || "",
-                aim: program.aim,
-              },
-              projects: [],
+            programsForProject.push({
+              _id: program._id,
+              name: program.name,
+              acronym: program.acronym || "",
+              aim: program.aim,
+              initIndex: pp.initialIndex?.score || null,
+              firstAuditedIndex: pp.auditedIndex?.score || null,
+              lastAuditedIndex: pp.lastIndex?.score || null,
+              lastModificationDate: pp.updatedAt,
             });
           } catch (error) {
             logger.error(
@@ -855,31 +853,19 @@ class ProgramProjectService {
           }
         }
 
-        // Add project details to this program
-        const programData = programMap.get(pp.programId.toString());
-
-        // Check if project is already added to avoid duplicates
-        const existingProjectIndex = programData.projects.findIndex(
-          (p) => p.project._id.toString() === project._id.toString()
-        );
-
-        if (existingProjectIndex === -1) {
-          programData.projects.push({
-            project: {
-              _id: project._id,
-              title: project.title,
-              description: project.description,
-            },
-            initIndex: pp.initialIndex?.score || null,
-            firstAuditedIndex: pp.auditedIndex?.score || null,
-            lastAuditedIndex: pp.lastIndex?.score || null,
-            lastModificationDate: pp.updatedAt,
-          });
-        }
+        // Add project with its programs to results
+        projectResults[projectId] = {
+          project: {
+            _id: project._id,
+            title: project.title,
+            description: project.description,
+          },
+          programs: programsForProject,
+        };
       }
 
-      // Convert map to array
-      return Array.from(programMap.values());
+      // Convert to array
+      return Object.values(projectResults);
     } catch (error) {
       logger.error(`Error in getUserProjectPrograms: ${error.message}`);
       throw error;
