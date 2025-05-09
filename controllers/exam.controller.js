@@ -3,6 +3,13 @@ const GeneralInternalServerError = require("../exceptions/GeneralInternalServerE
 const logger = require("../logger");
 const ImprintRepository = require("../repositories/ImprintRepository");
 const ExamService = require("../services/ExamService");
+const Usager = require("../models/Usager");
+const Project = require("../models/Project");
+const ProgramProject = require("../models/ProgramProject");
+const Participant = require("../models/Participant");
+const UserNotFoundError = require("../exceptions/UserNotFoundError");
+const User = require("../models/User");
+const Program = require("../models/Program");
 
 class ExamController {
   async createExam(req, res) {
@@ -11,7 +18,7 @@ class ExamController {
         usagerId: req.body.usagerId,
         aim: req.body.aim,
         amount: req.body.amount,
-        programId: req.body.programId,
+        projectId: req.body.projectId,
       };
       const createdExam = await ExamService.createExam(examData);
       res.status(201).json(createdExam);
@@ -179,12 +186,10 @@ class ExamController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message:
-              "An error occurred while fetching CCI for all users in the program",
-          });
+        res.status(500).json({
+          message:
+            "An error occurred while fetching CCI for all users in the program",
+        });
       }
     }
   }
@@ -201,20 +206,17 @@ class ExamController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message: "An error occurred while fetching audit percentage",
-          });
+        res.status(500).json({
+          message: "An error occurred while fetching audit percentage",
+        });
       }
     }
   }
 
   async getAuditPercentageByUsager(req, res) {
     try {
-      const results = await ExamService.getAuditPercentageByUser(
-        req.params.usagerId
-      );
+      const usagerId = req.params.usagerId;
+      const results = await ExamService.getAuditPercentageByUsager(usagerId);
       res.status(200).json(results);
     } catch (error) {
       logger.error(
@@ -227,11 +229,10 @@ class ExamController {
           message: error.getMessage(req.lang),
         });
       } else {
-        res
-          .status(500)
-          .json({
-            message: "An error occurred while fetching audit percentage",
-          });
+        res.status(500).json({
+          message:
+            "An error occurred while fetching audit percentage by usager",
+        });
       }
     }
   }
@@ -304,20 +305,266 @@ class ExamController {
   }
   async getUserMonthlyCCIForLast12Months(req, res) {
     try {
+      const usagerId = req.params.usagerId;
       const results = await ExamService.getUserMonthlyCCIForLast12Months(
-        req.params.usagerId
+        usagerId
       );
       res.status(200).json(results);
     } catch (error) {
+      logger.error(
+        "Error in getUserMonthlyCCIForLast12Months controller:",
+        error.message
+      );
       if (error instanceof CustomError) {
         res.status(error.status).json({
           code: error.code,
           message: error.getMessage(req.lang),
         });
       } else {
-        throw new GeneralInternalServerError();
+        res.status(500).json({
+          message: "An error occurred while fetching user monthly CCI",
+        });
       }
-      return res.status(500).json({ message: "Error serveur", error: error });
+    }
+  }
+
+  /**
+   * Get evolution of the confidence index (min, max, avg, user)
+   * Works in two modes:
+   * 1. With programId and projectId: for a specific program and project
+   * 2. Without programId and projectId: global evolution across all exams
+   * @param {Object} req - Express request object with usagerId and optional programId/projectId
+   * @param {Object} res - Express response object
+   * @returns {Object} Monthly data with min, max, avg and user-specific values
+   */
+  async getConfidenceIndexEvolution(req, res) {
+    try {
+      const { usagerId, programId, projectId } = req.params;
+
+      if (!usagerId) {
+        return res.status(400).json({
+          message: "usagerId is required",
+        });
+      }
+
+      const results = await ExamService.getConfidenceIndexEvolution(
+        programId || null,
+        projectId || null,
+        usagerId
+      );
+      res.status(200).json(results);
+    } catch (error) {
+      logger.error(
+        "Error in getConfidenceIndexEvolution controller:",
+        error.message
+      );
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            "An error occurred while fetching confidence index evolution",
+        });
+      }
+    }
+  }
+
+  /**
+   * Get comprehensive confidence indices for a program
+   * Includes individual user stats (if usagerId provided) and global stats for all users
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProgramConfidenceIndices(req, res) {
+    try {
+      const { programId, usagerId } = req.params;
+
+      // Validate mandatory params
+      if (!programId) {
+        return res.status(400).json({
+          message: "programId is required",
+        });
+      }
+
+      const results = await ExamService.getProgramConfidenceIndices(
+        programId,
+        usagerId
+      );
+      res.status(200).json(results);
+    } catch (error) {
+      logger.error(
+        "Error in getProgramConfidenceIndices controller:",
+        error.message
+      );
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            "An error occurred while fetching program confidence indices",
+        });
+      }
+    }
+  }
+
+  /**
+   * Get comprehensive confidence indices for a specific program and project
+   * Includes individual user stats (if usagerId provided) and global stats
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProgramProjectConfidenceIndices(req, res) {
+    try {
+      const { programId, projectId, usagerId } = req.params;
+
+      // Validate mandatory params
+      if (!programId || !projectId) {
+        return res.status(400).json({
+          message: "programId and projectId are required",
+        });
+      }
+
+      const results = await ExamService.getProgramProjectConfidenceIndices(
+        programId,
+        projectId,
+        usagerId
+      );
+      res.status(200).json(results);
+    } catch (error) {
+      logger.error(
+        "Error in getProgramProjectConfidenceIndices controller:",
+        error.message
+      );
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            "An error occurred while fetching program-project confidence indices",
+        });
+      }
+    }
+  }
+
+  async getExamsWithCategories(req, res) {
+    try {
+      const { usagerId } = req.params;
+      const examsWithCategories = await ExamService.getExamsWithCategories(
+        usagerId
+      );
+
+      return res.status(200).json(examsWithCategories);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      }
+
+      logger.error(`Error in getExamsWithCategories: ${error.message}`);
+      return res.status(500).json({
+        message: "Internal server error while retrieving exams with categories",
+      });
+    }
+  }
+
+  async getExamsProgramProjects(req, res) {
+    try {
+      const { usagerId } = req.params;
+      const examsProgramProjects = await ExamService.getExamsProgramProjects(
+        usagerId
+      );
+
+      return res.status(200).json(examsProgramProjects);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      }
+
+      logger.error(`Error in getExamsProgramProjects: ${error.message}`);
+      return res.status(500).json({
+        message:
+          "Internal server error while retrieving exams program projects",
+      });
+    }
+  }
+
+  /**
+   * Get project statistics for a specific user and global statistics
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   * @returns {Object} User and global project statistics
+   */
+  async getProjectStatistics(req, res) {
+    try {
+      const usagerId = req.params.usagerId;
+      const statistics = await ExamService.getProjectStatistics(usagerId);
+      res.status(200).json(statistics);
+    } catch (error) {
+      logger.error("Error in getProjectStatistics controller:", error.message);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message: "An error occurred while fetching project statistics",
+        });
+      }
+    }
+  }
+
+  /**
+   * Get programs that user has applied to with their statuses
+   *
+   * @param {Object} req - Request object
+   * @param {Object} res - Response object
+   * @returns {Object} List of programs the user has applied to with statuses
+   */
+  async getUserAppliedPrograms(req, res) {
+    try {
+      const { usagerId } = req.params;
+
+      const candidatureService = require("../services/CandidatureService");
+      const result = await candidatureService.getUserAppliedPrograms(usagerId);
+
+      return res.status(200).json({
+        success: true,
+        count: result.count,
+        data: result.data,
+      });
+    } catch (error) {
+      logger.error(`Error fetching user applied programs: ${error.message}`, {
+        error,
+      });
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(),
+        });
+      }
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to fetch user applied programs",
+        error: error.message,
+      });
     }
   }
 }

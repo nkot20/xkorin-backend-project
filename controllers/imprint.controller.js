@@ -1,5 +1,15 @@
 const CustomError = require("../exceptions/CustomError");
 const imprintService = require("../services/ImprintService");
+const logger = require("../logger");
+const ImprintRepository = require("../repositories/ImprintRepository");
+const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
+const Imprint = require("../models/Imprint");
+const Variable = require("../models/Variable");
+const Question = require("../models/Question");
+const Option = require("../models/Option");
+const Answer = require("../models/Answer");
+const Exam = require("../models/Exam");
+const { ERROR_CATALOG } = require("../utils/errorCatalog");
 const handleErrorResponse = (res, error, lang = "fr") => {
   const statusCode = error.statusCode || 500;
   const message =
@@ -357,98 +367,6 @@ class ImprintController {
       return res.status(200).json({ index });
     } catch (error) {
       handleErrorResponse(res, error, req.lang);
-    }
-  }
-
-  /**
-   * Generate a certificate for a specific imprint
-   * @param {Request} req - Express request object
-   * @param {Response} res - Express response object
-   * @returns {Promise<void>}
-   */
-  async generateImprintCertificate(req, res) {
-    try {
-      const { examId, imprintId } = req.params;
-      const isoCode = req.lang;
-      const pdfPath = await imprintService.generateImprintCertificate(
-        examId,
-        imprintId,
-        isoCode
-      );
-
-      // Send the file as a download
-      return res.download(
-        pdfPath,
-        `certificate-${imprintId}-${examId}.pdf`,
-        (err) => {
-          if (err) {
-            handleErrorResponse(
-              res,
-              new FileGenerationError(isoCode),
-              req.lang
-            );
-          }
-        }
-      );
-    } catch (error) {
-      handleErrorResponse(res, error, req.lang);
-    }
-  }
-
-  /**
-   * Download certificates for all imprints of an exam
-   * @param {Object} req - Express request object
-   * @param {Object} res - Express response object
-   * @returns {Promise<void>}
-   */
-  async downloadAllImprintCertificates(req, res) {
-    try {
-      const { examId } = req.params;
-      const isoCode = req.lang;
-
-      logger.info(
-        `Request received to generate certificates for exam ${examId}`
-      );
-
-      const result = await ImprintService.downloadAllImprintCertificates(
-        examId,
-        isoCode
-      );
-
-      // Check if generation was successful
-      if (result.success && result.data.totalGenerated > 0) {
-        // Send the merged PDF file path in the response
-        res.status(200).json({
-          success: true,
-          message: result.message,
-          data: {
-            mergedPdfPath: result.data.mergedPdfPath,
-            totalGenerated: result.data.totalGenerated,
-            totalFailed: result.data.totalFailed,
-            certificates: result.data.individualCertificates,
-          },
-        });
-      } else {
-        throw new FileGenerationError(isoCode);
-      }
-    } catch (error) {
-      logger.error(
-        `Error in downloadAllImprintCertificates controller: ${error.message}`
-      );
-
-      if (error instanceof FileGenerationError) {
-        res.status(422).json({
-          success: false,
-          message: error.message,
-          error: "FILE_GENERATION_ERROR",
-        });
-      } else {
-        res.status(500).json({
-          success: false,
-          message: "Internal server error while generating certificates",
-          error: "INTERNAL_SERVER_ERROR",
-        });
-      }
     }
   }
 }

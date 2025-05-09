@@ -13,6 +13,8 @@ const institutionRouter = require("./Institution");
 const optionRouter = require("./Option");
 const programRouter = require("./Program");
 const imprintNoProgramRouter = require("./ImprintNoProgram");
+const phaseRouter = require("./Phase");
+const stepRouter = require("./Step");
 const certificateTemplateRoutes = require("./CertificateTemplate");
 
 router.use("/imprints", imprintRouter);
@@ -28,6 +30,8 @@ router.use("/sub-category", subCategoryRouter);
 router.use("/institution", institutionRouter);
 router.use("/option", optionRouter);
 router.use("/program", programRouter);
+router.use("/phase", phaseRouter);
+router.use("/step", stepRouter);
 router.use("/certificate-templates", certificateTemplateRoutes);
 
 module.exports = router;

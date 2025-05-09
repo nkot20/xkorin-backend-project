@@ -26,7 +26,7 @@ const programSchema = Schema(
       type: String,
       enum: Object.values(ProgramStatus),
       required: true,
-      default: ProgramStatus.IDENTIFICATION_OF_BENEFICIARIES,
+      default: ProgramStatus.CLOSED,
     },
     aim: {
       type: String,
@@ -55,7 +55,31 @@ const programSchema = Schema(
     description: {
       type: String,
     },
-
+    projectManagerName: {
+      type: String,
+    },
+    projectBeneficiaries: {
+      type: String,
+    },
+    executionLocation: {
+      type: String,
+    },
+    coordinatorSignature: {
+      type: String,
+    },
+    generalObjectives: {
+      type: String,
+      required: true,
+    },
+    specificObjectives: {
+      type: String,
+    },
+    imprintIds: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "imprint",
+      },
+    ],
     targetInstitutionId: { type: Schema.Types.ObjectId, ref: "institutions" },
     numberOfEvaluationsForParticipant: {
       type: Number,

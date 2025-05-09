@@ -27,7 +27,7 @@ router.get(
 router.get("/list", asyncHandler(imprintController.getListImprint));
 
 /**
- * @route GET /remaining-variables/:profilId/:subcategoryId/:isoCode/:examId
+ * @route GET /remaining-variables/:profilId/:subcategoryId/:examId
  * @desc Get remaining variables for imprints
  * @access Public
  */
@@ -134,30 +134,6 @@ router.get(
 router.get(
   "/evolution/:usagerId",
   asyncHandler(imprintController.getEvolutionForUsager)
-);
-
-/**
- * @route GET /certificate/:examId/:imprintId
- * @desc Generate a certificate for a specific imprint in an exam
- * @access Public
- * @param {string} examId - The ID of the exam
- * @param {string} imprintId - The ID of the imprint
- * @query {string} isoCode - Optional language code (defaults to 'fr')
- * @returns {File} The generated certificate PDF file
- */
-router.get(
-  "/certificate/:examId/:imprintId",
-  asyncHandler(imprintController.generateImprintCertificate)
-);
-
-/**
- * @route GET /certificates/:examId
- * @desc Download all certificates for an exam
- * @access Public
- */
-router.get(
-  "/certificates/:examId",
-  asyncHandler(imprintController.downloadAllImprintCertificates)
 );
 
 module.exports = router;

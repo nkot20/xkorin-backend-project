@@ -1,5 +1,15 @@
 const ProgramRepository = require("../repositories/ProgramRepository");
 const ProgramService = require("../services/ProgramService");
+const logger = require("../logger");
+const NoOpenProgramsFoundError = require("../exceptions/programs/NoOpenProgramsFoundError");
+const OpenProgramsFetchFailedError = require("../exceptions/programs/OpenProgramsFetchFailedError");
+const CustomError = require("../exceptions/CustomError");
+const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
+const CriteriaEligibility = require("../models/CriteriaEligibility");
+const User = require("../models/User");
+const Usager = require("../models/Usager");
+const PhaseProgram = require("../models/PhaseProgram");
+const Program = require("../models/Program");
 const handleErrorResponse = (res, error, lang = "fr") => {
   const statusCode = error.statusCode || 500;
   const message =
@@ -56,18 +66,59 @@ class ProgramController {
     try {
       const { institutionId } = req.params;
       const payload = { ...req.body, institutionId };
+
+      // Convert imprintIds to array if it's a string
+      if (payload.imprintIds && !Array.isArray(payload.imprintIds)) {
+        if (typeof payload.imprintIds === "string") {
+          payload.imprintIds = [payload.imprintIds];
+        }
+      }
+
+      // Handle uploaded files if they exist
+      if (req.files) {
+        // Process logo file if uploaded
+        if (req.files.logoProgram && req.files.logoProgram.length > 0) {
+          const logoFile = req.files.logoProgram[0];
+          // Store relative path to the logo file
+          payload.logoProgram = `/${logoFile.path.replace(/\\/g, "/")}`;
+        }
+
+        // Process signature file if uploaded
+        if (
+          req.files.coordinatorSignature &&
+          req.files.coordinatorSignature.length > 0
+        ) {
+          const signatureFile = req.files.coordinatorSignature[0];
+          // Store relative path to the signature file
+          payload.coordinatorSignature = `/${signatureFile.path.replace(
+            /\\/g,
+            "/"
+          )}`;
+        }
+      }
+
       const program = await ProgramService.create(payload);
-      res
-        .status(200)
-        .json({ message: "Program created successfully", program });
+      res.status(200).json({
+        message: "Program created successfully",
+        program: {
+          id: program._id,
+          name: program.name,
+          status: program.status,
+          createdAt: program.createdAt,
+        },
+      });
     } catch (error) {
+      logger.error(`Error creating program: ${error.message}`);
       if (error instanceof CustomError) {
         res.status(error.status).json({
           code: error.code,
-          message: error.getMessage(req.lang),
+          message: error.getMessage(req.lang || "fr"),
         });
       } else {
-        res.status(500).json({ message: error || "Error during user signin." });
+        res.status(500).json({
+          code: "PROGRAM_CREATION_FAILED",
+          message: error.message || "Error creating program.",
+        });
       }
     }
   }
@@ -82,12 +133,59 @@ class ProgramController {
     try {
       const programId = req.params.id;
       const payload = req.body;
+
+      // Convert imprintIds to array if it's a string
+      if (payload.imprintIds && !Array.isArray(payload.imprintIds)) {
+        if (typeof payload.imprintIds === "string") {
+          payload.imprintIds = [payload.imprintIds];
+        }
+      }
+
+      // Handle uploaded files if they exist
+      if (req.files) {
+        // Process logo file if uploaded
+        if (req.files.logoProgram && req.files.logoProgram.length > 0) {
+          const logoFile = req.files.logoProgram[0];
+          // Store relative path to the logo file
+          payload.logoProgram = `/${logoFile.path.replace(/\\/g, "/")}`;
+        }
+
+        // Process signature file if uploaded
+        if (
+          req.files.coordinatorSignature &&
+          req.files.coordinatorSignature.length > 0
+        ) {
+          const signatureFile = req.files.coordinatorSignature[0];
+          // Store relative path to the signature file
+          payload.coordinatorSignature = `/${signatureFile.path.replace(
+            /\\/g,
+            "/"
+          )}`;
+        }
+      }
+
       const updatedProgram = await ProgramService.update(programId, payload);
-      res
-        .status(200)
-        .json({ message: "Program updated successfully", updatedProgram });
+      res.status(200).json({
+        message: "Program updated successfully",
+        program: {
+          id: updatedProgram._id,
+          name: updatedProgram.name,
+          status: updatedProgram.status,
+          updatedAt: updatedProgram.updatedAt,
+        },
+      });
     } catch (error) {
-      next(error);
+      logger.error(`Error updating program: ${error.message}`);
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
+        });
+      }
+      res.status(500).json({
+        code: "PROGRAM_UPDATE_FAILED",
+        message: error.message || "Failed to update program",
+      });
     }
   }
 
@@ -183,31 +281,21 @@ class ProgramController {
   }
 
   /**
-   * Get program details by ID.
+   * Get comprehensive program details by ID.
    * @param {Object} req - Express request object.
    * @param {Object} res - Express response object.
    * @param {Function} next - Express next middleware function.
    */
-  async getDetails(req, res, next) {
+  async getProgramDetails(req, res) {
     try {
       const programId = req.params.id;
-      const details = await ProgramService.getById(programId);
+      const details = await ProgramService.getProgramCompleteDetails(programId);
       res.status(200).json(details);
     } catch (error) {
-      next(error);
+      res.status(400).json({ message: error.message });
     }
   }
 
-  async getDetailsByCode(req, res, next) {
-    try {
-      const programCode = req.params.code;
-      const details = await ProgramService.getDetailsByCode(programCode);
-      res.status(200).json(details);
-    } catch (error) {
-      next(error);
-    }
-  }
-  /// newwww
   async getUserPrograms(req, res) {
     try {
       const { userId } = req.params;
@@ -341,6 +429,310 @@ class ProgramController {
       return res.status(500).json({
         success: false,
         message: error.message || "Failed to get programs with usagers",
+      });
+    }
+  }
+
+  /**
+   * Get all open programs with specific information
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getOpenPrograms(req, res) {
+    try {
+      const programs = await ProgramService.getOpenPrograms();
+      return res.status(200).json(programs);
+    } catch (error) {
+      logger.error(`Error in getOpenPrograms controller: ${error.message}`);
+
+      if (error && typeof error === "object" && error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      }
+
+      return res.status(500).json({
+        code: "SERVER_INTERNAL_ERROR",
+        message: error.message || "Failed to get programs open",
+      });
+    }
+  }
+
+  /**
+   * Get eligibility criteria for a program
+   *
+   * @param {Object} req - Express request
+   * @param {Object} res - Express response
+   * @returns {Object} Response with eligibility criteria and their match with user data
+   */
+  async getEligibilityCriteria(req, res) {
+    try {
+      const { programId } = req.params;
+      const { userId } = req.query;
+
+      // Check if program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        return res.status(404).json({
+          success: false,
+          message: "Program not found",
+        });
+      }
+
+      // Get active eligibility criteria for this program
+      const eligibilityCriteria = await CriteriaEligibility.find({
+        programId,
+        isActive: true,
+      }).populate("standardFieldId");
+
+      if (!eligibilityCriteria || eligibilityCriteria.length === 0) {
+        return res.status(200).json({
+          success: true,
+          message: "No eligibility criteria defined for this program",
+          criteria: [],
+        });
+      }
+
+      // If userId is provided, get user information
+      let userFields = {};
+      if (userId) {
+        const user = await User.findById(userId);
+        const usager = await Usager.findOne({ user_id: userId });
+
+        if (user && usager) {
+          userFields = {
+            ...user.toObject(),
+            ...usager.toObject(),
+          };
+
+          // Remove sensitive fields
+          delete userFields.password;
+          delete userFields.salt;
+          delete userFields.resetToken;
+          delete userFields.resetTokenExpiration;
+          delete userFields.validationToken;
+          delete userFields.validationExpirationToken;
+        }
+      }
+
+      // Transform criteria for frontend
+      const formattedCriteria = eligibilityCriteria.map((criterion) => {
+        const standardField = criterion.standardFieldId;
+        const fieldName = standardField.name;
+
+        // Check if value is available in user data
+        const userValue = userFields[fieldName];
+        const hasUserValue = userValue !== undefined && userValue !== null;
+
+        return {
+          id: criterion._id,
+          fieldId: standardField._id,
+          fieldName: fieldName,
+          displayName: criterion.name || standardField.name,
+          description: criterion.description || standardField.description,
+          type: standardField.type,
+          options: standardField.options,
+          validationRules: criterion.validationRules,
+          userValue: hasUserValue ? userValue : null,
+          isPreFilled: hasUserValue,
+        };
+      });
+
+      return res.status(200).json({
+        success: true,
+        criteria: formattedCriteria,
+      });
+    } catch (error) {
+      return res.status(500).json({
+        success: false,
+        message: "An error occurred while retrieving eligibility criteria",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get all phases and steps of a program
+   *
+   * @param {Object} req - Express request
+   * @param {Object} res - Express response
+   * @returns {Object} Program phases and steps
+   */
+  async getProgramPhases(req, res) {
+    try {
+      const { programId } = req.params;
+
+      // Check if program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        return res.status(404).json({
+          success: false,
+          message: "Program not found",
+        });
+      }
+
+      // Get all program phases, sorted by order
+      const phases = await PhaseProgram.find({ programId })
+        .sort({ order: 1 })
+        .populate("phaseId")
+        .populate("steps.stepId");
+
+      if (!phases || phases.length === 0) {
+        return res.status(200).json({
+          success: true,
+          message: "No phases defined for this program",
+          phases: [],
+        });
+      }
+
+      // Format response for frontend
+      const formattedPhases = phases.map((phase) => {
+        return {
+          id: phase._id,
+          phaseId: phase.phaseId._id,
+          phaseName: phase.phaseId.name || "Unnamed Phase",
+          description: phase.phaseId.description || "",
+          startDate: phase.startDate,
+          endDate: phase.endDate,
+          status: phase.status,
+          order: phase.order,
+          steps: phase.steps.map((step) => ({
+            stepId: step.stepId._id,
+            stepName: step.stepId.name || "Unnamed Step",
+            description: step.description || step.stepId.description || "",
+            startDate: step.startDate,
+            endDate: step.endDate,
+            status: step.status,
+          })),
+        };
+      });
+
+      return res.status(200).json({
+        success: true,
+        phases: formattedPhases,
+      });
+    } catch (error) {
+      logger.error(`Error retrieving program phases: ${error.message}`, {
+        error,
+      });
+      return res.status(500).json({
+        success: false,
+        message: "An error occurred while retrieving program phases",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * List programs by institution with the new pagination method that includes participant count.
+   * @param {Object} req - Express request object.
+   * @param {Object} res - Express response object.
+   * @param {Function} next - Express next middleware function.
+   */
+  async listProgramsWithParticipantCount(req, res, next) {
+    try {
+      const institutionId = req.params.institutionId;
+      const options = {
+        page: parseInt(req.query.page) || 1,
+        limit: parseInt(req.query.limit) || 10,
+        search: req.query.search || "",
+        sortDirection: req.query.order === "asc" ? 1 : -1,
+        sortBy: req.query.sort || "createdAt",
+      };
+
+      const response =
+        await ProgramService.listProgramsByInstitutionWithPagination(
+          institutionId,
+          options
+        );
+
+      res.status(200).json(response);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Get candidatures of a user for a program
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getUserCandidatures(req, res) {
+    try {
+      const { programId, usagerId } = req.params;
+      const candidatures = await ProgramService.getUserCandidatures(
+        programId,
+        usagerId
+      );
+      res.status(200).json({ candidatures });
+    } catch (error) {
+      logger.error("Error fetching user candidatures:", error);
+      res.status(500).json({
+        message: "Erreur lors de la récupération des candidatures",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get all candidatures of a user across all programs
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getAllUserCandidatures(req, res) {
+    try {
+      const { usagerId } = req.params;
+      const candidatures = await ProgramService.getAllUserCandidatures(
+        usagerId
+      );
+      res.status(200).json({ candidatures });
+    } catch (error) {
+      logger.error("Error fetching all user candidatures:", error);
+
+      // Handle specific error types
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      }
+
+      // Default error response
+      res.status(500).json({
+        message: "Erreur lors de la récupération des candidatures",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get detailed information about a specific candidature (application)
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getCandidatureDetail(req, res) {
+    try {
+      const { programProjectId } = req.params;
+      const candidatureDetail = await ProgramService.getCandidatureDetail(
+        programProjectId
+      );
+      res.status(200).json({ candidatureDetail });
+    } catch (error) {
+      logger.error("Error fetching candidature details:", error);
+
+      // Handle specific error types
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      }
+
+      // Default error response
+      res.status(500).json({
+        message: "Erreur lors de la récupération des détails de la candidature",
+        error: error.message,
       });
     }
   }

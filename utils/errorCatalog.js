@@ -10,7 +10,7 @@ const ERROR_CATALOG = {
   },
   AUTH_INVALID_EMAIL: {
     code: "AUTH_INVALID_EMAIL",
-    status: 400,
+    status: 401,
     messages: {
       en: "The email format is invalid.",
       fr: "Le format de l'email est invalide.",
@@ -159,8 +159,8 @@ const ERROR_CATALOG = {
     code: "GENERAL_INTERNAL_SERVER",
     status: 500,
     messages: {
-      en: "An internal error occurred.",
-      fr: "Une erreur interne s'est produite.",
+      en: "Database error",
+      fr: "Erreur de base de données",
     },
   },
   GENERAL_SERVICE_UNAVAILABLE: {
@@ -317,8 +317,8 @@ const ERROR_CATALOG = {
     code: "SUBCATEGORY_CREATION_FAILED",
     status: 500,
     messages: {
-      en: "Failed to create the subcategory.",
-      fr: "Échec de la création de la sous-catégorie.",
+      en: "Database error",
+      fr: "Erreur de base de données",
     },
   },
   SUBCATEGORY_UPDATE_FAILED: {
@@ -837,7 +837,7 @@ const ERROR_CATALOG = {
 
   EMAIL_CONFIRMATION_SENT: {
     code: "EMAIL_CONFIRMATION_SENT",
-    status: 200,
+    status: 401,
     messages: {
       en: "A confirmation email has been sent to your email address. Please confirm your account.",
       fr: "Un email de confirmation a été envoyé à votre adresse email. Veuillez confirmer votre compte.",
@@ -908,6 +908,24 @@ const ERROR_CATALOG = {
     messages: {
       en: "Program already exists.",
       fr: "Le programme existe déjà.",
+    },
+  },
+
+  NO_OPEN_PROGRAMS_FOUND: {
+    code: "NO_OPEN_PROGRAMS_FOUND",
+    status: 404,
+    messages: {
+      en: "No open programs found.",
+      fr: "Aucun programme ouvert trouvé.",
+    },
+  },
+
+  OPEN_PROGRAMS_FETCH_FAILED: {
+    code: "OPEN_PROGRAMS_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch open programs.",
+      fr: "Échec de la récupération des programmes ouverts.",
     },
   },
 
@@ -984,6 +1002,71 @@ const ERROR_CATALOG = {
     },
   },
 
+  INVALID_PARTICIPANTS_ARRAY: {
+    code: "PARTICIPANTS_001",
+    status: 400,
+    messages: {
+      en: "Invalid participants array format",
+      fr: "Format du tableau de participants invalide",
+    },
+  },
+  PARTICIPANTS_BATCH_LIMIT_EXCEEDED: {
+    code: "PARTICIPANTS_002",
+    status: 413,
+    messages: {
+      en: "Participants batch size exceeded maximum limit",
+      fr: "La taille du lot de participants dépasse la limite maximale",
+    },
+  },
+  DUPLICATE_IN_BATCH: {
+    code: "PARTICIPANTS_003",
+    status: 400,
+    messages: {
+      en: "Duplicate emails found in batch",
+      fr: "Emails en double trouvés dans le lot",
+    },
+  },
+  PARTIAL_BATCH_CREATION: {
+    code: "PARTICIPANTS_004",
+    status: 207,
+    messages: {
+      en: "Partial batch creation completed with some errors",
+      fr: "Création partielle du lot terminée avec certaines erreurs",
+    },
+  },
+  INVALID_EMAIL_FORMAT: {
+    code: "VALIDATION_001",
+    status: 400,
+    messages: {
+      en: "Invalid email format",
+      fr: "Format d'email invalide",
+    },
+  },
+  INVALID_PHONE_FORMAT: {
+    code: "VALIDATION_002",
+    status: 400,
+    messages: {
+      en: "Phone number must be in international format (+XX)",
+      fr: "Le numéro de téléphone doit être au format international (+XX)",
+    },
+  },
+  MISSING_REQUIRED_FIELD: {
+    code: "VALIDATION_005",
+    status: 400,
+    messages: {
+      en: "Missing required field",
+      fr: "Champ obligatoire manquant",
+    },
+  },
+  PROGRAM_NOT_FOUND: {
+    code: "PROGRAM_001",
+    status: 404,
+    messages: {
+      en: "Program not found",
+      fr: "Programme non trouvé",
+    },
+  },
+
   // Exam errors for evaluations
   MAX_EVALUATIONS_REACHED: {
     code: "MAX_EVALUATIONS_REACHED",
@@ -1000,6 +1083,622 @@ const ERROR_CATALOG = {
     messages: {
       fr: "L'utilisateur n'est pas affilié à ce programme",
       en: "The user is not affiliated with this program",
+    },
+  },
+
+  // Certificate Template Errors
+  TEMPLATE_NOT_FOUND: {
+    code: "TEMPLATE_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Certificate template not found",
+      fr: "Modèle de certificat introuvable",
+    },
+  },
+
+  TEMPLATE_CREATION_FAILED: {
+    code: "TEMPLATE_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create certificate template",
+      fr: "Échec de la création du modèle de certificat",
+    },
+  },
+
+  TEMPLATE_UPDATE_FAILED: {
+    code: "TEMPLATE_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update certificate template",
+      fr: "Échec de la mise à jour du modèle de certificat",
+    },
+  },
+
+  TEMPLATE_DELETE_FAILED: {
+    code: "TEMPLATE_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete certificate template",
+      fr: "Échec de la suppression du modèle de certificat",
+    },
+  },
+
+  DEFAULT_TEMPLATE_DELETE_ERROR: {
+    code: "DEFAULT_TEMPLATE_DELETE_ERROR",
+    status: 400,
+    messages: {
+      en: "Cannot delete the default template",
+      fr: "Impossible de supprimer le modèle par défaut",
+    },
+  },
+
+  // Project Errors
+  PROJECT_NOT_FOUND: {
+    code: "PROJECT_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Project not found",
+      fr: "Projet non trouvé",
+    },
+  },
+  PROJECT_CREATION_FAILED: {
+    code: "PROJECT_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create project",
+      fr: "Échec de la création du projet",
+    },
+  },
+  PROJECT_UPDATE_FAILED: {
+    code: "PROJECT_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update project",
+      fr: "Échec de la mise à jour du projet",
+    },
+  },
+  PROJECT_DELETE_FAILED: {
+    code: "PROJECT_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete project",
+      fr: "Échec de la suppression du projet",
+    },
+  },
+  PROJECT_UNAUTHORIZED_UPDATE: {
+    code: "PROJECT_UNAUTHORIZED_UPDATE",
+    status: 401,
+    messages: {
+      en: "You are not authorized to update this project",
+      fr: "Vous n'êtes pas autorisé à mettre à jour ce projet",
+    },
+  },
+  PROJECT_MISSING_REQUIRED_FIELDS: {
+    code: "PROJECT_MISSING_REQUIRED_FIELDS",
+    status: 400,
+    messages: {
+      en: "Request body is required",
+      fr: "Le corps de la requête est requis",
+    },
+  },
+
+  // ProgramProject Errors
+  PROGRAM_PROJECT_NOT_FOUND: {
+    code: "PROGRAM_PROJECT_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Program-Project relationship not found",
+      fr: "Relation Programme-Projet non trouvée",
+    },
+  },
+  PROGRAM_PROJECT_CREATION_FAILED: {
+    code: "PROGRAM_PROJECT_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create program-project relationship",
+      fr: "Échec de la création de la relation programme-projet",
+    },
+  },
+  PROGRAM_PROJECT_UPDATE_FAILED: {
+    code: "PROGRAM_PROJECT_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update program-project relationship",
+      fr: "Échec de la mise à jour de la relation programme-projet",
+    },
+  },
+  PROGRAM_PROJECT_DELETE_FAILED: {
+    code: "PROGRAM_PROJECT_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete program-project relationship",
+      fr: "Échec de la suppression de la relation programme-projet",
+    },
+  },
+  PROGRAM_PROJECT_PHASE_UPDATE_FAILED: {
+    code: "PROGRAM_PROJECT_PHASE_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update phase status",
+      fr: "Échec de la mise à jour du statut de la phase",
+    },
+  },
+  PROGRAM_PROJECT_STEP_UPDATE_FAILED: {
+    code: "PROGRAM_PROJECT_STEP_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update step status",
+      fr: "Échec de la mise à jour du statut de l'étape",
+    },
+  },
+  PROGRAM_PROJECT_INDEX_UPDATE_FAILED: {
+    code: "PROGRAM_PROJECT_INDEX_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update index score",
+      fr: "Échec de la mise à jour du score d'indice",
+    },
+  },
+
+  // Phase Errors
+  PHASE_NOT_FOUND: {
+    code: "PHASE_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Phase not found",
+      fr: "Phase non trouvée",
+    },
+  },
+
+  // Step Errors
+  STEP_NOT_FOUND: {
+    code: "STEP_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Step not found",
+      fr: "Étape non trouvée",
+    },
+  },
+
+  // Program Project ID validation errors
+  INVALID_PROGRAM_ID: {
+    code: "INVALID_PROGRAM_ID",
+    status: 400,
+    messages: {
+      en: "Invalid program ID format",
+      fr: "Format d'identifiant de programme invalide",
+    },
+  },
+
+  INVALID_PROJECT_ID: {
+    code: "INVALID_PROJECT_ID",
+    status: 400,
+    messages: {
+      en: "Invalid project ID format",
+      fr: "Format d'identifiant de projet invalide",
+    },
+  },
+
+  INVALID_EXAM_ID: {
+    code: "INVALID_EXAM_ID",
+    status: 400,
+    messages: {
+      en: "Invalid exam ID format",
+      fr: "Format d'identifiant d'examen invalide",
+    },
+  },
+
+  INVALID_PHASE_ID: {
+    code: "INVALID_PHASE_ID",
+    status: 400,
+    messages: {
+      en: "Invalid phase ID format",
+      fr: "Format d'identifiant de phase invalide",
+    },
+  },
+
+  INVALID_STEP_ID: {
+    code: "INVALID_STEP_ID",
+    status: 400,
+    messages: {
+      en: "Invalid step ID format",
+      fr: "Format d'identifiant d'étape invalide",
+    },
+  },
+
+  INVALID_SCORE: {
+    code: "INVALID_SCORE",
+    status: 400,
+    messages: {
+      en: "Score must be a number between 0 and 100",
+      fr: "Le score doit être un nombre entre 0 et 100",
+    },
+  },
+
+  INVALID_INDEX_TYPE: {
+    code: "INVALID_INDEX_TYPE",
+    status: 400,
+    messages: {
+      en: "Index type must be 'initialIndex' or 'finalIndex'",
+      fr: "Le type d'index doit être 'initialIndex' ou 'finalIndex'",
+    },
+  },
+
+  PROGRAM_ELIGIBILITY_CRITERIA_CREATION_FAILED: {
+    code: "PROGRAM_ELIGIBILITY_CRITERIA_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create eligibility criteria for the program.",
+      fr: "Échec de la création des critères d'éligibilité pour le programme.",
+    },
+  },
+
+  PROGRAM_ASSESSMENT_CRITERIA_CREATION_FAILED: {
+    code: "PROGRAM_ASSESSMENT_CRITERIA_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create assessment criteria for the program.",
+      fr: "Échec de la création des critères d'évaluation pour le programme.",
+    },
+  },
+
+  PROGRAM_PHASES_SETUP_FAILED: {
+    code: "PROGRAM_PHASES_SETUP_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to set up phases for the program.",
+      fr: "Échec de la configuration des phases pour le programme.",
+    },
+  },
+
+  PROGRAM_COMPLETE_SETUP_FAILED: {
+    code: "PROGRAM_COMPLETE_SETUP_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to complete program setup.",
+      fr: "Échec de la configuration complète du programme.",
+    },
+  },
+
+  STANDARD_FIELD_NOT_FOUND: {
+    code: "STANDARD_FIELD_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Standard field not found",
+      fr: "Champ standard non trouvé",
+    },
+  },
+
+  OPTION_NOT_FOUND: {
+    code: "OPTION_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Option not found",
+      fr: "Option non trouvée",
+    },
+  },
+
+  PHASE_ID_REQUIRED: {
+    code: "PHASE_ID_REQUIRED",
+    status: 400,
+    messages: {
+      en: "Phase ID is required",
+      fr: "L'ID de la phase est requis",
+    },
+  },
+
+  STEP_ID_REQUIRED: {
+    code: "STEP_ID_REQUIRED",
+    status: 400,
+    messages: {
+      en: "Step ID is required",
+      fr: "L'ID de l'étape est requis",
+    },
+  },
+
+  STEP_PHASE_MISMATCH: {
+    code: "STEP_PHASE_MISMATCH",
+    status: 400,
+    messages: {
+      en: "Step does not belong to the specified phase",
+      fr: "L'étape n'appartient pas à la phase spécifiée",
+    },
+  },
+
+  PHASE_ALREADY_EXISTS: {
+    code: "PHASE_ALREADY_EXISTS",
+    status: 400,
+    messages: {
+      en: "Phase is already associated with this program",
+      fr: "La phase est déjà associée à ce programme",
+    },
+  },
+
+  // Application Errors
+  APPLICATION_MISSING_PARAMETERS: {
+    code: "APPLICATION_MISSING_PARAMETERS",
+    status: 400,
+    messages: {
+      en: "Missing required parameters for application",
+      fr: "Paramètres requis manquants pour la candidature",
+    },
+  },
+
+  APPLICATION_PROGRAM_CLOSED: {
+    code: "APPLICATION_PROGRAM_CLOSED",
+    status: 400,
+    messages: {
+      en: "This program is not open for applications",
+      fr: "Ce programme n'est pas ouvert aux candidatures",
+    },
+  },
+
+  APPLICATION_UNAUTHORIZED_PROJECT: {
+    code: "APPLICATION_UNAUTHORIZED_PROJECT",
+    status: 403,
+    messages: {
+      en: "You are not authorized to use this project",
+      fr: "Vous n'êtes pas autorisé à utiliser ce projet",
+    },
+  },
+
+  APPLICATION_ALREADY_EXISTS: {
+    code: "APPLICATION_ALREADY_EXISTS",
+    status: 400,
+    messages: {
+      en: "You have already applied to this program",
+      fr: "Vous avez déjà postulé à ce programme",
+    },
+  },
+
+  APPLICATION_CRITERIA_NOT_MET: {
+    code: "APPLICATION_CRITERIA_NOT_MET",
+    status: 400,
+    messages: {
+      en: "Some eligibility criteria are not met",
+      fr: "Certains critères d'éligibilité ne sont pas respectés",
+    },
+  },
+
+  APPLICATION_CREATION_FAILED: {
+    code: "APPLICATION_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create application",
+      fr: "Échec de la création de la candidature",
+    },
+  },
+
+  ELIGIBILITY_CRITERIA_NOT_FOUND: {
+    code: "ELIGIBILITY_CRITERIA_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "No eligibility criteria defined for this program",
+      fr: "Aucun critère d'éligibilité défini pour ce programme",
+    },
+  },
+
+  PROGRAM_PHASES_NOT_FOUND: {
+    code: "PROGRAM_PHASES_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "No phases defined for this program",
+      fr: "Aucune phase n'est définie pour ce programme",
+    },
+  },
+
+  // Candidater Controller Errors (Application Processing)
+  CANDIDATER_MISSING_PARAMETERS: {
+    code: "CANDIDATER_MISSING_PARAMETERS",
+    status: 400,
+    messages: {
+      en: "Program ID, user ID, and project ID are required",
+      fr: "L'ID du programme, l'ID de l'utilisateur et l'ID du projet sont requis",
+    },
+  },
+
+  CANDIDATER_PROGRAM_CLOSED: {
+    code: "CANDIDATER_PROGRAM_CLOSED",
+    status: 400,
+    messages: {
+      en: "This program is not open for applications",
+      fr: "Ce programme n'est pas ouvert aux candidatures",
+    },
+  },
+
+  CANDIDATER_UNAUTHORIZED_PROJECT: {
+    code: "CANDIDATER_UNAUTHORIZED_PROJECT",
+    status: 403,
+    messages: {
+      en: "You are not authorized to use this project",
+      fr: "Vous n'êtes pas autorisé à utiliser ce projet",
+    },
+  },
+
+  CANDIDATER_CRITERIA_NOT_MET: {
+    code: "CANDIDATER_CRITERIA_NOT_MET",
+    status: 400,
+    messages: {
+      en: "Some eligibility criteria are not met",
+      fr: "Certains critères d'éligibilité ne sont pas respectés",
+    },
+  },
+
+  CANDIDATER_ALREADY_APPLIED: {
+    code: "CANDIDATER_ALREADY_APPLIED",
+    status: 400,
+    messages: {
+      en: "You have already applied to this program",
+      fr: "Vous avez déjà postulé à ce programme",
+    },
+  },
+
+  CANDIDATER_CREATION_FAILED: {
+    code: "CANDIDATER_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "An error occurred while processing the application",
+      fr: "Une erreur s'est produite lors du traitement de la candidature",
+    },
+  },
+
+  CANDIDATER_SUCCESS: {
+    code: "CANDIDATER_SUCCESS",
+    status: 201,
+    messages: {
+      en: "Application submitted successfully",
+      fr: "Candidature soumise avec succès",
+    },
+  },
+
+  STANDARD_FIELD_MISSING_NAME: {
+    code: "STANDARD_FIELD_MISSING_NAME",
+    status: 400,
+    messages: {
+      en: "Standard field name is required",
+      fr: "Le nom du champ standard est requis",
+    },
+  },
+  STANDARD_FIELD_MISSING_DESCRIPTION: {
+    code: "STANDARD_FIELD_MISSING_DESCRIPTION",
+    status: 400,
+    messages: {
+      en: "Standard field description is required and cannot be empty",
+      fr: "La description du champ standard est requise et ne peut pas être vide",
+    },
+  },
+  STANDARD_FIELD_MISSING_TYPE: {
+    code: "STANDARD_FIELD_MISSING_TYPE",
+    status: 400,
+    messages: {
+      en: "Standard field type is required",
+      fr: "Le type du champ standard est requis",
+    },
+  },
+  STANDARD_FIELD_INVALID_TYPE: {
+    code: "STANDARD_FIELD_INVALID_TYPE",
+    status: 400,
+    messages: {
+      en: "Invalid field type. Must be one of: TEXT, NUMBER, DATE, BOOLEAN, SELECT, MULTI_SELECT, RANGE, EMAIL, PHONE, URL",
+      fr: "Type de champ invalide. Doit être l'un des suivants : TEXT, NUMBER, DATE, BOOLEAN, SELECT, MULTI_SELECT, RANGE, EMAIL, PHONE, URL",
+    },
+  },
+  STANDARD_FIELD_ALREADY_EXISTS: {
+    code: "STANDARD_FIELD_ALREADY_EXISTS",
+    status: 409,
+    messages: {
+      en: "A standard field with this name already exists",
+      fr: "Un champ standard avec ce nom existe déjà",
+    },
+  },
+
+  // Activity Sector Errors
+  ACTIVITY_SECTOR_NOT_FOUND: {
+    code: "ACTIVITY_SECTOR_NOT_FOUND",
+    status: 404,
+    messages: {
+      fr: "Le secteur d'activité demandé n'existe pas.",
+      en: "The requested activity sector does not exist.",
+    },
+  },
+
+  ACTIVITY_SECTOR_FETCH_FAILED: {
+    code: "ACTIVITY_SECTOR_FETCH_FAILED",
+    status: 500,
+    messages: {
+      fr: "Une erreur est survenue lors de la récupération des secteurs d'activité.",
+      en: "An error occurred while retrieving activity sectors.",
+    },
+  },
+
+  ACTIVITY_SECTOR_SEARCH_FAILED: {
+    code: "ACTIVITY_SECTOR_SEARCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to search activity sectors.",
+      fr: "Échec de la recherche des secteurs d'activité.",
+    },
+  },
+
+  // Project Detail Errors
+  PROJECT_DETAIL_FETCH_FAILED: {
+    code: "PROJECT_DETAIL_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch project details.",
+      fr: "Échec de la récupération des détails du projet.",
+    },
+  },
+
+  PROJECT_ASSOCIATED_PROGRAMS_FETCH_FAILED: {
+    code: "PROJECT_ASSOCIATED_PROGRAMS_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch programs associated with project.",
+      fr: "Échec de la récupération des programmes associés au projet.",
+    },
+  },
+
+  PROJECT_EXAMS_FETCH_FAILED: {
+    code: "PROJECT_EXAMS_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch exams for project.",
+      fr: "Échec de la récupération des examens pour le projet.",
+    },
+  },
+
+  INVALID_PROJECT_ID_FORMAT: {
+    code: "INVALID_PROJECT_ID_FORMAT",
+    status: 400,
+    messages: {
+      en: "Invalid project ID format.",
+    },
+  },
+
+  // Candidatures (Applications) fetch errors
+  CANDIDATURES_FETCH_FAILED: {
+    code: "CANDIDATURES_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch user applications",
+      fr: "Échec de la récupération des candidatures de l'utilisateur",
+    },
+  },
+
+  CANDIDATURES_NOT_FOUND: {
+    code: "CANDIDATURES_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "No applications found for this user",
+      fr: "Aucune candidature trouvée pour cet utilisateur",
+    },
+  },
+
+  CANDIDATURE_DETAIL_NOT_FOUND: {
+    code: "CANDIDATURE_DETAIL_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Application detail not found",
+      fr: "Détail de la candidature non trouvé",
+    },
+  },
+
+  CANDIDATURES_SCHEMA_ERROR: {
+    code: "CANDIDATURES_SCHEMA_ERROR",
+    status: 500,
+    messages: {
+      en: "Error with database schema when fetching applications",
+      fr: "Erreur avec le schéma de base de données lors de la récupération des candidatures",
+    },
+  },
+
+  CANDIDATURES_PROJECT_NOT_FOUND: {
+    code: "CANDIDATURES_PROJECT_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Project not found for this application",
+      fr: "Projet non trouvé pour cette candidature",
     },
   },
 };

@@ -7,6 +7,17 @@ const participantController = require("../../../controllers/participant.controll
 const validateSchema = require("../../../middlewares/validationSchema");
 const asyncHandler = require("../../../middlewares/asyncHandler");
 
+// Schema for creating multiple participants
+const participantsBatchCreateSchema = Joi.array().items(
+  Joi.object({
+    email: Joi.string().email().required(),
+    tel: Joi.string().allow("", null),
+    programId: Joi.string().required(),
+    promoterName: Joi.string().allow("", null),
+    companyName: Joi.string().allow("", null),
+  })
+).min(1).required();
+
 // schema for creating a participant
 const participantCreateSchema = Joi.object({
   email: Joi.string().email().required(),
@@ -33,6 +44,16 @@ router.post(
   asyncHandler(participantController.createParticipant)
 );
 
+/**
+ * @route POST /create-with-list
+ * @desc Create multiple participants in batch
+ * @access Private
+ */
+router.post(
+  "/create-with-list",
+  validateSchema(participantsBatchCreateSchema),
+  asyncHandler(participantController.createMultipleParticipants)
+);
 /**
  * @route GET /program/:programId
  * @desc Get all participants for a program

@@ -1,5 +1,5 @@
 require("dotenv").config();
-const institutionService = require("../services/InstitutionService");
+const institutionRepository = require("../repositories/InstitutionRepository");
 const programRepository = require("../repositories/ProgramRepository");
 const INSTITUTIONNAME = require("../config/institution");
 const Program = require("../models/Program");
@@ -9,20 +9,23 @@ const { ObjectId } = require("mongodb");
 const logger = require("../logger");
 const InstitutionNotFoundError = require("../exceptions/Institution/InstitutionNotFoundError");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
-const ProgramCreationFailedError = require("../exceptions/programs/ProgramCreationFailedError");
 const ProgramUpdateFailedError = require("../exceptions/programs/ProgramUpdateFailedError");
 const ProgramDeleteFailedError = require("../exceptions/programs/ProgramDeleteFailedError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const ProgramAlreadyExistsError = require("../exceptions/programs/ProgramAlreadyExistsError");
 const { ProgramStatus } = require("../utils/enum");
 const UsagerRepository = require("../repositories/UsagerRepository");
-const companyRepository = require("../repositories/CompanyRepository");
-const CompanyNotFoundError = require("../exceptions/Company/CompanyNotFoundError");
+const NoOpenProgramsFoundError = require("../exceptions/programs/NoOpenProgramsFoundError");
+const OpenProgramsFetchFailedError = require("../exceptions/programs/OpenProgramsFetchFailedError");
+const CriteriaEligibility = require("../models/CriteriaEligibility");
+const CriteriaAssessment = require("../models/CriteriaAssessment");
+const PhaseProgram = require("../models/PhaseProgram");
+const Imprint = require("../models/Imprint");
 
 class ProgramService {
   async create(payload) {
     try {
-      const institution = await institutionService.getInstitutionById(
+      const institution = await institutionRepository.findById(
         payload.institutionId
       );
       if (!institution) {
@@ -35,27 +38,30 @@ class ProgramService {
       }
 
       if (payload.targetInstitutionId === "Nothing") {
-        const defaultInstitution =
-          await institutionService.getInstitutionByName(INSTITUTIONNAME.NAME);
+        const defaultInstitution = await institutionRepository.findByName(
+          INSTITUTIONNAME.NAME
+        );
         payload.targetInstitutionId = defaultInstitution._id;
       }
 
-      payload.status = ProgramStatus.IDENTIFICATION_OF_BENEFICIARIES;
+      payload.status = ProgramStatus.CLOSED;
 
       const newProgram = await programRepository.save(payload);
 
-      await Promise.all(
-        payload.imprintIds.map(async (imprintId) => {
-          return await programImprintService.create({
-            imprintId,
-            programId: newProgram._id,
-          });
-        })
-      );
+      if (payload.imprintIds && Array.isArray(payload.imprintIds)) {
+        await Promise.all(
+          payload.imprintIds.map(async (imprintId) => {
+            return await programImprintService.create({
+              imprintId,
+              programId: newProgram._id,
+            });
+          })
+        );
+      }
 
       return newProgram;
     } catch (error) {
-      logger.error("Error creating program:", error);
+      logger.error(`Error creating program: ${error.message}`, error);
       const knownErrors = [
         ProgramNotFoundError,
         InstitutionNotFoundError,
@@ -65,6 +71,7 @@ class ProgramService {
       if (knownErrors.some((err) => error instanceof err)) {
         throw error;
       }
+      throw error; // Rethrow other errors
     }
   }
 
@@ -207,6 +214,47 @@ class ProgramService {
       };
     } catch (error) {
       logger.error("Error listing programs:", error);
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  async listProgramsByInstitutionWithPagination(institutionId, options) {
+    try {
+      const result = await programRepository.findByInstitutionWithPagination(
+        institutionId,
+        options
+      );
+
+      // If we need to enrich the results with information on the target institutions
+      if (result.programs && result.programs.length > 0) {
+        const targetInstitutionIds = result.programs
+          .map((program) => program.targetInstitutionId)
+          .filter((id) => id);
+
+        if (targetInstitutionIds.length > 0) {
+          const institutions = await Institution.find({
+            _id: { $in: targetInstitutionIds },
+          }).select("name _id");
+
+          // Associate institution data to programs
+          result.programs = result.programs.map((program) => {
+            const targetInstitution = institutions.find((inst) =>
+              inst._id.equals(program.targetInstitutionId)
+            );
+
+            return {
+              ...program,
+              targetInstitution: targetInstitution
+                ? { _id: targetInstitution._id, name: targetInstitution.name }
+                : null,
+            };
+          });
+        }
+      }
+
+      return result;
+    } catch (error) {
+      logger.error("Error listing programs with pagination:", error);
       throw new GeneralInternalServerError();
     }
   }
@@ -451,6 +499,276 @@ class ProgramService {
         `Error incrementing general evaluation count: ${error.message}`
       );
       throw error;
+    }
+  }
+
+  /**
+   * Get all open programs with specific information
+   * @returns {Promise<Array>} List of open programs with specific details
+   */
+  async getOpenPrograms() {
+    try {
+      const programs = await programRepository.findByStatus(ProgramStatus.OPEN);
+
+      if (!programs || programs.length === 0) {
+        throw new NoOpenProgramsFoundError();
+      }
+
+      // Format the programs to include only required information
+      const formattedPrograms = programs.map((program) => ({
+        id: program._id,
+        name: program.name,
+        status: program.status,
+        acronym: program.acronym || "",
+        description: program.description || "",
+        numberOfParticipants: program.numberOfParticipants,
+        amount: program.amount,
+        endDate: program.endDate,
+        logoProgram: program.logoProgram,
+        specificObjectives: program.specificObjectives || "",
+        projectManagerName: program.projectManagerName || "",
+        coordinatorName: program.coordinatorName || "",
+        generalObjectives: program.generalObjectives || "",
+      }));
+
+      return formattedPrograms;
+    } catch (error) {
+      logger.error(`Error getting open programs: ${error.message}`);
+      if (error instanceof NoOpenProgramsFoundError) {
+        throw error;
+      }
+      throw new OpenProgramsFetchFailedError();
+    }
+  }
+
+  /**
+   * Get complete program details by ID with all related data
+   * @param {string} programId - Program ID
+   * @returns {Object} Complete program details with eligibility criteria, assessment criteria, and phases
+   */
+  async getProgramCompleteDetails(programId) {
+    try {
+      // Get base program data
+      const program = await programRepository.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // Vérifier que toutes les informations demandées sont accessibles
+      const programData = {
+        ...program.toObject(),
+        // S'assurer que ces champs sont bien présents, même s'ils sont null ou vides
+        logoProgram: program.logoProgram || "",
+        specificObjectives: program.specificObjectives || "",
+        projectManagerName: program.projectManagerName || "",
+        coordinatorName: program.coordinatorName || "",
+      };
+
+      // Get eligibility criteria
+      const eligibilityCriteria = await CriteriaEligibility.find({
+        programId: programId,
+      }).populate("standardFieldId");
+
+      // Get assessment criteria
+      const assessmentCriteria = await CriteriaAssessment.find({
+        programId: programId,
+      }).populate("optionId");
+
+      // Get program phases with steps
+      const phasePrograms = await PhaseProgram.find({
+        programId: programId,
+      })
+        .populate({
+          path: "phaseId",
+          model: "Phase",
+        })
+        .populate({
+          path: "steps.stepId",
+          model: "Step",
+        })
+        .sort({ startDate: 1 });
+
+      // Get imprints data
+      let imprints = [];
+      if (program.imprintIds && program.imprintIds.length > 0) {
+        imprints = await Imprint.find({
+          _id: { $in: program.imprintIds },
+        });
+      }
+
+      // Get institution data
+      const institution = await Institution.findById(program.institutionId);
+
+      // Format phases for frontend display with current status
+      const formattedPhases = phasePrograms.map((phaseProgram) => {
+        // Determine phase status (Current, Locked, Completed)
+        let status = "Locked";
+        const now = new Date();
+
+        if (now >= phaseProgram.startDate && now <= phaseProgram.endDate) {
+          status = "Current";
+        } else if (now > phaseProgram.endDate) {
+          status = "Completed";
+        }
+
+        // Format steps with status
+        const formattedSteps = phaseProgram.steps.map((step) => {
+          let stepStatus = "Locked";
+
+          if (now >= step.startDate && now <= step.endDate) {
+            stepStatus = "No Start"; // Default when in timeframe but not started
+            // Logic for determining if in progress or completed would be added here
+            // based on application data or other factors
+          } else if (now > step.endDate) {
+            stepStatus = "Completed";
+          }
+
+          return {
+            ...step.toObject(),
+            status: stepStatus,
+          };
+        });
+
+        return {
+          ...phaseProgram.toObject(),
+          status,
+          steps: formattedSteps,
+        };
+      });
+
+      return {
+        program: programData,
+        eligibilityCriteria,
+        assessmentCriteria,
+        phases: formattedPhases,
+        imprints,
+        institution: institution || null,
+        targetInstitution: program.targetInstitutionId
+          ? await Institution.findById(program.targetInstitutionId)
+          : null,
+      };
+    } catch (error) {
+      logger.error(
+        `Error fetching complete program details: ${error.message}`,
+        error
+      );
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get detailed information about a specific candidature (application)
+   * @param {string} programProjectId - The ID of the program-project relationship
+   * @returns {Object} Detailed information about the candidature
+   */
+  async getCandidatureDetail(programProjectId) {
+    try {
+      // Get candidature details from repository
+      const candidatureDetail = await programRepository.getCandidatureDetail(
+        programProjectId
+      );
+
+      // Get program details, but only select what we need
+      const programDetails = await this.getProgramDetailsForCandidature(
+        candidatureDetail.program._id
+      );
+
+      // Combine the information without duplicate phases
+      return {
+        ...candidatureDetail,
+        programDetail: programDetails,
+      };
+    } catch (error) {
+      logger.error(`Error getting candidature details: ${error.message}`);
+      throw error; // Propagate the error to be handled by the controller
+    }
+  }
+
+  /**
+   * Get program details specifically for a candidature, excluding phases
+   * @param {string} programId - Program ID
+   * @returns {Object} Program details without phases
+   */
+  async getProgramDetailsForCandidature(programId) {
+    try {
+      // Get base program data
+      const program = await programRepository.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // Format the program data
+      const programData = {
+        ...program.toObject(),
+        logoProgram: program.logoProgram || "",
+        specificObjectives: program.specificObjectives || "",
+        projectManagerName: program.projectManagerName || "",
+        coordinatorName: program.coordinatorName || "",
+      };
+
+      // Get eligibility criteria
+      const eligibilityCriteria = await CriteriaEligibility.find({
+        programId: programId,
+      }).populate("standardFieldId");
+
+      // Get assessment criteria
+      const assessmentCriteria = await CriteriaAssessment.find({
+        programId: programId,
+      }).populate("optionId");
+
+      // Get imprints data
+      let imprints = [];
+      if (program.imprintIds && program.imprintIds.length > 0) {
+        imprints = await Imprint.find({
+          _id: { $in: program.imprintIds },
+        });
+      }
+
+      // Get institution data
+      const institution = await Institution.findById(program.institutionId);
+
+      // Return program details WITHOUT phases
+      return {
+        program: programData,
+        eligibilityCriteria,
+        assessmentCriteria,
+        phases: [], // Explicitly set to empty array
+        imprints,
+        institution: institution || null,
+        targetInstitution: program.targetInstitutionId
+          ? await Institution.findById(program.targetInstitutionId)
+          : null,
+      };
+    } catch (error) {
+      logger.error(
+        `Error fetching program details for candidature: ${error.message}`,
+        error
+      );
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get candidatures of a user for a program
+   * @param {string} programId - Program ID
+   * @param {string} usagerId - User ID
+   * @returns {Array} List of candidatures with detailed information
+   */
+  async getUserCandidatures(programId, usagerId) {
+    return await programRepository.getUserCandidatures(programId, usagerId);
+  }
+
+  /**
+   * Get all candidatures of a user across all programs
+   * @param {string} usagerId - User ID
+   * @returns {Array} List of all candidatures with detailed information
+   */
+  async getAllUserCandidatures(usagerId) {
+    try {
+      return await programRepository.getAllUserCandidatures(usagerId);
+    } catch (error) {
+      logger.error(`Error getting user candidatures: ${error.message}`);
+      throw error; // Propagate the error to be handled by the controller
     }
   }
 }

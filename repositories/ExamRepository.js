@@ -238,7 +238,7 @@ class ExamRepository {
         };
       }
 
-      // Compter les examens par statut
+      // Count the exams by status
       const todoExams = await this.countByStatus(ExamStatus.TODO);
       const inProgressExams = await this.countByStatus(ExamStatus.IN_PROGRESS);
       const completedExams = await this.countByStatus(ExamStatus.COMPLETED);
@@ -275,7 +275,7 @@ class ExamRepository {
         };
       }
 
-      // Compter les examens par statut pour cet utilisateur
+      // Count the exams by status for this user
       const todoExams = await Exam.countDocuments({
         usagerId,
         status: ExamStatus.TODO,
@@ -306,6 +306,232 @@ class ExamRepository {
       };
     } catch (error) {
       logger.error("Error in getStatusStatisticsByUser:", error);
+      throw error;
+    }
+  }
+
+  async getAuditPercentageByUsager(usagerId) {
+    try {
+      const totalExams = await Exam.countDocuments({ usagerId });
+      const auditedExams = await Exam.countDocuments({
+        usagerId,
+        audited: true,
+      });
+
+      if (totalExams === 0) {
+        return {
+          totalExams: 0,
+          auditedExams: 0,
+          auditPercentage: 0,
+        };
+      }
+
+      return {
+        totalExams,
+        auditedExams,
+        auditPercentage: (auditedExams / totalExams) * 100,
+      };
+    } catch (error) {
+      logger.error(`Error in getAuditPercentageByUsager: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Get project statistics for a specific user
+   * @param {string} usagerId - ID of the user to get statistics for
+   * @returns {Object} Object containing total projects and status distribution
+   */
+  async getProjectStatisticsByUsagerId(usagerId) {
+    try {
+      // Get all projects for this user by getting unique projectIds from exams
+      const userProjects = await Exam.distinct("projectId", { usagerId });
+      const totalProjects = userProjects.length;
+
+      // If no projects, return default structure
+      if (totalProjects === 0) {
+        return {
+          totalProjects: 0,
+          statusDistribution: [
+            { status: "completed", count: 0, percentage: 0 },
+            { status: "in_progress", count: 0, percentage: 0 },
+            { status: "todo", count: 0, percentage: 0 },
+            { status: "audited", count: 0, percentage: 0 },
+          ],
+        };
+      }
+
+      // Count exams by status for this user's projects
+      const completedCount = await Exam.countDocuments({
+        projectId: { $in: userProjects },
+        status: ExamStatus.COMPLETED,
+      });
+
+      const inProgressCount = await Exam.countDocuments({
+        projectId: { $in: userProjects },
+        status: ExamStatus.IN_PROGRESS,
+      });
+
+      const todoCount = await Exam.countDocuments({
+        projectId: { $in: userProjects },
+        status: ExamStatus.TODO,
+      });
+
+      const auditedCount = await Exam.countDocuments({
+        projectId: { $in: userProjects },
+        audited: true,
+      });
+
+      // Calculate the total number of exams to normalize percentages
+      const totalExams = completedCount + inProgressCount + todoCount;
+
+      // Calculate the percentages on a base of 100%
+      const completedPercentage =
+        totalExams > 0 ? Math.round((completedCount / totalExams) * 100) : 0;
+      const inProgressPercentage =
+        totalExams > 0 ? Math.round((inProgressCount / totalExams) * 100) : 0;
+      const todoPercentage =
+        totalExams > 0 ? Math.round((todoCount / totalExams) * 100) : 0;
+
+      // Adjust the last percentage to ensure the total is 100%
+      let adjustedTodoPercentage = todoPercentage;
+      const totalPercent =
+        completedPercentage + inProgressPercentage + todoPercentage;
+      if (totalPercent !== 100 && totalExams > 0) {
+        adjustedTodoPercentage =
+          100 - completedPercentage - inProgressPercentage;
+      }
+
+      // For audited, calculate separately because it's an independent metric
+      const auditedPercentage =
+        totalProjects > 0
+          ? Math.round((auditedCount / totalProjects) * 100)
+          : 0;
+
+      return {
+        totalProjects,
+        statusDistribution: [
+          {
+            status: "completed",
+            count: completedCount,
+            percentage: completedPercentage,
+          },
+          {
+            status: "in_progress",
+            count: inProgressCount,
+            percentage: inProgressPercentage,
+          },
+          {
+            status: "todo",
+            count: todoCount,
+            percentage: adjustedTodoPercentage,
+          },
+          {
+            status: "audited",
+            count: auditedCount,
+            percentage: auditedPercentage,
+          },
+        ],
+      };
+    } catch (error) {
+      logger.error(`Error in getProjectStatisticsByUsagerId: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Get global project statistics for all users
+   * @returns {Object} Object containing total projects and status distribution
+   */
+  async getGlobalProjectStatistics() {
+    try {
+      // Get count of all unique projects
+      const allProjects = await Exam.distinct("projectId");
+      const totalProjects = allProjects.length;
+
+      // If no projects, return default structure
+      if (totalProjects === 0) {
+        return {
+          totalProjects: 0,
+          statusDistribution: [
+            { status: "completed", count: 0, percentage: 0 },
+            { status: "in_progress", count: 0, percentage: 0 },
+            { status: "todo", count: 0, percentage: 0 },
+            { status: "audited", count: 0, percentage: 0 },
+          ],
+        };
+      }
+
+      // Count exams by status across all projects
+      const completedCount = await Exam.countDocuments({
+        status: ExamStatus.COMPLETED,
+      });
+
+      const inProgressCount = await Exam.countDocuments({
+        status: ExamStatus.IN_PROGRESS,
+      });
+
+      const todoCount = await Exam.countDocuments({
+        status: ExamStatus.TODO,
+      });
+
+      const auditedCount = await Exam.countDocuments({
+        audited: true,
+      });
+
+      // Calculate the total number of exams to normalize percentages
+      const totalExams = completedCount + inProgressCount + todoCount;
+
+      // Calculate the percentages on a base of 100%
+      const completedPercentage =
+        totalExams > 0 ? Math.round((completedCount / totalExams) * 100) : 0;
+      const inProgressPercentage =
+        totalExams > 0 ? Math.round((inProgressCount / totalExams) * 100) : 0;
+      const todoPercentage =
+        totalExams > 0 ? Math.round((todoCount / totalExams) * 100) : 0;
+
+      // Adjust the last percentage to ensure the total is 100%
+      let adjustedTodoPercentage = todoPercentage;
+      const totalPercent =
+        completedPercentage + inProgressPercentage + todoPercentage;
+      if (totalPercent !== 100 && totalExams > 0) {
+        adjustedTodoPercentage =
+          100 - completedPercentage - inProgressPercentage;
+      }
+
+      // For audited, calculate separately because it's an independent metric
+      const auditedPercentage =
+        totalProjects > 0
+          ? Math.round((auditedCount / totalProjects) * 100)
+          : 0;
+
+      return {
+        totalProjects,
+        statusDistribution: [
+          {
+            status: "completed",
+            count: completedCount,
+            percentage: completedPercentage,
+          },
+          {
+            status: "in_progress",
+            count: inProgressCount,
+            percentage: inProgressPercentage,
+          },
+          {
+            status: "todo",
+            count: todoCount,
+            percentage: adjustedTodoPercentage,
+          },
+          {
+            status: "audited",
+            count: auditedCount,
+            percentage: auditedPercentage,
+          },
+        ],
+      };
+    } catch (error) {
+      logger.error(`Error in getGlobalProjectStatistics: ${error.message}`);
       throw error;
     }
   }

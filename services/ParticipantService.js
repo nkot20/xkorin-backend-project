@@ -4,6 +4,7 @@ const { v4: uuidv4 } = require("uuid");
 const logger = require("../logger");
 const emailService = require("./emailService");
 const { ParticipantStatus } = require("../utils/enum");
+const mongoose = require('mongoose');
 const {
   ParticipantNotFoundError,
   ParticipantCreationFailedError,
@@ -16,10 +17,16 @@ const Exam = require("../models/Exam");
 const Usager = require("../models/Usager");
 const User = require("../models/User");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
+const MissingRequiredFieldError = require("../exceptions/participant/MissingRequiredFieldError");
+
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
 const UserNotAffiliatedError = require("../exceptions/exam/UserNotAffiliatedError");
 const MaxEvaluationsReachedError = require("../exceptions/exam/MaxEvaluationsReachedError");
 const UsagerRepository = require("../repositories/UsagerRepository");
+const ProgramProject = require("../models/ProgramProject");
+const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
+const ParticipantRepository = require("../repositories/ParticipantRepository");
+const ProgramRepository = require("../repositories/ProgramRepository");
 
 class ParticipantService {
   /**
@@ -112,24 +119,187 @@ class ParticipantService {
     }
   }
 
+  
+  /**
+   * Creates multiple participants from an array of participant data
+   * @param {Array<Object>} participantsDataArray - Array of participant data objects
+   * @returns {Promise<Array<Object>>} Array of creation results with status and data
+   */
+  async createMultipleParticipants(participantsDataArray) {
+    const { validParticipants, errors } = await this.validateAndPrepareParticipants(participantsDataArray);
+
+    if (!validParticipants.length) return errors;
+
+    try {
+      const createdParticipants = await ParticipantRepository.bulkCreate(validParticipants);
+      this.sendInvitationsAsync(createdParticipants);
+      
+      return [
+        ...this.formatSuccessResults(createdParticipants),
+        ...errors
+      ];
+    } catch (error) {
+      return [
+        ...this.handleBulkCreateError(error, validParticipants),
+        ...errors
+      ];
+    }
+  }
+
+  // ************Helpers**/
+  async validateAndPrepareParticipants(participantsData) {
+    const validParticipants = [];
+    const errors = [];
+  
+    for (const data of participantsData) {
+      try {
+        const validated = await this.validateData(data);
+        validParticipants.push({
+          ...validated,
+          code: uuidv4().substring(0, 8).toUpperCase(),
+          status: ParticipantStatus.PENDING
+        });
+      } catch (error) {
+        errors.push(this.formatError(error, data));
+      }
+    }
+  
+    return { validParticipants, errors };
+  }
+
+  async validateData(data) {
+    // Verification of the obligated fields
+    if (!data.email) throw new MissingRequiredFieldError('email');
+    if (!data.programId) throw new MissingRequiredFieldError('programId');
+  
+    // Validation of the format of ObjectId
+    if (!mongoose.Types.ObjectId.isValid(data.programId)) {
+      throw new InvalidProgramIdError(data.programId);
+    }
+  
+    // Verification the existence of the program
+    const programExists = await ProgramRepository.findById(data.programId);
+    if (!programExists) throw new ProgramNotFoundError(data.programId);
+  
+    return {
+      email: data.email,
+      programId: data.programId,
+      tel: data.tel || null,
+      promoterName: data.promoterName || null,
+      companyName: data.companyName || null
+    };
+  }
+
+  formatError(error, data) {
+    const baseError = {
+      status: 'error',
+      email: data?.email || 'unknown',
+      programId: data?.programId || 'unknown',
+      details: error.message
+    };
+  
+    if (error instanceof MissingRequiredFieldError || 
+        error instanceof ProgramNotFoundError) {
+      return { ...baseError, error: error.message };
+    }
+  
+    return { 
+      ...baseError, 
+      error: 'Validation failed',
+      stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+    };
+  }
+
+  formatSuccessResults(participants) {
+    return participants.map(p => ({
+      status: 'success',
+      data: p,
+      email: p.email,
+      message: 'Participant created successfully'
+    }));
+  }
+
+  handleBulkCreateError(error, participants) {
+    return error.code === 11000
+      ? participants.map(p => this.formatDuplicateError(p))
+      : participants.map(p => this.formatDatabaseError(p, error));
+  }
+
+  formatDuplicateError(participant) {
+    return {
+      status: 'error',
+      email: participant.email,
+      error: 'Participant already exists',
+      details: 'Duplicate key error'
+    };
+  }
+
+  formatDatabaseError(participant, error) {
+    return {
+      status: 'error',
+      email: participant.email,
+      error: 'Database operation failed',
+      details: error.message
+    };
+  }
+
+  async sendInvitationsAsync(participants) {
+    try {
+      await Promise.all(participants.map(p => 
+        emailService.sendMailForInvitation({
+          email: p.email,
+          signupUrl: `${process.env.CONFIRM_ACCOUNT_LINK}/register?code=${p.code}`
+        })
+      ));
+    } catch (emailError) {
+      logger.error('Batch email sending failed', emailError);
+    }
+  }
+  //******Helpers end **/
+
   /**
    * retrieve participant by code
    * @param {string} code - unique code of participant
    * @returns {Promise<Object>} participant
    * @throws {ParticipantNotFoundError} if participant not found
+   * @throws {ProgramNotFoundError} if the program associated doesn't exist
    */
   async getParticipantByCode(code) {
     try {
+      // Check that the code is valid (not empty or undefined)
+      if (!code) {
+        throw new ParticipantNotFoundError();
+      }
+
       const participant = await Participant.findOne({ code });
+
       if (!participant) {
         throw new ParticipantNotFoundError();
       }
+
+      // Check that the associated program exists
+      if (participant.programId) {
+        const program = await Program.findById(participant.programId);
+        if (!program) {
+          logger.warn(
+            `Program with ID ${participant.programId} not found for participant with code ${code}`
+          );
+          throw new ProgramNotFoundError();
+        }
+      }
+
       return participant;
     } catch (error) {
       logger.error(`Failed to get participant by code: ${error.message}`);
-      if (error instanceof ParticipantNotFoundError) {
+
+      // Propagate specific errors
+      if (
+        error instanceof ParticipantNotFoundError ||
+        error instanceof ProgramNotFoundError
+      ) {
         throw error;
       }
+
       throw new GeneralInternalServerError();
     }
   }
@@ -235,26 +405,15 @@ class ParticipantService {
       throw error;
     }
   }
-
   /**
-   * Checks if a user can take an exam for a given program
+   * Checks if a user can take an exam for a given project
    * @param {string} usagerId - User ID
-   * @param {string} programId - Program ID
+   * @param {string} projectId - Project ID
    * @returns {Promise<Object>} Information about remaining evaluations
-   * @throws {ProgramNotFoundError} If the program doesn't exist
    * @throws {UsagerNotFoundError} If the user doesn't exist
-   * @throws {UserNotAffiliatedError} If the user is not affiliated with the program
-   * @throws {MaxEvaluationsReachedError} If the user has reached the maximum number of evaluations
    */
-  async canUserTakeExam(usagerId, programId) {
+  async canUserTakeExam(usagerId, projectId) {
     try {
-      // Get the program to know the maximum number of evaluations
-      const program = await Program.findById(programId);
-      if (!program) {
-        logger.warn(`Program not found: ${programId}`);
-        throw new ProgramNotFoundError();
-      }
-
       // Get the user
       const usager = await UsagerRepository.getUsagerById(usagerId);
       if (!usager) {
@@ -273,24 +432,49 @@ class ParticipantService {
         );
       }
 
-      // Get the email from the user
-      const email = user.email;
+      // Get all program-project relationships for this project
+      const programProjects = await ProgramProject.find({ projectId });
 
-      // Find the participant corresponding to this email for this program
-      const participant = await Participant.findOne({
-        email: email,
-        programId: programId,
-      });
-
-      if (!participant) {
-        logger.warn(
-          `User ${usagerId} with email ${email} is not registered for program ${programId}`
-        );
-        throw new UserNotAffiliatedError();
+      // if the project is not associated with any program, allow the exam without limit
+      if (!programProjects || programProjects.length === 0) {
+        return {
+          remainingEvaluations: -1, // Unlimited
+          message:
+            "Project not associated with any program, no evaluation limit",
+        };
       }
 
-      // Get the maximum number of evaluations allowed
-      const maxEvaluations = program.numberOfEvaluationsForParticipant;
+      // Get all programs associated with this project
+      const programIds = programProjects.map((pp) => pp.programId);
+      const programs = await Program.find({ _id: { $in: programIds } });
+
+      // Check if the user is a participant in any of these programs
+      let userProgram = null;
+      let participant = null;
+
+      for (const program of programs) {
+        const tempParticipant = await Participant.findOne({
+          email: user.email,
+          programId: program._id,
+        });
+
+        if (tempParticipant) {
+          userProgram = program;
+          participant = tempParticipant;
+          break;
+        }
+      }
+
+      // if the user is not affiliated with any program, allow the exam without limit
+      if (!participant) {
+        return {
+          remainingEvaluations: -1, // Unlimited
+          message: "User not affiliated with any program, no evaluation limit",
+        };
+      }
+
+      // Get the maximum number of evaluations allowed from the program
+      const maxEvaluations = userProgram.numberOfEvaluationsForParticipant;
 
       // If the limit is 0 or negative, consider there is no limit
       if (maxEvaluations <= 0) {
@@ -300,15 +484,15 @@ class ParticipantService {
         };
       }
 
-      // Count the number of exams already taken by the user for this program
+      // Count the number of exams already taken by the user for this project
       const examCount = await Exam.countDocuments({
         usagerId: usagerId,
-        programId: programId,
+        projectId: projectId,
       });
 
       // Check if the user can take another exam
       if (examCount >= maxEvaluations) {
-        const message = `User has already taken the maximum number of evaluations (${maxEvaluations}) for this program`;
+        const message = `User has already taken the maximum number of evaluations (${maxEvaluations}) for this project`;
         logger.warn(message);
         throw new MaxEvaluationsReachedError(message);
       }

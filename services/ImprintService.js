@@ -4,7 +4,10 @@ const Variable = require("../models/Variable");
 const FileGenerationError = require("../exceptions/imprints/FileGenerationError");
 const CustomError = require("../exceptions/CustomError");
 const logger = require("../logger");
-
+const ListFetchError = require("../exceptions/imprints/ListFetchError");
+const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
+const ExamNotFoundError = require("../exceptions/exam/ExamNotFoundError");
+const ImprintCalculationFailedError = require("../exceptions/imprints/ImprintCalculationFailedError");
 class ImprintService {
   async getListImprint() {
     try {
@@ -470,6 +473,127 @@ class ImprintService {
         `Error in downloadAllImprintCertificates service: ${error.message}`
       );
       throw error;
+    }
+  }
+
+  /**
+   * Calculate population imprint for a specific exam
+   * Verifies both imprint and exam existence before calculation
+   *
+   * @param {String} imprintId - ID of the imprint to calculate
+   * @param {String} examId - ID of the exam
+   * @param {String} isoCode - Language code (optional)
+   * @returns {Promise<Object>} - Calculated imprint value and related data
+   */
+  async calculatePopulationImprintForExam(imprintId, examId, isoCode = "fr") {
+    try {
+      const result = await ImprintRepository.calculatePopulationImprintForExam(
+        imprintId,
+        examId
+      );
+
+      if (!result) {
+        throw new ImprintCalculationFailedError(isoCode);
+      }
+
+      return result;
+    } catch (error) {
+      logger.error("Error calculating population imprint for exam:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Calculate the index for the total population
+   * @description Calculate the imprint index for a given exam using the population importance dictionary
+   * @param {String} examId - ID of the exam to evaluate
+   * @param {String} isoCode - Language code
+   * @returns {Promise<Object>} Calculated indices for all imprints
+   */
+  async calculateGlobalPopulationIndex(examId, isoCode = "en") {
+    try {
+      const result = await ImprintRepository.calculateGlobalPopulationIndex(
+        examId
+      );
+
+      if (!result) {
+        throw new ImprintCalculationFailedError(isoCode);
+      }
+
+      return result;
+    } catch (error) {
+      logger.error("Error calculating global population index:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Calculate the index for a specific program
+   * @description Calculate the imprint index using only the exams of a specific program
+   * @param {String} examId - ID of the exam to evaluate
+   * @param {String} programId - ID of the program to consider (optional)
+   * @param {String} isoCode - Language code
+   * @returns {Promise<Object>} Calculated indices for all imprints
+   */
+  async calculateProgramPopulationIndex(
+    examId,
+    programId = null,
+    isoCode = "en"
+  ) {
+    try {
+      const result = await ImprintRepository.calculateProgramPopulationIndex(
+        examId,
+        programId
+      );
+
+      if (!result) {
+        throw new ImprintCalculationFailedError(isoCode);
+      }
+
+      return result;
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error("Error calculating program population index:", error);
+      throw new ImprintCalculationFailedError(isoCode);
+    }
+  }
+
+  /**
+   * Calculate the index for the audited exams in a specific program
+   * @description Calculate the imprint index using only the audited exams of a specific program
+   * @param {String} examId - ID of the exam to evaluate
+   * @param {String} programId - ID of the program to consider
+   * @param {String} isoCode - Language code
+   * @returns {Promise<Object>} Calculated indices for all imprints
+   */
+  async calculateAuditedProgramPopulationIndex(
+    examId,
+    programId,
+    isoCode = "en"
+  ) {
+    try {
+      const result =
+        await ImprintRepository.calculateAuditedProgramPopulationIndex(
+          examId,
+          programId
+        );
+
+      if (!result) {
+        throw new ImprintCalculationFailedError(isoCode);
+      }
+
+      return result;
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error(
+        "Error calculating audited program population index:",
+        error
+      );
+      throw new ImprintCalculationFailedError(isoCode);
     }
   }
 }

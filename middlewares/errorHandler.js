@@ -22,7 +22,7 @@ const errorHandler = (err, req, res, next) => {
     });
   }
 
-  logger.error("Unhandled error", err);
+  logger.error("Unhandled error", { error: err.message });
 
   const errorDetails = ERROR_CATALOG.SERVER_INTERNAL_ERROR;
   const message =
