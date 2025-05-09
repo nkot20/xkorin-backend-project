@@ -523,7 +523,7 @@ class ProgramProjectController {
    * Get all programs associated with a user's projects
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
-   * @returns {Array} Array of projects with their associated programs
+   * @returns {Array} Array of projects with their associated programs, or just programs if projectId is provided
    */
   async getUserProjectPrograms(req, res) {
     try {
@@ -541,6 +541,11 @@ class ProgramProjectController {
           usagerId,
           projectId || null
         );
+
+      // If a projectId is provided, return only the list of programs
+      if (projectId && projectsWithPrograms.length > 0) {
+        return res.status(200).json(projectsWithPrograms[0].programs);
+      }
 
       return res.status(200).json(projectsWithPrograms);
     } catch (error) {
