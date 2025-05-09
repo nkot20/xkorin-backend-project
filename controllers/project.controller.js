@@ -236,24 +236,24 @@ class ProjectController {
       // Get project info
       const project = await ProjectService.getProjectById(id);
 
-      // Initialiser la réponse avec les données du projet
+      // Initialize the response with project data
       const response = { ...project.toObject() };
 
-      // Flag pour savoir si on doit inclure des données supplémentaires
+      // Flag to know if we should include additional data
       const includeEvaluation = include.includes("evaluation");
       const includePrograms = include.includes("programs");
 
-      // Par défaut, ne pas inclure l'évaluation ni les programmes
-      // Ces données doivent être explicitement demandées
+      // By default, do not include evaluation or programs
+      // These data must be explicitly requested
 
-      // Gérer les informations d'évaluation uniquement si explicitement demandées
+      // Handle evaluation data only if explicitly requested
       if (includeEvaluation) {
         // Find the latest exam
         const latestExam = await Exam.findOne({
           projectId: id,
         }).sort({ createdAt: -1 });
 
-        // Récupération asynchrone des données d'évaluation
+        // Asynchronous retrieval of evaluation data
         response.evaluation = await calculateProjectEvaluation(
           id,
           project.usagerId,
@@ -261,9 +261,9 @@ class ProjectController {
         );
       }
 
-      // Gérer les programProjects uniquement si explicitement demandés
+      // Handle programProjects only if explicitly requested
       if (includePrograms) {
-        // Récupération asynchrone des programProjects
+        // Asynchronous retrieval of programProjects
         response.programProjects = await getProjectProgramProjects(id);
       }
 
@@ -619,7 +619,7 @@ class ProjectController {
       updateData.usagerId = usagerId;
       const updatedProject = await ProjectService.updateProject(id, updateData);
 
-      // Invalider le cache du projet
+      // Invalidate project cache
       this.invalidateProjectCache(id);
 
       return res.status(200).json(updatedProject);
@@ -650,7 +650,7 @@ class ProjectController {
       const { id } = req.params;
       await ProjectService.deleteProject(id);
 
-      // Invalider le cache du projet supprimé
+      // Invalidate project cache
       this.invalidateProjectCache(id);
 
       res.status(204).send();
