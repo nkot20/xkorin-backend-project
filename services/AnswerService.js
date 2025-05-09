@@ -228,18 +228,17 @@ class AnswerService {
         questionId: { $in: questionIds },
       });
 
-      // Check if all important questions have answers
+      // Check if all questions have answers, regardless of weighting
       const answeredQuestionIds = new Set(
         answers.map((a) => a.questionId.toString())
       );
 
-      const mandatoryQuestions = questions.filter((q) => q.weighting);
-      const allMandatoryQuestionsAnswered = mandatoryQuestions.every((q) =>
+      const allQuestionsAnswered = questions.every((q) =>
         answeredQuestionIds.has(q._id.toString())
       );
 
-      // If all important questions are answered, mark the exam as completed
-      if (allMandatoryQuestionsAnswered) {
+      // If all questions are answered, mark the exam as completed
+      if (allQuestionsAnswered) {
         await ExamService.markExamAsCompleted(examId);
         return true;
       }
@@ -259,139 +258,107 @@ class AnswerService {
    * @param {string} examId - ID of the exam to check
    * @param {string} [isoCode="fr"] - Language ISO code
    * @throws {ExamNotFoundError} If the exam is not found
-   * @throws {ProgramNotFoundError} If the program is not found
-   * @throws {InstitutionNotFoundError} If the institution is not found
    * @returns {Promise<boolean>} True if exam is complete, false otherwise
    */
   async checkExamCompletion(examId, isoCode = "fr") {
     try {
-      // 1. Get the exam and its associated information
+      // 1. Get the exam
       const exam = await ExamRepository.findById(examId);
       if (!exam) throw new ExamNotFoundError();
 
-      // 2. Get the program associated with the exam
-      const program = await programService.getById(exam.programId);
-      if (!program) throw new ProgramNotFoundError();
+      // 2. Get the project associated with the exam
+      const project = await mongoose.model("Project").findById(exam.projectId);
+      if (!project) {
+        logger.error(`Project not found for exam ${examId}`);
+        return false;
+      }
 
-      // 3. Get the institution associated with the program
+      // 3. Get the program associated with the project
+      const program = await programService.getById(project.programId);
+      if (!program) {
+        logger.error(`Program not found for project ${project._id}`);
+        return false;
+      }
+
+      // 4. Get the institution associated with the program
       const institution = await institutionService.getInstitutionById(
         program.institutionId
       );
-      if (!institution) throw new InstitutionNotFoundError();
+      if (!institution) {
+        logger.error(`Institution not found for program ${program._id}`);
+        return false;
+      }
 
-      // 4. Get the subcategory associated with the institution
+      // 5. Get the subcategory associated with the institution
       const subcategoryId = institution.subCategoryId;
 
-      // 5. If we have a subcategory, use an approach similar to isExamComplete
-      if (subcategoryId) {
-        // Use the isoCode passed as parameter (French by default)
+      // 6. Get all imprints regardless of subcategory
+      let imprints = [];
 
+      if (subcategoryId) {
         // Get all imprints for this subcategory
         const imprintIds =
           await subcategoryImprintRepository.findImprintIdsBySubcategoryId(
             subcategoryId
           );
-        const imprints = await imprint
+        imprints = await imprint
           .find({ _id: { $in: imprintIds } })
           .sort({ number: 1 })
           .lean();
-
-        // This array will contain all variable IDs (leaf nodes) that must be answered
-        let allVariableIds = [];
-
-        // For each imprint, get the root variables (without parent)
-        await Promise.all(
-          imprints.map(async (imprint) => {
-            const rootVariables = await Variable.find({
-              imprintId: imprint._id,
-              parent: null,
-            }).lean();
-
-            // For each root variable, get first-level children
-            await Promise.all(
-              rootVariables.map(async (variable) => {
-                const firstLevelChildren = await Variable.find({
-                  parent: mongoose.Types.ObjectId(variable._id),
-                }).lean();
-
-                // Get the last children for orphan variables
-                const orphanVariables =
-                  await ImprintRepository.getLastChildrenForOrphans(
-                    firstLevelChildren,
-                    isoCode
-                  );
-
-                // Ensure orphanVariables is an array and has _id
-                if (Array.isArray(orphanVariables)) {
-                  orphanVariables.forEach((child) => {
-                    if (child && child._id) {
-                      allVariableIds.push(child._id.toString());
-                    }
-                  });
-                }
-              })
-            );
-          })
-        );
-
-        // Get IDs of all variables that have already been answered
-        const answeredVariableIds = await ExamState.find({ examId }).distinct(
-          "variableId"
-        );
-
-        // Check if each required variable ID is in the list of answered variable IDs
-        const isComplete = allVariableIds.every((variableId) =>
-          answeredVariableIds.includes(variableId)
-        );
-
-        // If the exam is complete, mark it as such
-        if (isComplete) {
-          await ExamService.markExamAsCompleted(examId);
-          return true;
-        }
-
-        return false;
-      }
-      // If no subcategory, use the approach based on questions with weight
-      else {
+      } else {
+        // If no subcategory, get the imprint for this exam
         const imprintId = await this.getImprintIdForExam(examId);
-
-        // Get all variables (questions) for this exam (leaf nodes)
-        const variables = await Variable.find({
-          imprintId,
-          $or: [{ children: { $exists: false } }, { children: { $size: 0 } }],
-        });
-
-        // Get all questions for these variables
-        const variableIds = variables.map((v) => v._id);
-        const questions = await Question.find({
-          variableId: { $in: variableIds },
-        });
-
-        // Get the answers already provided
-        const questionIds = questions.map((q) => q._id);
-        const answers = await Answer.find({
-          examId,
-          questionId: { $in: questionIds },
-        });
-
-        // Check if all mandatory questions have answers
-        const answeredQuestionIds = new Set(
-          answers.map((a) => a.questionId.toString())
-        );
-
-        const allMandatoryQuestionsAnswered = questions
-          .filter((q) => q.weighting) // important questions (with weight)
-          .every((q) => answeredQuestionIds.has(q._id.toString()));
-
-        // If all mandatory questions are answered, mark as completed
-        if (allMandatoryQuestionsAnswered) {
-          await ExamService.markExamAsCompleted(examId);
-          return true;
+        const foundImprint = await imprint.findById(imprintId).lean();
+        if (foundImprint) {
+          imprints = [foundImprint];
         }
+      }
 
+      if (imprints.length === 0) {
+        logger.warn(`No imprints found for exam ${examId}`);
         return false;
       }
+
+      // This array will contain all variable IDs (leaf nodes) that must be answered
+      let allVariableIds = [];
+
+      // For each imprint, get all leaf variables (variables without children)
+      await Promise.all(
+        imprints.map(async (imp) => {
+          // Get all leaf variables (without children) for this imprint
+          const leafVariables = await Variable.find({
+            imprintId: imp._id,
+            $or: [{ children: { $exists: false } }, { children: { $size: 0 } }],
+          }).lean();
+
+          // Add all leaf variable IDs to our collection
+          leafVariables.forEach((variable) => {
+            if (variable && variable._id) {
+              allVariableIds.push(variable._id.toString());
+            }
+          });
+        })
+      );
+
+      // Get IDs of all variables that have already been answered
+      const answeredVariableIds = await ExamState.find({ examId }).distinct(
+        "variableId"
+      );
+
+      // Check if each required variable ID is in the list of answered variable IDs
+      const isComplete = allVariableIds.every((variableId) =>
+        answeredVariableIds.some(
+          (answeredId) => answeredId.toString() === variableId
+        )
+      );
+
+      // If the exam is complete, mark it as such
+      if (isComplete) {
+        await ExamService.markExamAsCompleted(examId);
+        return true;
+      }
+
+      return false;
     } catch (error) {
       logger.error(`Error checking exam completion: ${error.message}`);
       throw error;
