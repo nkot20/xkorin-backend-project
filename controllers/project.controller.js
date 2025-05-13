@@ -144,7 +144,7 @@ async function calculateProjectEvaluation(
 
         // Multilingual messages
         const messages = {
-          fr: "Calcul de l'index global non disponible pour le moment",
+          fr: "Calcul de l'indice global non disponible pour le moment",
           en: "Global index calculation not available at the moment",
         };
 
@@ -169,7 +169,7 @@ async function calculateProjectEvaluation(
         // Multilingual messages
         const messages = {
           fr: "Les données d'évolution ne sont pas encore disponibles",
-          en: "Evolution data is not yet available",
+          en: "Evolution data not yet available",
         };
 
         // If evolution data is not available, add a message
