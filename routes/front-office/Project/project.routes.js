@@ -126,13 +126,6 @@ router.get(
 );
 
 /**
- * @route GET /api/projects/:id/details
- * @desc Get project details with populated fields
- * @access Private
- */
-router.get("/:id/details", asyncHandler(ProjectController.getProjectDetails));
-
-/**
  * @route PUT /api/projects/:id
  * @desc Update a project
  * @access Private

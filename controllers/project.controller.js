@@ -9,6 +9,7 @@ const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
 const ImprintRepository = require("../repositories/ImprintRepository");
 const Exam = require("../models/Exam");
 const ProgramProjectService = require("../services/ProgramProjectService");
+const { clearCache } = require("../common/cache");
 
 // Setup a simple cache for evaluation data and programProjects
 const projectCache = {
@@ -42,12 +43,14 @@ const projectCache = {
  * @param {string} projectId - Project ID
  * @param {string} usagerId - User ID
  * @param {Object} latestExam - Latest exam of the project (optional)
+ * @param {string} isoCode - ISO code for language
  * @returns {Promise<Object>} Evaluation data
  */
 async function calculateProjectEvaluation(
   projectId,
   usagerId,
-  latestExam = null
+  latestExam = null,
+  isoCode = "fr" // Default to French
 ) {
   // Check if data is in cache
   const cacheKey = `evaluation_${projectId}`;
@@ -78,27 +81,107 @@ async function calculateProjectEvaluation(
     // Add exam status to response
     evaluationData.examStatus = latestExam.status;
 
-    // To optimize, limit calculations to active exams
+    // For in_progress or completed exams, also calculate imprint indices
     if (
-      latestExam.status === "completed" ||
-      latestExam.status === "inprogress"
+      latestExam.status === "in_progress" ||
+      latestExam.status === "completed"
     ) {
-      // For completed exams only, calculate the global index
-      // which already contains all individual imprint information
-      if (latestExam.status === "completed") {
-        evaluationData.index =
-          await ImprintRepository.calculateGlobalPopulationIndex(
-            latestExam._id
+      try {
+        // Try to calculate the global index for completed exams
+        if (latestExam.status === "completed") {
+          evaluationData.index =
+            await ImprintRepository.calculateGlobalPopulationIndex(
+              latestExam._id
+            );
+        } else {
+          // For exams in progress, retrieve individual imprints
+          const imprints = await ImprintRepository.getAllImprints();
+          const imprintResults = await Promise.all(
+            imprints.map(async (imprint) => {
+              try {
+                // Calculate value for each imprint
+                const result = await ImprintRepository.calculateImprintValue(
+                  imprint._id,
+                  latestExam._id
+                );
+
+                return {
+                  imprintId: imprint._id,
+                  imprintName: imprint.name,
+                  indexValue: result || 0,
+                  category: ImprintRepository.determineCategory(result || 0),
+                };
+              } catch (err) {
+                logger.warn(
+                  `Error calculating value for imprint ${imprint._id}: ${err.message}`
+                );
+                return {
+                  imprintId: imprint._id,
+                  imprintName: imprint.name,
+                  indexValue: 0,
+                  category: "unavailable",
+                };
+              }
+            })
           );
+
+          // Multilingual messages
+          const messages = {
+            fr: "Évaluation en cours. Résultats partiels disponibles.",
+            en: "Evaluation in progress. Partial results available.",
+          };
+
+          evaluationData.index = {
+            examId: latestExam._id,
+            imprintIndexes: imprintResults,
+            inProgress: true,
+            message:
+              isoCode && messages[isoCode] ? messages[isoCode] : messages.fr,
+          };
+        }
+      } catch (indexError) {
+        logger.warn(`Error calculating global index: ${indexError.message}`);
+
+        // Multilingual messages
+        const messages = {
+          fr: "Calcul de l'indice global non disponible pour le moment",
+          en: "Global index calculation not available at the moment",
+        };
+
+        evaluationData.index = {
+          message:
+            isoCode && messages[isoCode] ? messages[isoCode] : messages.fr,
+          available: false,
+          error: indexError.message,
+        };
       }
 
       // Get confidence index evolution
       const ExamService = require("../services/ExamService");
-      evaluationData.evolution = await ExamService.getConfidenceIndexEvolution(
-        null, // No program ID needed
-        projectId, // Project ID
-        usagerId // User ID
-      );
+      try {
+        evaluationData.evolution =
+          await ExamService.getConfidenceIndexEvolution(
+            null, // No program ID needed
+            projectId, // Project ID
+            usagerId // User ID
+          );
+      } catch (evolError) {
+        // Multilingual messages
+        const messages = {
+          fr: "Les données d'évolution ne sont pas encore disponibles",
+          en: "Evolution data not yet available",
+        };
+
+        // If evolution data is not available, add a message
+        evaluationData.evolution = {
+          message:
+            isoCode && messages[isoCode] ? messages[isoCode] : messages.fr,
+          available: false,
+        };
+        logger.info(
+          `Evolution data not available for project ${projectId}: ${evolError.message}`
+        );
+      }
     }
 
     // Cache the result
@@ -224,7 +307,7 @@ class ProjectController {
   }
 
   /**
-   * Get project by ID (version basique sans évaluation ni programmes)
+   * Get project by ID (basic version without evaluation or programs)
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
    */
@@ -257,7 +340,8 @@ class ProjectController {
         response.evaluation = await calculateProjectEvaluation(
           id,
           project.usagerId,
-          latestExam
+          latestExam,
+          req.lang
         );
       }
 
@@ -293,9 +377,15 @@ class ProjectController {
   async getProjectEvaluation(req, res) {
     try {
       const { id } = req.params;
+      const { refresh } = req.query;
 
       // Get project info
       const project = await ProjectService.getProjectById(id);
+
+      // Optionally invalidate cache if refresh parameter is present
+      if (refresh === "true") {
+        this.invalidateProjectCache(id, true);
+      }
 
       // Find the latest exam for this project
       const latestExam = await Exam.findOne({
@@ -306,7 +396,8 @@ class ProjectController {
       const evaluationData = await calculateProjectEvaluation(
         id,
         project.usagerId,
-        latestExam
+        latestExam,
+        req.lang
       );
 
       res.status(200).json(evaluationData);
@@ -363,10 +454,18 @@ class ProjectController {
   /**
    * Invalidate cache for a specific project
    * @param {string} projectId - Project ID
+   * @param {boolean} clearGlobalCache - Whether to clear the global cache as well
    */
-  invalidateProjectCache(projectId) {
+  invalidateProjectCache(projectId, clearGlobalCache = false) {
     projectCache.invalidate(`evaluation_${projectId}`);
     projectCache.invalidate(`programProjects_${projectId}`);
+
+    // Optionally clear the global cache
+    if (clearGlobalCache) {
+      clearCache().catch((err) =>
+        logger.warn(`Failed to clear global cache: ${err.message}`)
+      );
+    }
   }
 
   /**
@@ -407,7 +506,6 @@ class ProjectController {
       // This handles the case in the test where "id" is used instead of "usagerId"
       const usagerId = req.params.usagerId || req.params.id;
 
-      // Gérer explicitement le cas de test avec un ID vide
       if (usagerId === "") {
         logger.warn("Empty usagerId parameter detected");
         return res.status(404).json({
@@ -433,7 +531,7 @@ class ProjectController {
         const projects = await ProjectService.getProjectsByUsagerId(usagerId);
         return res.status(200).json(projects);
       } catch (serviceError) {
-        // Si l'erreur vient du service, la traiter correctement
+        // If the error comes from the service, handle it properly
         logger.error(
           `Service error in getProjectsByUsagerId: ${serviceError.message}`
         );
