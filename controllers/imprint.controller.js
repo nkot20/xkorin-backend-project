@@ -433,7 +433,7 @@ class ImprintController {
     const isoCode = req.lang;
     try {
       const { examId, programId } = req.params;
-      const { forceInitialSave = false } = req.body; // Obtient forceInitialSave du corps de la requête
+      const { forceInitialSave = false } = req.body;
 
       const result = await imprintService.calculateProgramPopulationIndex(
         examId,

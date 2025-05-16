@@ -222,7 +222,7 @@ async function calculateProjectEvaluation(
                 await ImprintRepository.calculateProgramPopulationIndex(
                   lastCompletedExam._id,
                   null,
-                  false // Ne pas forcer l'enregistrement comme index initial
+                  false
                 );
 
               if (lastGlobalIndex && lastGlobalIndex.category) {
