@@ -2,7 +2,7 @@ const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const logger = require("../logger");
 const ParticipantService = require("../services/ParticipantService");
-const programService = require("../services/ProgramService");
+const ProgramService = require("../services/ProgramService");
 const { ParticipantStatus } = require("../utils/enum");
 const {
   ParticipantNotFoundError,
@@ -103,7 +103,6 @@ class ParticipantController {
       }
     }
   }
-  
 
   /**
    * @route POST /import
@@ -263,22 +262,29 @@ class ParticipantController {
   }
 
   /**
-   * @route GET /institution/:institutionId/participants
+   * @route GET /institution/:institutionId
    * @desc Get all participants from programs of an institution
    * @access Private
    */
   async getParticipantsByInstitutionId(req, res) {
     try {
-      const { institutionId } = req.params;
+      const institutionId = req.params.institutionId;
       
       if (!institutionId) {
         return res.status(400).json({
           success: false,
+          code: "MISSING_INSTITUTION_ID",
           message: "Institution ID is required",
         });
       }
       
-      const participants = await ParticipantService.getParticipantsByInstitutionId(institutionId);
+      logger.info(`Request to get participants for institution: ${institutionId}`);
+      
+      const participants = await ParticipantService.getParticipantsByInstitutionId(
+        institutionId
+      );
+      
+      logger.info(`Successfully retrieved ${participants.length} participants`);
       
       return res.status(200).json({
         success: true,
@@ -294,14 +300,14 @@ class ParticipantController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang),
+          message: error.getMessage(req.lang || "fr"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang),
+          message: internalError.getMessage(req.lang || "fr"),
         });
       }
     }
@@ -440,14 +446,173 @@ class ParticipantController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang),
+          message: error.getMessage(req.lang || "fr"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang),
+          message: internalError.getMessage(req.lang || "fr"),
+        });
+      }
+    }
+  }
+
+  /**
+   * @route GET /participants/growth-rate/:institutionId
+   * @desc Get the growth rate of participants for an institution
+   * @access Private
+   */
+  async getParticipantGrowthRate(req, res) {
+    try {
+      const { institutionId } = req.params;
+      const periodInDays = req.query.period ? parseInt(req.query.period) : 30;
+      
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_INSTITUTION_ID",
+          message: "Institution ID is required"
+        });
+      }
+      
+      if (isNaN(periodInDays) || periodInDays <= 0) {
+        return res.status(400).json({
+          success: false,
+          code: "INVALID_PERIOD",
+          message: "Period must be a positive number"
+        });
+      }
+      
+      logger.info(`Request to get growth rate for institution: ${institutionId} over ${periodInDays} days`);
+      
+      const growthData = await ParticipantService.getParticipantGrowthRate(institutionId, periodInDays);
+      
+      logger.info(`Successfully calculated growth rate: ${growthData.growthRate}%`);
+      
+      return res.status(200).json({
+        success: true,
+        data: growthData,
+        message: `Retrieved participant growth rate for institution ID: ${institutionId}`
+      });
+      
+    } catch (error) {
+      logger.error(`Error in getParticipantGrowthRate: ${error.stack}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr")
+        });
+      }
+    }
+  }
+
+  /**
+   * @route GET /participants/selected/:institutionId
+   * @desc Get the count of selected participants for an institution
+   * @access Private
+   */
+  async getSelectedParticipantsCount(req, res) {
+    try {
+      const { institutionId } = req.params;
+      
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_INSTITUTION_ID",
+          message: "Institution ID is required"
+        });
+      }
+      
+      logger.info(`Request to get selected participants count for institution: ${institutionId}`);
+      
+      const selectedCount = await ParticipantService.getSelectedParticipantsCount(institutionId);
+      
+      logger.info(`Successfully retrieved selected count: ${selectedCount}`);
+      
+      return res.status(200).json({
+        success: true,
+        data: {
+          count: selectedCount,
+          institutionId
+        },
+        message: `Retrieved selected participants count for institution ID: ${institutionId}`
+      });
+      
+    } catch (error) {
+      logger.error(`Error in getSelectedParticipantsCount: ${error.stack}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr")
+        });
+      }
+    }
+  }
+
+  /**
+   * @route GET /participants/selection-rate-comparison/:institutionId
+   * @desc Get the selection rate comparison with previous month for an institution
+   * @access Private
+   */
+  async getSelectionRateComparison(req, res) {
+    try {
+      const { institutionId } = req.params;
+      
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_INSTITUTION_ID",
+          message: "Institution ID is required"
+        });
+      }
+      
+      logger.info(`Request to get selection rate comparison for institution: ${institutionId}`);
+      
+      const comparisonData = await ParticipantService.getSelectionRateComparison(institutionId);
+      
+      logger.info(`Successfully calculated selection rate comparison: ${comparisonData.variationPercentage}%`);
+      
+      return res.status(200).json({
+        success: true,
+        data: comparisonData,
+        message: `Retrieved selection rate comparison for institution ID: ${institutionId}`
+      });
+      
+    } catch (error) {
+      logger.error(`Error in getSelectionRateComparison: ${error.stack}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr")
         });
       }
     }
