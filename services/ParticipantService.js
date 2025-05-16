@@ -761,7 +761,7 @@ class ParticipantService {
         trend = 'decreasing';
       }
       
-      // Si on demande les détails par programme
+      // If details are requested, get the selection rates by program
       let programDetails = [];
       if (includeDetails) {
         const programDetailsPromises = programs.map(program => 
