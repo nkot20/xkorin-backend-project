@@ -75,6 +75,15 @@ router.get(
 );
 
 /**
+ * @route GET /institution/:institutionId
+ * @desc Get all participants from programs of an institution
+ * @access Private
+ */
+router.get(
+  "/institution/:institutionId",
+  asyncHandler(participantController.getParticipantsByInstitutionId)
+); 
+/**
  * @route POST /link-usager
  * @desc Link a usager to a participant
  * @access Public
@@ -85,15 +94,7 @@ router.post(
   asyncHandler(participantController.linkUsagerToParticipant)
 );
 
-/**
- * @route GET /institution/:institutionId/participants
- * @desc Get all participants from programs of an institution
- * @access Private
- */
-router.get(
-  "/institution/:institutionId/participants",
-  asyncHandler(participantController.getParticipantsByInstitutionId)
-);
+
 
 /**
  * @route GET /institution/:institutionId/participants/evolution
@@ -123,6 +124,36 @@ router.get(
 router.get(
   "/participants/global-selection-rate",
   asyncHandler(participantController.getGlobalParticipantSelectionRate)
+);
+
+/**
+ * @route GET /participants/growth-rate/:institutionId
+ * @desc Get the growth rate of participants for an institution
+ * @access Private
+ */
+router.get(
+  "/participants/growth-rate/:institutionId",
+  asyncHandler(participantController.getParticipantGrowthRate)
+);
+
+/**
+ * @route GET /participants/selected/:institutionId
+ * @desc Get the count of selected participants for an institution
+ * @access Private
+ */
+router.get(
+  "/participants/selected/:institutionId",
+  asyncHandler(participantController.getSelectedParticipantsCount)
+);
+
+/**
+ * @route GET /participants/selection-rate-comparison/:institutionId
+ * @desc Get the selection rate comparison with previous month for an institution
+ * @access Private
+ */
+router.get(
+  "/participants/selection-rate-comparison/:institutionId",
+  asyncHandler(participantController.getSelectionRateComparison)
 );
 
 module.exports = router;

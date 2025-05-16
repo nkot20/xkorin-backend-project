@@ -25,6 +25,10 @@ class ParticipantRepository {
   async findByProgramId(programId) {
     return await Participant.find({ programId }).exec();
   }
+  
+  async findByInsitutionId(institutionId) {
+    return await Participant.find({ institutionId }).exec();
+  }
 
   async update(id, data) {
     return await Participant.findByIdAndUpdate(id, data, { new: true }).exec();
