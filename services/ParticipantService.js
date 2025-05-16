@@ -13,11 +13,17 @@ const {
   InvalidStatusTransitionError,
 } = require("../exceptions/index");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
+const CustomError = require("../exceptions/CustomError");
 const Exam = require("../models/Exam");
 const Usager = require("../models/Usager");
 const User = require("../models/User");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
 const MissingRequiredFieldError = require("../exceptions/participant/MissingRequiredFieldError");
+
+// Importation of the new error classes
+const InvalidIdError = require("../exceptions/participant/InvalidIdError").default;
+const ProgramServiceUnavailableError = require("../exceptions/participant/ProgramServiceUnavailableError");
+const ParticipantsFetchError = require("../exceptions/participant/ParticipantsFetchError");
 
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
 const UserNotAffiliatedError = require("../exceptions/exam/UserNotAffiliatedError");
@@ -27,6 +33,13 @@ const ProgramProject = require("../models/ProgramProject");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 const ParticipantRepository = require("../repositories/ParticipantRepository");
 const ProgramRepository = require("../repositories/ProgramRepository");
+const programService = require("./programService");
+const Institution = require("../models/Institution");
+
+// Utility function to validate ObjectIDs
+const isValidObjectId = (id) => {
+  return mongoose.Types.ObjectId.isValid(id);
+};
 
 class ParticipantService {
   /**
@@ -504,6 +517,727 @@ class ParticipantService {
     } catch (error) {
       logger.error(`Error checking user exams: ${error.message}`);
       throw error; // Propagate the error to be handled by the controller
+    }
+  }
+
+  /**
+   * Get all participants from programs of an institution
+   * @param {string} institutionId - Institution ID
+   * @returns {Promise<Array>} List of participants
+   */
+  async getParticipantsByInstitutionId(institutionId) {
+    try {
+      // Validation ID
+      if (!isValidObjectId(institutionId)) {
+        logger.error(`Invalid institution ID format: ${institutionId}`);
+        throw new InvalidIdError();
+      }
+  
+      logger.info(`Getting participants for institution ID: ${institutionId}`);
+      
+      // Get programs
+      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      if (!programs) {
+        logger.error(`Program service returned null for institution: ${institutionId}`);
+        throw new ProgramServiceUnavailableError();
+      }
+      
+      if (programs.length === 0) {
+        logger.info(`No programs found for institution ID: ${institutionId}`);
+        return [];
+      }
+      
+      logger.info(`Found ${programs.length} programs for institution: ${institutionId}`);
+      
+      // Retrieving participants
+      try {
+        const participantsArrays = await Promise.all(
+          programs.map(program => {
+            logger.info(`Fetching participants for program: ${program._id}`);
+            return this.getParticipantsByProgram(program._id);
+          })
+        );
+        
+        const allParticipants = participantsArrays.flat();
+        logger.info(`Found ${allParticipants.length} total participants for institution: ${institutionId}`);
+        
+        return allParticipants;
+      } catch (fetchError) {
+        logger.error(`Error fetching participants: ${fetchError.message}`);
+        throw new ParticipantsFetchError();
+      }
+      
+    } catch (error) {
+      logger.error(`Failed to get participants: ${error.stack}`);
+      if (error instanceof CustomError) {
+        throw error; // Propagate custom errors
+      }
+      throw new ParticipantsFetchError(); // Capture unexpected errors
+    }
+  }
+
+  /**
+   * Get participant count evolution for an institution
+   * @param {string} institutionId - Institution ID
+   * @param {number} daysInterval - Number of days to compare (default: 1 day)
+   * @returns {Promise<Object>} Evolution data
+   */
+  async getParticipantCountEvolution(institutionId, daysInterval = 1) {
+    try {
+      logger.info(`Getting participant count evolution for institution ID: ${institutionId}`);
+      
+      // Get current date and previous date
+      const currentDate = new Date();
+      const previousDate = new Date();
+      previousDate.setDate(previousDate.getDate() - daysInterval);
+      
+      // Format dates to start/end of days
+      const today = new Date(currentDate.setHours(23, 59, 59, 999));
+      const startOfToday = new Date(currentDate);
+      startOfToday.setHours(0, 0, 0, 0);
+      
+      const previousDay = new Date(previousDate.setHours(23, 59, 59, 999));
+      const startOfPreviousDay = new Date(previousDate);
+      startOfPreviousDay.setHours(0, 0, 0, 0);
+      
+      // Get programs of the institution
+      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      
+      if (!programs || programs.length === 0) {
+        logger.info(`No programs found for institution ID: ${institutionId}`);
+        return {
+          currentCount: 0,
+          previousCount: 0,
+          difference: 0,
+          percentageChange: 0,
+          trend: 'stable'
+        };
+      }
+      
+      const programIds = programs.map(program => program._id);
+      
+      // Count all participants until today
+      const currentTotalCount = await Participant.countDocuments({
+        programId: { $in: programIds },
+        createdAt: { $lte: today }
+      });
+      
+      // Count all participants until previous day
+      const previousTotalCount = await Participant.countDocuments({
+        programId: { $in: programIds },
+        createdAt: { $lte: previousDay }
+      });
+      
+      // Count participants added today
+      const todayCount = await Participant.countDocuments({
+        programId: { $in: programIds },
+        createdAt: { $gte: startOfToday, $lte: today }
+      });
+      
+      // Count participants added on previous day
+      const previousDayCount = await Participant.countDocuments({
+        programId: { $in: programIds },
+        createdAt: { $gte: startOfPreviousDay, $lte: previousDay }
+      });
+      
+      // Calculate difference and percentage change
+      const difference = todayCount - previousDayCount;
+      let percentageChange = 0;
+      
+      if (previousDayCount > 0) {
+        percentageChange = ((todayCount - previousDayCount) / previousDayCount) * 100;
+      } else if (todayCount > 0) {
+        percentageChange = 100; // If previous day had 0, and today has some, that's 100% increase
+      }
+      
+      // Determine trend
+      let trend = 'stable';
+      if (percentageChange > 0) {
+        trend = 'increasing';
+      } else if (percentageChange < 0) {
+        trend = 'decreasing';
+      }
+      
+      return {
+        currentTotalCount,
+        previousTotalCount,
+        todayCount,
+        previousDayCount,
+        difference,
+        percentageChange: parseFloat(percentageChange.toFixed(2)),
+        trend
+      };
+    } catch (error) {
+      logger.error(`Error in getParticipantCountEvolution: ${error.stack}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Get selection rate of participants for all programs of an institution
+   * @param {string} institutionId - Institution ID
+   * @returns {Promise<Object>} Selection rate data
+   */
+  async getParticipantSelectionRate(institutionId, includeDetails = false) {
+    try {
+      logger.info(`Getting participant selection rate for institution ID: ${institutionId}`);
+      
+      // Get programs of the institution
+      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      
+      if (!programs || programs.length === 0) {
+        logger.info(`No programs found for institution ID: ${institutionId}`);
+        return {
+          totalParticipants: 0,
+          selectedParticipants: 0,
+          selectionRate: 0,
+          programsAnalyzed: 0
+        };
+      }
+      
+      const programIds = programs.map(program => program._id);
+      
+      // Count total registered participants (those who have at least started the process)
+      const totalParticipants = await Participant.countDocuments({
+        programId: { $in: programIds },
+        status: { $in: [
+          ParticipantStatus.REGISTERED, 
+          ParticipantStatus.PROCESSING, 
+          ParticipantStatus.SELECTED, 
+          ParticipantStatus.REJECTED, 
+          ParticipantStatus.COMPLETED
+        ]}
+      });
+      
+      // Count selected participants (those who have been selected after evaluation)
+      const selectedParticipants = await Participant.countDocuments({
+        programId: { $in: programIds },
+        status: { $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED] }
+      });
+      
+      // Calculate selection rate
+      let selectionRate = 0;
+      if (totalParticipants > 0) {
+        selectionRate = (selectedParticipants / totalParticipants) * 100;
+      }
+      
+      // Get monthly comparison for trend analysis
+      const currentDate = new Date();
+      const lastMonthDate = new Date();
+      lastMonthDate.setMonth(lastMonthDate.getMonth() - 1);
+      
+      // Selection rate for previous month
+      const lastMonthTotalParticipants = await Participant.countDocuments({
+        programId: { $in: programIds },
+        status: { $in: [
+          ParticipantStatus.REGISTERED, 
+          ParticipantStatus.PROCESSING, 
+          ParticipantStatus.SELECTED, 
+          ParticipantStatus.REJECTED, 
+          ParticipantStatus.COMPLETED
+        ]},
+        createdAt: { $lte: lastMonthDate }
+      });
+      
+      const lastMonthSelectedParticipants = await Participant.countDocuments({
+        programId: { $in: programIds },
+        status: { $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED] },
+        createdAt: { $lte: lastMonthDate }
+      });
+      
+      let lastMonthSelectionRate = 0;
+      if (lastMonthTotalParticipants > 0) {
+        lastMonthSelectionRate = (lastMonthSelectedParticipants / lastMonthTotalParticipants) * 100;
+      }
+      
+      // Calculate change in selection rate
+      const selectionRateChange = selectionRate - lastMonthSelectionRate;
+      
+      // Determine trend
+      let trend = 'stable';
+      if (selectionRateChange > 0) {
+        trend = 'increasing';
+      } else if (selectionRateChange < 0) {
+        trend = 'decreasing';
+      }
+      
+      // If details are requested, get the selection rates by program
+      let programDetails = [];
+      if (includeDetails) {
+        const programDetailsPromises = programs.map(program => 
+          this.getSelectionRateByProgram(program._id)
+        );
+        
+        programDetails = await Promise.all(programDetailsPromises);
+        
+        // Add program name for better readability
+        programDetails = programDetails.map((detail, index) => ({
+          ...detail,
+          programName: programs[index].name
+        }));
+      }
+      
+      return {
+        totalParticipants,
+        selectedParticipants,
+        selectionRate: parseFloat(selectionRate.toFixed(2)),
+        lastMonthSelectionRate: parseFloat(lastMonthSelectionRate.toFixed(2)),
+        selectionRateChange: parseFloat(selectionRateChange.toFixed(2)),
+        trend,
+        programsAnalyzed: programs.length,
+        programDetails: includeDetails ? programDetails : undefined
+      };
+    } catch (error) {
+      logger.error(`Error in getParticipantSelectionRate: ${error.stack}`);
+      throw error;
+    }
+  }
+
+  // Add this method to get the selection rates by program
+
+  async getSelectionRateByProgram(programId) {
+    const totalParticipants = await Participant.countDocuments({
+      programId: programId,
+      status: { $in: [
+        ParticipantStatus.REGISTERED, 
+        ParticipantStatus.PROCESSING, 
+        ParticipantStatus.SELECTED, 
+        ParticipantStatus.REJECTED, 
+        ParticipantStatus.COMPLETED
+      ]}
+    });
+    
+    const selectedParticipants = await Participant.countDocuments({
+      programId: programId,
+      status: { $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED] }
+    });
+    
+    let selectionRate = 0;
+    if (totalParticipants > 0) {
+      selectionRate = (selectedParticipants / totalParticipants) * 100;
+    }
+    
+    return {
+      programId,
+      totalParticipants,
+      selectedParticipants,
+      selectionRate: parseFloat(selectionRate.toFixed(2))
+    };
+  }
+
+  /**
+   * Get global selection rate of participants across all programs
+   * @returns {Promise<Object>} Global selection rate data
+   */
+  async getGlobalParticipantSelectionRate() {
+    try {
+      logger.info('Getting global participant selection rate');
+      
+      // Count total registered participants (those who have at least started the process)
+      const totalParticipants = await Participant.countDocuments({
+        status: { $in: [
+          ParticipantStatus.REGISTERED, 
+          ParticipantStatus.PROCESSING, 
+          ParticipantStatus.SELECTED, 
+          ParticipantStatus.REJECTED, 
+          ParticipantStatus.COMPLETED
+        ]}
+      });
+      
+      // Count selected participants (those who have been selected after evaluation)
+      const selectedParticipants = await Participant.countDocuments({
+        status: { $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED] }
+      });
+      
+      // Calculate selection rate
+      let selectionRate = 0;
+      if (totalParticipants > 0) {
+        selectionRate = (selectedParticipants / totalParticipants) * 100;
+      }
+      
+      // Get monthly comparison for trend analysis
+      const currentDate = new Date();
+      const lastMonthDate = new Date();
+      lastMonthDate.setMonth(lastMonthDate.getMonth() - 1);
+      
+      // Selection rate for previous month
+      const lastMonthTotalParticipants = await Participant.countDocuments({
+        status: { $in: [
+          ParticipantStatus.REGISTERED, 
+          ParticipantStatus.PROCESSING, 
+          ParticipantStatus.SELECTED, 
+          ParticipantStatus.REJECTED, 
+          ParticipantStatus.COMPLETED
+        ]},
+        createdAt: { $lte: lastMonthDate }
+      });
+      
+      const lastMonthSelectedParticipants = await Participant.countDocuments({
+        status: { $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED] },
+        createdAt: { $lte: lastMonthDate }
+      });
+      
+      let lastMonthSelectionRate = 0;
+      if (lastMonthTotalParticipants > 0) {
+        lastMonthSelectionRate = (lastMonthSelectedParticipants / lastMonthTotalParticipants) * 100;
+      }
+      
+      // Calculate change in selection rate
+      const selectionRateChange = selectionRate - lastMonthSelectionRate;
+      
+      // Determine trend
+      let trend = 'stable';
+      if (selectionRateChange > 0) {
+        trend = 'increasing';
+      } else if (selectionRateChange < 0) {
+        trend = 'decreasing';
+      }
+      
+      // Count total programs
+      const totalPrograms = await Program.countDocuments({});
+      
+      return {
+        totalParticipants,
+        selectedParticipants,
+        selectionRate: parseFloat(selectionRate.toFixed(2)),
+        lastMonthSelectionRate: parseFloat(lastMonthSelectionRate.toFixed(2)),
+        selectionRateChange: parseFloat(selectionRateChange.toFixed(2)),
+        trend,
+        totalPrograms
+      };
+    } catch (error) {
+      logger.error(`Error in getGlobalParticipantSelectionRate: ${error.stack}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Compare selection rates between institutions
+   * @param {number} limit - Number of top institutions to return (default: 10)
+   * @returns {Promise<Array>} Comparison data between institutions
+   */
+  async compareInstitutionSelectionRates(limit = 10) {
+    try {
+      logger.info(`Comparing selection rates between institutions (limit: ${limit})`);
+      
+      // Get all institutions
+      const institutions = await Institution.find({}).limit(limit);
+      
+      // Calculate selection rate for each institution
+      const institutionRatesPromises = institutions.map(async institution => {
+        const selectionRateData = await this.getParticipantSelectionRate(institution._id);
+        
+        return {
+          institutionId: institution._id,
+          institutionName: institution.name,
+          selectionRate: selectionRateData.selectionRate,
+          totalParticipants: selectionRateData.totalParticipants,
+          selectedParticipants: selectionRateData.selectedParticipants,
+          trend: selectionRateData.trend
+        };
+      });
+      
+      let institutionRates = await Promise.all(institutionRatesPromises);
+      
+      // Sort by selection rate (highest first)
+      institutionRates = institutionRates.sort((a, b) => b.selectionRate - a.selectionRate);
+      
+      // Calculate global average for comparison
+      const globalData = await this.getGlobalParticipantSelectionRate();
+      const globalAverage = globalData.selectionRate;
+      
+      return {
+        institutions: institutionRates,
+        globalAverage,
+        highestRate: institutionRates.length > 0 ? institutionRates[0].selectionRate : 0,
+        lowestRate: institutionRates.length > 0 ? institutionRates[institutionRates.length - 1].selectionRate : 0
+      };
+    } catch (error) {
+      logger.error(`Error in compareInstitutionSelectionRates: ${error.stack}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Calculate the growth rate of participants for an institution
+   * @param {string} institutionId - ID of the institution
+   * @param {number} periodInDays - Period to calculate growth rate (default: 30 days)
+   * @returns {Promise<Object>} Growth rate data
+   */
+  async getParticipantGrowthRate(institutionId, periodInDays = 30) {
+    try {
+      // Validation of ID
+      if (!isValidObjectId(institutionId)) {
+        logger.error(`Invalid institution ID format: ${institutionId}`);
+        throw new InvalidIdError();
+      }
+
+      logger.info(`Calculating growth rate for institution ID: ${institutionId} over ${periodInDays} days`);
+
+      // Retrieving institution programs
+      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      
+      if (!programs) {
+        logger.error(`Program service returned null for institution: ${institutionId}`);
+        throw new ProgramServiceUnavailableError();
+      }
+      
+      if (programs.length === 0) {
+        logger.info(`No programs found for institution ID: ${institutionId}`);
+        return {
+          growthRate: 0,
+          currentCount: 0,
+          previousCount: 0,
+          periodInDays: periodInDays
+        };
+      }
+      
+      const programIds = programs.map(program => program._id);
+      
+      // Current date
+      const currentDate = new Date();
+      
+      // Previous date (periodInDays days ago)
+      const previousDate = new Date();
+      previousDate.setDate(previousDate.getDate() - periodInDays);
+      
+      // Current number of participants
+      const currentCount = await Participant.countDocuments({
+        programId: { $in: programIds },
+        createdAt: { $lte: currentDate }
+      });
+      
+      // Number of participants at the previous date
+      const previousCount = await Participant.countDocuments({
+        programId: { $in: programIds },
+        createdAt: { $lte: previousDate }
+      });
+      
+      // Growth rate calculation
+      let growthRate = 0;
+      
+      if (previousCount > 0) {
+        // Formula: ((current value - previous value) / previous value) * 100
+        growthRate = ((currentCount - previousCount) / previousCount) * 100;
+      } else if (currentCount > 0) {
+        // If no participants before but there are now, growth is considered 100%
+        growthRate = 100;
+      }
+      
+      // Round to 2 decimal places
+      growthRate = Math.round(growthRate * 100) / 100;
+      
+      logger.info(`Growth rate calculated: ${growthRate}% for institution: ${institutionId}`);
+      
+      return {
+        growthRate,
+        currentCount,
+        previousCount,
+        periodInDays
+      };
+      
+    } catch (error) {
+      logger.error(`Failed to calculate growth rate: ${error.stack}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get count of selected participants for an institution
+   * @param {string} institutionId - ID of the institution
+   * @returns {Promise<number>} Count of selected participants
+   */
+  async getSelectedParticipantsCount(institutionId) {
+    try {
+      // Validation of ID
+      if (!isValidObjectId(institutionId)) {
+        logger.error(`Invalid institution ID format: ${institutionId}`);
+        throw new InvalidIdError();
+      }
+
+      logger.info(`Getting selected participants count for institution ID: ${institutionId}`);
+
+      // Retrieving institution programs
+      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      
+      if (!programs) {
+        logger.error(`Program service returned null for institution: ${institutionId}`);
+        throw new ProgramServiceUnavailableError();
+      }
+      
+      if (programs.length === 0) {
+        logger.info(`No programs found for institution ID: ${institutionId}`);
+        return 0;
+      }
+      
+      logger.info(`Found ${programs.length} programs for institution: ${institutionId}`);
+      
+      // Retrieve program IDs
+      const programIds = programs.map(program => program._id);
+      
+      // Count active projects for each program
+      const selectedCount = await ProgramProject.countDocuments({
+        programId: { $in: programIds },
+        // Check that the project has at least one active phase
+        phases_status: {
+          $elemMatch: {
+            status: "in_progress",
+            // Check that the phase has at least one active step
+            steps: {
+              $elemMatch: {
+                status: "in_progress"
+              }
+            }
+          }
+        }
+      });
+      
+      logger.info(`Found ${selectedCount} selected participants for institution: ${institutionId}`);
+      
+      return selectedCount;
+      
+    } catch (error) {
+      logger.error(`Failed to get selected participants count: ${error.stack}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Compare selection rate with previous month for an institution
+   * @param {string} institutionId - ID of the institution
+   * @returns {Promise<Object>} Selection rate comparison data
+   */
+  async getSelectionRateComparison(institutionId) {
+    try {
+      // Validation of ID
+      if (!isValidObjectId(institutionId)) {
+        logger.error(`Invalid institution ID format: ${institutionId}`);
+        throw new InvalidIdError();
+      }
+
+      logger.info(`Calculating selection rate comparison for institution: ${institutionId}`);
+
+      // Retrieving institution programs
+      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      
+      if (!programs) {
+        logger.error(`Program service returned null for institution: ${institutionId}`);
+        throw new ProgramServiceUnavailableError();
+      }
+      
+      if (programs.length === 0) {
+        logger.info(`No programs found for institution ID: ${institutionId}`);
+        return {
+          variationPercentage: 0,
+          currentRate: 0,
+          previousRate: 0,
+          currentMonth: new Date().toLocaleString('fr', { month: 'long', year: 'numeric' }),
+          previousMonth: new Date(new Date().setMonth(new Date().getMonth() - 1)).toLocaleString('fr', { month: 'long', year: 'numeric' })
+        };
+      }
+      
+      const programIds = programs.map(program => program._id);
+      
+      // Dates for the current month
+      const currentDate = new Date();
+      const firstDayCurrentMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+      const lastDayCurrentMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
+      
+      // Dates for the previous month
+      const firstDayPreviousMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
+      const lastDayPreviousMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 0);
+      
+      // Calculation of the selection rate for the current month
+      const currentTotalParticipants = await Participant.countDocuments({
+        programId: { $in: programIds },
+        createdAt: { $lte: lastDayCurrentMonth }
+      });
+      
+      const currentSelectedParticipants = await ProgramProject.countDocuments({
+        programId: { $in: programIds },
+        createdAt: { $lte: lastDayCurrentMonth },
+        phases_status: {
+          $elemMatch: {
+            status: "in_progress",
+            steps: {
+              $elemMatch: {
+                status: "in_progress"
+              }
+            }
+          }
+        }
+      });
+      
+      // Calculation of the selection rate for the previous month
+      const previousTotalParticipants = await Participant.countDocuments({
+        programId: { $in: programIds },
+        createdAt: { $lte: lastDayPreviousMonth }
+      });
+      
+      const previousSelectedParticipants = await ProgramProject.countDocuments({
+        programId: { $in: programIds },
+        createdAt: { $lte: lastDayPreviousMonth },
+        phases_status: {
+          $elemMatch: {
+            status: "in_progress",
+            steps: {
+              $elemMatch: {
+                status: "in_progress"
+              }
+            }
+          }
+        }
+      });
+      
+      // Calculation of the selection rate
+      const currentRate = currentTotalParticipants > 0 
+        ? (currentSelectedParticipants / currentTotalParticipants) * 100 
+        : 0;
+        
+      const previousRate = previousTotalParticipants > 0 
+        ? (previousSelectedParticipants / previousTotalParticipants) * 100 
+        : 0;
+      
+      // Calculation of the selection rate variation
+      let variationPercentage = 0;
+      
+      if (previousRate > 0) {
+        variationPercentage = ((currentRate - previousRate) / previousRate) * 100;
+      } else if (currentRate > 0) {
+        variationPercentage = 100; // If the previous rate was 0, the variation is 100%
+      }
+      
+      // Round to 2 decimal places
+      currentRate = Math.round(currentRate * 100) / 100;
+      previousRate = Math.round(previousRate * 100) / 100;
+      variationPercentage = Math.round(variationPercentage * 100) / 100;
+      
+      logger.info(`Selection rate comparison calculated: Current=${currentRate}%, Previous=${previousRate}%, Variation=${variationPercentage}%`);
+      
+      return {
+        variationPercentage,
+        currentRate,
+        previousRate,
+        currentMonth: firstDayCurrentMonth.toLocaleString('fr', { month: 'long', year: 'numeric' }),
+        previousMonth: firstDayPreviousMonth.toLocaleString('fr', { month: 'long', year: 'numeric' }),
+        currentSelectedCount: currentSelectedParticipants,
+        currentTotalCount: currentTotalParticipants,
+        previousSelectedCount: previousSelectedParticipants,
+        previousTotalCount: previousTotalParticipants
+      };
+      
+    } catch (error) {
+      logger.error(`Failed to calculate selection rate comparison: ${error.stack}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
     }
   }
 }
