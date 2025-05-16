@@ -2006,24 +2006,24 @@ class ImprintRepository {
    * @description Calculate the imprint index for a specific program
    * @param {String} examId - ID of the exam to evaluate
    * @param {String} programId - ID of the program to consider (optional, will be determined from the examId if not provided)
-   * @param {String} examId - ID of the exam to evaluate
-   * @param {String} programId - ID of the program to consider (optional, will be determined from the examId if not provided)
+   * @param {Boolean} forceInitialSave - Force saving as initial index even if it already exists (default: false)
    * @returns {Promise<Object>} Calculated indices for all imprints
    */
-  async calculateProgramPopulationIndex(examId, programId = null) {
+  async calculateProgramPopulationIndex(
+    examId,
+    programId = null,
+    forceInitialSave = false
+  ) {
     try {
       logger.info(`Calculating program population index for exam ${examId}`);
 
-      // If programId is not provided, we need to determine it from the examId
       if (!programId) {
-        // 1. Get the exam to obtain the projectId
         const exam = await Exam.findById(examId).lean();
         if (!exam || !exam.projectId) {
           logger.warn(`No project found for exam ${examId}`);
           throw new NoDataAvailableError();
         }
 
-        // 2. Look for the programId associated with the project in the ProgramProject collection
         const programProject = await ProgramProject.findOne({
           projectId: exam.projectId,
         }).lean();
@@ -2036,8 +2036,8 @@ class ImprintRepository {
         programId = programProject.programId;
       }
 
-      // 1. Get all exams of the program
-      // First, retrieve all projects associated with this program
+      // 1. Get all exams for the program
+      // First, get all projects associated with this program
       const ProgramProject = require("../models/ProgramProject");
       const programProjects = await ProgramProject.find({
         programId,
@@ -2160,13 +2160,45 @@ class ImprintRepository {
         0
       );
 
-      return {
+      const resultData = {
         examId,
         programId,
         imprintIndexes: indexResults,
         globalIndex,
         category: this.determineCategory(globalIndex),
       };
+
+      // 10. Get the exam to find the projectId
+      const exam = await Exam.findById(examId).lean();
+      if (exam && exam.projectId) {
+        // 11. Find the programProject document
+        const programProject = await ProgramProject.findOne({
+          programId,
+          projectId: exam.projectId,
+        });
+
+        if (programProject) {
+          // 12. Automatically determine if it's the first calculation
+          // and save to initialIndex or lastIndex accordingly
+          // If forceInitialSave is true, we always save to initialIndex
+          const isFirstCalculation =
+            !programProject.initialIndex || forceInitialSave;
+          const indexField = isFirstCalculation ? "initialIndex" : "lastIndex";
+
+          // 13. Update the programProject document
+          programProject[indexField] = {
+            examId: examId,
+            score: globalIndex,
+          };
+
+          await programProject.save();
+          logger.info(
+            `Updated ${indexField} for programProject ${programProject._id}`
+          );
+        }
+      }
+
+      return resultData;
     } catch (error) {
       logger.error(`Error calculating program population index: ${error}`);
       if (error instanceof CustomError) {
@@ -2628,11 +2660,30 @@ class ImprintRepository {
         0
       );
 
+      const globalCategory = this.determineCategory(globalIndex);
+
+      // 10. Update the score field in the Exam document
+      try {
+        // Use findByIdAndUpdate to update the exam score
+        await Exam.findByIdAndUpdate(
+          examId,
+          { score: globalIndex },
+          { new: true }
+        );
+        logger.info(
+          `Updated score for exam ${examId} with value ${globalIndex}`
+        );
+      } catch (updateError) {
+        logger.warn(`Error updating exam score: ${updateError.message}`);
+        // We continue even if the score update fails
+      }
+
       return {
         examId,
         imprintIndexes: indexResults,
         globalIndex,
-        category: this.determineCategory(globalIndex),
+        value: globalIndex, // Explicit value field to match controller expectations
+        category: globalCategory,
       };
     } catch (error) {
       logger.error(`Error calculating global population index: ${error}`);

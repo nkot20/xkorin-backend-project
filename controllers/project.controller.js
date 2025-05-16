@@ -10,6 +10,9 @@ const ImprintRepository = require("../repositories/ImprintRepository");
 const Exam = require("../models/Exam");
 const ProgramProjectService = require("../services/ProgramProjectService");
 const { clearCache } = require("../common/cache");
+const Question = require("../models/Question");
+const Answer = require("../models/Answer");
+const Option = require("../models/Option");
 
 // Setup a simple cache for evaluation data and programProjects
 const projectCache = {
@@ -64,6 +67,10 @@ async function calculateProjectEvaluation(
     index: null,
     evolution: null,
     examStatus: null,
+    examId: null, // New addition - Exam ID
+    examDate: null, // New addition - Exam date
+    currentCategory: null, // New addition - Current category
+    indexDifference: null, // New addition - Difference between old and new index
   };
 
   try {
@@ -74,12 +81,37 @@ async function calculateProjectEvaluation(
       }).sort({ createdAt: -1 });
     }
 
-    if (!latestExam) {
-      return evaluationData; // No exam found
+    // Special case: if the exam ID is "todo" or if no exam is found, provide default information
+    if (
+      !latestExam ||
+      (latestExam._id && latestExam._id.toString() === "todo")
+    ) {
+      // Messages based on language
+      const messages = {
+        fr: "Aucun examen n'a encore été effectué ou l'examen est planifié",
+        en: "No exam has been performed yet or the exam is scheduled",
+      };
+
+      evaluationData.examStatus = "pending";
+      evaluationData.examId = latestExam?._id || "todo";
+      evaluationData.examDate = latestExam?.createdAt || new Date();
+      evaluationData.currentCategory = "Pending";
+      evaluationData.index = {
+        available: false,
+        message: isoCode && messages[isoCode] ? messages[isoCode] : messages.fr,
+        status: "pending",
+      };
+
+      // Cache the result
+      projectCache.set(cacheKey, evaluationData);
+
+      return evaluationData;
     }
 
-    // Add exam status to response
+    // Add exam status and ID to response
     evaluationData.examStatus = latestExam.status;
+    evaluationData.examId = latestExam._id;
+    evaluationData.examDate = latestExam.createdAt;
 
     // For in_progress or completed exams, also calculate imprint indices
     if (
@@ -89,10 +121,49 @@ async function calculateProjectEvaluation(
       try {
         // Try to calculate the global index for completed exams
         if (latestExam.status === "completed") {
-          evaluationData.index =
+          const globalIndex =
             await ImprintRepository.calculateGlobalPopulationIndex(
               latestExam._id
             );
+
+          evaluationData.index = globalIndex;
+
+          // Directly use the category from the result
+          if (globalIndex && globalIndex.category) {
+            evaluationData.currentCategory = globalIndex.category;
+          }
+
+          // Find previous exam to calculate index difference
+          const previousExam = await Exam.findOne({
+            projectId: projectId,
+            status: "completed",
+            createdAt: { $lt: latestExam.createdAt },
+          }).sort({ createdAt: -1 });
+
+          if (previousExam) {
+            try {
+              const currentScore = latestExam.score || 0;
+              const previousScore = previousExam.score || 0;
+
+              // calculate difference
+              if (currentScore !== undefined && previousScore !== undefined) {
+                evaluationData.indexDifference = {
+                  absoluteDifference: currentScore - previousScore,
+                  percentageDifference:
+                    previousScore !== 0
+                      ? ((currentScore - previousScore) / previousScore) * 100
+                      : 0,
+                  previousIndexValue: previousScore,
+                  previousExamId: previousExam._id,
+                  previousExamDate: previousExam.createdAt,
+                };
+              }
+            } catch (prevIndexError) {
+              logger.warn(
+                `Error calculating previous global index: ${prevIndexError.message}`
+              );
+            }
+          }
         } else {
           // For exams in progress, retrieve individual imprints
           const imprints = await ImprintRepository.getAllImprints();
@@ -138,6 +209,31 @@ async function calculateProjectEvaluation(
             message:
               isoCode && messages[isoCode] ? messages[isoCode] : messages.fr,
           };
+
+          // Find the most recent completed evaluation to determine current category
+          const lastCompletedExam = await Exam.findOne({
+            projectId: projectId,
+            status: "completed",
+          }).sort({ createdAt: -1 });
+
+          if (lastCompletedExam) {
+            try {
+              const lastGlobalIndex =
+                await ImprintRepository.calculateProgramPopulationIndex(
+                  lastCompletedExam._id,
+                  null,
+                  false
+                );
+
+              if (lastGlobalIndex && lastGlobalIndex.category) {
+                evaluationData.currentCategory = lastGlobalIndex.category;
+              }
+            } catch (err) {
+              logger.warn(
+                `Error fetching last completed exam's index: ${err.message}`
+              );
+            }
+          }
         }
       } catch (indexError) {
         logger.warn(`Error calculating global index: ${indexError.message}`);
@@ -182,6 +278,19 @@ async function calculateProjectEvaluation(
           `Evolution data not available for project ${projectId}: ${evolError.message}`
         );
       }
+    } else {
+      // Handle other statuses (not in_progress or completed)
+      // Return basic information with appropriate message
+      const messages = {
+        fr: `L'examen est en état "${latestExam.status}". Aucun résultat disponible pour le moment.`,
+        en: `The exam is in "${latestExam.status}" state. No results available at this time.`,
+      };
+
+      evaluationData.index = {
+        available: false,
+        message: isoCode && messages[isoCode] ? messages[isoCode] : messages.fr,
+        status: latestExam.status,
+      };
     }
 
     // Cache the result

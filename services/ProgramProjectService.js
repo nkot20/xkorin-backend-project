@@ -719,16 +719,16 @@ class ProgramProjectService {
             return null;
           }
 
-          // Retrieve the confidence index with cache
-          const { confidenceIndex, category } =
-            await this.getConfidenceIndexWithCache(examId);
+          const score = exam.score || 0;
+
+          const category = this.determineCategory(score);
 
           return {
             _id: project._id,
             date: exam.createdAt,
             title: project.title,
             description: project.description,
-            score: confidenceIndex,
+            score: score,
             category,
             status: exam.status,
             exam: {
