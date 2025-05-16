@@ -433,10 +433,13 @@ class ImprintController {
     const isoCode = req.lang;
     try {
       const { examId, programId } = req.params;
+      const { forceInitialSave = false } = req.body;
+
       const result = await imprintService.calculateProgramPopulationIndex(
         examId,
         programId || null,
-        isoCode
+        isoCode,
+        forceInitialSave
       );
       return res.status(200).json(result);
     } catch (error) {
