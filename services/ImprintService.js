@@ -445,6 +445,35 @@ class ImprintService {
   }
 
   /**
+   * Génère un certificat d'empreinte en utilisant les informations du programme associé à l'examen
+   * @param {String} examId - ID de l'examen
+   * @param {String} imprintId - ID de l'empreinte spécifique
+   * @param {String} isoCode - Code ISO de la langue (fr, en, etc.)
+   * @returns {Promise<String>} Chemin vers le fichier PDF généré
+   */
+  async generateImprintCertificateFromProgram(
+    examId,
+    imprintId,
+    isoCode = "fr"
+  ) {
+    try {
+      return await ImprintRepository.generateImprintCertificateFromProgram(
+        examId,
+        imprintId,
+        isoCode
+      );
+    } catch (error) {
+      logger.error(
+        `Erreur lors de la génération du certificat: ${error.message}`
+      );
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new FileGenerationError(isoCode);
+    }
+  }
+
+  /**
    * Download certificates for all imprints of an exam
    * @param {String} examId - ID of the exam
    * @param {String} isoCode - Language code (default: 'en')

@@ -931,18 +931,16 @@
           </div>
 
           <div class="awarded-to">
-            <strong>EST DÉCERNÉ À</strong><em> {{recipientName}}</em>
+            <strong>{{awardedTo}}</strong><em> {{recipientName}}</em>
             <!-- <div class="recipient"></div> -->
           </div>
 
           <div class="validity-section">
-            <div class="validity">VALIDITÉ {{expirationDate}}</div>
+            <div class="validity">{{validity}} {{expirationDate}}</div>
           </div>
 
           <div class="verification-section">
-            <div class="verification-code-title">
-              Pour vérifier l'authenticité de cette notation
-            </div>
+            <div class="verification-code-title">{{verificationTitle}}</div>
             <div class="verification-code">{{verificationCode}}</div>
           </div>
 
@@ -959,8 +957,8 @@
                 alt="humanbet"
                 style="width: 25%; height: 25%"
               />
-              <p>Référent technique</p>
-              <p class="ref-name">{{technicalReferent}}</p>
+              <p>{{technicalReferentTitle}}</p>
+              <p class="ref-name">{{technicalReferentName}}</p>
               <div class="signature">
                 <img
                   src="data:image/png;base64,{{{technicalReferentSignature}}}"
@@ -972,13 +970,16 @@
               <div class="verification-code">{{verificationCode}}</div>
             </div>
 
+            {{#showAuditor}}
             <div class="auditor-stamp">
               <div class="auditor-stamp-inner">
-                <div class="auditor-stamp-title">AUDITEUR</div>
-                <div>CERTIFIÉ</div>
+                <div class="auditor-stamp-title">{{auditorTitle}}</div>
                 <div class="auditor-stamp-date">{{evaluationDate}}</div>
               </div>
             </div>
+            {{/showAuditor}} {{^showAuditor}}
+            <div style="flex: 1"></div>
+            {{/showAuditor}}
 
             <div class="signature-section">
               <div class="signature">
@@ -989,8 +990,8 @@
                   height="100px"
                 />
               </div>
-              <div class="signer-title">Coordinateur Général</div>
-              <div class="signer-name">{{coordinator}}</div>
+              <div class="signer-title">{{coordinatorTitle}}</div>
+              <div class="signer-name">{{coordinatorName}}</div>
             </div>
           </div>
         </div>

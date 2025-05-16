@@ -136,4 +136,30 @@ router.get(
   asyncHandler(imprintController.getEvolutionForUsager)
 );
 
+/**
+ * @route GET /certificate/:examId/:imprintId
+ * @desc Génère un certificat pour une empreinte spécifique
+ * @access Public
+ * @param {string} examId - ID de l'examen
+ * @param {string} imprintId - ID de l'empreinte
+ * @returns {Object} Chemin vers le certificat généré
+ */
+router.get(
+  "/certificate/:examId/:imprintId",
+  asyncHandler(imprintController.generateImprintCertificate)
+);
+
+/**
+ * @route GET /certificate-from-program/:examId/:imprintId
+ * @desc Génère un certificat pour une empreinte spécifique en utilisant les données du programme
+ * @access Public
+ * @param {string} examId - ID de l'examen
+ * @param {string} imprintId - ID de l'empreinte
+ * @returns {Object} Chemin vers le certificat généré
+ */
+router.get(
+  "/certificate-from-program/:examId/:imprintId",
+  asyncHandler(imprintController.generateImprintCertificateFromProgram)
+);
+
 module.exports = router;
