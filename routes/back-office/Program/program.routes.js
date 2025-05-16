@@ -69,6 +69,15 @@ router.get(
     res.status(200).send(response);
   })
 );
+/**
+ * @route GET /active-count/:institutionId
+ * @desc Get count of active programs for an institution
+ * @access Private
+ */
+router.get(
+  "/active-count/:institutionId",
+  asyncHandler(programController.getActiveProgramsCount)
+);
 
 /**
  * @route GET /:institutionId
@@ -225,5 +234,6 @@ router.get(
     res.status(200).send(response);
   })
 );
+
 
 module.exports = router;

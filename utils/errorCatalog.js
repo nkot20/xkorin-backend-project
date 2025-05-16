@@ -1066,6 +1066,31 @@ const ERROR_CATALOG = {
       fr: "Programme non trouvé",
     },
   },
+  
+  INSTITUTION_NOT_FOUND: {
+    code: "INSTITUTION_404",
+    status: 404,
+    messages: {
+      en: "Institution not found",
+      fr: "Institution non trouvée"
+    }
+  },
+  PROGRAM_SERVICE_UNAVAILABLE: {
+    code: "PROGRAM_SERVICE_503",
+    status: 503,
+    messages: {
+      en: "Program service temporarily unavailable",
+      fr: "Service des programmes indisponible"
+    }
+  },
+  PARTICIPANTS_FETCH_FAILED: {
+    code: "PARTICIPANTS_FETCH_500",
+    status: 500,
+    messages: {
+      en: "Failed to retrieve participants data",
+      fr: "Échec de récupération des participants"
+    }
+  },
 
   // Exam errors for evaluations
   MAX_EVALUATIONS_REACHED: {
