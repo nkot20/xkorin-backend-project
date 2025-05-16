@@ -20,7 +20,7 @@ const User = require("../models/User");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
 const MissingRequiredFieldError = require("../exceptions/participant/MissingRequiredFieldError");
 
-// Importation des nouvelles classes d'erreur
+// Importation of the new error classes
 const InvalidIdError = require("../exceptions/participant/InvalidIdError").default;
 const ProgramServiceUnavailableError = require("../exceptions/participant/ProgramServiceUnavailableError");
 const ParticipantsFetchError = require("../exceptions/participant/ParticipantsFetchError");
@@ -770,7 +770,7 @@ class ParticipantService {
         
         programDetails = await Promise.all(programDetailsPromises);
         
-        // Ajout du nom du programme pour plus de lisibilité
+        // Add program name for better readability
         programDetails = programDetails.map((detail, index) => ({
           ...detail,
           programName: programs[index].name
@@ -793,7 +793,7 @@ class ParticipantService {
     }
   }
 
-  // Ajoutez cette méthode pour obtenir les taux par programme
+  // Add this method to get the selection rates by program
 
   async getSelectionRateByProgram(programId) {
     const totalParticipants = await Participant.countDocuments({
