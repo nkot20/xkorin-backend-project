@@ -3457,18 +3457,16 @@ class ImprintRepository {
             return new Promise((resolve, reject) => {
               img.addEventListener("load", resolve);
               img.addEventListener("error", () => {
-                console.error(`Erreur dans : ${img.src.substring(0, 30)}...`);
-                resolve(); // Résoudre même s'il y a une erreur pour éviter de bloquer d'autres images
+                console.error(`Error in : ${img.src.substring(0, 30)}...`);
+                resolve();
               });
             });
           })
         );
       });
 
-      // Émuler un média d'écran pour un meilleur rendu
       await page.emulateMediaType("screen");
 
-      // Générer le PDF
       await page.pdf({
         path: outputPath,
         margin: { top: "5px", right: "10px", bottom: "5px", left: "10px" },
@@ -3476,14 +3474,11 @@ class ImprintRepository {
         format: "A4",
       });
 
-      // Fermer le navigateur
       await browser.close();
 
       return outputPath;
     } catch (error) {
-      logger.error(
-        `Erreur lors de la génération du certificat: ${error.message}`
-      );
+      logger.error(`Errir in generate certificate: ${error.message}`);
       throw error;
     }
   }
