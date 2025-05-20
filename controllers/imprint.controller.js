@@ -408,6 +408,79 @@ class ImprintController {
   }
 
   /**
+   * Calculate the index for a specific program
+   * @description Controller for calculating the index for a specific program
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async calculateProgramPopulationIndex(req, res) {
+    const isoCode = req.lang;
+    try {
+      const { examId, programId } = req.params;
+      const { forceInitialSave = false } = req.body;
+
+      const result = await imprintService.calculateProgramPopulationIndex(
+        examId,
+        programId || null,
+        isoCode,
+        forceInitialSave
+      );
+      return res.status(200).json(result);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while calculating the index for the program.",
+        });
+      }
+    }
+  }
+
+  /**
+   * Calculate the index for the audited exams in a specific program
+   * @description Controller for calculating the index for the audited exams in a specific program
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async generateImprintCertificate(req, res) {
+    const isoCode = req.lang || "fr";
+    try {
+      const { examId, imprintId } = req.params;
+
+      const certificatePath = await imprintService.generateImprintCertificate(
+        examId,
+        imprintId,
+        isoCode
+      );
+
+      return res.status(200).json({
+        success: true,
+        certificatePath,
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            "Une erreur est survenue lors de la génération du certificat.",
+        });
+      }
+    }
+  }
+
+  /**
    * Génère un certificat pour une empreinte spécifique en utilisant les données du programme
    * @param {Request} req - Objet requête Express
    * @param {Response} res - Objet réponse Express

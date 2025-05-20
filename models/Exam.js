@@ -22,6 +22,9 @@ const examSchema = Schema({
     enum: Object.values(ExamStatus),
     default: ExamStatus.TODO,
   },
+  score: {
+    type: Number,
+  },
   createdAt: { type: Date, default: Date.now },
 });
 

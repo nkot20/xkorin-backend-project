@@ -904,12 +904,10 @@
 
           <div class="certificate-details">
             <p>
-              <strong>Vu l'évaluation du {{evaluationDate}}</strong>
+              <strong>{{evaluationText}} {{evaluationDate}}</strong>
             </p>
             <p>
-              <strong
-                >Vu la décision du {{decisionDate}} qui en a résulté</strong
-              >
+              <strong>{{decisionText}} {{decisionDate}}</strong>
             </p>
           </div>
 
@@ -944,11 +942,7 @@
             <div class="verification-code">{{verificationCode}}</div>
           </div>
 
-          <div class="additional-info">
-            Des informations complémentaires concernant son champ
-            d'applications, sont disponibles sur demande, conformément aux
-            dispositions en vigueur sur la plateforme Xkorin
-          </div>
+          <div class="additional-info">{{additionalInfo}}</div>
 
           <div class="footer">
             <div class="technical-reference">
@@ -963,8 +957,8 @@
                 <img
                   src="data:image/png;base64,{{{technicalReferentSignature}}}"
                   alt="signature"
-                  width="100px"
-                  height="50px"
+                  width="150px"
+                  height="90px"
                 />
               </div>
               <div class="verification-code">{{verificationCode}}</div>

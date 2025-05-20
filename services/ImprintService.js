@@ -562,17 +562,20 @@ class ImprintService {
    * @param {String} examId - ID of the exam to evaluate
    * @param {String} programId - ID of the program to consider (optional)
    * @param {String} isoCode - Language code
+   * @param {Boolean} forceInitialSave - save indiex inital with power
    * @returns {Promise<Object>} Calculated indices for all imprints
    */
   async calculateProgramPopulationIndex(
     examId,
     programId = null,
-    isoCode = "en"
+    isoCode = "en",
+    forceInitialSave = false
   ) {
     try {
       const result = await ImprintRepository.calculateProgramPopulationIndex(
         examId,
-        programId
+        programId,
+        forceInitialSave
       );
 
       if (!result) {

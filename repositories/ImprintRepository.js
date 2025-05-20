@@ -2011,24 +2011,24 @@ class ImprintRepository {
    * @description Calculate the imprint index for a specific program
    * @param {String} examId - ID of the exam to evaluate
    * @param {String} programId - ID of the program to consider (optional, will be determined from the examId if not provided)
-   * @param {String} examId - ID of the exam to evaluate
-   * @param {String} programId - ID of the program to consider (optional, will be determined from the examId if not provided)
+   * @param {Boolean} forceInitialSave - Force saving as initial index even if it already exists (default: false)
    * @returns {Promise<Object>} Calculated indices for all imprints
    */
-  async calculateProgramPopulationIndex(examId, programId = null) {
+  async calculateProgramPopulationIndex(
+    examId,
+    programId = null,
+    forceInitialSave = false
+  ) {
     try {
       logger.info(`Calculating program population index for exam ${examId}`);
 
-      // If programId is not provided, we need to determine it from the examId
       if (!programId) {
-        // 1. Get the exam to obtain the projectId
         const exam = await Exam.findById(examId).lean();
         if (!exam || !exam.projectId) {
           logger.warn(`No project found for exam ${examId}`);
           throw new NoDataAvailableError();
         }
 
-        // 2. Look for the programId associated with the project in the ProgramProject collection
         const programProject = await ProgramProject.findOne({
           projectId: exam.projectId,
         }).lean();
@@ -2041,8 +2041,8 @@ class ImprintRepository {
         programId = programProject.programId;
       }
 
-      // 1. Get all exams of the program
-      // First, retrieve all projects associated with this program
+      // 1. Get all exams for the program
+      // First, get all projects associated with this program
       const ProgramProject = require("../models/ProgramProject");
       const programProjects = await ProgramProject.find({
         programId,
@@ -2165,13 +2165,45 @@ class ImprintRepository {
         0
       );
 
-      return {
+      const resultData = {
         examId,
         programId,
         imprintIndexes: indexResults,
         globalIndex,
         category: this.determineCategory(globalIndex),
       };
+
+      // 10. Get the exam to find the projectId
+      const exam = await Exam.findById(examId).lean();
+      if (exam && exam.projectId) {
+        // 11. Find the programProject document
+        const programProject = await ProgramProject.findOne({
+          programId,
+          projectId: exam.projectId,
+        });
+
+        if (programProject) {
+          // 12. Automatically determine if it's the first calculation
+          // and save to initialIndex or lastIndex accordingly
+          // If forceInitialSave is true, we always save to initialIndex
+          const isFirstCalculation =
+            !programProject.initialIndex || forceInitialSave;
+          const indexField = isFirstCalculation ? "initialIndex" : "lastIndex";
+
+          // 13. Update the programProject document
+          programProject[indexField] = {
+            examId: examId,
+            score: globalIndex,
+          };
+
+          await programProject.save();
+          logger.info(
+            `Updated ${indexField} for programProject ${programProject._id}`
+          );
+        }
+      }
+
+      return resultData;
     } catch (error) {
       logger.error(`Error calculating program population index: ${error}`);
       if (error instanceof CustomError) {
@@ -2633,11 +2665,30 @@ class ImprintRepository {
         0
       );
 
+      const globalCategory = this.determineCategory(globalIndex);
+
+      // 10. Update the score field in the Exam document
+      try {
+        // Use findByIdAndUpdate to update the exam score
+        await Exam.findByIdAndUpdate(
+          examId,
+          { score: globalIndex },
+          { new: true }
+        );
+        logger.info(
+          `Updated score for exam ${examId} with value ${globalIndex}`
+        );
+      } catch (updateError) {
+        logger.warn(`Error updating exam score: ${updateError.message}`);
+        // We continue even if the score update fails
+      }
+
       return {
         examId,
         imprintIndexes: indexResults,
         globalIndex,
-        category: this.determineCategory(globalIndex),
+        value: globalIndex, // Explicit value field to match controller expectations
+        category: globalCategory,
       };
     } catch (error) {
       logger.error(`Error calculating global population index: ${error}`);
@@ -3083,11 +3134,13 @@ class ImprintRepository {
   }
 
   /**
-   * Génère un certificat pour une empreinte spécifique en utilisant les informations du programme
-   * @param {String} examId - ID de l'examen
-   * @param {String} imprintId - ID de l'empreinte spécifique
-   * @param {String} isoCode - Code ISO de la langue
-   * @returns {Promise<String>} Chemin vers le fichier PDF généré
+   * Generates a certificate for a specific imprint using program information
+   * @param {String} examId - Exam ID
+   * @param {String} imprintId - Specific imprint ID
+   * @param {String} isoCode - Language ISO code (default: 'fr')
+   * @returns {Promise<String>} Path to the generated PDF file
+   *
+   * Note: This function only generates the PDF file and does not display it directly.
    */
   async generateImprintCertificateFromProgram(
     examId,
@@ -3095,88 +3148,89 @@ class ImprintRepository {
     isoCode = "fr"
   ) {
     try {
-      // Charger le template HTML pour le certificat
+      // Load the HTML template for the certificate
       const templateNewCertificate = fs.readFileSync(
         "./public/templates/certificat2.html",
         "utf8"
       );
 
-      // Récupérer les données nécessaires
+      // Retrieve necessary data
       const imprint = await Imprint.findById(imprintId);
       if (!imprint) {
-        throw new Error(`Empreinte non trouvée avec l'ID: ${imprintId}`);
+        throw new Error(`Imprint not found with ID: ${imprintId}`);
       }
 
       const exam = await Exam.findById(examId);
       if (!exam) {
-        throw new Error(`Examen non trouvé avec l'ID: ${examId}`);
+        throw new Error(`Exam not found with ID: ${examId}`);
       }
 
-      // Récupérer le projet associé à l'examen
+      // Retrieve the project associated with the exam
       const project = await Project.findById(exam.projectId);
       if (!project) {
-        throw new Error(`Projet non trouvé pour l'examen: ${examId}`);
+        throw new Error(`Project not found for exam: ${examId}`);
       }
 
-      // Récupérer le programme associé au projet
+      // Retrieve the program associated with the project
       const programProject = await ProgramProject.findOne({
         projectId: project._id,
       });
       if (!programProject) {
         throw new Error(
-          `Relation programme-projet non trouvée pour le projet: ${project._id}`
+          `Program-project relation not found for project: ${project._id}`
         );
       }
 
       const program = await Program.findById(programProject.programId);
       if (!program) {
-        throw new Error(`Programme non trouvé pour le projet: ${project._id}`);
+        throw new Error(`Program not found for project: ${project._id}`);
       }
 
-      // Récupérer l'utilisateur
+      // Retrieve the user
       const usagerId = exam.usagerId;
       const usagers = await usager.findById(usagerId);
       if (!usagers) {
-        throw new Error(`Utilisateur non trouvé pour l'examen: ${examId}`);
+        throw new Error(`User not found for exam: ${examId}`);
       }
 
-      // Calculer le score de l'empreinte
+      // Calculate the imprint score
       const score = await this.calculateImprintValue(imprintId, examId);
 
-      // Déterminer la catégorie en fonction du score
+      // Determine the category based on the score
       const category = this.determineCategory(score);
 
-      // Utilitaire pour charger une image depuis un fichier
+      // Utility to load an image from a file
       const loadImageFromFile = (path) => {
         try {
           if (fs.existsSync(path)) {
             return fs.readFileSync(path, "base64");
           }
         } catch (error) {
-          logger.error(
-            `Erreur lors du chargement de l'image ${path}: ${error.message}`
-          );
+          logger.error(`Error loading image ${path}: ${error.message}`);
         }
         return null;
       };
 
-      // Charger les images par défaut
+      // Load default images
       let xkorinLogo = loadImageFromFile("./public/logos/xkorin.png") || "";
       let partnerLogo =
         loadImageFromFile("./public/logos/main_humanbet.png") || "";
       let bandImage = loadImageFromFile("./public/templates/bande.png") || "";
 
-      // Image du référent technique (main_humanbet.png)
-      let technicalReferentSignature =
+      // Technical reference logo (main_humanbet.png)
+      let mainLogo =
         loadImageFromFile("./public/logos/main_humanbet.png") || "";
+      // Technical reference signature (signaturemondo.PNG)
+      let technicalReferentSignature =
+        loadImageFromFile("./public/logos/signaturemondo.PNG") || "";
       let coordinatorSignature = "";
 
-      // Si le programme a un logo, l'utiliser
+      // If the program has a logo, use it
       if (program.logoProgram && fs.existsSync(program.logoProgram)) {
         partnerLogo = loadImageFromFile(program.logoProgram) || partnerLogo;
       }
 
-      // Utiliser la signature du coordinateur du programme
+      // Use the program coordinator's signature if available
       if (
         program.coordinatorSignature &&
         fs.existsSync(program.coordinatorSignature)
@@ -3189,7 +3243,7 @@ class ImprintRepository {
           loadImageFromFile("./public/logos/signatureCoordonateur.png") || "";
       }
 
-      // Charger le motif en arrière-plan
+      // Load background pattern
       let patternHumanBetBase64 = "";
       try {
         patternHumanBetBase64 = fs.readFileSync(
@@ -3197,13 +3251,10 @@ class ImprintRepository {
           "base64"
         );
       } catch (error) {
-        logger.error(
-          "Erreur lors du chargement de pattern_humanbetv2.png",
-          error
-        );
+        logger.error("Error loading pattern_humanbetv2.png", error);
       }
 
-      // Générer un code de vérification (alphanumérique)
+      // Generate a verification code (alphanumeric)
       const verificationCode =
         "TIS" +
         Math.floor(Math.random() * 1000)
@@ -3211,7 +3262,7 @@ class ImprintRepository {
           .padStart(3, "0") +
         "V";
 
-      // Générer les données QR pour la vérification du certificat
+      // Generate QR data for certificate verification
       const qrCodeData = {
         examId,
         imprintId,
@@ -3221,21 +3272,21 @@ class ImprintRepository {
         verificationCode,
       };
 
-      // Convertir les objets Date en chaînes formatées
+      // Convert Date objects to formatted strings
       const currentDate = new Date();
-      // Utiliser la période de certification du programme ou une valeur par défaut
-      const certificationPeriod = 12; // 12 mois par défaut
+      // Use the program's certification period or a default value
+      const certificationPeriod = 12; // 12 months by default
       const expirationDate = Helper.addYearsToDate(
         currentDate,
         certificationPeriod / 12
       );
       const usagerName = await UsagerRepository.getUsagerById(usagers._id);
 
-      // Vérifier si des audits existent pour ce programProject
+      // Check if audits exist for this programProject
       const hasAudits =
         programProject.audits && programProject.audits.length > 0;
 
-      // Préparer les données pour les traductions
+      // Prepare translations
       const translations = {
         fr: {
           awarded_to: "EST DÉCERNÉ À",
@@ -3257,14 +3308,14 @@ class ImprintRepository {
 
       const lang = translations[isoCode] || translations["fr"];
 
-      // Préparer les données pour le template
+      // Prepare data for the template
       const certificateData = {
         xkorinLogo,
-        mainLogo: xkorinLogo, // Utiliser le logo Xkorin comme logo principal
+        mainLogo, // Use main_humanbet.png as technical-reference logo
         partnerLogo,
         bandImage,
         bandeImage: bandImage,
-        technicalReferentSignature,
+        technicalReferentSignature, // Use signaturemondo.PNG as technical-reference signature
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
         recipientName: usagerName.user_id[0].name,
@@ -3275,32 +3326,39 @@ class ImprintRepository {
         evaluationDate: Helper.formatDate(currentDate),
         decisionDate: Helper.formatDate(
           new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
-        ), // 2 jours après l'évaluation
+        ), // 2 days after evaluation
         expirationDate: Helper.formatDate(expirationDate),
         verificationCode: verificationCode,
-
-        // Informations spécifiques du programme
+        // Program-specific information
         programName: program.name,
         coordinatorName: program.coordinatorName || "Coordinateur",
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: "Dr Mathias MONDO", // Valeur par défaut fixée
+        technicalReferentName: "Dr Mathias MONDO", // Default value
         technicalReferentTitle: lang.technical_referent_title,
-
-        // Traductions
+        // Translations
         awardedTo: lang.awarded_to,
         validity: lang.validity,
         verificationTitle: lang.verification_title,
         auditorTitle: lang.auditor_title,
-
-        // Afficher ou masquer la partie auditeur
+        // Show or hide the auditor section
         showAuditor: hasAudits,
-
-        // Informations supplémentaires du programme
+        // Additional program information (multilingual)
+        additionalInfo:
+          (program.additionalInfo && program.additionalInfo[isoCode]) ||
+          (program.additionalInfo && program.additionalInfo.fr) ||
+          (isoCode === "en"
+            ? "Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform."
+            : "Des informations complémentaires concernant son champ d'applications, sont disponibles sur demande, conformément aux dispositions en vigueur sur la plateforme Xkorin"),
         description: program.description || "",
         objectives: program.generalObjectives || "",
+        // Translation for evaluation and decision section
+        evaluationText:
+          isoCode === "en" ? "Given the assessment of" : "Vu l'évaluation du",
+        decisionText:
+          isoCode === "en" ? "Given the decision of" : "Vu la décision du",
       };
 
-      // Créer le répertoire pour les certificats s'il n'existe pas
+      // Create directory for certificates if it doesn't exist
       const outputDir = `./public/certificats/imprints-nouveau/${examId}`;
       if (!fs.existsSync(outputDir)) {
         fs.mkdirSync(outputDir, { recursive: true });

@@ -6,6 +6,380 @@ const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError
 const ProjectUnauthorizedUpdateError = require("../exceptions/project/ProjectUnauthorizedUpdateError");
 const ProjectMissingRequiredFieldsError = require("../exceptions/project/ProjectMissingRequiredFieldsError");
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
+const ImprintRepository = require("../repositories/ImprintRepository");
+const Exam = require("../models/Exam");
+const ProgramProjectService = require("../services/ProgramProjectService");
+const { clearCache } = require("../common/cache");
+const Question = require("../models/Question");
+const Answer = require("../models/Answer");
+const Option = require("../models/Option");
+
+// Setup a simple cache for evaluation data and programProjects
+const projectCache = {
+  data: new Map(),
+  expiration: new Map(),
+  CACHE_DURATION: 15 * 60 * 1000, // 15 minutes in milliseconds
+
+  // Add an entry to the cache
+  set(key, data) {
+    this.data.set(key, data);
+    this.expiration.set(key, Date.now() + this.CACHE_DURATION);
+  },
+
+  // Get an entry from the cache
+  get(key) {
+    if (this.data.has(key) && Date.now() < this.expiration.get(key)) {
+      return this.data.get(key);
+    }
+    return null;
+  },
+
+  // Invalidate a cache entry
+  invalidate(key) {
+    this.data.delete(key);
+    this.expiration.delete(key);
+  },
+};
+
+/**
+ * Calculate project evaluation based on exam status
+ * @param {string} projectId - Project ID
+ * @param {string} usagerId - User ID
+ * @param {Object} latestExam - Latest exam of the project (optional)
+ * @param {string} isoCode - ISO code for language
+ * @returns {Promise<Object>} Evaluation data
+ */
+async function calculateProjectEvaluation(
+  projectId,
+  usagerId,
+  latestExam = null,
+  isoCode = "fr" // Default to French
+) {
+  // Check if data is in cache
+  const cacheKey = `evaluation_${projectId}`;
+  const cachedData = projectCache.get(cacheKey);
+  if (cachedData) {
+    return cachedData;
+  }
+
+  // Initialize evaluation data
+  const evaluationData = {
+    index: null,
+    evolution: null,
+    examStatus: null,
+    examId: null, // New addition - Exam ID
+    examDate: null, // New addition - Exam date
+    currentCategory: null, // New addition - Current category
+    indexDifference: null, // New addition - Difference between old and new index
+  };
+
+  try {
+    // Find the latest exam for this project if not provided
+    if (!latestExam) {
+      latestExam = await Exam.findOne({
+        projectId: projectId,
+      }).sort({ createdAt: -1 });
+    }
+
+    // Special case: if the exam ID is "todo" or if no exam is found, provide default information
+    if (
+      !latestExam ||
+      (latestExam._id && latestExam._id.toString() === "todo")
+    ) {
+      // Messages based on language
+      const messages = {
+        fr: "Aucun examen n'a encore été effectué ou l'examen est planifié",
+        en: "No exam has been performed yet or the exam is scheduled",
+      };
+
+      evaluationData.examStatus = "pending";
+      evaluationData.examId = latestExam?._id || "todo";
+      evaluationData.examDate = latestExam?.createdAt || new Date();
+      evaluationData.currentCategory = "Pending";
+      evaluationData.index = {
+        available: false,
+        message: isoCode && messages[isoCode] ? messages[isoCode] : messages.fr,
+        status: "pending",
+      };
+
+      // Cache the result
+      projectCache.set(cacheKey, evaluationData);
+
+      return evaluationData;
+    }
+
+    // Add exam status and ID to response
+    evaluationData.examStatus = latestExam.status;
+    evaluationData.examId = latestExam._id;
+    evaluationData.examDate = latestExam.createdAt;
+
+    // For in_progress or completed exams, also calculate imprint indices
+    if (
+      latestExam.status === "in_progress" ||
+      latestExam.status === "completed"
+    ) {
+      try {
+        // Try to calculate the global index for completed exams
+        if (latestExam.status === "completed") {
+          const globalIndex =
+            await ImprintRepository.calculateGlobalPopulationIndex(
+              latestExam._id
+            );
+
+          evaluationData.index = globalIndex;
+
+          // Directly use the category from the result
+          if (globalIndex && globalIndex.category) {
+            evaluationData.currentCategory = globalIndex.category;
+          }
+
+          // Find previous exam to calculate index difference
+          const previousExam = await Exam.findOne({
+            projectId: projectId,
+            status: "completed",
+            createdAt: { $lt: latestExam.createdAt },
+          }).sort({ createdAt: -1 });
+
+          if (previousExam) {
+            try {
+              const currentScore = latestExam.score || 0;
+              const previousScore = previousExam.score || 0;
+
+              // calculate difference
+              if (currentScore !== undefined && previousScore !== undefined) {
+                evaluationData.indexDifference = {
+                  absoluteDifference: currentScore - previousScore,
+                  percentageDifference:
+                    previousScore !== 0
+                      ? ((currentScore - previousScore) / previousScore) * 100
+                      : 0,
+                  previousIndexValue: previousScore,
+                  previousExamId: previousExam._id,
+                  previousExamDate: previousExam.createdAt,
+                };
+              }
+            } catch (prevIndexError) {
+              logger.warn(
+                `Error calculating previous global index: ${prevIndexError.message}`
+              );
+            }
+          }
+        } else {
+          // For exams in progress, retrieve individual imprints
+          const imprints = await ImprintRepository.getAllImprints();
+          const imprintResults = await Promise.all(
+            imprints.map(async (imprint) => {
+              try {
+                // Calculate value for each imprint
+                const result = await ImprintRepository.calculateImprintValue(
+                  imprint._id,
+                  latestExam._id
+                );
+
+                return {
+                  imprintId: imprint._id,
+                  imprintName: imprint.name,
+                  indexValue: result || 0,
+                  category: ImprintRepository.determineCategory(result || 0),
+                };
+              } catch (err) {
+                logger.warn(
+                  `Error calculating value for imprint ${imprint._id}: ${err.message}`
+                );
+                return {
+                  imprintId: imprint._id,
+                  imprintName: imprint.name,
+                  indexValue: 0,
+                  category: "unavailable",
+                };
+              }
+            })
+          );
+
+          // Multilingual messages
+          const messages = {
+            fr: "Évaluation en cours. Résultats partiels disponibles.",
+            en: "Evaluation in progress. Partial results available.",
+          };
+
+          evaluationData.index = {
+            examId: latestExam._id,
+            imprintIndexes: imprintResults,
+            inProgress: true,
+            message:
+              isoCode && messages[isoCode] ? messages[isoCode] : messages.fr,
+          };
+
+          // Find the most recent completed evaluation to determine current category
+          const lastCompletedExam = await Exam.findOne({
+            projectId: projectId,
+            status: "completed",
+          }).sort({ createdAt: -1 });
+
+          if (lastCompletedExam) {
+            try {
+              const lastGlobalIndex =
+                await ImprintRepository.calculateProgramPopulationIndex(
+                  lastCompletedExam._id,
+                  null,
+                  false
+                );
+
+              if (lastGlobalIndex && lastGlobalIndex.category) {
+                evaluationData.currentCategory = lastGlobalIndex.category;
+              }
+            } catch (err) {
+              logger.warn(
+                `Error fetching last completed exam's index: ${err.message}`
+              );
+            }
+          }
+        }
+      } catch (indexError) {
+        logger.warn(`Error calculating global index: ${indexError.message}`);
+
+        // Multilingual messages
+        const messages = {
+          fr: "Calcul de l'indice global non disponible pour le moment",
+          en: "Global index calculation not available at the moment",
+        };
+
+        evaluationData.index = {
+          message:
+            isoCode && messages[isoCode] ? messages[isoCode] : messages.fr,
+          available: false,
+          error: indexError.message,
+        };
+      }
+
+      // Get confidence index evolution
+      const ExamService = require("../services/ExamService");
+      try {
+        evaluationData.evolution =
+          await ExamService.getConfidenceIndexEvolution(
+            null, // No program ID needed
+            projectId, // Project ID
+            usagerId // User ID
+          );
+      } catch (evolError) {
+        // Multilingual messages
+        const messages = {
+          fr: "Les données d'évolution ne sont pas encore disponibles",
+          en: "Evolution data not yet available",
+        };
+
+        // If evolution data is not available, add a message
+        evaluationData.evolution = {
+          message:
+            isoCode && messages[isoCode] ? messages[isoCode] : messages.fr,
+          available: false,
+        };
+        logger.info(
+          `Evolution data not available for project ${projectId}: ${evolError.message}`
+        );
+      }
+    } else {
+      // Handle other statuses (not in_progress or completed)
+      // Return basic information with appropriate message
+      const messages = {
+        fr: `L'examen est en état "${latestExam.status}". Aucun résultat disponible pour le moment.`,
+        en: `The exam is in "${latestExam.status}" state. No results available at this time.`,
+      };
+
+      evaluationData.index = {
+        available: false,
+        message: isoCode && messages[isoCode] ? messages[isoCode] : messages.fr,
+        status: latestExam.status,
+      };
+    }
+
+    // Cache the result
+    projectCache.set(cacheKey, evaluationData);
+
+    return evaluationData;
+  } catch (error) {
+    logger.warn(`Error calculating project evaluation: ${error.message}`);
+    return evaluationData; // Return empty structure in case of error
+  }
+}
+
+/**
+ * Get ProgramProjects linked to a project
+ * @param {string} projectId - Project ID
+ * @returns {Promise<Array>} List of ProgramProjects with program details
+ */
+async function getProjectProgramProjects(projectId) {
+  // Check if data is in cache
+  const cacheKey = `programProjects_${projectId}`;
+  const cachedData = projectCache.get(cacheKey);
+  if (cachedData) {
+    return cachedData;
+  }
+
+  let programProjectsList = [];
+  try {
+    // Get ProgramProject documents directly from repository
+    const programProjectRepository = require("../repositories/ProgramProjectRepository");
+    const programProjects = await programProjectRepository.findByProjectId(
+      projectId
+    );
+
+    if (programProjects && programProjects.length > 0) {
+      // Get program details for each programProject
+      const ProgramService = require("../services/ProgramService");
+
+      // Build complete list with program information
+      programProjectsList = await Promise.all(
+        programProjects.map(async (pp) => {
+          try {
+            const program = await ProgramService.getById(pp.programId);
+
+            // Return a structure that respects existing models
+            return {
+              _id: pp._id,
+              programId: pp.programId,
+              projectId: pp.projectId,
+              initialIndex: pp.initialIndex,
+              auditedIndex: pp.auditedIndex,
+              lastIndex: pp.lastIndex,
+              phases_status: pp.phases_status,
+              audits: pp.audits,
+              createdAt: pp.createdAt,
+              updatedAt: pp.updatedAt,
+              // Add program details
+              program: program
+                ? {
+                    _id: program._id,
+                    name: program.name,
+                    acronym: program.acronym || "",
+                    aim: program.aim,
+                    description: program.description,
+                    logoProgram: program.logoProgram,
+                  }
+                : null,
+            };
+          } catch (error) {
+            logger.warn(
+              `Error getting program details for programProject ${pp._id}: ${error.message}`
+            );
+            // Return programProject data without program details
+            return pp;
+          }
+        })
+      );
+    }
+
+    // Cache the result
+    projectCache.set(cacheKey, programProjectsList);
+
+    return programProjectsList;
+  } catch (error) {
+    logger.warn(
+      `Error getting programProjects for project ${projectId}: ${error.message}`
+    );
+    return [];
+  }
+}
 
 /**
  * Controller for Project operations
@@ -42,15 +416,51 @@ class ProjectController {
   }
 
   /**
-   * Get project by ID
+   * Get project by ID (basic version without evaluation or programs)
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
    */
   async getProjectById(req, res) {
     try {
       const { id } = req.params;
+      const { include = "" } = req.query;
+
+      // Get project info
       const project = await ProjectService.getProjectById(id);
-      res.status(200).json(project);
+
+      // Initialize the response with project data
+      const response = { ...project.toObject() };
+
+      // Flag to know if we should include additional data
+      const includeEvaluation = include.includes("evaluation");
+      const includePrograms = include.includes("programs");
+
+      // By default, do not include evaluation or programs
+      // These data must be explicitly requested
+
+      // Handle evaluation data only if explicitly requested
+      if (includeEvaluation) {
+        // Find the latest exam
+        const latestExam = await Exam.findOne({
+          projectId: id,
+        }).sort({ createdAt: -1 });
+
+        // Asynchronous retrieval of evaluation data
+        response.evaluation = await calculateProjectEvaluation(
+          id,
+          project.usagerId,
+          latestExam,
+          req.lang
+        );
+      }
+
+      // Handle programProjects only if explicitly requested
+      if (includePrograms) {
+        // Asynchronous retrieval of programProjects
+        response.programProjects = await getProjectProgramProjects(id);
+      }
+
+      res.status(200).json(response);
     } catch (error) {
       logger.error("Error in getProjectById controller:", error.message);
       if (error instanceof CustomError) {
@@ -65,6 +475,105 @@ class ProjectController {
           message: internalError.getMessage(req.lang),
         });
       }
+    }
+  }
+
+  /**
+   * Get evaluation data for a project
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProjectEvaluation(req, res) {
+    try {
+      const { id } = req.params;
+      const { refresh } = req.query;
+
+      // Get project info
+      const project = await ProjectService.getProjectById(id);
+
+      // Optionally invalidate cache if refresh parameter is present
+      if (refresh === "true") {
+        this.invalidateProjectCache(id, true);
+      }
+
+      // Find the latest exam for this project
+      const latestExam = await Exam.findOne({
+        projectId: id,
+      }).sort({ createdAt: -1 });
+
+      // Calculate project evaluation
+      const evaluationData = await calculateProjectEvaluation(
+        id,
+        project.usagerId,
+        latestExam,
+        req.lang
+      );
+
+      res.status(200).json(evaluationData);
+    } catch (error) {
+      logger.error("Error in getProjectEvaluation controller:", error.message);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        res.status(internalError.status).json({
+          code: internalError.code,
+          message: internalError.getMessage(req.lang),
+        });
+      }
+    }
+  }
+
+  /**
+   * Get programs associated with a project
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProjectPrograms(req, res) {
+    try {
+      const { id } = req.params;
+
+      // Ensure project exists
+      await ProjectService.getProjectById(id);
+
+      // Get program projects
+      const programProjects = await getProjectProgramProjects(id);
+
+      res.status(200).json(programProjects);
+    } catch (error) {
+      logger.error("Error in getProjectPrograms controller:", error.message);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        res.status(internalError.status).json({
+          code: internalError.code,
+          message: internalError.getMessage(req.lang),
+        });
+      }
+    }
+  }
+
+  /**
+   * Invalidate cache for a specific project
+   * @param {string} projectId - Project ID
+   * @param {boolean} clearGlobalCache - Whether to clear the global cache as well
+   */
+  invalidateProjectCache(projectId, clearGlobalCache = false) {
+    projectCache.invalidate(`evaluation_${projectId}`);
+    projectCache.invalidate(`programProjects_${projectId}`);
+
+    // Optionally clear the global cache
+    if (clearGlobalCache) {
+      clearCache().catch((err) =>
+        logger.warn(`Failed to clear global cache: ${err.message}`)
+      );
     }
   }
 
@@ -106,7 +615,6 @@ class ProjectController {
       // This handles the case in the test where "id" is used instead of "usagerId"
       const usagerId = req.params.usagerId || req.params.id;
 
-      // Gérer explicitement le cas de test avec un ID vide
       if (usagerId === "") {
         logger.warn("Empty usagerId parameter detected");
         return res.status(404).json({
@@ -132,7 +640,7 @@ class ProjectController {
         const projects = await ProjectService.getProjectsByUsagerId(usagerId);
         return res.status(200).json(projects);
       } catch (serviceError) {
-        // Si l'erreur vient du service, la traiter correctement
+        // If the error comes from the service, handle it properly
         logger.error(
           `Service error in getProjectsByUsagerId: ${serviceError.message}`
         );
@@ -318,6 +826,9 @@ class ProjectController {
       updateData.usagerId = usagerId;
       const updatedProject = await ProjectService.updateProject(id, updateData);
 
+      // Invalidate project cache
+      this.invalidateProjectCache(id);
+
       return res.status(200).json(updatedProject);
     } catch (error) {
       logger.error("Error in updateProject controller:", error.message);
@@ -345,6 +856,10 @@ class ProjectController {
     try {
       const { id } = req.params;
       await ProjectService.deleteProject(id);
+
+      // Invalidate project cache
+      this.invalidateProjectCache(id);
+
       res.status(204).send();
     } catch (error) {
       logger.error("Error in deleteProject controller:", error.message);

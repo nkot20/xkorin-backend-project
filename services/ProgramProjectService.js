@@ -719,16 +719,16 @@ class ProgramProjectService {
             return null;
           }
 
-          // Retrieve the confidence index with cache
-          const { confidenceIndex, category } =
-            await this.getConfidenceIndexWithCache(examId);
+          const score = exam.score || 0;
+
+          const category = this.determineCategory(score);
 
           return {
             _id: project._id,
             date: exam.createdAt,
             title: project.title,
             description: project.description,
-            score: confidenceIndex,
+            score: score,
             category,
             status: exam.status,
             exam: {
@@ -836,14 +836,35 @@ class ProgramProjectService {
             }
 
             programsForProject.push({
-              _id: program._id,
-              name: program.name,
-              acronym: program.acronym || "",
-              aim: program.aim,
-              initIndex: pp.initialIndex?.score || null,
-              firstAuditedIndex: pp.auditedIndex?.score || null,
-              lastAuditedIndex: pp.lastIndex?.score || null,
-              lastModificationDate: pp.updatedAt,
+              program: {
+                _id: program._id,
+                name: program.name,
+                acronym: program.acronym || "",
+                aim: program.aim,
+                description: program.description || "",
+                status: program.status,
+                amount: program.amount,
+                endDate: program.endDate,
+                logoProgram: program.logoProgram || "",
+                specificObjectives: program.specificObjectives || "",
+                projectManagerName: program.projectManagerName || "",
+                coordinatorName: program.coordinatorName || "",
+                generalObjectives: program.generalObjectives || "",
+                numberOfParticipants: program.numberOfParticipants,
+                institutionId: program.institutionId,
+                targetInstitutionId: program.targetInstitutionId,
+                evaluationCount: program.evaluationCount || 0,
+              },
+              programProject: {
+                initIndex: pp.initialIndex?.score || null,
+                firstAuditedIndex: pp.auditedIndex?.score || null,
+                lastAuditedIndex: pp.lastIndex?.score || null,
+                lastModificationDate: pp.updatedAt,
+                phases_status: pp.phases_status || [],
+                audits: pp.audits || [],
+                createdAt: pp.createdAt,
+                updatedAt: pp.updatedAt,
+              },
             });
           } catch (error) {
             logger.error(

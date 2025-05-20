@@ -103,21 +103,26 @@ router.get(
  * @desc Get a project by ID
  * @access Private
  */
-router.get(
-  "/:id",
-
-  asyncHandler(ProjectController.getProjectById)
-);
+router.get("/:id", asyncHandler(ProjectController.getProjectById));
 
 /**
- * @route GET /api/projects/:id/details
- * @desc Get project details with populated fields
+ * @route GET /api/projects/:id/evaluation
+ * @desc Get evaluation data for a project
  * @access Private
  */
 router.get(
-  "/:id/details",
+  "/:id/details/assessment",
+  asyncHandler(ProjectController.getProjectEvaluation)
+);
 
-  asyncHandler(ProjectController.getProjectDetails)
+/**
+ * @route GET /api/projects/:id/programs
+ * @desc Get programs associated with a project
+ * @access Private
+ */
+router.get(
+  "/:id/details/programs",
+  asyncHandler(ProjectController.getProjectPrograms)
 );
 
 /**
@@ -127,7 +132,6 @@ router.get(
  */
 router.put(
   "/:id/:usagerId",
-
   validateSchema(projectUpdateSchema),
   asyncHandler(ProjectController.updateProject)
 );
@@ -137,10 +141,6 @@ router.put(
  * @desc Delete a project
  * @access Private
  */
-router.delete(
-  "/:id",
-
-  asyncHandler(ProjectController.deleteProject)
-);
+router.delete("/:id", asyncHandler(ProjectController.deleteProject));
 
 module.exports = router;
