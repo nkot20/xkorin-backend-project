@@ -4,6 +4,7 @@ const router = express.Router();
 const Joi = require("joi");
 const validateSchema = require("../../../middlewares/validationSchema");
 const asyncHandler = require("../../../middlewares/asyncHandler");
+const resourceController = require("../../../controllers/resource.controller");
 
 // Schema for program-project relationship creation
 const programProjectCreateSchema = Joi.object({
@@ -257,6 +258,26 @@ router.get(
       ProgramProjectController
     )
   )
+);
+
+/**
+ * @route GET /institution/ratio/allocated-needs/:programProjectId
+ * @desc Get the ratio of allocated needs / estimated needs
+ * @access Private
+ */
+router.get(
+  "/institution/ratio/allocated-needs/:programProjectId",
+  asyncHandler(resourceController.getAllocatedToEstimatedRatio)
+);
+
+/**
+ * @route GET /institution/ratio/allocated-audited/:programProjectId
+ * @desc Get the ratio of allocated needs / audited resources
+ * @access Private
+ */
+router.get(
+  "/institution/ratio/allocated-audited/:programProjectId",
+  asyncHandler(resourceController.getAllocatedToAuditedRatio)
 );
 
 module.exports = router;

@@ -1240,6 +1240,207 @@ class ParticipantService {
       throw new GeneralInternalServerError();
     }
   }
+
+  /**
+   * Get participants count by phase and status for an institution
+   * @param {string} institutionId - Institution ID
+   * @returns {Promise<Array>} Detailed data of participants by phase and status
+   */
+  async getParticipantsByPhase(institutionId) {
+    try {
+      // ID validation
+      if (!isValidObjectId(institutionId)) {
+        logger.error(`Invalid institution ID format: ${institutionId}`);
+        throw new InvalidIdError();
+      }
+
+      logger.info(`Retrieving participants by phase for institution: ${institutionId}`);
+
+      // Get programs for the institution
+      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      
+      if (!programs || programs.length === 0) {
+        logger.info(`No programs found for institution ID: ${institutionId}`);
+        return [];
+      }
+      
+      const programIds = programs.map(program => program._id);
+      
+      // Get all program phases for these programs
+      const phasePrograms = await mongoose.model('PhaseProgram').find({
+        programId: { $in: programIds }
+      }).populate('phaseId');
+      
+      // Group results by phase
+      const resultsByPhase = {};
+      
+      // Initialize results structure
+      for (const phaseProgram of phasePrograms) {
+        const phaseName = phaseProgram.phaseId.name || `Phase ${phaseProgram.order}`;
+        const phaseId = phaseProgram.phaseId._id.toString();
+        
+        if (!resultsByPhase[phaseId]) {
+          resultsByPhase[phaseId] = {
+            phaseId,
+            phaseName,
+            statuses: {
+              'Current Phase': 0,
+              'Locked': 0,
+              'Completed': 0
+            },
+            steps: {}
+          };
+        }
+        
+        // Increment counter for this phase status
+        resultsByPhase[phaseId].statuses[phaseProgram.status] += 1;
+        
+        // Process the steps
+        for (const step of phaseProgram.steps) {
+          const stepId = step.stepId.toString();
+          
+          if (!resultsByPhase[phaseId].steps[stepId]) {
+            resultsByPhase[phaseId].steps[stepId] = {
+              stepId,
+              statuses: {
+                'No Start': 0,
+                'In Progress': 0,
+                'Completed': 0,
+                'Locked': 0
+              }
+            };
+          }
+          
+          // Increment counter for this step status
+          resultsByPhase[phaseId].steps[stepId].statuses[step.status] += 1;
+        }
+      }
+      
+      // Convert to array for final result
+      const results = Object.values(resultsByPhase).map(phase => ({
+        phaseId: phase.phaseId,
+        phaseName: phase.phaseName,
+        statuses: Object.entries(phase.statuses).map(([status, count]) => ({
+          status,
+          count
+        })),
+        steps: Object.values(phase.steps).map(step => ({
+          stepId: step.stepId,
+          statuses: Object.entries(step.statuses).map(([status, count]) => ({
+            status,
+            count
+          }))
+        }))
+      }));
+      
+      return results;
+      
+    } catch (error) {
+      logger.error(`Error retrieving participants by phase: ${error.stack}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get monthly evolution of the number of participants for a specific phase of a program
+   * @param {string} programId - Program ID
+   * @param {string} phaseId - Phase ID
+   * @returns {Promise<Array>} Monthly evolution data
+   */
+  async getParticipantEvolutionByProgramAndPhase(programId, phaseId) {
+    try {
+      // IDs validation
+      if (!isValidObjectId(programId)) {
+        logger.error(`Invalid program ID format: ${programId}`);
+        throw new InvalidIdError('programId');
+      }
+      
+      if (!isValidObjectId(phaseId)) {
+        logger.error(`Invalid phase ID format: ${phaseId}`);
+        throw new InvalidIdError('phaseId');
+      }
+      
+      logger.info(`Retrieving participant evolution for program ${programId} and phase ${phaseId}`);
+      
+      // Check if program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        logger.error(`Program not found: ${programId}`);
+        throw new ProgramNotFoundError();
+      }
+      
+      // Get program-phases for this program and phase
+      const phaseProgram = await mongoose.model('PhaseProgram').findOne({
+        programId,
+        phaseId
+      });
+      
+      if (!phaseProgram) {
+        logger.info(`No program-phase found for program ${programId} and phase ${phaseId}`);
+        return [];
+      }
+      
+      // Get start date (12 months back from today)
+      const startDate = new Date();
+      startDate.setMonth(startDate.getMonth() - 12);
+      
+      // Get participants linked to this program
+      const participants = await Participant.find({
+        programId,
+        createdAt: { $gte: startDate }
+      });
+      
+      // Organize data by month
+      const monthlyData = {};
+      
+      // Initialize last 12 months with 0 participants
+      for (let i = 0; i <= 11; i++) {
+        const date = new Date();
+        date.setMonth(date.getMonth() - i);
+        const monthKey = date.toLocaleString('en', { month: 'long', year: 'numeric' });
+        monthlyData[monthKey] = 0;
+      }
+      
+      // Count participants by month
+      participants.forEach(participant => {
+        const monthKey = participant.createdAt.toLocaleString('en', { month: 'long', year: 'numeric' });
+        if (monthlyData[monthKey] !== undefined) {
+          monthlyData[monthKey]++;
+        }
+      });
+      
+      // Convert to array for final result
+      const results = Object.entries(monthlyData).map(([month, numberOfParticipants]) => ({
+        month,
+        numberOfParticipants
+      }));
+      
+      // Sort by date (from oldest to newest)
+      results.sort((a, b) => {
+        const [monthA, yearA] = a.month.split(' ');
+        const [monthB, yearB] = b.month.split(' ');
+        
+        if (yearA !== yearB) {
+          return parseInt(yearA) - parseInt(yearB);
+        }
+        
+        const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+        return months.indexOf(monthA) - months.indexOf(monthB);
+      });
+      
+      return results;
+      
+    } catch (error) {
+      logger.error(`Error retrieving participant evolution: ${error.stack}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
 }
 
 module.exports = new ParticipantService();
