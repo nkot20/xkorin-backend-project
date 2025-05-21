@@ -156,4 +156,24 @@ router.get(
   asyncHandler(participantController.getSelectionRateComparison)
 );
 
+/**
+ * @route GET /participants/by-phase/:institutionId
+ * @desc Get the number of participants by phase and status for an institution
+ * @access Private
+ */
+router.get(
+  "/participants/by-phase/:institutionId",
+  asyncHandler(participantController.getParticipantsByPhase)
+);
+
+/**
+ * @route GET /participants/evolution-status/:programId/:phaseId
+ * @desc History of the evolution of the number of participants for a specific phase
+ * @access Private
+ */
+router.get(
+  "/participants/evolution-status/:programId/:phaseId",
+  asyncHandler(participantController.getParticipantEvolutionStatus)
+);
+
 module.exports = router;
