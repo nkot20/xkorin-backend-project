@@ -4,30 +4,30 @@ const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 
 /**
- * Controller pour les opérations liées aux ressources
+ * Controller for resource-related operations
  */
 class ResourceController {
   /**
-   * Obtient le ratio entre le montant alloué et les besoins estimés
-   * @param {Object} req - Objet requête Express
-   * @param {Object} res - Objet réponse Express
+   * Get the ratio between allocated amount and estimated needs
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
    */
   async getAllocatedToEstimatedRatio(req, res) {
     try {
       const { programProjectId } = req.params;
       
-      logger.info(`Récupération du ratio alloué/estimé pour le programProject: ${programProjectId}`);
+      logger.info(`Retrieving allocated/estimated ratio for programProject: ${programProjectId}`);
       
       const ratio = await ResourceService.getAllocatedToEstimatedRatio(programProjectId);
       
       return res.status(200).json({
         success: true,
         data: ratio,
-        message: "Ratio alloué/estimé récupéré avec succès"
+        message: "Allocated/estimated ratio retrieved successfully"
       });
       
     } catch (error) {
-      logger.error(`Erreur dans getAllocatedToEstimatedRatio: ${error.stack}`);
+      logger.error(`Error in getAllocatedToEstimatedRatio: ${error.stack}`);
       
       if (error instanceof CustomError) {
         return res.status(error.status).json({
@@ -47,26 +47,26 @@ class ResourceController {
   }
 
   /**
-   * Obtient le ratio entre le montant alloué et les ressources auditées
-   * @param {Object} req - Objet requête Express
-   * @param {Object} res - Objet réponse Express
+   * Get the ratio between allocated amount and audited resources
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
    */
   async getAllocatedToAuditedRatio(req, res) {
     try {
       const { programProjectId } = req.params;
       
-      logger.info(`Récupération du ratio alloué/audité pour le programProject: ${programProjectId}`);
+      logger.info(`Retrieving allocated/audited ratio for programProject: ${programProjectId}`);
       
       const ratio = await ResourceService.getAllocatedToAuditedRatio(programProjectId);
       
       return res.status(200).json({
         success: true,
         data: ratio,
-        message: "Ratio alloué/audité récupéré avec succès"
+        message: "Allocated/audited ratio retrieved successfully"
       });
       
     } catch (error) {
-      logger.error(`Erreur dans getAllocatedToAuditedRatio: ${error.stack}`);
+      logger.error(`Error in getAllocatedToAuditedRatio: ${error.stack}`);
       
       if (error instanceof CustomError) {
         return res.status(error.status).json({

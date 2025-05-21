@@ -20,29 +20,29 @@ class ResourceService {
    */
   async getResourceByProgramProjectId(programProjectId) {
     try {
-      // Validation de l'ID
+      // ID validation
       if (!mongoose.Types.ObjectId.isValid(programProjectId)) {
-        logger.error(`Format d'ID de programProject invalide: ${programProjectId}`);
+        logger.error(`Invalid programProject ID format: ${programProjectId}`);
         throw new InvalidIdError();
       }
 
-      // Vérifie que le programProject existe
+      // Check if programProject exists
       const programProject = await ProgramProject.findById(programProjectId);
       if (!programProject) {
-        logger.error(`ProgramProject non trouvé avec l'ID: ${programProjectId}`);
+        logger.error(`ProgramProject not found with ID: ${programProjectId}`);
         throw new ProgramProjectNotFoundError();
       }
 
-      // Récupère la ressource associée
+      // Retrieve the associated resource
       const resource = await Resources.findOne({ programProjectId });
       if (!resource) {
-        logger.error(`Ressource non trouvée pour programProjectId: ${programProjectId}`);
+        logger.error(`Resource not found for programProjectId: ${programProjectId}`);
         throw new ResourceNotFoundError();
       }
 
       return resource;
     } catch (error) {
-      logger.error(`Erreur dans getResourceByProgramProjectId: ${error.stack}`);
+      logger.error(`Error in getResourceByProgramProjectId: ${error.stack}`);
       if (error instanceof CustomError) {
         throw error;
       }
@@ -51,9 +51,9 @@ class ResourceService {
   }
 
   /**
-   * Calcule le ratio entre le montant alloué et les besoins estimés
-   * @param {string} programProjectId - ID du program project
-   * @returns {Promise<number>} Ratio calculé
+   * Calculate the ratio between allocated amount and estimated needs
+   * @param {string} programProjectId - Program project ID
+   * @returns {Promise<number>} Calculated ratio
    */
   async getAllocatedToEstimatedRatio(programProjectId) {
     try {
@@ -62,7 +62,7 @@ class ResourceService {
       let totalEstimated = 0;
       let totalAllowed = 0;
       
-      // Parcours toutes les variables pour additionner les montants
+      // Process all variables to sum the amounts
       for (const variable of resource.variables) {
         if (variable.financial_needs) {
           totalEstimated += variable.financial_needs.estimated || 0;
@@ -70,15 +70,15 @@ class ResourceService {
         }
       }
       
-      // Évite la division par zéro
+      // Avoid division by zero
       if (totalEstimated === 0) {
         return 0;
       }
       
-      // Calcule et retourne le ratio
+      // Calculate and return the ratio
       return totalAllowed / totalEstimated;
     } catch (error) {
-      logger.error(`Erreur dans getAllocatedToEstimatedRatio: ${error.stack}`);
+      logger.error(`Error in getAllocatedToEstimatedRatio: ${error.stack}`);
       if (error instanceof CustomError) {
         throw error;
       }
@@ -87,9 +87,9 @@ class ResourceService {
   }
 
   /**
-   * Calcule le ratio entre le montant alloué et les ressources auditées
-   * @param {string} programProjectId - ID du program project
-   * @returns {Promise<number>} Ratio calculé
+   * Calculate the ratio between allocated amount and audited resources
+   * @param {string} programProjectId - Program project ID
+   * @returns {Promise<number>} Calculated ratio
    */
   async getAllocatedToAuditedRatio(programProjectId) {
     try {
@@ -98,7 +98,7 @@ class ResourceService {
       let totalAudited = 0;
       let totalAllowed = 0;
       
-      // Parcours toutes les variables pour additionner les montants
+      // Process all variables to sum the amounts
       for (const variable of resource.variables) {
         if (variable.financial_needs) {
           totalAudited += variable.financial_needs.audited || 0;
@@ -106,15 +106,15 @@ class ResourceService {
         }
       }
       
-      // Évite la division par zéro
+      // Avoid division by zero
       if (totalAudited === 0) {
         return 0;
       }
       
-      // Calcule et retourne le ratio
+      // Calculate and return the ratio
       return totalAllowed / totalAudited;
     } catch (error) {
-      logger.error(`Erreur dans getAllocatedToAuditedRatio: ${error.stack}`);
+      logger.error(`Error in getAllocatedToAuditedRatio: ${error.stack}`);
       if (error instanceof CustomError) {
         throw error;
       }

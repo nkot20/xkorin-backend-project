@@ -620,7 +620,7 @@ class ParticipantController {
 
   /**
    * @route GET /participants/by-phase/:institutionId
-   * @desc Obtenir le nombre de participants par phase et par statut pour une institution
+   * @desc Get the number of participants by phase and status for an institution
    * @access Private
    */
   async getParticipantsByPhase(req, res) {
@@ -631,24 +631,24 @@ class ParticipantController {
         return res.status(400).json({
           success: false,
           code: "MISSING_INSTITUTION_ID",
-          message: "L'ID de l'institution est requis"
+          message: "Institution ID is required"
         });
       }
       
-      logger.info(`Requête pour obtenir les participants par phase pour l'institution: ${institutionId}`);
+      logger.info(`Request to get participants by phase for institution: ${institutionId}`);
       
       const phaseData = await ParticipantService.getParticipantsByPhase(institutionId);
       
-      logger.info(`Données de phase récupérées avec succès pour l'institution: ${institutionId}`);
+      logger.info(`Phase data successfully retrieved for institution: ${institutionId}`);
       
       return res.status(200).json({
         success: true,
         data: phaseData,
-        message: `Participants récupérés par phase pour l'institution ID: ${institutionId}`
+        message: `Participants retrieved by phase for institution ID: ${institutionId}`
       });
       
     } catch (error) {
-      logger.error(`Erreur dans getParticipantsByPhase: ${error.stack}`);
+      logger.error(`Error in getParticipantsByPhase: ${error.stack}`);
       
       if (error instanceof CustomError) {
         return res.status(error.status).json({
@@ -669,7 +669,7 @@ class ParticipantController {
 
   /**
    * @route GET /participants/evolution-status/:programId/:phaseId
-   * @desc Historique de l'évolution mensuelle du nombre de participants pour une phase spécifique
+   * @desc History of the evolution of the number of participants for a specific phase
    * @access Private
    */
   async getParticipantEvolutionStatus(req, res) {
@@ -680,7 +680,7 @@ class ParticipantController {
         return res.status(400).json({
           success: false,
           code: "MISSING_PROGRAM_ID",
-          message: "L'ID du programme est requis"
+          message: "Program ID is required"
         });
       }
       
@@ -688,27 +688,27 @@ class ParticipantController {
         return res.status(400).json({
           success: false,
           code: "MISSING_PHASE_ID",
-          message: "L'ID de la phase est requis"
+          message: "Phase ID is required"
         });
       }
       
-      logger.info(`Requête pour l'évolution des participants pour le programme ${programId} et la phase ${phaseId}`);
+      logger.info(`Request for participant evolution for program ${programId} and phase ${phaseId}`);
       
       const evolutionData = await ParticipantService.getParticipantEvolutionByProgramAndPhase(
         programId,
         phaseId
       );
       
-      logger.info(`Données d'évolution récupérées avec succès pour le programme ${programId} et la phase ${phaseId}`);
+      logger.info(`Evolution data successfully retrieved for program ${programId} and phase ${phaseId}`);
       
       return res.status(200).json({
         success: true,
         data: evolutionData,
-        message: `Évolution mensuelle des participants récupérée pour le programme ${programId} et la phase ${phaseId}`
+        message: `Monthly participant evolution retrieved for program ${programId} and phase ${phaseId}`
       });
       
     } catch (error) {
-      logger.error(`Erreur dans getParticipantEvolutionStatus: ${error.stack}`);
+      logger.error(`Error in getParticipantEvolutionStatus: ${error.stack}`);
       
       if (error instanceof CustomError) {
         return res.status(error.status).json({

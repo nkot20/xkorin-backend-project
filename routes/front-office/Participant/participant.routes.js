@@ -158,7 +158,7 @@ router.get(
 
 /**
  * @route GET /participants/by-phase/:institutionId
- * @desc Obtenir le nombre de participants par phase et par statut pour une institution
+ * @desc Get the number of participants by phase and status for an institution
  * @access Private
  */
 router.get(
@@ -168,7 +168,7 @@ router.get(
 
 /**
  * @route GET /participants/evolution-status/:programId/:phaseId
- * @desc Historique de l'évolution mensuelle du nombre de participants pour une phase spécifique
+ * @desc History of the evolution of the number of participants for a specific phase
  * @access Private
  */
 router.get(

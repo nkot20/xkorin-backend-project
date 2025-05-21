@@ -1243,38 +1243,38 @@ class ParticipantService {
 
   /**
    * Get participants count by phase and status for an institution
-   * @param {string} institutionId - ID de l'institution
-   * @returns {Promise<Array>} Données détaillées des participants par phase et statut
+   * @param {string} institutionId - Institution ID
+   * @returns {Promise<Array>} Detailed data of participants by phase and status
    */
   async getParticipantsByPhase(institutionId) {
     try {
-      // Validation de l'ID
+      // ID validation
       if (!isValidObjectId(institutionId)) {
-        logger.error(`Format d'ID d'institution invalide: ${institutionId}`);
+        logger.error(`Invalid institution ID format: ${institutionId}`);
         throw new InvalidIdError();
       }
 
-      logger.info(`Récupération des participants par phase pour l'institution: ${institutionId}`);
+      logger.info(`Retrieving participants by phase for institution: ${institutionId}`);
 
-      // Récupérer les programmes de l'institution
+      // Get programs for the institution
       const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
       
       if (!programs || programs.length === 0) {
-        logger.info(`Aucun programme trouvé pour l'institution ID: ${institutionId}`);
+        logger.info(`No programs found for institution ID: ${institutionId}`);
         return [];
       }
       
       const programIds = programs.map(program => program._id);
       
-      // Récupérer toutes les phases de programme pour ces programmes
+      // Get all program phases for these programs
       const phasePrograms = await mongoose.model('PhaseProgram').find({
         programId: { $in: programIds }
       }).populate('phaseId');
       
-      // Regrouper les résultats par phase
+      // Group results by phase
       const resultsByPhase = {};
       
-      // Initialiser la structure de résultats
+      // Initialize results structure
       for (const phaseProgram of phasePrograms) {
         const phaseName = phaseProgram.phaseId.name || `Phase ${phaseProgram.order}`;
         const phaseId = phaseProgram.phaseId._id.toString();
@@ -1292,10 +1292,10 @@ class ParticipantService {
           };
         }
         
-        // Incrémenter le compteur pour le statut de cette phase
+        // Increment counter for this phase status
         resultsByPhase[phaseId].statuses[phaseProgram.status] += 1;
         
-        // Traiter les steps
+        // Process the steps
         for (const step of phaseProgram.steps) {
           const stepId = step.stepId.toString();
           
@@ -1311,12 +1311,12 @@ class ParticipantService {
             };
           }
           
-          // Incrémenter le compteur pour le statut de ce step
+          // Increment counter for this step status
           resultsByPhase[phaseId].steps[stepId].statuses[step.status] += 1;
         }
       }
       
-      // Convertir en tableau pour le résultat final
+      // Convert to array for final result
       const results = Object.values(resultsByPhase).map(phase => ({
         phaseId: phase.phaseId,
         phaseName: phase.phaseName,
@@ -1336,7 +1336,7 @@ class ParticipantService {
       return results;
       
     } catch (error) {
-      logger.error(`Erreur lors de la récupération des participants par phase: ${error.stack}`);
+      logger.error(`Error retrieving participants by phase: ${error.stack}`);
       if (error instanceof CustomError) {
         throw error;
       }
@@ -1345,80 +1345,80 @@ class ParticipantService {
   }
 
   /**
-   * Obtient l'évolution mensuelle du nombre de participants pour une phase spécifique d'un programme
-   * @param {string} programId - ID du programme
-   * @param {string} phaseId - ID de la phase
-   * @returns {Promise<Array>} Données d'évolution mensuelle
+   * Get monthly evolution of the number of participants for a specific phase of a program
+   * @param {string} programId - Program ID
+   * @param {string} phaseId - Phase ID
+   * @returns {Promise<Array>} Monthly evolution data
    */
   async getParticipantEvolutionByProgramAndPhase(programId, phaseId) {
     try {
-      // Validation des IDs
+      // IDs validation
       if (!isValidObjectId(programId)) {
-        logger.error(`Format d'ID de programme invalide: ${programId}`);
+        logger.error(`Invalid program ID format: ${programId}`);
         throw new InvalidIdError('programId');
       }
       
       if (!isValidObjectId(phaseId)) {
-        logger.error(`Format d'ID de phase invalide: ${phaseId}`);
+        logger.error(`Invalid phase ID format: ${phaseId}`);
         throw new InvalidIdError('phaseId');
       }
       
-      logger.info(`Récupération de l'évolution des participants pour le programme ${programId} et la phase ${phaseId}`);
+      logger.info(`Retrieving participant evolution for program ${programId} and phase ${phaseId}`);
       
-      // Vérifier l'existence du programme
+      // Check if program exists
       const program = await Program.findById(programId);
       if (!program) {
-        logger.error(`Programme non trouvé: ${programId}`);
+        logger.error(`Program not found: ${programId}`);
         throw new ProgramNotFoundError();
       }
       
-      // Récupérer les phases-programmes pour ce programme et cette phase
+      // Get program-phases for this program and phase
       const phaseProgram = await mongoose.model('PhaseProgram').findOne({
         programId,
         phaseId
       });
       
       if (!phaseProgram) {
-        logger.info(`Aucune phase-programme trouvée pour le programme ${programId} et la phase ${phaseId}`);
+        logger.info(`No program-phase found for program ${programId} and phase ${phaseId}`);
         return [];
       }
       
-      // Obtenir la date de départ (12 mois en arrière depuis aujourd'hui)
+      // Get start date (12 months back from today)
       const startDate = new Date();
       startDate.setMonth(startDate.getMonth() - 12);
       
-      // Récupérer les participants liés à ce programme
+      // Get participants linked to this program
       const participants = await Participant.find({
         programId,
         createdAt: { $gte: startDate }
       });
       
-      // Organiser les données par mois
+      // Organize data by month
       const monthlyData = {};
       
-      // Initialiser les 12 derniers mois avec 0 participant
+      // Initialize last 12 months with 0 participants
       for (let i = 0; i <= 11; i++) {
         const date = new Date();
         date.setMonth(date.getMonth() - i);
-        const monthKey = date.toLocaleString('fr', { month: 'long', year: 'numeric' });
+        const monthKey = date.toLocaleString('en', { month: 'long', year: 'numeric' });
         monthlyData[monthKey] = 0;
       }
       
-      // Compter les participants par mois
+      // Count participants by month
       participants.forEach(participant => {
-        const monthKey = participant.createdAt.toLocaleString('fr', { month: 'long', year: 'numeric' });
+        const monthKey = participant.createdAt.toLocaleString('en', { month: 'long', year: 'numeric' });
         if (monthlyData[monthKey] !== undefined) {
           monthlyData[monthKey]++;
         }
       });
       
-      // Convertir en tableau pour le résultat final
+      // Convert to array for final result
       const results = Object.entries(monthlyData).map(([month, numberOfParticipants]) => ({
         month,
         numberOfParticipants
       }));
       
-      // Trier par date (du plus ancien au plus récent)
+      // Sort by date (from oldest to newest)
       results.sort((a, b) => {
         const [monthA, yearA] = a.month.split(' ');
         const [monthB, yearB] = b.month.split(' ');
@@ -1427,14 +1427,14 @@ class ParticipantService {
           return parseInt(yearA) - parseInt(yearB);
         }
         
-        const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEPT', 'OCT', 'NOV', 'DEC'];
-        return months.indexOf(monthA.toLowerCase()) - months.indexOf(monthB.toLowerCase());
+        const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+        return months.indexOf(monthA) - months.indexOf(monthB);
       });
       
       return results;
       
     } catch (error) {
-      logger.error(`Erreur lors de la récupération de l'évolution des participants: ${error.stack}`);
+      logger.error(`Error retrieving participant evolution: ${error.stack}`);
       if (error instanceof CustomError) {
         throw error;
       }
