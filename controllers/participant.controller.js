@@ -261,18 +261,18 @@ class ParticipantController {
     }
   }
 
-  /**
+    /**
    * @route GET /institution/:institutionId
    * @desc Get all participants from programs of an institution
    * @access Private
    */
   async getParticipantsByInstitutionId(req, res) {
-    try {
+      try {
       const institutionId = req.params.institutionId;
-      
+  
       if (!institutionId) {
-        return res.status(400).json({
-          success: false,
+          return res.status(400).json({
+            success: false,
           code: "MISSING_INSTITUTION_ID",
           message: "Institution ID is required",
         });
@@ -281,9 +281,9 @@ class ParticipantController {
       logger.info(`Request to get participants for institution: ${institutionId}`);
       
       const participants = await ParticipantService.getParticipantsByInstitutionId(
-        institutionId
-      );
-      
+                institutionId
+              );
+  
       logger.info(`Successfully retrieved ${participants.length} participants`);
       
       return res.status(200).json({
@@ -355,21 +355,21 @@ class ParticipantController {
       );
       
       return res.status(200).json({
-        success: true,
+                success: true,
         data: evolutionData,
         message: `Retrieved ${period}ly participant evolution for institution ID: ${institutionId}`
-      });
+              });
       
-    } catch (error) {
+            } catch (error) {
       logger.error(`Error in getParticipantCountEvolution: ${error.stack}`);
-      
-      if (error instanceof CustomError) {
+  
+              if (error instanceof CustomError) {
         return res.status(error.status).json({
           success: false,
-          code: error.code,
-          message: error.getMessage(req.lang),
-        });
-      } else {
+                  code: error.code,
+                  message: error.getMessage(req.lang),
+                });
+              } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
@@ -404,16 +404,16 @@ class ParticipantController {
         message: `Retrieved participant selection rate for institution ID: ${institutionId}`
       });
       
-    } catch (error) {
+      } catch (error) {
       logger.error(`Error in getParticipantSelectionRate: ${error.stack}`);
-      
-      if (error instanceof CustomError) {
+  
+        if (error instanceof CustomError) {
         return res.status(error.status).json({
           success: false,
-          code: error.code,
-          message: error.getMessage(req.lang),
-        });
-      } else {
+            code: error.code,
+            message: error.getMessage(req.lang),
+          });
+        } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
@@ -600,6 +600,115 @@ class ParticipantController {
       
     } catch (error) {
       logger.error(`Error in getSelectionRateComparison: ${error.stack}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr")
+        });
+        }
+      }
+    }
+
+  /**
+   * @route GET /participants/by-phase/:institutionId
+   * @desc Obtenir le nombre de participants par phase et par statut pour une institution
+   * @access Private
+   */
+  async getParticipantsByPhase(req, res) {
+    try {
+      const { institutionId } = req.params;
+      
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_INSTITUTION_ID",
+          message: "L'ID de l'institution est requis"
+        });
+      }
+      
+      logger.info(`Requête pour obtenir les participants par phase pour l'institution: ${institutionId}`);
+      
+      const phaseData = await ParticipantService.getParticipantsByPhase(institutionId);
+      
+      logger.info(`Données de phase récupérées avec succès pour l'institution: ${institutionId}`);
+      
+      return res.status(200).json({
+        success: true,
+        data: phaseData,
+        message: `Participants récupérés par phase pour l'institution ID: ${institutionId}`
+      });
+      
+    } catch (error) {
+      logger.error(`Erreur dans getParticipantsByPhase: ${error.stack}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr")
+        });
+      }
+    }
+  }
+
+  /**
+   * @route GET /participants/evolution-status/:programId/:phaseId
+   * @desc Historique de l'évolution mensuelle du nombre de participants pour une phase spécifique
+   * @access Private
+   */
+  async getParticipantEvolutionStatus(req, res) {
+    try {
+      const { programId, phaseId } = req.params;
+      
+      if (!programId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_PROGRAM_ID",
+          message: "L'ID du programme est requis"
+        });
+      }
+      
+      if (!phaseId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_PHASE_ID",
+          message: "L'ID de la phase est requis"
+        });
+      }
+      
+      logger.info(`Requête pour l'évolution des participants pour le programme ${programId} et la phase ${phaseId}`);
+      
+      const evolutionData = await ParticipantService.getParticipantEvolutionByProgramAndPhase(
+        programId,
+        phaseId
+      );
+      
+      logger.info(`Données d'évolution récupérées avec succès pour le programme ${programId} et la phase ${phaseId}`);
+      
+      return res.status(200).json({
+        success: true,
+        data: evolutionData,
+        message: `Évolution mensuelle des participants récupérée pour le programme ${programId} et la phase ${phaseId}`
+      });
+      
+    } catch (error) {
+      logger.error(`Erreur dans getParticipantEvolutionStatus: ${error.stack}`);
       
       if (error instanceof CustomError) {
         return res.status(error.status).json({
