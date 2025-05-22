@@ -33,10 +33,9 @@ const ProgramProject = require("../models/ProgramProject");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 const ParticipantRepository = require("../repositories/ParticipantRepository");
 const ProgramRepository = require("../repositories/ProgramRepository");
-const programService = require("./programService");
+const programService = require("./ParticipantService");
 const Institution = require("../models/Institution");
 
-// Utility function to validate ObjectIDs
 const isValidObjectId = (id) => {
   return mongoose.Types.ObjectId.isValid(id);
 };
