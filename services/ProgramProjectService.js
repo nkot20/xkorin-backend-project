@@ -19,6 +19,7 @@ const mongoose = require("mongoose");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
+const ProgramProject = require("../models/ProgramProject");
 
 // Cache pour les indices de confiance
 const confidenceIndexCache = {
@@ -889,6 +890,76 @@ class ProgramProjectService {
       return Object.values(projectResults);
     } catch (error) {
       logger.error(`Error in getUserProjectPrograms: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Récupère les statistiques des secteurs d'activité pour un programme donné
+   * @param {string} programId - ID du programme
+   * @returns {Object} Distribution des secteurs d'activité en pourcentage
+   */
+  async getProgramActivitySectorsStats(programId) {
+    try {
+      // Récupérer tous les ProgramProject pour ce programme
+      const programProjects = await ProgramProject.find({ programId })
+        .populate({
+          path: 'projectId',
+          select: 'activitySector',
+          // Éviter de compiler le modèle Project directement
+          populate: {
+            path: 'activitySector',
+            model: 'ActivitySector',
+            select: 'ACTIVITY_SECTOR'
+          }
+        });
+
+      // Si aucun projet trouvé pour ce programme
+      if (!programProjects || programProjects.length === 0) {
+        return {
+          success: false,
+          message: 'Aucun projet trouvé pour ce programme',
+          sectors: []
+        };
+      }
+
+      // Extraire les secteurs d'activité
+      const sectors = {};
+      let totalProjects = 0;
+
+      // Compter les occurrences de chaque secteur
+      programProjects.forEach(programProject => {
+        if (programProject.projectId && programProject.projectId.activitySector) {
+          const sector = programProject.projectId.activitySector;
+          const sectorId = sector._id.toString();
+          
+          if (!sectors[sectorId]) {
+            sectors[sectorId] = {
+              _id: sectorId,
+              title: sector.ACTIVITY_SECTOR.Title,
+              count: 0
+            };
+          }
+          sectors[sectorId].count++;
+          totalProjects++;
+        }
+      });
+
+      // Calculer les pourcentages
+      const sectorStats = Object.values(sectors).map(sector => ({
+        _id: sector._id,
+        title: sector.title,
+        count: sector.count,
+        percentage: (sector.count / totalProjects) * 100
+      }));
+
+      return {
+        success: true,
+        totalProjects,
+        sectors: sectorStats
+      };
+    } catch (error) {
+      logger.error(`Erreur lors de la récupération des statistiques des secteurs d'activité: ${error.message}`);
       throw error;
     }
   }

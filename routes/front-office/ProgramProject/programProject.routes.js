@@ -280,4 +280,18 @@ router.get(
   asyncHandler(resourceController.getAllocatedToAuditedRatio)
 );
 
+/**
+ * @route GET /api/program-projects/program/:programId/activity-sectors
+ * @desc Récupérer les statistiques des secteurs d'activité pour un programme
+ * @access Private
+ */
+router.get(
+  "/program/:programId/activity-sectors",
+  asyncHandler(
+    ProgramProjectController.getProgramActivitySectorsStats.bind(
+      ProgramProjectController
+    )
+  )
+);
+
 module.exports = router;
