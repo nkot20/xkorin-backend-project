@@ -21,6 +21,8 @@ const CriteriaEligibility = require("../models/CriteriaEligibility");
 const CriteriaAssessment = require("../models/CriteriaAssessment");
 const PhaseProgram = require("../models/PhaseProgram");
 const Imprint = require("../models/Imprint");
+const InvalidIdError = require("../exceptions/InvalidIdError");
+const mongoose = require("mongoose");
 
 class ProgramService {
   async create(payload) {
@@ -769,6 +771,39 @@ class ProgramService {
     } catch (error) {
       logger.error(`Error getting user candidatures: ${error.message}`);
       throw error; // Propagate the error to be handled by the controller
+    }
+  }
+
+  /**
+   * Count active programs for an institution
+   * @param {string} institutionId - Institution ID
+   * @returns {Promise<number>} Count of active programs
+   */
+  async getActivePrograms(institutionId) {
+    try {
+      // Validation of ID
+      if (!mongoose.Types.ObjectId.isValid(institutionId)) {
+        logger.error(`Invalid institution ID: ${institutionId}`);
+        throw new InvalidIdError();
+      }
+
+      logger.info(`Counting active programs for institution: ${institutionId}`);
+      
+      // Count programs with status OPEN
+      const activeCount = await Program.countDocuments({
+        institutionId,
+        status: ProgramStatus.OPEN
+      });
+      
+      logger.info(`Found ${activeCount} active programs for institution: ${institutionId}`);
+      
+      return activeCount;
+    } catch (error) {
+      logger.error(`Error counting active programs: ${error.stack}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
     }
   }
 }

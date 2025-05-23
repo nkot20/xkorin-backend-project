@@ -736,6 +736,58 @@ class ProgramController {
       });
     }
   }
+
+  /**
+   * @route GET /active-count/:institutionId
+   * @desc Get count of active programs for an institution
+   * @access Private
+   */
+  async getActiveProgramsCount(req, res) {
+    try {
+      const { institutionId } = req.params;
+      
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_INSTITUTION_ID",
+          message: "Institution ID is required"
+        });
+      }
+      
+      logger.info(`Request to get active programs count for institution: ${institutionId}`);
+      
+      const activeCount = await ProgramService.getActivePrograms(institutionId);
+      
+      logger.info(`Successfully retrieved active programs count: ${activeCount}`);
+      
+      return res.status(200).json({
+        success: true,
+        data: {
+          count: activeCount,
+          institutionId
+        },
+        message: `Retrieved active programs count for institution ID: ${institutionId}`
+      });
+      
+    } catch (error) {
+      logger.error(`Error in getActiveProgramsCount: ${error.stack}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr")
+        });
+      }
+    }
+  }
 }
 
 module.exports = new ProgramController();
