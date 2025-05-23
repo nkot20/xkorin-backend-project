@@ -517,6 +517,51 @@ class ImprintController {
       }
     }
   }
+
+  /**
+   * Generate a confidence inclusive index certificate for an exam
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async generateIndexCertificateFromProgram(req, res) {
+    const isoCode = req.lang || "fr";
+    try {
+      const { examId } = req.params;
+      const { programId } = req.body; // programId optional from the body
+
+      const certificatePath =
+        await imprintService.generateIndexCertificateFromProgram(
+          examId,
+          programId || null,
+          isoCode
+        );
+
+      return res.status(200).json({
+        success: true,
+        certificatePath,
+        message:
+          isoCode === "fr"
+            ? "Certificat d'indice généré avec succès"
+            : "Index certificate generated successfully",
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors de la génération du certificat d'indice."
+              : "An error occurred while generating the index certificate."),
+        });
+      }
+    }
+  }
 }
 
 module.exports = new ImprintController();

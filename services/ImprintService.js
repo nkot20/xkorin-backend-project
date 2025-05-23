@@ -474,6 +474,33 @@ class ImprintService {
   }
 
   /**
+   * Generate a confidence inclusive index certificate for an exam
+   * @param {String} examId - ID of the exam
+   * @param {String} programId - ID of the program (optional)
+   * @param {String} isoCode - Language code (fr, en, etc.)
+   * @returns {Promise<String>} Path to the generated PDF file
+   */
+  async generateIndexCertificateFromProgram(
+    examId,
+    programId = null,
+    isoCode = "fr"
+  ) {
+    try {
+      return await ImprintRepository.generateIndexCertificateFromProgram(
+        examId,
+        programId,
+        isoCode
+      );
+    } catch (error) {
+      logger.error(`Error generating index certificate: ${error.message}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new FileGenerationError(isoCode);
+    }
+  }
+
+  /**
    * Download certificates for all imprints of an exam
    * @param {String} examId - ID of the exam
    * @param {String} isoCode - Language code (default: 'en')

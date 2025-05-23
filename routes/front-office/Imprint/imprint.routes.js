@@ -162,4 +162,17 @@ router.get(
   asyncHandler(imprintController.generateImprintCertificateFromProgram)
 );
 
+/**
+ * @route POST /index-certificate/:examId
+ * @desc Generate a confidence inclusive index certificate for an exam
+ * @access Public
+ * @param {string} examId - ID of the exam
+ * @param {string} programId - ID of the program (optional in the body)
+ * @returns {Object} Path to the generated index certificate
+ */
+router.get(
+  "/index-certificate/:examId",
+  asyncHandler(imprintController.generateIndexCertificateFromProgram)
+);
+
 module.exports = router;
