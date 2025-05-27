@@ -52,7 +52,7 @@ module.exports = class Helper {
         if (err) {
           reject(err);
         } else {
-          console.log("err");
+          logger.info("err");
           resolve(hash);
         }
       });
@@ -64,7 +64,7 @@ module.exports = class Helper {
       const uniqueCode = `_${Math.random().toString(36).substr(2, 9)}`;
       return uniqueCode;
     } catch (error) {
-      console.log(`Could not fetch Admin Email ${error}`);
+      logger.info(`Could not fetch Admin Email ${error}`);
       throw error;
     }
   }
@@ -74,7 +74,7 @@ module.exports = class Helper {
       try {
         base64Img.img(image, directory, imageName, async (err) => {
           if (err) {
-            console.log("profile image upload error ", err);
+            logger.info("profile image upload error ", err);
             reject(err);
           } else {
             const uploadedImageName = `${imageName}.${imageType}`;
@@ -92,19 +92,19 @@ module.exports = class Helper {
     return new Promise((resolve, reject) => {
       try {
         fs.stat(filepath, (err, stats) => {
-          console.log(stats); // here we got all information of file in stats variable
+          logger.info(stats); // here we got all information of file in stats variable
 
           if (err) {
             reject("file deleted error");
-            return console.error(err);
+            return logger.error(err);
           }
 
           fs.unlink(filepath, (err) => {
             if (err) {
               reject("file deleted error");
-              return console.log(err);
+              return logger.info(err);
             }
-            console.log("file deleted successfully");
+            logger.info("file deleted successfully");
             resolve("file deleted successfully");
           });
         });
@@ -160,10 +160,10 @@ module.exports = class Helper {
       pdf
         .create(document, options)
         .then((res) => {
-          console.log(res);
+          logger.info(res);
         })
         .catch((error) => {
-          console.error(error);
+          logger.error(error);
         });
     } catch (error) {
       throw error;
@@ -280,7 +280,6 @@ module.exports = class Helper {
         squareData.push({ class: className, star: star });
       }
     }
-    console.log();
     return squareData;
   }
 
@@ -293,9 +292,9 @@ module.exports = class Helper {
 
   static async exportDashboardExamAsPdf(data, examId, imprint) {
     try {
-      // Définir les fonctions de calcul
+      // Define the calculation functions
 
-      // Préparer les données
+      // Prepare the data
       data.variables.forEach((variable) => {
         variable.children.forEach((child) => {
           child.squares = this.createSquares(child.value);
@@ -304,32 +303,32 @@ module.exports = class Helper {
         variable.progressHeight = (variable.value * 100) / 7;
       });
       this.addPositionClasses(data.variables);
-      // Vérifiez le nombre d'enfants de la première variable
+      // Check
       if (data.variables.length > 0 && data.variables[0].children.length > 6) {
         data.variables[data.variables.length - 2].newPage = true;
         data.variables[data.variables.length - 1].newPage = true;
       }
-      // Rendre le template Mustache avec les données préparées
+      // Render the Mustache template with the prepared data
       const html = mustache.render(templateDashboard, data);
 
       const directoryPath = "public/dashboard/" + examId;
       fs.mkdirSync(directoryPath, { recursive: true });
 
-      // Créer une instance de navigateur
+      // Create a browser instance
       const browser = await puppeteer.launch({
         headless: "new",
       });
 
-      // Créer une nouvelle page
+      // Create a new page
       const page = await browser.newPage();
       await page.setContent(html, { waitUntil: "domcontentloaded" });
 
       //await page.waitForSelector('img', { timeout: 120000 });
 
-      // Pour refléter le CSS utilisé pour les écrans au lieu de l'impression
+      // To reflect the CSS used for screens instead of print
       await page.emulateMediaType("screen");
 
-      // Télécharger le PDF
+      // Download the PDF
       const PDF = await page.pdf({
         path: "public/dashboard/" + examId + "/" + imprint + ".pdf",
         margin: { top: "5px", right: "10px", bottom: "5px", left: "10px" },
@@ -365,16 +364,16 @@ module.exports = class Helper {
   }
 
   /**
-   * Fonction pour combiner des PDF en un seul fichier
-   * @param {string} pdfDirCertificat - Chemin du répertoire contenant les fichiers PDF à combiner
-   * @param {string} outputFilePath - Chemin du fichier PDF combiné à générer
+   * Function to combine PDFs into a single file
+   * @param {string} pdfDirCertificat - Path to the directory containing the PDF files to combine
+   * @param {string} outputFilePath - Path to the combined PDF file to generate
    */
   static async combinePdfs(pdfDirCertificat, pdfDirDashboard, outputFilePath) {
     try {
-      // Lire tous les fichiers du répertoire
+      // Read all files in the directory
       const filesCertificates = await fs.promises.readdir(pdfDirCertificat);
       const filesDashboard = await fs.promises.readdir(pdfDirDashboard);
-      // Filtrer pour obtenir uniquement les fichiers PDF
+      // Filter to get only PDF files
       const pdfPathsCertificates = filesCertificates
         .filter((file) => path.extname(file).toLowerCase() === ".pdf")
         .map((file) => path.join(pdfDirCertificat, file));
@@ -382,17 +381,15 @@ module.exports = class Helper {
         .filter((file) => path.extname(file).toLowerCase() === ".pdf")
         .map((file) => path.join(pdfDirDashboard, file));
       if (pdfPathsCertificates.length === 0) {
-        throw new Error(
-          "Aucun fichier PDF trouvé dans le répertoire spécifié."
-        );
+        throw new Error("No PDF files found in the specified directory.");
       }
 
       const pdfPaths = [...pdfPathsCertificates, ...pdfPathsDashboards];
-      // Créer un nouveau document PDF combiné
+      // Create a new combined PDF document
       const combinedPdf = await PDFDocument.create();
 
       for (const pdfPath of pdfPaths) {
-        // Lire chaque fichier PDF
+        // Read each PDF file
         const existingPdfBytes = fs.readFileSync(pdfPath);
         const pdfDoc = await PDFDocument.load(existingPdfBytes);
         const copiedPages = await combinedPdf.copyPages(
@@ -402,13 +399,13 @@ module.exports = class Helper {
         copiedPages.forEach((page) => combinedPdf.addPage(page));
       }
 
-      // Enregistrer le document PDF combiné
+      // Save the combined PDF document
       const combinedPdfBytes = await combinedPdf.save();
       fs.writeFileSync(outputFilePath, combinedPdfBytes);
 
-      console.log("PDF combiné avec succès !");
+      logger.info("PDF combined successfully !");
     } catch (error) {
-      console.error("Erreur lors de la combinaison des PDF :", error);
+      logger.error("Error combining the PDFs :", error);
     }
   }
 
@@ -418,32 +415,27 @@ module.exports = class Helper {
    */
   static createDirectoryIfNotExistsSync = (dirPath) => {
     try {
-      console.log(`Vérification de l'existence du répertoire : ${dirPath}`);
+      logger.info(`Checking the existence of the directory : ${dirPath}`);
       if (!fs.existsSync(dirPath)) {
         fs.mkdirSync(dirPath, { recursive: true });
-        console.log(`Répertoire créé avec succès : ${dirPath}`);
+        logger.info(`Directory created successfully : ${dirPath}`);
       } else {
-        console.log(`Le répertoire existe déjà : ${dirPath}`);
+        logger.info(`The directory already exists : ${dirPath}`);
       }
     } catch (error) {
-      console.error(
-        `Erreur lors de la création du répertoire : ${error.message}`
-      );
+      logger.error(`Error creating the directory : ${error.message}`);
     }
   };
 
   static imageFileToBase64(filePath) {
     try {
       logger.info(
-        `Conversion de l'image en base64 depuis le chemin : ${filePath}`
+        `Conversion of the image to base64 from the path : ${filePath}`
       );
       const imageData = fs.readFileSync(filePath);
       return Buffer.from(imageData).toString("base64");
     } catch (error) {
-      logger.error(
-        "Erreur lors de la conversion de l'image en base64 :",
-        error.message
-      );
+      logger.error("Error converting the image to base64 :", error.message);
       return null;
     }
   }
@@ -456,8 +448,8 @@ module.exports = class Helper {
   }
 
   static addYearsToDate(date, yearsToAdd) {
-    const newDate = new Date(date); // Crée une copie de la date d'origine
-    newDate.setFullYear(newDate.getFullYear() + yearsToAdd); // Ajoute le nombre d'années spécifié
+    const newDate = new Date(date); // create a copy of the original date
+    newDate.setFullYear(newDate.getFullYear() + yearsToAdd); // add the specified number of years
     return newDate;
   }
 };

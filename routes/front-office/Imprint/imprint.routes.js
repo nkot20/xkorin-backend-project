@@ -138,11 +138,11 @@ router.get(
 
 /**
  * @route GET /certificate/:examId/:imprintId
- * @desc Génère un certificat pour une empreinte spécifique
+ * @desc Generate certificate for a specific imprint
  * @access Public
- * @param {string} examId - ID de l'examen
- * @param {string} imprintId - ID de l'empreinte
- * @returns {Object} Chemin vers le certificat généré
+ * @param {string} examId - ID for exam
+ * @param {string} imprintId - ID for imprint
+ * @returns {Object} Path to the generated certificate
  */
 router.get(
   "/certificate/:examId/:imprintId",
@@ -151,11 +151,11 @@ router.get(
 
 /**
  * @route GET /certificate-from-program/:examId/:imprintId
- * @desc Génère un certificat pour une empreinte spécifique en utilisant les données du programme
+ * @desc Generate certificate from program
  * @access Public
- * @param {string} examId - ID de l'examen
- * @param {string} imprintId - ID de l'empreinte
- * @returns {Object} Chemin vers le certificat généré
+ * @param {string} examId - ID for exam
+ * @param {string} imprintId - ID for imprint
+ * @returns {Object} Path to the generated certificate
  */
 router.get(
   "/certificate-from-program/:examId/:imprintId",

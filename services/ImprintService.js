@@ -445,7 +445,6 @@ class ImprintService {
   }
 
   /**
-   * Génère un certificat d'empreinte en utilisant les informations du programme associé à l'examen
    * @param {String} examId - ID de l'examen
    * @param {String} imprintId - ID de l'empreinte spécifique
    * @param {String} isoCode - Code ISO de la langue (fr, en, etc.)
