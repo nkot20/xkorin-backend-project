@@ -51,6 +51,12 @@ const answerSchema = new Schema(
   }
 );
 
+// Add indexes for performance optimization
+answerSchema.index({ examId: 1 });
+answerSchema.index({ questionId: 1 });
+answerSchema.index({ optionId: 1 });
+answerSchema.index({ examId: 1, questionId: 1 });
+
 /**
  * Method to create a clone with the specified type
  * Implementation of the prototype pattern

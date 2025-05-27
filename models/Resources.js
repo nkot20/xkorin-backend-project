@@ -2,26 +2,69 @@ const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
 
 /**
- * Schema for financial needs
+ * Schema for material items
+ */
+const MaterialItemSchema = new Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    quantity: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+    priceRangeId: {
+      type: Schema.Types.ObjectId,
+      ref: "NeedRange",
+      required: true,
+    },
+  },
+  { _id: true }
+);
+
+/**
+ * Schema for financial items
+ */
+const FinancialItemSchema = new Schema(
+  {
+    description: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    price: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+  },
+  { _id: true }
+);
+
+/**
+ * Schema for financial needs (keeping the original structure for compatibility)
  */
 const FinancialNeedsSchema = new Schema(
   {
     description: {
       type: String,
-      trim: true
+      trim: true,
     },
     estimated: {
       type: Number,
-      default: 0
+      default: 0,
     },
     audited: {
       type: Number,
-      default: 0
+      default: 0,
     },
     allowed: {
       type: Number,
-      default: 0
-    }
+      default: 0,
+    },
   },
   { _id: false }
 );
@@ -34,16 +77,34 @@ const ResourceVariableSchema = new Schema(
     variableId: {
       type: Schema.Types.ObjectId,
       ref: "variables",
-      required: true
+      required: true,
     },
     imprintId: {
       type: Schema.Types.ObjectId,
-      ref: "imprints"
+      ref: "imprints",
     },
+    description: {
+      type: String,
+      trim: true,
+    },
+    resourceType: {
+      type: String,
+      enum: ["material", "financial", "both"],
+      required: true,
+    },
+    materialItems: {
+      type: [MaterialItemSchema],
+      default: [],
+    },
+    financialItems: {
+      type: [FinancialItemSchema],
+      default: [],
+    },
+    // Keeping the original financial_needs for backward compatibility
     financial_needs: {
       type: FinancialNeedsSchema,
-      default: {}
-    }
+      default: {},
+    },
   },
   { _id: true }
 );
@@ -57,15 +118,15 @@ const ResourcesSchema = new Schema(
     programProjectId: {
       type: Schema.Types.ObjectId,
       ref: "ProgramProject",
-      required: true
+      required: true,
     },
     variables: {
       type: [ResourceVariableSchema],
-      default: []
-    }
+      default: [],
+    },
   },
   {
-    timestamps: true
+    timestamps: true,
   }
 );
 
@@ -75,6 +136,9 @@ ResourcesSchema.index({ programProjectId: 1 });
 // Create a compound index to accelerate searches by variableId
 ResourcesSchema.index({ "variables.variableId": 1, programProjectId: 1 });
 
+// Add index for resource type
+ResourcesSchema.index({ "variables.resourceType": 1 });
+
 const Resources = mongoose.model("Resources", ResourcesSchema);
 
-module.exports = Resources; 
+module.exports = Resources;

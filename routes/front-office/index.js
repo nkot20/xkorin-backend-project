@@ -21,7 +21,7 @@ const projectRouter = require("./Project");
 const standardFieldRouter = require("./StandardField");
 const programSetupRouter = require("./ProgramSetup");
 const activitySectorRouter = require("./ActivitySector");
-const resourceRouter = require("./Resources");
+const resourceRouter = require("./Ressource");
 const needRangeRouter = require("./NeedRange");
 
 router.use("/category", categoryRouter);
