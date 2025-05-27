@@ -27,17 +27,6 @@ router.get(
 router.get("/list", asyncHandler(imprintController.getListImprint));
 
 /**
- * @route GET /population-imprint
- * @desc Calculate imprint for a population based on the latest exams
- * @access Public
- * @returns {Object} Population imprint data with importance values by variable
- */
-router.get(
-  "/population-imprint",
-  asyncHandler(imprintController.calculatePopulationImprint)
-);
-
-/**
  * @route GET /remaining-variables/:profilId/:subcategoryId/:examId
  * @desc Get remaining variables for imprints
  * @access Public
@@ -148,66 +137,42 @@ router.get(
 );
 
 /**
- * @route GET /population-imprint/:imprintId/:examId
- * @desc Calculate imprint for a specific exam using population importance weights
+ * @route GET /certificate/:examId/:imprintId
+ * @desc Generate certificate for a specific imprint
  * @access Public
- * @param {string} imprintId - The ID of the imprint to calculate
- * @param {string} examId - The ID of the exam
- * @returns {Object} Calculated imprint value using population importance weights
+ * @param {string} examId - ID for exam
+ * @param {string} imprintId - ID for imprint
+ * @returns {Object} Path to the generated certificate
  */
 router.get(
-  "/population-imprint/:imprintId/:examId",
-  asyncHandler(imprintController.calculatePopulationImprintForExam)
+  "/certificate/:examId/:imprintId",
+  asyncHandler(imprintController.generateImprintCertificate)
 );
 
 /**
- * @route GET /global-population-index/:examId
- * @desc Calculate the index for the total population
+ * @route GET /certificate-from-program/:examId/:imprintId
+ * @desc Generate certificate from program
  * @access Public
- * @param {string} examId - ID of the exam to evaluate
- * @returns {Object} Calculated indices for all imprints
+ * @param {string} examId - ID for exam
+ * @param {string} imprintId - ID for imprint
+ * @returns {Object} Path to the generated certificate
  */
 router.get(
-  "/global-population-index/:examId",
-  asyncHandler(imprintController.calculateGlobalPopulationIndex)
+  "/certificate-from-program/:examId/:imprintId",
+  asyncHandler(imprintController.generateImprintCertificateFromProgram)
 );
 
 /**
- * @route GET /program-population-index/:examId/:programId
- * @desc Calculate the index for a specific program with the provided programId
+ * @route POST /index-certificate/:examId
+ * @desc Generate a confidence inclusive index certificate for an exam
  * @access Public
- * @param {string} examId - ID of the exam to evaluate
- * @param {string} programId - ID of the program to consider
- * @returns {Object} Calculated indices for all imprints
+ * @param {string} examId - ID of the exam
+ * @param {string} programId - ID of the program (optional in the body)
+ * @returns {Object} Path to the generated index certificate
  */
 router.get(
-  "/program-population-index/:examId/:programId",
-  asyncHandler(imprintController.calculateProgramPopulationIndex)
-);
-
-/**
- * @route GET /program-population-index/:examId
- * @desc Calculate the index for the program associated with the exam (detected automatically)
- * @access Public
- * @param {string} examId - ID of the exam to evaluate
- * @returns {Object} Calculated indices for all imprints
- */
-router.get(
-  "/program-population-index/:examId",
-  asyncHandler(imprintController.calculateProgramPopulationIndex)
-);
-
-/**
- * @route GET /audited-program-population-index/:examId/:programId
- * @desc Calculate the index for the audited exams in a specific program
- * @access Public
- * @param {string} examId - ID of the exam to evaluate
- * @param {string} programId - ID of the program to consider
- * @returns {Object} Calculated indices for all imprints
- */
-router.get(
-  "/audited-program-population-index/:examId/:programId",
-  asyncHandler(imprintController.calculateAuditedProgramPopulationIndex)
+  "/index-certificate/:examId",
+  asyncHandler(imprintController.generateIndexCertificateFromProgram)
 );
 
 module.exports = router;

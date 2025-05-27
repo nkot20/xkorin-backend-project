@@ -416,7 +416,117 @@ class ImprintService {
   }
 
   formatDate(date) {
-    return new Date(date).toISOString().split("T")[0]; // Format: YYYY-MM-DD
+    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const year = date.getFullYear();
+    return `${day}/${month}/${year}`;
+  }
+
+  /**
+   * Generate a certificate for a specific imprint
+   * @param {String} examId - ID of the exam
+   * @param {String} imprintId - ID of the specific imprint
+   * @param {String} isoCode - Language ISO code
+   * @returns {Promise<String>} Path to the generated PDF file
+   */
+  async generateImprintCertificate(examId, imprintId, isoCode) {
+    try {
+      return await ImprintRepository.generateImprintCertificate(
+        examId,
+        imprintId,
+        isoCode
+      );
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new FileGenerationError(isoCode);
+    }
+  }
+
+  /**
+   * @param {String} examId - ID of the exam
+   * @param {String} imprintId - ID of the specific imprint
+   * @param {String} isoCode - Language code (fr, en, etc.)
+   * @returns {Promise<String>} Path to the generated PDF file
+   */
+  async generateImprintCertificateFromProgram(
+    examId,
+    imprintId,
+    isoCode = "fr"
+  ) {
+    try {
+      return await ImprintRepository.generateImprintCertificateFromProgram(
+        examId,
+        imprintId,
+        isoCode
+      );
+    } catch (error) {
+      logger.error(`Error generating imprint certificate: ${error.message}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new FileGenerationError(isoCode);
+    }
+  }
+
+  /**
+   * Generate a confidence inclusive index certificate for an exam
+   * @param {String} examId - ID of the exam
+   * @param {String} programId - ID of the program (optional)
+   * @param {String} isoCode - Language code (fr, en, etc.)
+   * @returns {Promise<String>} Path to the generated PDF file
+   */
+  async generateIndexCertificateFromProgram(
+    examId,
+    programId = null,
+    isoCode = "fr"
+  ) {
+    try {
+      return await ImprintRepository.generateIndexCertificateFromProgram(
+        examId,
+        programId,
+        isoCode
+      );
+    } catch (error) {
+      logger.error(`Error generating index certificate: ${error.message}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new FileGenerationError(isoCode);
+    }
+  }
+
+  /**
+   * Download certificates for all imprints of an exam
+   * @param {String} examId - ID of the exam
+   * @param {String} isoCode - Language code (default: 'en')
+   * @returns {Promise<Object>} Generated PDF file paths and statistics
+   */
+  async downloadAllImprintCertificates(examId, isoCode = "en") {
+    try {
+      logger.info(`Starting certificate generation for exam ${examId}`);
+
+      const result = await ImprintRepository.downloadAllImprintCertificates(
+        examId,
+        isoCode
+      );
+
+      logger.info(
+        `Certificate generation completed for exam ${examId}. Generated: ${result.totalGenerated}, Failed: ${result.totalFailed}`
+      );
+
+      return {
+        success: true,
+        data: result,
+        message: `Successfully generated ${result.totalGenerated} certificates`,
+      };
+    } catch (error) {
+      logger.error(
+        `Error in downloadAllImprintCertificates service: ${error.message}`
+      );
+      throw error;
+    }
   }
 
   /**
