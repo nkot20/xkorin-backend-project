@@ -2734,15 +2734,15 @@ class ImprintRepository {
       // Calculate the imprint score
       const score = await this.calculateImprintValue(imprintId, examId);
 
-      // Determine category based on score
+      // determine category based on score
       const category = this.determineCategory(score);
 
-      // Get institution info for the template context
+      // get institution info for the template context
       const institution = await ExamRepository.aggregateInstitution(examId);
       const institutionId = institution?._id || null;
       const programId = exam.programId || null;
 
-      // Get certificate template based on context
+      // get certificate template based on context
       const certificateTemplateService = require("../services/CertificateTemplateService");
       const templateData =
         await certificateTemplateService.getTemplateDataForCertificate(
@@ -2750,7 +2750,7 @@ class ImprintRepository {
           isoCode
         );
 
-      // Utilitaire pour charger une image depuis un fichier
+      // utility to load an image from a file
       const loadImageFromFile = (path) => {
         try {
           if (fs.existsSync(path)) {
@@ -2764,7 +2764,7 @@ class ImprintRepository {
         return null;
       };
 
-      // Récupération des chemins originaux depuis les logs
+      // get original paths from logs
       const originalTemplate =
         await require("../models/CertificateTemplate").findOne(
           programId
@@ -2772,7 +2772,7 @@ class ImprintRepository {
             : { institutionId: institutionId, isDefault: true }
         );
 
-      // Fonction pour normaliser et charger une image
+      // function to normalize and load an image
       const loadImageWithFallbacks = async (
         originalPath,
         description,
@@ -2802,7 +2802,7 @@ class ImprintRepository {
           return directContent;
         }
 
-        // Si toujours échec, essayer avec le chemin de secours
+        // if still fails, try with the fallback path
         if (fallbackPath) {
           const fallbackContent = loadImageFromFile(fallbackPath);
           if (fallbackContent) {
@@ -2813,7 +2813,7 @@ class ImprintRepository {
         return "";
       };
 
-      // Chargement des images avec tentatives multiples
+      // load images with multiple attempts
       let xkorinLogo = "";
       let partnerLogo = "";
       let bandImage = "";
@@ -2856,7 +2856,7 @@ class ImprintRepository {
           ),
         ]);
       } else {
-        // Charger les images de secours si aucun template n'est trouvé
+        // load fallback images if no template is found
         xkorinLogo = loadImageFromFile("./public/logos/xkorin.png");
         partnerLogo = loadImageFromFile("./public/logos/main_humanbet.png");
         bandImage = loadImageFromFile("./public/templates/bande.png");
@@ -2868,7 +2868,7 @@ class ImprintRepository {
         );
       }
 
-      // Charger les images supplémentaires nécessaires
+      // load additional images needed
       let patternHumanBetBase64 = "";
       try {
         patternHumanBetBase64 = fs.readFileSync(
@@ -2906,7 +2906,6 @@ class ImprintRepository {
       const usargerName = await UsagerRepository.getUsagerById(usagers._id);
 
       // Prepare data for the template by combining template data with specific certificate data
-      // Enrichir templateData avec les images correctement chargées
       const certificateData = {
         ...templateData,
         xkorinLogo: xkorinLogo || templateData.xkorinLogo,
@@ -2941,10 +2940,10 @@ class ImprintRepository {
       // Output file path
       const outputPath = `${outputDir}/${imprintId}.pdf`;
 
-      // Remplacer les références d'images dans le HTML
+      // replace image references in the HTML
       let modifiedTemplate = templateNewCertificate;
 
-      // Fonction pour insérer des images base64 dans le HTML
+      // function to insert base64 images into the HTML
       const replaceImageInTemplate = (
         html,
         searchString,
@@ -2958,7 +2957,7 @@ class ImprintRepository {
         );
       };
 
-      // Remplacer toutes les images dynamiquement
+      // replace all images dynamically
       if (certificateData.bandeImage) {
         modifiedTemplate = modifiedTemplate.replace(
           /src="bande.png"/g,
@@ -3218,10 +3217,10 @@ class ImprintRepository {
         loadImageFromFile("./public/logos/main_humanbet.png") || "";
       let bandImage = loadImageFromFile("./public/templates/bande.png") || "";
 
-      // Technical reference logo (main_humanbet.png)
+      // Technical referent logo (main_humanbet.png)
       let mainLogo =
         loadImageFromFile("./public/logos/main_humanbet.png") || "";
-      // Technical reference signature (signaturemondo.PNG)
+      // Technical referent signature (signaturemondo.PNG)
       let technicalReferentSignature =
         loadImageFromFile("./public/logos/signaturemondo.PNG") || "";
       let coordinatorSignature = "";
@@ -3301,7 +3300,7 @@ class ImprintRepository {
           awarded_to: "AWARDED TO",
           validity: "VALID UNTIL",
           verification_title: "To verify the authenticity of this certificate",
-          technical_referent_title: "Technical Reference",
+          technical_referent_title: "Technical referent",
           coordinator_title: "General Coordinator",
           auditor_title: "CERTIFIED AUDITOR",
         },
@@ -3330,20 +3329,20 @@ class ImprintRepository {
         ), // 2 days after evaluation
         expirationDate: Helper.formatDate(expirationDate),
         verificationCode: verificationCode,
-        // Program-specific information
+        // program-specific information (multilingual)
         programName: program.name,
         coordinatorName: program.coordinatorName || "Coordinateur",
         coordinatorTitle: lang.coordinator_title,
         technicalReferentName: "Dr Mathias MONDO", // Default value
         technicalReferentTitle: lang.technical_referent_title,
-        // Translations
+        // translations
         awardedTo: lang.awarded_to,
         validity: lang.validity,
         verificationTitle: lang.verification_title,
         auditorTitle: lang.auditor_title,
-        // Show or hide the auditor section
+        // show or hide the auditor section
         showAuditor: hasAudits,
-        // Additional program information (multilingual)
+        // additional program information (multilingual)
         additionalInfo:
           (program.additionalInfo && program.additionalInfo[isoCode]) ||
           (program.additionalInfo && program.additionalInfo.fr) ||
@@ -3352,26 +3351,26 @@ class ImprintRepository {
             : "Des informations complémentaires concernant son champ d'applications, sont disponibles sur demande, conformément aux dispositions en vigueur sur la plateforme Xkorin"),
         description: program.description || "",
         objectives: program.generalObjectives || "",
-        // Translation for evaluation and decision section
+        // translation for evaluation and decision section
         evaluationText:
           isoCode === "en" ? "Given the assessment of" : "Vu l'évaluation du",
         decisionText:
           isoCode === "en" ? "Given the decision of" : "Vu la décision du",
       };
 
-      // Create directory for certificates if it doesn't exist
+      // create directory for certificates if it doesn't exist
       const outputDir = `./public/certificats/imprints-nouveau/${examId}`;
       if (!fs.existsSync(outputDir)) {
         fs.mkdirSync(outputDir, { recursive: true });
       }
 
-      // Chemin du fichier de sortie
+      // output file path
       const outputPath = `${outputDir}/${imprintId}_program.pdf`;
 
-      // Remplacer les références d'images dans le HTML
+      // replace image references in the HTML
       let modifiedTemplate = templateNewCertificate;
 
-      // Fonction pour insérer des images base64 dans le HTML
+      // function to insert base64 images into the HTML
       const replaceImageInTemplate = (
         html,
         searchString,
@@ -3385,7 +3384,7 @@ class ImprintRepository {
         );
       };
 
-      // Remplacer toutes les images dynamiquement
+      // replace all images dynamically
       if (certificateData.bandeImage) {
         modifiedTemplate = modifiedTemplate.replace(
           /src="bande.png"/g,
@@ -3432,24 +3431,24 @@ class ImprintRepository {
         );
       }
 
-      // Rendre le template avec les données
+      // render the template with the data
       const html = mustache.render(modifiedTemplate, certificateData);
 
-      // Sauvegarder le HTML pour inspection
+      // save the HTML for inspection
       fs.writeFileSync(`${outputDir}/${imprintId}_program_debug.html`, html);
 
-      // Lancer puppeteer pour générer le PDF
+      // launch puppeteer to generate the PDF
       const browser = await puppeteer.launch({
         headless: "new",
         args: ["--no-sandbox", "--disable-setuid-sandbox"],
       });
 
-      // Créer une nouvelle page
+      // create a new page
       const page = await browser.newPage();
 
       await page.setContent(html, { waitUntil: "networkidle0" });
 
-      // Attendre que toutes les images soient chargées
+      // wait for all images to be loaded
       await page.evaluate(async () => {
         const imgs = Array.from(document.querySelectorAll("img"));
         await Promise.all(
@@ -3458,7 +3457,7 @@ class ImprintRepository {
             return new Promise((resolve, reject) => {
               img.addEventListener("load", resolve);
               img.addEventListener("error", () => {
-                console.error(`Error in : ${img.src.substring(0, 30)}...`);
+                logger.error(`Error in : ${img.src.substring(0, 30)}...`);
                 resolve();
               });
             });
@@ -3596,7 +3595,7 @@ class ImprintRepository {
         if (categoryLower.includes("gold")) return "gold";
         if (categoryLower.includes("diamond")) return "diamond";
         if (categoryLower.includes("ultimate")) return "ultimate";
-        return "explorer"; // Par défaut
+        return "explorer"; // by default
       };
 
       // Utility function to load an image from a file
@@ -3625,11 +3624,11 @@ class ImprintRepository {
         patternHumanBet = "";
       }
 
-      // Technical reference logo (main_humanbet.png)
+      // Technical referent logo (main_humanbet.png)
       let mainLogo =
         loadImageFromFile("./public/logos/main_humanbet.png") || "";
 
-      // Technical reference signature (signaturemondo.PNG)
+      // Technical referent signature (signaturemondo.PNG)
       let technicalReferentSignature =
         loadImageFromFile("./public/logos/signaturemondo.PNG") || "";
       let coordinatorSignature = "";
@@ -3786,7 +3785,7 @@ class ImprintRepository {
           awarded_to: "AWARDED TO",
           validity: "VALID UNTIL",
           verification_title: "To verify the authenticity of this score",
-          technical_referent_title: "Technical Reference",
+          technical_referent_title: "Technical referent",
           coordinator_title: "Operations Director",
           confidence_title: "YOUR INCLUSIVE CONFIDENCE INDEX",
           imprints_summary: "SUMMARY OF YOUR IMPRINTS",

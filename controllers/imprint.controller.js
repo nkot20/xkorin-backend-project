@@ -371,9 +371,9 @@ class ImprintController {
   }
 
   /**
-   * Génère un certificat pour une empreinte spécifique
-   * @param {Request} req - Objet requête Express
-   * @param {Response} res - Objet réponse Express
+   * Generate a certificate for a specific imprint
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
    */
   async generateImprintCertificate(req, res) {
     const isoCode = req.lang || "fr";
@@ -401,7 +401,7 @@ class ImprintController {
           success: false,
           message:
             error.message ||
-            "Une erreur est survenue lors de la génération du certificat.",
+            "An error occurred while generating the certificate.",
         });
       }
     }
@@ -474,16 +474,16 @@ class ImprintController {
           success: false,
           message:
             error.message ||
-            "Une erreur est survenue lors de la génération du certificat.",
+            "An error occurred while generating the certificate.",
         });
       }
     }
   }
 
   /**
-   * Génère un certificat pour une empreinte spécifique en utilisant les données du programme
-   * @param {Request} req - Objet requête Express
-   * @param {Response} res - Objet réponse Express
+   * Generate a certificate for a specific imprint using the program data
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
    */
   async generateImprintCertificateFromProgram(req, res) {
     const isoCode = req.lang || "fr";
@@ -512,7 +512,7 @@ class ImprintController {
           success: false,
           message:
             error.message ||
-            "Une erreur est survenue lors de la génération du certificat.",
+            "An error occurred while generating the certificate.",
         });
       }
     }
