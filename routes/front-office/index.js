@@ -21,7 +21,8 @@ const projectRouter = require("./Project");
 const standardFieldRouter = require("./StandardField");
 const programSetupRouter = require("./ProgramSetup");
 const activitySectorRouter = require("./ActivitySector");
-const resourceRouter = require("./Resources");
+const resourceRouter = require("./Ressource");
+const needRangeRouter = require("./NeedRange");
 
 router.use("/category", categoryRouter);
 router.use("/sub-category", subCategoryRouter);
@@ -45,5 +46,6 @@ router.use("/standard-field", standardFieldRouter);
 router.use("/program-setup", programSetupRouter);
 router.use("/activity-sectors", activitySectorRouter);
 router.use("/resources", resourceRouter);
+router.use("/need-range", needRangeRouter);
 
 module.exports = router;

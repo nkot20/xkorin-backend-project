@@ -788,15 +788,17 @@ class ProgramService {
       }
 
       logger.info(`Counting active programs for institution: ${institutionId}`);
-      
+
       // Count programs with status OPEN
       const activeCount = await Program.countDocuments({
         institutionId,
-        status: ProgramStatus.OPEN
+        status: ProgramStatus.OPEN,
       });
-      
-      logger.info(`Found ${activeCount} active programs for institution: ${institutionId}`);
-      
+
+      logger.info(
+        `Found ${activeCount} active programs for institution: ${institutionId}`
+      );
+
       return activeCount;
     } catch (error) {
       logger.error(`Error counting active programs: ${error.stack}`);
@@ -804,6 +806,265 @@ class ProgramService {
         throw error;
       }
       throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get important variables for a program and user (OPTIMIZED VERSION)
+   * @param {string} programId - Program ID
+   * @param {string} usagerId - User ID
+   * @returns {Promise<Object>} Important variables grouped by imprint and dimension
+   */
+  async getImportantVariables(programId, usagerId) {
+    try {
+      logger.info(
+        `Getting important variables for program: ${programId}, user: ${usagerId}`
+      );
+
+      // Get the program and verify it exists
+      const program = await this.getById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // 1. Get all program-project relationships for this program in one query
+      const ProgramProject = require("../models/ProgramProject");
+      const programProjects = await ProgramProject.find({ programId })
+        .select("projectId")
+        .lean();
+
+      if (!programProjects || programProjects.length === 0) {
+        return {
+          program: { id: program._id, name: program.name },
+          imprints: [],
+        };
+      }
+
+      const projectIds = programProjects.map((pp) => pp.projectId);
+
+      // 2. Get all exams for these projects and this user in one query
+      const Exam = require("../models/Exam");
+      const exams = await Exam.find({
+        projectId: { $in: projectIds },
+        usagerId: usagerId,
+      })
+        .select("_id")
+        .lean();
+
+      if (!exams || exams.length === 0) {
+        return {
+          program: { id: program._id, name: program.name },
+          imprints: [],
+        };
+      }
+
+      const examIds = exams.map((exam) => exam._id);
+
+      // 3. Get answers with their basic information
+      const Answer = require("../models/Answer");
+      const answers = await Answer.find({ examId: { $in: examIds } })
+        .select("optionId questionId")
+        .lean();
+
+      // 4. Get all unique questionIds and optionIds
+      const questionIds = [...new Set(answers.map((a) => a.questionId))];
+      const optionIds = [
+        ...new Set(answers.map((a) => a.optionId).filter((id) => id)),
+      ];
+
+      // 5. Get all questions in a separate query
+      const Question = require("../models/Question");
+      const questions = await Question.find({
+        _id: { $in: questionIds },
+      })
+        .select("variableId")
+        .lean();
+
+      // Create a map of questions for easy lookup
+      const questionsMap = questions.reduce((map, question) => {
+        map[question._id.toString()] = question;
+        return map;
+      }, {});
+
+      // 6. Get all variables for these questions
+      const variableIds = questions.map((q) => q.variableId).filter((id) => id);
+      const Variable = require("../models/Variable");
+      const variables = await Variable.find({
+        _id: { $in: variableIds },
+        children: { $size: 0 }, // Only leaf variables
+      })
+        .select("name parent children imprintId")
+        .lean();
+
+      // Create a map of variables
+      const variablesMap = variables.reduce((map, variable) => {
+        map[variable._id.toString()] = variable;
+        return map;
+      }, {});
+
+      // 7. Get all imprints for these variables
+      const imprintIds = variables.map((v) => v.imprintId).filter((id) => id);
+      const Imprint = require("../models/Imprint");
+      const imprintDocuments = await Imprint.find({
+        _id: { $in: imprintIds },
+      })
+        .select("name")
+        .lean();
+
+      // Create a map of imprints
+      const imprintsMap = imprintDocuments.reduce((map, imprint) => {
+        map[imprint._id.toString()] = imprint;
+        return map;
+      }, {});
+
+      // 8. Get all options in a separate query
+      const Option = require("../models/Option");
+      const options = await Option.find({
+        _id: { $in: optionIds },
+        value: { $gte: 5 },
+        isItImportant: true,
+      }).lean();
+
+      // Create a map of options
+      const optionsMap = options.reduce((map, option) => {
+        map[option._id.toString()] = option;
+        return map;
+      }, {});
+
+      // 9. Combine all the data
+      const validAnswers = answers
+        .filter((answer) => {
+          const question = questionsMap[answer.questionId.toString()];
+          if (!question) return false;
+
+          const variable = question.variableId
+            ? variablesMap[question.variableId.toString()]
+            : null;
+          if (!variable || !variable.imprintId) return false;
+
+          const option = answer.optionId
+            ? optionsMap[answer.optionId.toString()]
+            : null;
+          if (!option) return false;
+
+          return true;
+        })
+        .map((answer) => {
+          const question = questionsMap[answer.questionId.toString()];
+          const variable = variablesMap[question.variableId.toString()];
+          const imprint = imprintsMap[variable.imprintId.toString()];
+          const option = optionsMap[answer.optionId.toString()];
+
+          return {
+            variable,
+            imprint,
+            option,
+          };
+        });
+
+      if (validAnswers.length === 0) {
+        return {
+          program: { id: program._id, name: program.name },
+          imprints: [],
+        };
+      }
+
+      // 10. Get all parent variables (dimensions) in one batch query
+      const parentIds = [
+        ...new Set(
+          validAnswers
+            .map((answer) => answer.variable.parent)
+            .filter((id) => id)
+        ),
+      ];
+
+      const parentVariables = {};
+      if (parentIds.length > 0) {
+        const parents = await Variable.find({
+          _id: { $in: parentIds },
+          parent: null, // Only root parents (dimensions)
+        })
+          .select("_id name")
+          .lean();
+
+        parents.forEach((parent) => {
+          parentVariables[parent._id.toString()] = parent;
+        });
+      }
+
+      // 11. Group results efficiently
+      const result = {};
+
+      validAnswers.forEach((answer) => {
+        const variable = answer.variable;
+        const imprint = answer.imprint;
+        const option = answer.option;
+
+        const imprintId = imprint._id.toString();
+
+        // Initialize imprint if not exists
+        if (!result[imprintId]) {
+          result[imprintId] = {
+            imprint: {
+              id: imprint._id,
+              name: imprint.name || "Unknown Imprint",
+            },
+            dimensions: {},
+          };
+        }
+
+        // Determine dimension (use parent if exists, otherwise the variable itself)
+        let dimensionVariable = variable;
+        if (variable.parent && parentVariables[variable.parent.toString()]) {
+          dimensionVariable = parentVariables[variable.parent.toString()];
+        }
+
+        const dimensionId = dimensionVariable._id.toString();
+
+        // Initialize dimension if not exists
+        if (!result[imprintId].dimensions[dimensionId]) {
+          result[imprintId].dimensions[dimensionId] = {
+            dimension: {
+              id: dimensionVariable._id,
+              name: dimensionVariable.name || "Unknown Dimension",
+            },
+            importantVariables: [],
+          };
+        }
+
+        // Check if variable already exists to avoid duplicates
+        const existingVariable = result[imprintId].dimensions[
+          dimensionId
+        ].importantVariables.find(
+          (v) => v.id.toString() === variable._id.toString()
+        );
+
+        if (!existingVariable) {
+          result[imprintId].dimensions[dimensionId].importantVariables.push({
+            id: variable._id,
+            name: variable.name || "Unknown Variable",
+            value: option.value,
+            isItImportant: option.isItImportant,
+          });
+        }
+      });
+
+      // 12. Convert to array format
+      const imprints = Object.values(result).map((imprintData) => ({
+        ...imprintData,
+        dimensions: Object.values(imprintData.dimensions),
+      }));
+
+      return {
+        program: {
+          id: program._id,
+          name: program.name,
+        },
+        imprints,
+      };
+    } catch (error) {
+      logger.error(`Error getting important variables: ${error.message}`);
+      throw error;
     }
   }
 }
