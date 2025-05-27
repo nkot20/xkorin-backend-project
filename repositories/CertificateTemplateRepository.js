@@ -488,7 +488,7 @@ class CertificateTemplateRepository {
               validity: "VALID UNTIL",
               verification_title:
                 "To verify the authenticity of this certificate",
-              technical_referent_title: "Technical Reference",
+              technical_referent_title: "Technical referent",
               coordinator_title: "General Coordinator",
               auditor_title: "AUDITOR",
             },
@@ -608,7 +608,7 @@ class CertificateTemplateRepository {
         technicalReferent:
           template.technicalReferent?.name || "Dr Mathias MONDO",
         technicalReferentTitle:
-          template.technicalReferent?.title || "Technical Reference",
+          template.technicalReferent?.title || "Technical referent",
         coordinator:
           template.coordinator?.name || "Mr. Désiré Boniface AMBADIANG",
         coordinatorTitle: template.coordinator?.title || "General Coordinator",
@@ -618,8 +618,7 @@ class CertificateTemplateRepository {
           languageTranslations.verification_title ||
           "To verify the authenticity of this certificate",
         technical_referent_title:
-          languageTranslations.technical_referent_title ||
-          "Technical Reference",
+          languageTranslations.technical_referent_title || "Technical referent",
         coordinator_title:
           languageTranslations.coordinator_title || "General Coordinator",
         auditor_title: languageTranslations.auditor_title || "AUDITOR",

@@ -3217,10 +3217,10 @@ class ImprintRepository {
         loadImageFromFile("./public/logos/main_humanbet.png") || "";
       let bandImage = loadImageFromFile("./public/templates/bande.png") || "";
 
-      // Technical reference logo (main_humanbet.png)
+      // Technical referent logo (main_humanbet.png)
       let mainLogo =
         loadImageFromFile("./public/logos/main_humanbet.png") || "";
-      // Technical reference signature (signaturemondo.PNG)
+      // Technical referent signature (signaturemondo.PNG)
       let technicalReferentSignature =
         loadImageFromFile("./public/logos/signaturemondo.PNG") || "";
       let coordinatorSignature = "";
@@ -3300,7 +3300,7 @@ class ImprintRepository {
           awarded_to: "AWARDED TO",
           validity: "VALID UNTIL",
           verification_title: "To verify the authenticity of this certificate",
-          technical_referent_title: "Technical Reference",
+          technical_referent_title: "Technical referent",
           coordinator_title: "General Coordinator",
           auditor_title: "CERTIFIED AUDITOR",
         },
@@ -3624,11 +3624,11 @@ class ImprintRepository {
         patternHumanBet = "";
       }
 
-      // Technical reference logo (main_humanbet.png)
+      // Technical referent logo (main_humanbet.png)
       let mainLogo =
         loadImageFromFile("./public/logos/main_humanbet.png") || "";
 
-      // Technical reference signature (signaturemondo.PNG)
+      // Technical referent signature (signaturemondo.PNG)
       let technicalReferentSignature =
         loadImageFromFile("./public/logos/signaturemondo.PNG") || "";
       let coordinatorSignature = "";
@@ -3785,7 +3785,7 @@ class ImprintRepository {
           awarded_to: "AWARDED TO",
           validity: "VALID UNTIL",
           verification_title: "To verify the authenticity of this score",
-          technical_referent_title: "Technical Reference",
+          technical_referent_title: "Technical referent",
           coordinator_title: "Operations Director",
           confidence_title: "YOUR INCLUSIVE CONFIDENCE INDEX",
           imprints_summary: "SUMMARY OF YOUR IMPRINTS",

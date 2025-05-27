@@ -92,7 +92,7 @@ const certificateTemplateSchema = new Schema(
           awarded_to: "AWARDED TO",
           validity: "VALID UNTIL",
           verification_title: "To verify the authenticity of this certificate",
-          technical_referent_title: "Technical Reference",
+          technical_referent_title: "Technical referent",
           coordinator_title: "General Coordinator",
           auditor_title: "AUDITOR",
         },

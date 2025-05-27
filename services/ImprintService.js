@@ -445,10 +445,10 @@ class ImprintService {
   }
 
   /**
-   * @param {String} examId - ID de l'examen
-   * @param {String} imprintId - ID de l'empreinte spécifique
-   * @param {String} isoCode - Code ISO de la langue (fr, en, etc.)
-   * @returns {Promise<String>} Chemin vers le fichier PDF généré
+   * @param {String} examId - ID of the exam
+   * @param {String} imprintId - ID of the specific imprint
+   * @param {String} isoCode - Language code (fr, en, etc.)
+   * @returns {Promise<String>} Path to the generated PDF file
    */
   async generateImprintCertificateFromProgram(
     examId,
@@ -462,9 +462,7 @@ class ImprintService {
         isoCode
       );
     } catch (error) {
-      logger.error(
-        `Erreur lors de la génération du certificat: ${error.message}`
-      );
+      logger.error(`Error generating imprint certificate: ${error.message}`);
       if (error instanceof CustomError) {
         throw error;
       }

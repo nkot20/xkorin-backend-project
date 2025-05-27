@@ -336,7 +336,7 @@ module.exports = class Helper {
         format: "A4",
       });
 
-      // Fermer l'instance du navigateur
+      // Close the browser instance
       await browser.close();
 
       return PDF;
@@ -410,8 +410,8 @@ module.exports = class Helper {
   }
 
   /**
-   * Fonction pour créer un dossier si nécessaire (version synchrone)
-   * @param {string} dirPath - Chemin du dossier à créer
+   * Function to create a directory if it does not exist (synchronous version)
+   * @param {string} dirPath - Path of the directory to create
    */
   static createDirectoryIfNotExistsSync = (dirPath) => {
     try {
