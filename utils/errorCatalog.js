@@ -1066,30 +1066,30 @@ const ERROR_CATALOG = {
       fr: "Programme non trouvé",
     },
   },
-  
+
   INSTITUTION_NOT_FOUND: {
     code: "INSTITUTION_404",
     status: 404,
     messages: {
       en: "Institution not found",
-      fr: "Institution non trouvée"
-    }
+      fr: "Institution non trouvée",
+    },
   },
   PROGRAM_SERVICE_UNAVAILABLE: {
     code: "PROGRAM_SERVICE_503",
     status: 503,
     messages: {
       en: "Program service temporarily unavailable",
-      fr: "Service des programmes indisponible"
-    }
+      fr: "Service des programmes indisponible",
+    },
   },
   PARTICIPANTS_FETCH_FAILED: {
     code: "PARTICIPANTS_FETCH_500",
     status: 500,
     messages: {
       en: "Failed to retrieve participants data",
-      fr: "Échec de récupération des participants"
-    }
+      fr: "Échec de récupération des participants",
+    },
   },
 
   // Exam errors for evaluations
@@ -1724,6 +1724,33 @@ const ERROR_CATALOG = {
     messages: {
       en: "Project not found for this application",
       fr: "Projet non trouvé pour cette candidature",
+    },
+  },
+
+  NEED_RANGE_NOT_FOUND: {
+    code: "NEED_RANGE_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Need range not found",
+      fr: "Plage de besoins non trouvée",
+    },
+  },
+
+  NEED_RANGE_CREATION_FAILED: {
+    code: "NEED_RANGE_CREATION_FAILED",
+    status: 400,
+    messages: {
+      en: "Failed to create need range",
+      fr: "Échec de la création de la plage de besoins",
+    },
+  },
+
+  NEED_RANGE_UPDATE_FAILED: {
+    code: "NEED_RANGE_UPDATE_FAILED",
+    status: 400,
+    messages: {
+      en: "Failed to update need range",
+      fr: "Échec de la mise à jour de la plage de besoins",
     },
   },
 };

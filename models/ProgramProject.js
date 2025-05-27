@@ -132,4 +132,7 @@ ProgramProjectSchema.index({ programId: 1, projectId: 1 }, { unique: true });
 ProgramProjectSchema.index({ "phases_status.phaseId": 1 });
 ProgramProjectSchema.index({ "phases_status.steps.stepId": 1 });
 
+// Add index for performance optimization
+ProgramProjectSchema.index({ programId: 1 });
+
 module.exports = mongoose.model("ProgramProject", ProgramProjectSchema);
