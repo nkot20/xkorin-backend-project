@@ -149,14 +149,14 @@ class ResourceService {
       // Validate required fields
       if (!programProjectId || !variableId || !resourceType) {
         throw new Error(
-          "programProjectId, variableId et resourceType sont requis"
+          "programProjectId, variableId and resourceType are required"
         );
       }
 
       // Validate resource type
       if (!["material", "financial", "both"].includes(resourceType)) {
         throw new Error(
-          "Type de ressource invalide. Doit être: material, financial, ou both"
+          "Invalid resource type. Must be: material, financial, or both"
         );
       }
 
@@ -164,7 +164,7 @@ class ResourceService {
       if (resourceType === "material" || resourceType === "both") {
         if (!materialItems || materialItems.length === 0) {
           throw new Error(
-            "Au moins un élément matériel est requis pour le type 'material' ou 'both'"
+            "At least one material item is required for the 'material' or 'both' type"
           );
         }
 
@@ -172,16 +172,14 @@ class ResourceService {
         for (const item of materialItems) {
           if (!item.name || !item.quantity || !item.priceRangeId) {
             throw new Error(
-              "Chaque élément matériel doit avoir un nom, une quantité et un priceRangeId"
+              "Each material item must have a name, a quantity and a priceRangeId"
             );
           }
 
           // Verify that the price range exists
           const priceRange = await NeedRange.findById(item.priceRangeId);
           if (!priceRange) {
-            throw new Error(
-              `Fourchette de prix non trouvée: ${item.priceRangeId}`
-            );
+            throw new Error(`Price range not found: ${item.priceRangeId}`);
           }
         }
       }
@@ -190,7 +188,7 @@ class ResourceService {
       if (resourceType === "financial" || resourceType === "both") {
         if (!financialItems || financialItems.length === 0) {
           throw new Error(
-            "Au moins un élément financier est requis pour le type 'financial' ou 'both'"
+            "At least one financial item is required for the 'financial' or 'both' type"
           );
         }
 
@@ -202,7 +200,7 @@ class ResourceService {
             item.price < 0
           ) {
             throw new Error(
-              "Chaque élément financier doit avoir une description et un prix valide"
+              "Each financial item must have a description and a valid price"
             );
           }
         }
@@ -331,7 +329,7 @@ class ResourceService {
       const resourceDoc = await Resources.findOne({ programProjectId });
 
       if (!resourceDoc) {
-        throw new Error("Document de ressources non trouvé");
+        throw new Error("Resource document not found");
       }
 
       // Remove the variable

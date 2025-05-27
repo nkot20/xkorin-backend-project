@@ -100,7 +100,7 @@ class ResourceController {
     try {
       const payload = req.body;
 
-      // Validation des données requises
+      // Validation of required data
       if (
         !payload.programProjectId ||
         !payload.variableId ||
@@ -109,7 +109,7 @@ class ResourceController {
         return res.status(400).json({
           success: false,
           message:
-            "Les champs programProjectId, variableId et resourceType sont requis",
+            "The programProjectId, variableId and resourceType fields are required",
         });
       }
 
@@ -117,7 +117,7 @@ class ResourceController {
 
       return res.status(201).json({
         success: true,
-        message: "Besoins en ressources soumis avec succès",
+        message: "Resource needs submitted successfully",
         data: result,
       });
     } catch (error) {
@@ -141,7 +141,7 @@ class ResourceController {
       if (!programProjectId) {
         return res.status(400).json({
           success: false,
-          message: "programProjectId est requis",
+          message: "programProjectId is required",
         });
       }
 
@@ -149,7 +149,7 @@ class ResourceController {
 
       return res.status(200).json({
         success: true,
-        message: "Besoins en ressources récupérés avec succès",
+        message: "Resource needs retrieved successfully",
         data: result,
       });
     } catch (error) {
@@ -173,7 +173,7 @@ class ResourceController {
       if (!programProjectId || !variableId) {
         return res.status(400).json({
           success: false,
-          message: "programProjectId et variableId sont requis",
+          message: "programProjectId and variableId are required",
         });
       }
 
@@ -185,13 +185,13 @@ class ResourceController {
       if (!result) {
         return res.status(404).json({
           success: false,
-          message: "Besoins en ressources non trouvés pour cette variable",
+          message: "Resource needs not found for this variable",
         });
       }
 
       return res.status(200).json({
         success: true,
-        message: "Besoins en ressources récupérés avec succès",
+        message: "Resource needs retrieved successfully",
         data: result,
       });
     } catch (error) {
@@ -221,7 +221,7 @@ class ResourceController {
 
       return res.status(200).json({
         success: true,
-        message: "Besoins en ressources mis à jour avec succès",
+        message: "Resource needs updated successfully",
         data: result,
       });
     } catch (error) {
@@ -245,7 +245,7 @@ class ResourceController {
       if (!programProjectId || !variableId) {
         return res.status(400).json({
           success: false,
-          message: "programProjectId et variableId sont requis",
+          message: "programProjectId and variableId are required",
         });
       }
 
@@ -256,7 +256,7 @@ class ResourceController {
 
       return res.status(200).json({
         success: true,
-        message: "Besoins en ressources supprimés avec succès",
+        message: "Resource needs deleted successfully",
         data: result,
       });
     } catch (error) {

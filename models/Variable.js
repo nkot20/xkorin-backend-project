@@ -26,9 +26,9 @@ const VariableSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
-    //factors: [{ type: mongoose.Schema.Types.ObjectId, ref: 'factors' }], // Les facteurs liés à cette variable
+    //factors: [{ type: mongoose.Schema.Types.ObjectId, ref: 'factors' }], // The factors related to this variable
     parent: { type: mongoose.Schema.Types.ObjectId, ref: "variables" },
-    children: [{ type: mongoose.Schema.Types.ObjectId, ref: "variables" }], // Les variables liées à cette variable
+    children: [{ type: mongoose.Schema.Types.ObjectId, ref: "variables" }], // The variables related to this variable
     imprintId: { type: mongoose.Schema.Types.ObjectId, ref: "imprints" },
   },
   { timestamps: true }
