@@ -1,6 +1,6 @@
 const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
-const needRangeService = require("../services/needRangeService");
+const needRangeService = require("../services/NeedRangeService");
 const logger = require("../logger");
 
 /**
