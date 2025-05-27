@@ -10,7 +10,17 @@ const Option = require("../models/Option");
 const Answer = require("../models/Answer");
 const Exam = require("../models/Exam");
 const { ERROR_CATALOG } = require("../utils/errorCatalog");
+const handleErrorResponse = (res, error, lang = "fr") => {
+  const statusCode = error.statusCode || 500;
+  const message =
+    error.message ||
+    (lang === "fr" ? "Une erreur est survenue" : "An error occurred");
 
+  return res.status(statusCode).json({
+    success: false,
+    message,
+  });
+};
 class ImprintController {
   async getListImprint(req, res) {
     try {
@@ -361,63 +371,37 @@ class ImprintController {
   }
 
   /**
-   * Calculate population imprint for a specific exam
-   * @param {Object} req - Request object
-   * @param {Object} res - Response object
-   * @returns {Promise<Object>} - JSON response
-   */
-  async calculatePopulationImprintForExam(req, res) {
-    const isoCode = req.lang;
-    try {
-      const { imprintId, examId } = req.params;
-      const result = await imprintService.calculatePopulationImprintForExam(
-        imprintId,
-        examId,
-        isoCode
-      );
-      return res.status(200).json(result);
-    } catch (error) {
-      if (error instanceof CustomError) {
-        res.status(error.status).json({
-          code: error.code,
-          message: error.getMessage(isoCode),
-        });
-      } else {
-        res.status(500).json({
-          message:
-            error.message ||
-            "An error occurred while calculating population imprint for the exam.",
-        });
-      }
-    }
-  }
-
-  /**
-   * Calculate the index for the total population
-   * @description Controller for calculating the index for the total population
+   * Generate a certificate for a specific imprint
    * @param {Request} req - Express request
    * @param {Response} res - Express response
    */
-  async calculateGlobalPopulationIndex(req, res) {
-    const isoCode = req.lang;
+  async generateImprintCertificate(req, res) {
+    const isoCode = req.lang || "fr";
     try {
-      const { examId } = req.params;
-      const result = await imprintService.calculateGlobalPopulationIndex(
+      const { examId, imprintId } = req.params;
+
+      const certificatePath = await imprintService.generateImprintCertificate(
         examId,
+        imprintId,
         isoCode
       );
-      return res.status(200).json(result);
+
+      return res.status(200).json({
+        success: true,
+        certificatePath,
+      });
     } catch (error) {
       if (error instanceof CustomError) {
-        res.status(error.status).json({
+        return res.status(error.status).json({
           code: error.code,
           message: error.getMessage(isoCode),
         });
       } else {
-        res.status(500).json({
+        return res.status(500).json({
+          success: false,
           message:
             error.message ||
-            "An error occurred while calculating the index for the total population.",
+            "An error occurred while generating the certificate.",
         });
       }
     }
@@ -464,28 +448,116 @@ class ImprintController {
    * @param {Request} req - Express request
    * @param {Response} res - Express response
    */
-  async calculateAuditedProgramPopulationIndex(req, res) {
-    const isoCode = req.lang;
+  async generateImprintCertificate(req, res) {
+    const isoCode = req.lang || "fr";
     try {
-      const { examId, programId } = req.params;
-      const result =
-        await imprintService.calculateAuditedProgramPopulationIndex(
-          examId,
-          programId,
-          isoCode
-        );
-      return res.status(200).json(result);
+      const { examId, imprintId } = req.params;
+
+      const certificatePath = await imprintService.generateImprintCertificate(
+        examId,
+        imprintId,
+        isoCode
+      );
+
+      return res.status(200).json({
+        success: true,
+        certificatePath,
+      });
     } catch (error) {
       if (error instanceof CustomError) {
-        res.status(error.status).json({
+        return res.status(error.status).json({
           code: error.code,
           message: error.getMessage(isoCode),
         });
       } else {
-        res.status(500).json({
+        return res.status(500).json({
+          success: false,
           message:
             error.message ||
-            "An error occurred while calculating the index for the audited exams in the program.",
+            "An error occurred while generating the certificate.",
+        });
+      }
+    }
+  }
+
+  /**
+   * Generate a certificate for a specific imprint using the program data
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async generateImprintCertificateFromProgram(req, res) {
+    const isoCode = req.lang || "fr";
+    try {
+      const { examId, imprintId } = req.params;
+
+      const certificatePath =
+        await imprintService.generateImprintCertificateFromProgram(
+          examId,
+          imprintId,
+          isoCode
+        );
+
+      return res.status(200).json({
+        success: true,
+        certificatePath,
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            "An error occurred while generating the certificate.",
+        });
+      }
+    }
+  }
+
+  /**
+   * Generate a confidence inclusive index certificate for an exam
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async generateIndexCertificateFromProgram(req, res) {
+    const isoCode = req.lang || "fr";
+    try {
+      const { examId } = req.params;
+      const { programId } = req.body; // programId optional from the body
+
+      const certificatePath =
+        await imprintService.generateIndexCertificateFromProgram(
+          examId,
+          programId || null,
+          isoCode
+        );
+
+      return res.status(200).json({
+        success: true,
+        certificatePath,
+        message:
+          isoCode === "fr"
+            ? "Certificat d'indice généré avec succès"
+            : "Index certificate generated successfully",
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors de la génération du certificat d'indice."
+              : "An error occurred while generating the index certificate."),
         });
       }
     }

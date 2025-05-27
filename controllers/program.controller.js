@@ -10,7 +10,17 @@ const User = require("../models/User");
 const Usager = require("../models/Usager");
 const PhaseProgram = require("../models/PhaseProgram");
 const Program = require("../models/Program");
+const handleErrorResponse = (res, error, lang = "fr") => {
+  const statusCode = error.statusCode || 500;
+  const message =
+    error.message ||
+    (lang === "fr" ? "Une erreur est survenue" : "An error occurred");
 
+  return res.status(statusCode).json({
+    success: false,
+    message,
+  });
+};
 class ProgramController {
   async listProgramsByInstitution(req, res, next) {
     const options = {
