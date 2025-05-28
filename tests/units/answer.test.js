@@ -6,28 +6,52 @@ const { AnswerTypes } = require("../../models/Answer");
 const AuditedAnswer = require("../../models/AuditedAnswer");
 const AssessmentAnswer = require("../../models/AssessmentAnswer");
 const UpdatedAnswer = require("../../models/UpdatedAnswer");
+const logger = require("../../logger");
 
 let mongoServer;
+let mongoConnection;
 
 // Configure MongoDB Memory Server
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  const uri = mongoServer.getUri();
-  await mongoose.connect(uri, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-  });
+  try {
+    mongoServer = await MongoMemoryServer.create();
+    const uri = mongoServer.getUri();
+    mongoConnection = await mongoose.connect(uri, {
+      useNewUrlParser: true,
+      useUnifiedTopology: true,
+    });
+  } catch (error) {
+    logger.error(
+      "Failed to start or connect to the in-memory database:",
+      error
+    );
+    throw error;
+  }
 });
 
 // Clear all data between tests
 beforeEach(async () => {
-  await Answer.deleteMany({});
+  try {
+    if (mongoConnection && mongoose.connection.readyState === 1) {
+      await Answer.deleteMany({});
+    }
+  } catch (error) {
+    logger.error("Failed to clean up the database:", error);
+  }
 });
 
 // Disconnect and close MongoDB server
 afterAll(async () => {
-  await mongoose.disconnect();
-  await mongoServer.stop();
+  try {
+    if (mongoConnection) {
+      await mongoose.connection.close();
+    }
+    if (mongoServer) {
+      await mongoServer.stop();
+    }
+  } catch (error) {
+    logger.error("Failed to stop the in-memory database:", error);
+  }
 });
 
 describe("Answer Model Prototype Pattern", () => {
