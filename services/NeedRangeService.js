@@ -5,10 +5,6 @@ const NeedRangeCreationError = require("../exceptions/needrange/NeedRangeCreatio
 const NeedRangeUpdateError = require("../exceptions/needrange/NeedRangeUpdateError");
 const mongoose = require("mongoose");
 
-/**
- * Service class for NeedRange
- * Contains business logic for need range operations
- */
 class NeedRangeService {
   /**
    * Validates MongoDB ObjectId format
