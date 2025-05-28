@@ -109,6 +109,10 @@ const eligibilityCriteriaSchema = Joi.array()
         "string.empty": "Standard field ID is required",
         "any.required": "Standard field ID is required",
       }),
+      optionId: Joi.string().required().messages({
+        "string.empty": "Option ID is required",
+        "any.required": "Option ID is required",
+      }),
       name: Joi.string().allow("", null),
       description: Joi.string().allow("", null),
       validationRules: Joi.array()

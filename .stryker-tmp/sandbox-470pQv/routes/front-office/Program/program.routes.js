@@ -1,0 +1,298 @@
+// @ts-nocheck
+const Joi = require("joi");
+const express = require("express");
+const router = express.Router();
+const asyncHandler = require("../../../middlewares/asyncHandler");
+const programService = require("../../../services/ProgramService");
+const logger = require("../../../logger");
+const validateSchema = require("../../../middlewares/validationSchema");
+const ProgramController = require("../../../controllers/program.controller");
+const { uploadProgramImages } = require("../../../middlewares/upload");
+const candidaterController = require("../../../controllers/candidater.controller.js");
+const mongoose = require("mongoose");
+
+// Note: logoProgram and coordinatorSignature are handled by multer and not by Joi
+// By default, all fields not specified in the schema are allowed (but ignored by Joi)
+const programCreateSchema = Joi.object({
+  name: Joi.string().trim().min(3).max(255).required(),
+  targetInstitutionId: Joi.string().length(24),
+  numberOfParticipants: Joi.number().integer().min(1),
+  amount: Joi.number().positive(),
+  status: Joi.string(),
+  aim: Joi.string().required(),
+  acronym: Joi.string().trim().uppercase().min(2).max(10),
+  startDate: Joi.date().iso(),
+  endDate: Joi.date().iso().greater(Joi.ref("startDate")),
+  coordinatorName: Joi.string().trim().min(3).max(100),
+  description: Joi.string().trim().max(500),
+  generalObjectives: Joi.string().trim().required(),
+  specificObjectives: Joi.string().trim(),
+  imprintIds: Joi.array().items(Joi.string().length(24)).unique().required(),
+});
+
+const programUpdateSchema = Joi.object({
+  _id: Joi.string(),
+  name: Joi.string(),
+  institutionId: Joi.string(),
+  targetInstitutionId: Joi.string(),
+  numberOfParticipants: Joi.number(),
+  amount: Joi.number(),
+  status: Joi.string(),
+  aim: Joi.string(),
+  acronym: Joi.string().trim().uppercase().min(2).max(10),
+  startDate: Joi.date().iso(),
+  endDate: Joi.date().iso(),
+  coordinatorName: Joi.string().trim().min(3).max(100),
+  description: Joi.string().trim().max(500),
+  generalObjectives: Joi.string().trim(),
+  specificObjectives: Joi.string().trim(),
+  imprintIds: Joi.array().items(Joi.string().length(24)).unique(),
+});
+
+/**
+ * @route POST /create
+ * @desc Create a new program
+ * @access Public
+ * @param {string} name - The name of the program
+ * @param {string} institutionId - The ID of the institution
+ * @param {string} targetInstitutionId - The ID of the target institution
+ * @param {file} logoProgram - The logo of the program (optional)
+ * @param {file} coordinatorSignature - The signature of the coordinator (optional)
+ */
+router.post(
+  "/create/:institutionId",
+  uploadProgramImages,
+  validateSchema(programCreateSchema),
+  asyncHandler(ProgramController.create)
+);
+
+/**
+ * @route PATCH /update/:id
+ * @desc Update an existing program
+ * @access Public
+ * @param {string} id - The ID of the program to update
+ * @param {Object} body - The data to update the program with
+ * @param {file} logoProgram - The logo of the program (optional)
+ * @param {file} coordinatorSignature - The signature of the coordinator (optional)
+ */
+router.patch(
+  "/update/:id",
+  uploadProgramImages,
+  validateSchema(programUpdateSchema),
+  asyncHandler(ProgramController.update)
+);
+
+/**
+ * @route GET /:institutionId/no-pagination/
+ * @desc List programs by institution without pagination
+ * @access Public
+ * @param {string} institutionId - The ID of the institution
+ */
+router.get(
+  "/:institutionId/no-pagination/",
+  asyncHandler(ProgramController.listWithoutPagination)
+);
+
+/**
+ * @route GET /open-programs
+ * @desc Get all open programs with specific information
+ * @access Public
+ */
+router.get("/open-programs", asyncHandler(ProgramController.getOpenPrograms));
+
+/**
+ * @route GET /api/programs/details/:id
+ * @desc Get complete program details by ID including eligibility criteria, assessment criteria and phases
+ * @access Public
+ * @param {string} id - The ID of the program
+ */
+router.get("/details/:id", asyncHandler(ProgramController.getProgramDetails));
+
+/**
+ * @route GET /:institutionId
+ * @desc List programs by institution with pagination
+ * @access Public
+ * @param {string} institutionId - The ID of the institution
+ * @param {number} [page=1] - The page number for pagination
+ * @param {number} [limit=10] - The number of items per page
+ * @param {string} [search=''] - Search query
+ * @param {string} [order='asc'] - Sorting order
+ * @param {string} [sort='createdAt'] - Field to sort by
+ */
+
+router.get(
+  "/:institutionId",
+  asyncHandler(ProgramController.listProgramsByInstitution)
+);
+
+/**
+ * @route PATCH /archived/:id
+ * @desc Archive a program
+ * @access Public
+ * @param {string} id - The ID of the program to archive
+ */
+router.patch("/archived/:id", asyncHandler(ProgramController.archive));
+/**
+ * @route GET /
+ * @desc Get all programs
+ * @access Public
+ */
+router.get("/", asyncHandler(ProgramController.getAll));
+
+//newwww
+router.get(
+  "/:programId/average",
+  asyncHandler(ProgramController.getProgramPopulationAverage)
+),
+  router.get(
+    "/:programId/user/:examId/index",
+    asyncHandler(ProgramController.getProgramUserIndex)
+  ),
+  router.get(
+    "/user/:userId/programs",
+    asyncHandler(ProgramController.getUserPrograms)
+  ),
+  //done
+  router.get(
+    "/stats/status-counts",
+    asyncHandler(ProgramController.countProgramsByStatus)
+  ),
+  router.get(
+    "/affiliatedProgramsByUsagerId/:usagerId",
+    asyncHandler(ProgramController.getProgramsAffiliatedByUsagerId)
+  );
+
+/**
+ * @route POST /:programId/candidater
+ * @desc Apply to a program with a project
+ * @access Public
+ * @param {string} programId - The ID of the program
+ * @param {Object} body - User ID, project ID and form data
+ */
+router.post(
+  "/:programId/candidater/:usagerId",
+  asyncHandler(candidaterController)
+);
+
+/**
+ * @route GET /participants/:id
+ * @desc List programs by institution with pagination
+ * @access Public
+ * @param {string} institutionId - The ID of the institution
+ * @param {number} [page=1] - The page number for pagination
+ * @param {number} [limit=10] - The number of items per page
+ * @param {string} [search=''] - Search query
+ * @param {string} [order='asc'] - Sorting order
+ * @param {string} [sort='createdAt'] - Field to sort by
+ */
+router.get(
+  "/participants/list/:id",
+  asyncHandler(async (req, res) => {
+    const options = {
+      page: parseInt(req.query.page) || 1,
+      limit: parseInt(req.query.limit) || 10,
+      search: req.query.search || "",
+      sortDirection: req.query.order === "asc" ? -1 : 1,
+      sortBy: req.query.sort || "createdAt",
+    };
+    const response = await programService.getDetails(req.params.id, options);
+    const pagination = {
+      hasNextPage: response.pagination.hasNextPage,
+      hasPrevPage: response.pagination.hasPrevPage,
+      limit: response.pagination.limit,
+      nextPage: response.pagination.nextPage,
+      page: response.pagination.page - 1,
+      pagingCounter: response.pagination.pagingCounter,
+      prevPage: response.pagination.prevPage,
+      totalDocs: response.pagination.totalDocs,
+      totalPages: response.pagination.totalPages,
+    };
+    res
+      .status(200)
+      .send({ participants: response.participantsWithCompany, pagination });
+  })
+);
+
+/**
+ * @route GET /programs/:programId/eligibility-criteria
+ * @desc Get eligibility criteria for a program
+ * @access Public
+ * @param {string} programId - The ID of the program
+ */
+router.get(
+  "/:programId/eligibility-criteria",
+  asyncHandler(ProgramController.getEligibilityCriteria)
+);
+
+/**
+ * @route GET /programs/:programId/phases
+ * @desc Get all phases and steps of a program
+ * @access Public
+ * @param {string} programId - The ID of the program
+ */
+router.get(
+  "/:programId/phases",
+  asyncHandler(ProgramController.getProgramPhases)
+);
+
+/**
+ * @route GET /:institutionId/with-pagination
+ * @desc List programs by institution with pagination and participant count
+ * @access Public
+ * @param {string} institutionId - The ID of the institution
+ * @param {number} [page=1] - The page number for pagination
+ * @param {number} [limit=10] - The number of items per page
+ * @param {string} [search=''] - Search query
+ * @param {string} [order='asc'] - Sorting order
+ * @param {string} [sort='createdAt'] - Field to sort by
+ */
+router.get(
+  "/:institutionId/with-pagination",
+  asyncHandler(ProgramController.listProgramsWithParticipantCount)
+);
+
+/**
+ * @route GET /:programId/candidatures/:usagerId
+ * @desc Get list of candidatures of a user for a program with detailed information
+ * @access Public
+ * @param {string} programId - The ID of the program
+ * @param {string} usagerId - The ID of the user
+ */
+router.get(
+  "/:programId/candidatures/:usagerId",
+  asyncHandler(ProgramController.getUserCandidatures)
+);
+
+/**
+ * @route GET /application/:usagerId
+ * @desc Get list of all application of a user across all programs with detailed information
+ * @access Public
+ * @param {string} usagerId - The ID of the user
+ */
+router.get(
+  "/application/:usagerId",
+  asyncHandler(ProgramController.getAllUserCandidatures)
+);
+
+/**
+ * @route GET /application/:programProjectId/detail
+ * @desc Get detailed information about a specific application including program, project, and phase information
+ * @access Public
+ * @param {string} programProjectId - The ID of the program-project relationship (candidature)
+ */
+router.get(
+  "/application/:programProjectId/detail",
+  asyncHandler(ProgramController.getCandidatureDetail)
+);
+
+/**
+ * @route GET /:programId/user/:usagerId/important-variables
+ * @desc Get important variables for a program and user
+ * @access Public
+ */
+router.get(
+  "/:programId/user/:usagerId/important-variables",
+  asyncHandler(ProgramController.getImportantVariables)
+);
+
+module.exports = router;

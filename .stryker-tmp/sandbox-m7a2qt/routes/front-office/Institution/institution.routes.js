@@ -1,0 +1,40 @@
+// @ts-nocheck
+const Joi = require('joi');
+const express = require('express');
+const router = express.Router();
+const asyncHandler = require('../../../middlewares/asyncHandler');
+const institutionService = require('../../../services/InstitutionService');
+const logger = require("../../../logger");
+const institutionController = require('../../../controllers/institution.controller');
+
+/**
+ * @route GET /
+ * @desc Get all active institutions
+ * @access Public
+ */
+router.get(
+    '/',
+    asyncHandler(institutionController.getAllActiveInstitutions)
+);
+
+/**
+ * @route GET /type/:type
+ * @desc Get institutions by type
+ * @access Public
+ */
+router.get(
+    '/type/:type',
+    asyncHandler(institutionController.getInstitutionsByType)
+);
+
+/**
+ * @route PATCH /update-first-login/:institutionId/user/:userId
+ * @desc Update institution after first login
+ * @access Public
+ */
+router.patch(
+    '/update-first-login/:institutionId/user/:userId',
+    asyncHandler(institutionController.updateAfterFirstLogin)
+);
+
+module.exports = router;

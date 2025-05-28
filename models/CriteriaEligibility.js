@@ -58,6 +58,11 @@ const CriteriaEligibilitySchema = new Schema(
       ref: "StandardField",
       required: true,
     },
+    optionId: {
+      type: Schema.Types.ObjectId,
+      ref: "option",
+      required: true,
+    },
     name: {
       type: String,
       required: false,

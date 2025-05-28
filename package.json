@@ -6,7 +6,8 @@
     "start": "node ./bin/www",
     "startnodemon": "nodemon ./bin/www",
     "lint": "./node_modules/.bin/eslint",
-    "test": "jest --testTimeout=5000"
+    "test": "jest --testTimeout=5000",
+    "test:mutation": "stryker run"
   },
   "config": {
     "exec": "docker compose exec -w /workspace app",
@@ -87,6 +88,9 @@
   },
   "devDependencies": {
     "@shelf/jest-mongodb": "^4.3.2",
+    "@stryker-mutator/core": "^9.0.1",
+    "@stryker-mutator/javascript-mutator": "^4.0.0",
+    "@stryker-mutator/jest-runner": "^9.0.1",
     "chai": "^4.3.7",
     "eslint": "^8.43.0",
     "eslint-config-airbnb-base": "^15.0.0",

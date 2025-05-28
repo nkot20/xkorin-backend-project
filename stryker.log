@@ -1,0 +1,2114 @@
+11:54:39 (87187) DEBUG ConfigReader Loading config from stryker.conf.js
+11:54:40 (87187) DEBUG ConfigReader Loaded config: {
+  "packageManager": "npm",
+  "reporters": [
+    "html",
+    "clear-text",
+    "progress"
+  ],
+  "testRunner": "jest",
+  "coverageAnalysis": "perTest",
+  "mutate": [
+    "models/**/*.js",
+    "services/**/*.js",
+    "controllers/**/*.js",
+    "!**/__tests__/**/*",
+    "!**/node_modules/**"
+  ],
+  "jest": {
+    "projectType": "custom",
+    "configFile": "jest.config.js",
+    "enableFindRelatedTests": true,
+    "config": {
+      "testEnvironment": "node",
+      "preset": "@shelf/jest-mongodb"
+    }
+  },
+  "timeoutMS": 30000,
+  "timeoutFactor": 4,
+  "mutator": {
+    "excludedMutations": [
+      "StringLiteral"
+    ],
+    "plugins": null
+  },
+  "thresholds": {
+    "high": 80,
+    "low": 60,
+    "break": null
+  },
+  "fileLogLevel": "trace",
+  "logLevel": "debug",
+  "allowConsoleColors": true,
+  "checkers": [],
+  "checkerNodeArgs": [],
+  "commandRunner": {
+    "command": "npm test"
+  },
+  "clearTextReporter": {
+    "allowColor": true,
+    "allowEmojis": false,
+    "logTests": true,
+    "maxTestsToLog": 3,
+    "reportTests": true,
+    "reportMutants": true,
+    "reportScoreTable": true,
+    "skipFull": false
+  },
+  "dashboard": {
+    "baseUrl": "https://dashboard.stryker-mutator.io/api/reports",
+    "reportType": "full"
+  },
+  "dryRunOnly": false,
+  "eventReporter": {
+    "baseDir": "reports/mutation/events"
+  },
+  "ignorePatterns": [],
+  "ignoreStatic": false,
+  "incremental": false,
+  "incrementalFile": "reports/stryker-incremental.json",
+  "force": false,
+  "inPlace": false,
+  "maxConcurrentTestRunners": 9007199254740991,
+  "maxTestRunnerReuse": 0,
+  "plugins": [
+    "@stryker-mutator/*"
+  ],
+  "appendPlugins": [],
+  "htmlReporter": {
+    "fileName": "reports/mutation/mutation.html"
+  },
+  "jsonReporter": {
+    "fileName": "reports/mutation/mutation.json"
+  },
+  "disableTypeChecks": true,
+  "symlinkNodeModules": true,
+  "tempDirName": ".stryker-tmp",
+  "cleanTempDir": true,
+  "testRunnerNodeArgs": [],
+  "dryRunTimeoutMinutes": 5,
+  "tsconfigFile": "tsconfig.json",
+  "warnings": true,
+  "disableBail": false,
+  "allowEmpty": false,
+  "ignorers": []
+}
+11:54:40 (87187) DEBUG PluginLoader Loading @stryker-mutator/* from /Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator
+11:54:40 (87187) DEBUG PluginLoader Loading plugin "@stryker-mutator/javascript-mutator" (matched with expression @stryker-mutator/*)
+11:54:40 (87187) DEBUG PluginLoader Loading plugin "@stryker-mutator/jest-runner" (matched with expression @stryker-mutator/*)
+11:54:40 (87187) DEBUG PluginLoader Loading plugin @stryker-mutator/javascript-mutator
+11:54:40 (87187) DEBUG PluginLoader Loading plugin @stryker-mutator/jest-runner
+11:54:40 (87187) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/frameworks/index.js
+11:54:40 (87187) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/reporters/index.js
+11:54:40 (87187) WARN PluginLoader Module "@stryker-mutator/javascript-mutator" did not contribute a StrykerJS plugin. It didn't export a "strykerPlugins" or "strykerValidationSchema".
+11:54:40 (87187) DEBUG MetaSchemaBuilder Contributing 1 schemas from plugins to options validation.
+11:54:40 (87187) WARN ProjectReader Glob pattern "!**/node_modules/**" did not exclude any files.
+11:54:40 (87187) INFO ProjectReader Found 113 of 1189 file(s) to be mutated.
+11:54:40 (87187) DEBUG ProjectReader All input files: [
+  "/Users/elohim/Documents/xkorin-backend/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/.env",
+  "/Users/elohim/Documents/xkorin-backend/.gitignore",
+  "/Users/elohim/Documents/xkorin-backend/.gitlab-ci.yml",
+  "/Users/elohim/Documents/xkorin-backend/.vscode/settings.json",
+  "/Users/elohim/Documents/xkorin-backend/Certificat/cavie_logo.jpg",
+  "/Users/elohim/Documents/xkorin-backend/Certificat/diamant_logo.jpg",
+  "/Users/elohim/Documents/xkorin-backend/Certificat/humanbet_logo.jpg",
+  "/Users/elohim/Documents/xkorin-backend/Certificat/logo_prepa.jpg",
+  "/Users/elohim/Documents/xkorin-backend/Certificat/mm_logo.jpg",
+  "/Users/elohim/Documents/xkorin-backend/Certificat/page.css",
+  "/Users/elohim/Documents/xkorin-backend/Certificat/page.html",
+  "/Users/elohim/Documents/xkorin-backend/Certificat/qrcode.jpg",
+  "/Users/elohim/Documents/xkorin-backend/ClientMongo/MongoClientTransaction.js",
+  "/Users/elohim/Documents/xkorin-backend/Dockerfile",
+  "/Users/elohim/Documents/xkorin-backend/PROJECT_STRUCTURE.md",
+  "/Users/elohim/Documents/xkorin-backend/README.md",
+  "/Users/elohim/Documents/xkorin-backend/XKORIN.postman_collection.json",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/logger.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/models/Answer.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/models/AssessmentAnswer.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/models/AuditedAnswer.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/models/CriteriaAssessment.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/models/CriteriaEligibility.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/models/Exam.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/models/ExamState.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/models/Person.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/models/Phase.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/models/PhaseProgram.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/models/Program.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/models/Project.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/models/Step.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/models/UpdatedAnswer.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/mongoose.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/repositories/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/repositories/ExamRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/repositories/OptionRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/repositories/ProgramRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/repositories/StandardFieldRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/services/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/services/ExamService.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/services/InstitutionService.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/services/PhaseService.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/services/ProgramImprintService.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/services/ProgramProjectService.js",
+  "/Users/elohim/Documents/xkorin-backend/__mocks__/services/ProjectService.js",
+  "/Users/elohim/Documents/xkorin-backend/app.js",
+  "/Users/elohim/Documents/xkorin-backend/bin/www.js",
+  "/Users/elohim/Documents/xkorin-backend/common/EmailSender.js",
+  "/Users/elohim/Documents/xkorin-backend/common/Helper.js",
+  "/Users/elohim/Documents/xkorin-backend/common/NewServiceEmailSender.js",
+  "/Users/elohim/Documents/xkorin-backend/common/SmsSender.js",
+  "/Users/elohim/Documents/xkorin-backend/common/cache.js",
+  "/Users/elohim/Documents/xkorin-backend/config/config.js",
+  "/Users/elohim/Documents/xkorin-backend/config/const.js",
+  "/Users/elohim/Documents/xkorin-backend/config/emailConstants.js",
+  "/Users/elohim/Documents/xkorin-backend/config/institution.js",
+  "/Users/elohim/Documents/xkorin-backend/config/passport.config.js",
+  "/Users/elohim/Documents/xkorin-backend/config/role.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/activitySector.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/answer.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/auth/auth.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/candidater.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/category.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/certificateTemplate.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/exam.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/imprint-program.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/imprint.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/imprintNoProgram.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/institution.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/needrange.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/option.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/participant.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/phase.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/profil.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/program-setup.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/program.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/programProject.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/project.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/resource.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/standardField.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/step.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/subcategory.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/user.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/coverage/clover.xml",
+  "/Users/elohim/Documents/xkorin-backend/coverage/coverage-final.json",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/base.css",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/block-navigation.js",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/config/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/config/institution.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/config/role.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/controllers/candidater.controller.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/controllers/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/controllers/programProject.controller.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/Company/CompanyNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/Company/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/CustomError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/GeneralInternalServerError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/ImprintNoProgramCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/ImprintNoProgramInvalidDataError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/Institution/InstitutionCreationError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/Institution/InstitutionFetchError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/Institution/InstitutionNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/Institution/InstitutionUpdateError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/Institution/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/ProgramImprintCompaniesFetchFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/ProgramImprintCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/ProgramImprintInvalidDataError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/SubcategoryCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/SubcategoryNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/UserNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/candidater/CandidaterAlreadyAppliedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/candidater/CandidaterCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/candidater/CandidaterCriteriaNotMetError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/candidater/CandidaterMissingParametersError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/candidater/CandidaterProgramClosedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/candidater/CandidaterSuccessResponse.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/candidater/CandidaterUnauthorizedProjectError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/candidater/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/candidater/index.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/index.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/participant/InvalidCSVFormatError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/participant/InvalidStatusTransitionError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/participant/ParticipantAlreadyExistsError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/participant/ParticipantCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/participant/ParticipantNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/participant/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/phase/InvalidPhaseIdError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/phase/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programProject/InvalidExamIdError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programProject/InvalidIndexTypeError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programProject/InvalidProgramIdError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programProject/InvalidProjectIdError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programProject/InvalidScoreError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programProject/ProgramProjectNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programProject/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programs/NoOpenProgramsFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programs/OpenProgramsFetchFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programs/ProgramAlreadyExistsError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programs/ProgramCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programs/ProgramDeleteFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programs/ProgramNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programs/ProgramUpdateFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/programs/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/project/ProjectCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/project/ProjectDeleteFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/project/ProjectNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/project/ProjectUpdateFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/project/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/step/InvalidStepIdError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/exceptions/step/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/favicon.png",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/middlewares/asyncHandler.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/middlewares/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/middlewares/validationSchema.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/Company.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/CriteriaAssessment.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/CriteriaEligibility.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/Imprint.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/ImprintNoProgram.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/Institution.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/Language.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/Participant.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/PhaseProgram.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/Program.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/ProgramImprint.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/ProgramProject.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/Project.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/StandardField.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/SubCategory.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/SubCategoryTranslation.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/Usager.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/Usager_compagny.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/User.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/models/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/prettify.css",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/prettify.js",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/repositories/CandidatureRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/repositories/CompanyRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/repositories/ImprintNoProgramRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/repositories/InstitutionRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/repositories/ProgramImprintRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/repositories/ProgramProjectRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/repositories/ProgramRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/repositories/ProjectRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/repositories/SubCategoryRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/repositories/UsagerCompanyRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/repositories/UsagerRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/repositories/UserRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/repositories/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/routes/front-office/ProgramProject/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/routes/front-office/ProgramProject/index.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/routes/front-office/ProgramProject/programProject.routes.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/services/CandidatureService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/services/ImprintNoProgramService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/services/InstitutionService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/services/ProgramImprintService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/services/ProgramProjectService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/services/ProgramService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/services/ProjectService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/services/SubCategoryService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/services/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/sort-arrow-sprite.png",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/sorter.js",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/utils/enum.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/utils/errorCatalog.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/utils/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/common/Helper.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/common/cache.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/common/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/config/config.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/config/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/config/institution.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/config/role.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/controllers/answer.controller.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/controllers/auth/auth.controller.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/controllers/auth/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/controllers/category.controller.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/controllers/exam.controller.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/controllers/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/controllers/user.controller.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/AuthInvalidCredentialsError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/AuthInvalidRegistrationTypeError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/AuthInvalidTokenError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/AuthMissingFieldError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/AuthUserExistsError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/AuthUserNotConfirmedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/AuthWeakPasswordError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/CategoryNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/Company/CompanyNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/Company/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/CustomError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/EmailSendingFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/GeneralInternalServerError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/ImprintNoProgramCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/ImprintNoProgramInvalidDataError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/Institution/InstitutionCreationError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/Institution/InstitutionFetchError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/Institution/InstitutionNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/Institution/InstitutionUpdateError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/Institution/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/InvalidGrantError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/KeycloakCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/KeycloakRoleAssignmentFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/KeycloakServiceUnavailableError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/KeycloakUpdateError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/KeycloakUserNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/PasswordResetTooManyRequestsError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/PasswordResetUserNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/ProfileDatabaseError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/ProgramImprintCompaniesFetchFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/ProgramImprintCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/ProgramImprintInvalidDataError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/RefreshTokenNotProvidedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/ServerInternalError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/SubcategoryCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/SubcategoryNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/UserCompanyNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/UserNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/ValidationError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/answers/AnswerAlreadyExistsError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/answers/AnswerCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/answers/AnswerValidationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/answers/AnswersInvalidArrayError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/answers/ExamStateCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/answers/VariableNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/answers/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/exam/ExamCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/exam/ExamNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/exam/ExamProfileNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/exam/ExamStateError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/exam/MaxEvaluationsReachedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/exam/UserNotAffiliatedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/exam/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/imprints/CiiCalculationError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/imprints/ExamIncompleteError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/imprints/FileGenerationError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/imprints/ImprintCalculationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/imprints/ImprintNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/imprints/InvalidIsoCodeError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/imprints/ListFetchError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/imprints/NoDataAvailableError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/imprints/StatisticsCalculationError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/imprints/VariableTreeBuildError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/imprints/VariablesFetchError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/imprints/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/index.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/option/OptionCreationError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/option/OptionLabelNotAvailableError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/option/OptionProcessingError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/option/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/participant/InvalidCSVFormatError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/participant/InvalidStatusTransitionError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/participant/ParticipantAlreadyExistsError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/participant/ParticipantCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/participant/ParticipantNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/participant/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/phase/InvalidPhaseIdError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/phase/PhaseNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/phase/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/programProject/InvalidExamIdError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/programProject/InvalidIndexTypeError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/programProject/InvalidProgramIdError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/programProject/InvalidProjectIdError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/programProject/InvalidScoreError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/programProject/ProgramProjectNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/programProject/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/programs/ProgramAlreadyExistsError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/programs/ProgramCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/programs/ProgramDeleteFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/programs/ProgramNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/programs/ProgramUpdateFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/programs/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/project/ProjectCreationFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/project/ProjectDeleteFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/project/ProjectNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/project/ProjectUpdateFailedError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/project/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/question/QuestionNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/question/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/step/InvalidStepIdError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/step/StepNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/step/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/usager/UsagerNotFoundError.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/exceptions/usager/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/factories/RegistrationFactory.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/factories/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/logger.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/middlewares/asyncHandler.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/middlewares/errorHandler.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/middlewares/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/middlewares/validationSchema.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Answer.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/AssessmentAnswer.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/AuditedAnswer.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Category.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/CategoryTranslation.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Company.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Exam.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/ExamState.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Imprint.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/ImprintInstitution.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/ImprintNoProgram.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Institution.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Language.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Option.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/OptionTranslation.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Participant.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Person.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/PrecomputedImprint.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Profil.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/ProfilTranslation.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Program.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/ProgramImprint.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/ProgramProject.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Proposition.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/PropositionTranslation.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Question.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/QuestionTranslation.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/SubCategory.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/SubCategoryImprint.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/SubCategoryTranslation.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/UpdatedAnswer.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Usager.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Usager_compagny.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/User.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Variable.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/VariableTranslation.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/Weight.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/employee.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/models/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/AnswerRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/CategoryRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/CategoryTranslationRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/CompanyRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/EmployeeRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/ExamRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/ImprintInstitutionRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/ImprintNoProgramRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/ImprintRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/InstitutionRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/LanguageRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/OptionRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/PersonRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/PhaseRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/PrecomputedImprintRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/ProfilRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/ProgramImprintRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/ProgramProjectRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/ProgramRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/ProjectRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/StepRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/SubCategoryImprintRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/SubCategoryRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/UsagerCompanyRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/UsagerRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/UserRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/VariableRepository.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/repositories/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/routes/front-office/Answer/answer.routes.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/routes/front-office/Answer/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/routes/front-office/Answer/index.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/routes/front-office/Category/category.routes.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/routes/front-office/Category/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/routes/front-office/Category/index.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/routes/front-office/Company/company.routes.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/routes/front-office/Company/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/routes/front-office/Company/index.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/routes/front-office/Exam/exam.routes.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/routes/front-office/Exam/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/routes/front-office/Exam/index.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/AnswerService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/AuthService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/CategoryService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/CompanyService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/ExamService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/ImprintInstitutionService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/ImprintNoProgramService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/ImprintService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/InstitutionService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/OptionService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/ParticipantService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/PhaseService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/ProfilService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/ProgramImprintService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/ProgramProjectService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/ProgramService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/ProjectService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/QuestionService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/StepService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/SubCategoryImprintService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/SubCategoryService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/UserService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/VariableService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/emailService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/services/keycloakService.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/strategies/CompanyRegistrationStrategy.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/strategies/InstitutionRegistrationStrategy.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/strategies/RegistrationStrategy.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/strategies/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/utils/enum.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/utils/errorCatalog.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/utils/index.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov-report/xkorin-backend/utils/jwtUtil.js.html",
+  "/Users/elohim/Documents/xkorin-backend/coverage/lcov.info",
+  "/Users/elohim/Documents/xkorin-backend/cursorrules.json",
+  "/Users/elohim/Documents/xkorin-backend/docker-compose.yml",
+  "/Users/elohim/Documents/xkorin-backend/ecosystem.config.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/AuthInvalidCredentialsError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/AuthInvalidEmailError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/AuthInvalidRegistrationTypeError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/AuthInvalidTokenError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/AuthMissingFieldError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/AuthTokenExpiredError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/AuthUserExistsError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/AuthUserNotConfirmedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/AuthWeakPasswordError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/CategoryCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/CategoryDeleteFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/CategoryNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/CategoryUpdateFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/Company/CompanyNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/CustomError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/EmailConfirmationSentError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/EmailSendingFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/GeneralInternalServerError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ImprintNoProgramCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ImprintNoProgramInvalidDataError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/Institution/InstitutionCreationError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/Institution/InstitutionFetchError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/Institution/InstitutionNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/Institution/InstitutionUpdateError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/InvalidGrantError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/InvalidIdError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/KeycloakCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/KeycloakPasswordUpdateFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/KeycloakRoleAssignmentFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/KeycloakServiceUnavailableError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/KeycloakUpdateError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/KeycloakUserNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/PasswordResetTooManyRequestsError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/PasswordResetUserNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ProfileCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ProfileDatabaseError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ProfileDeleteFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ProfileInvalidInputError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ProfileNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ProfileUnauthorizedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ProfileUpdateFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ProgramImprintCompaniesFetchFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ProgramImprintCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ProgramImprintInvalidDataError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ProgramImprintParticipantsFetchFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/RefreshTokenNotProvidedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ServerInternalError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ServerUnavailableError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/SubcategoryCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/SubcategoryDeleteFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/SubcategoryNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/SubcategoryUpdateFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/UsagerCompany/UsagerCompanyCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/UsagerCompany/UsagerCompanyDeleteFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/UsagerCompany/UsagerCompanyFetchFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/UsagerCompany/UsagerCompanyNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/UserCompanyNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/UserNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/ValidationError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/activitySector/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/activitySector/ActivitySectorFetchFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/activitySector/ActivitySectorNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/answers/AnswerAlreadyExistsError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/answers/AnswerCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/answers/AnswerValidationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/answers/AnswersInvalidArrayError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/answers/ExamStateCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/answers/VariableNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidater/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidater/CandidaterAlreadyAppliedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidater/CandidaterCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidater/CandidaterCriteriaNotMetError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidater/CandidaterMissingParametersError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidater/CandidaterProgramClosedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidater/CandidaterSuccessResponse.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidater/CandidaterUnauthorizedProjectError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidater/index.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidatures/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidatures/CandidatureDetailNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidatures/CandidaturesFetchFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidatures/CandidaturesNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidatures/CandidaturesProjectNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidatures/CandidaturesSchemaError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/candidatures/index.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/exam/ExamCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/exam/ExamNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/exam/ExamProfileNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/exam/ExamStateError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/exam/MaxEvaluationsReachedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/exam/UserNotAffiliatedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/CiiCalculationError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/CorruptedDataError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/ExamIncompleteError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/ExamNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/FileGenerationError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/ImprintCalculationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/ImprintNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/ImprintValuesNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/ImprintVariableNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/InstitutionNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/InsufficientDataError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/InvalidIsoCodeError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/InvalidParameterFormatError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/ListFetchError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/NoDataAvailableError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/PersonNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/ProfileNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/QuotaExceededError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/RateLimitExceededError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/StatisticsCalculationError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/SubcategoryNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/VariableTreeBuildError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/imprints/VariablesFetchError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/index.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/needrange/NeedRangeCreationError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/needrange/NeedRangeNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/needrange/NeedRangeUpdateError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/option/OptionCreationError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/option/OptionLabelNotAvailableError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/option/OptionProcessingError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/DuplicateInBatchError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/InstitutionNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/InvalidCSVFormatError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/InvalidEmailFormatError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/InvalidIdError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/InvalidParticipantsArrayError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/InvalidPhoneFormatError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/InvalidStatusTransitionError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/MissingRequiredFieldError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/PartialBatchCreationError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/ParticipantAlreadyExistsError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/ParticipantCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/ParticipantNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/ParticipantsFetchError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/ProgramNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/participant/ProgramServiceUnavailableError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/phase/InvalidPhaseIdError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/phase/PhaseNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programProject/InvalidExamIdError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programProject/InvalidIndexTypeError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programProject/InvalidProgramIdError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programProject/InvalidProjectIdError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programProject/InvalidScoreError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programProject/ProgramProjectCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programProject/ProgramProjectNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programProject/ProgramProjectPhaseUpdateFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/NoOpenProgramsFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/OpenProgramsFetchFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/OptionNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/PhaseAlreadyExistsError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/PhaseIdRequiredError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/ProgramAlreadyExistsError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/ProgramAssessmentCriteriaError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/ProgramCompleteSetupError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/ProgramCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/ProgramDeleteFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/ProgramEligibilityCriteriaError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/ProgramNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/ProgramPhasesSetupError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/ProgramUpdateFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/StandardFieldNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/StepIdRequiredError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/programs/StepPhaseMismatchError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/project/ProjectCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/project/ProjectDeleteFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/project/ProjectMissingRequiredFieldsError 2.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/project/ProjectMissingRequiredFieldsError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/project/ProjectNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/project/ProjectUnauthorizedUpdateError 2.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/project/ProjectUnauthorizedUpdateError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/project/ProjectUpdateFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/project-backup/ProjectCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/project-backup/ProjectNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/question/QuestionNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/resource/ResourceNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/standardField/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/standardField/StandardFieldAlreadyExistsError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/standardField/StandardFieldInvalidTypeError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/standardField/StandardFieldMissingDescriptionError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/standardField/StandardFieldMissingNameError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/standardField/StandardFieldMissingTypeError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/standardField/index.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/step/InvalidStepIdError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/step/StepNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/templates/DefaultTemplateDeleteError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/templates/TemplateNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/usager/UsagerCreationFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/usager/UsagerFetchFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/usager/UsagerInvalidDataError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/usager/UsagerNotFoundError.js",
+  "/Users/elohim/Documents/xkorin-backend/exceptions/usager/UsagerUpdateFailedError.js",
+  "/Users/elohim/Documents/xkorin-backend/factories/RegistrationFactory.js",
+  "/Users/elohim/Documents/xkorin-backend/jest.config.js",
+  "/Users/elohim/Documents/xkorin-backend/logger.js",
+  "/Users/elohim/Documents/xkorin-backend/logs/.1cea9192655eaf900005580a713465d2394d461d-audit.json",
+  "/Users/elohim/Documents/xkorin-backend/logs/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/logs/calculateImprintValue.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/debug/.ff0e3f0c402711200c68fcbda94d1cdd1abb2ed0-audit.json",
+  "/Users/elohim/Documents/xkorin-backend/logs/debug/2025-02-06.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/debug/2025-03-26.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/debug/2025-04-08.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/debug/2025-04-09.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/debug/2025-04-10.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/debug/2025-04-11.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/debug/2025-05-13.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/debug/2025-05-16.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/debug/2025-05-20.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/debug/2025-05-23.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/debug/2025-05-27.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/debug/2025-05-28.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/error/.7c3d2571d92953b8b4550f45a1a0c7cdcc325b97-audit.json",
+  "/Users/elohim/Documents/xkorin-backend/logs/error/2025-02-06.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/error/2025-03-26.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/error/2025-04-08.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/error/2025-04-09.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/error/2025-04-10.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/error/2025-04-11.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/error/2025-05-16.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/error/2025-05-20.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/error/2025-05-23.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/error/2025-05-27.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/error/2025-05-28.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/info/.42cb5fb704d77be05cff519758330d9ba4103225-audit.json",
+  "/Users/elohim/Documents/xkorin-backend/logs/info/2025-02-06.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/info/2025-03-26.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/info/2025-04-08.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/info/2025-04-09.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/info/2025-04-10.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/info/2025-04-11.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/info/2025-05-13.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/info/2025-05-16.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/info/2025-05-20.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/info/2025-05-23.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/info/2025-05-27.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/info/2025-05-28.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/request-2025-02-06.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/request-2025-02-13.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/request-2025-03-26.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/request-2025-04-02.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/request-2025-04-08.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/request-2025-05-13.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/request-2025-05-16.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/request-2025-05-20.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/request-2025-05-23.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/request-2025-05-27.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/request-2025-05-28.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/warn/.eab68d041e0e41d7cc1a86f5d963b60a58b6b606-audit.json",
+  "/Users/elohim/Documents/xkorin-backend/logs/warn/2025-02-06.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/warn/2025-03-26.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/warn/2025-04-08.log.gz",
+  "/Users/elohim/Documents/xkorin-backend/logs/warn/2025-04-09.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/warn/2025-04-10.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/warn/2025-04-11.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/warn/2025-05-16.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/warn/2025-05-20.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/warn/2025-05-23.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/warn/2025-05-27.log",
+  "/Users/elohim/Documents/xkorin-backend/logs/warn/2025-05-28.log",
+  "/Users/elohim/Documents/xkorin-backend/middlewares/asyncHandler.js",
+  "/Users/elohim/Documents/xkorin-backend/middlewares/authenticate.middleware.js",
+  "/Users/elohim/Documents/xkorin-backend/middlewares/checkRoles.middleware.js",
+  "/Users/elohim/Documents/xkorin-backend/middlewares/errorHandler.js",
+  "/Users/elohim/Documents/xkorin-backend/middlewares/languageMiddleware.js",
+  "/Users/elohim/Documents/xkorin-backend/middlewares/secureUpload.middleware.js",
+  "/Users/elohim/Documents/xkorin-backend/middlewares/tokencheck.js",
+  "/Users/elohim/Documents/xkorin-backend/middlewares/upload.js",
+  "/Users/elohim/Documents/xkorin-backend/middlewares/validationAuthSchema.js",
+  "/Users/elohim/Documents/xkorin-backend/middlewares/validationSchema.js",
+  "/Users/elohim/Documents/xkorin-backend/mocks/logtail.js",
+  "/Users/elohim/Documents/xkorin-backend/mocks/puppeteer.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ActivitySector.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Answer.js",
+  "/Users/elohim/Documents/xkorin-backend/models/AssessmentAnswer.js",
+  "/Users/elohim/Documents/xkorin-backend/models/AuditedAnswer.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Auditor.js",
+  "/Users/elohim/Documents/xkorin-backend/models/AuditorExam.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Category.js",
+  "/Users/elohim/Documents/xkorin-backend/models/CategoryTranslation.js",
+  "/Users/elohim/Documents/xkorin-backend/models/CertificateTemplate.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Company.js",
+  "/Users/elohim/Documents/xkorin-backend/models/CriteriaAssessment.js",
+  "/Users/elohim/Documents/xkorin-backend/models/CriteriaEligibility.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Exam.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ExamState.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Imprint.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ImprintInstitution.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ImprintNoProgram.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Institution.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Language.js",
+  "/Users/elohim/Documents/xkorin-backend/models/NeedRange.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Option.js",
+  "/Users/elohim/Documents/xkorin-backend/models/OptionTranslation.js",
+  "/Users/elohim/Documents/xkorin-backend/models/OrganisationVariable.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Organization.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Participant.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Person.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Phase.js",
+  "/Users/elohim/Documents/xkorin-backend/models/PhaseProgram.js",
+  "/Users/elohim/Documents/xkorin-backend/models/PrecomputedImprint.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Profil.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ProfilTranslation.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Program.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ProgramImprint.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ProgramProject.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Project.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ProjectTree.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Proposition.js",
+  "/Users/elohim/Documents/xkorin-backend/models/PropositionTranslation.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Question.js",
+  "/Users/elohim/Documents/xkorin-backend/models/QuestionTranslation.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Resources.js",
+  "/Users/elohim/Documents/xkorin-backend/models/StandardField.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Step.js",
+  "/Users/elohim/Documents/xkorin-backend/models/SubCategory.js",
+  "/Users/elohim/Documents/xkorin-backend/models/SubCategoryImprint.js",
+  "/Users/elohim/Documents/xkorin-backend/models/SubCategoryTranslation.js",
+  "/Users/elohim/Documents/xkorin-backend/models/UpdatedAnswer.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Usager.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Usager_compagny.js",
+  "/Users/elohim/Documents/xkorin-backend/models/User.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Variable.js",
+  "/Users/elohim/Documents/xkorin-backend/models/VariableTranslation.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Weight.js",
+  "/Users/elohim/Documents/xkorin-backend/models/__tests__/CriteriaEligibility.test.js",
+  "/Users/elohim/Documents/xkorin-backend/models/employee.js",
+  "/Users/elohim/Documents/xkorin-backend/package-lock.json",
+  "/Users/elohim/Documents/xkorin-backend/package.json",
+  "/Users/elohim/Documents/xkorin-backend/print.js",
+  "/Users/elohim/Documents/xkorin-backend/public/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/public/bands/081646d2-23a7-45c4-97bb-ba3f04f5408d.png",
+  "/Users/elohim/Documents/xkorin-backend/public/bands/ec2492dc-6eee-4ed6-89eb-ec143e621c76.png",
+  "/Users/elohim/Documents/xkorin-backend/public/certificate.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/formation/660d25b29a9135d349467bb8_6612cbfb3d068b1bd56caeac.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/formation/660d25b29a9135d349467bb8_6612d6273d068b1bd56cafca.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/formation/660d25b29a9135d349467bb8_6612d8329b780449a50a119e.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/formation/660d25b29a9135d349467bb8_6612d9669b780449a50a12bc.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/formation/660d25b29a9135d349467bb8_661a70f192c7e81c3cb46208.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/formation/test.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/imprints/667ec1efd57f1aa5cc577d69/Wellbeing.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/imprints/66842eb99c08b8e8fe2dd9c8/Entrepreneurship.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/imprints/66bb44d5c7b07a5f4454828a/Entrepreneurship.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/imprints/66bb44d5c7b07a5f4454828a/Modernization.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/imprints/66bb44d5c7b07a5f4454828a/Training.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/imprints/66bb44d5c7b07a5f4454828a/Vulnerabilty.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/imprints/66bb44d5c7b07a5f4454828a/Wellbeing.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/imprints-nouveau/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/imprints-nouveau/67935fbec19b8a1d1d3b5bc2/663a05d5c986d59858066ea9.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/imprints-nouveau/67935fbec19b8a1d1d3b5bc2/663a05d5c986d59858066ea9_debug.html",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/imprints-nouveau/681b6dc10bba391503f7e15f/663a05d5c986d59858066ea9_program.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/imprints-nouveau/681b6dc10bba391503f7e15f/663a05d5c986d59858066ea9_program_debug.html",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/indice/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/indice/66bb44d5c7b07a5f4454828a/index_certificate.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/indice/66bb44d5c7b07a5f4454828a/index_certificate_debug.html",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/indice/681b6dc10bba391503f7e15f/index_certificate.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/indice/681b6dc10bba391503f7e15f/index_certificate_debug.html",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/modele/bande.png",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/modele/certificat2.html",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/modele/indice_certificate_html.html",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/modele/main_humanbet.png",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/modele/pattern_humanbetv2.png",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/modele/signatureCoordonateur.png",
+  "/Users/elohim/Documents/xkorin-backend/public/certificats/modele/signatureMondo.png",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/66bb44d5c7b07a5f4454828a/Entrepreneurship.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/66bb44d5c7b07a5f4454828a/Modernization.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/66bb44d5c7b07a5f4454828a/Vulnerabilty.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/66bb44d5c7b07a5f4454828a/Wellbeing.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67935fbec19b8a1d1d3b5bc2/Entrepreneurship.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67935fbec19b8a1d1d3b5bc2/Modernization.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67935fbec19b8a1d1d3b5bc2/Vulnerabilty.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67935fbec19b8a1d1d3b5bc2/Wellbeing.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67939f34adeb1c834bd69119/Entrepreneurship.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67939f34adeb1c834bd69119/Modernization.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67939f34adeb1c834bd69119/Vulnerabilty.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67939f34adeb1c834bd69119/Wellbeing.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/679b668d318fd68aa6dd01a8/Entrepreneurship.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/679b668d318fd68aa6dd01a8/Modernization.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/679b668d318fd68aa6dd01a8/Vulnerabilty.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/679b668d318fd68aa6dd01a8/Wellbeing.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67a247bb22bb5c3cb85b4c1a/Entrepreneurship.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67a247bb22bb5c3cb85b4c1a/Modernization.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67a247bb22bb5c3cb85b4c1a/Vulnerabilty.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67a247bb22bb5c3cb85b4c1a/Wellbeing.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67a3463522bb5c3cb85b5020/Entrepreneurship.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67a3463522bb5c3cb85b5020/Modernization.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67a3463522bb5c3cb85b5020/Vulnerabilty.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/dashboard/67a3463522bb5c3cb85b5020/Wellbeing.pdf",
+  "/Users/elohim/Documents/xkorin-backend/public/grades/1.png",
+  "/Users/elohim/Documents/xkorin-backend/public/grades/default.webp",
+  "/Users/elohim/Documents/xkorin-backend/public/logos/accelerate-africa.jpg",
+  "/Users/elohim/Documents/xkorin-backend/public/logos/cavie_logo.jpg",
+  "/Users/elohim/Documents/xkorin-backend/public/logos/diamant_logo.jpg",
+  "/Users/elohim/Documents/xkorin-backend/public/logos/humanbet_logo.jpg",
+  "/Users/elohim/Documents/xkorin-backend/public/logos/logo_prepa.jpg",
+  "/Users/elohim/Documents/xkorin-backend/public/logos/main_humanbet.png",
+  "/Users/elohim/Documents/xkorin-backend/public/logos/mm_logo.jpg",
+  "/Users/elohim/Documents/xkorin-backend/public/logos/page.css",
+  "/Users/elohim/Documents/xkorin-backend/public/logos/qrcode.jpg",
+  "/Users/elohim/Documents/xkorin-backend/public/logos/signaturebossou.PNG",
+  "/Users/elohim/Documents/xkorin-backend/public/logos/signaturemondo.PNG",
+  "/Users/elohim/Documents/xkorin-backend/public/logos/wellbin.PNG",
+  "/Users/elohim/Documents/xkorin-backend/public/logos/xkorin.PNG",
+  "/Users/elohim/Documents/xkorin-backend/public/partners/12c75e19-09b1-456a-8703-bf70baee02b0.png",
+  "/Users/elohim/Documents/xkorin-backend/public/partners/38187efc-06ba-435d-89eb-517caee5ed53.png",
+  "/Users/elohim/Documents/xkorin-backend/public/partners/6911a392-7adf-4793-82d5-7b4f49d8042b.png",
+  "/Users/elohim/Documents/xkorin-backend/public/partners/b6988bf4-c26b-4cd5-81fb-a047681c862a.png",
+  "/Users/elohim/Documents/xkorin-backend/public/partners/cb0a6fbb-1414-4920-8602-5354f2d3b5a6.png",
+  "/Users/elohim/Documents/xkorin-backend/public/partners/e642f081-786a-4900-ab48-633f6dd3a586.png",
+  "/Users/elohim/Documents/xkorin-backend/public/partners/f5e3600e-bcec-4f63-9481-1990cdcecc19.png",
+  "/Users/elohim/Documents/xkorin-backend/public/qrcode/undefined_66bb44d5c7b07a5f4454828a_666c4f6dfad5d7fc15054f1b.png",
+  "/Users/elohim/Documents/xkorin-backend/public/qrcode.png",
+  "/Users/elohim/Documents/xkorin-backend/public/templates/bande.png",
+  "/Users/elohim/Documents/xkorin-backend/public/templates/certificat2.html",
+  "/Users/elohim/Documents/xkorin-backend/public/templates/main_humanbet.png",
+  "/Users/elohim/Documents/xkorin-backend/public/templates/pattern_humanbetv2.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/04dca1a7-f2ba-49f0-896f-cc85194e9388.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/320f2a6f-2ff5-4450-85ca-3853238a3e86.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/371d7b9c-c5cd-4fbb-a729-6c85df5e3fd2.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/4dedfff1-2f01-4c23-aff0-28036662d4fd.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/5f1d2ce9-aab3-4f69-a039-91a17085024e.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/66398a89-c3b1-4c82-b789-655795a14903.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/6b007452-c76b-452a-9d1a-649057035aa6.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/77a3aa88-c5a1-4724-8993-56da7cbd1a8b.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/79b51205-bd28-4bcb-acbd-0c9f1954f74a.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/81c93791-41f8-4a93-953b-554630477b06.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/8b686448-dbb3-4b59-a390-2c370991e8a7.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/92606040-9625-4cee-8182-f4412b3bb22d.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/a52ac1a9-4528-4539-823f-7a13765f4e5d.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/b5349bcc-462d-4dc6-873e-e7449d200a13.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/c70f31f4-d39a-4604-a09f-07bf3ab53a58.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/c7acce99-6b0a-49a3-ab79-3639e35c0a03.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/dfbbd3cd-bf9f-4053-a82e-26f3aaa192b2.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/e5b7aa30-6d15-4368-a89d-2e2364e9e0f1.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/e9e4df72-6b33-4080-9bae-5e0083f4c1ac.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/f548fa6f-b685-4262-90a0-a53acc0cad4a.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/f62a08e4-37db-4060-a481-c651d9a46638.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744119900616-648951512.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744119928303-789063210.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744119953218-162929290.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744119961584-742889722.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744119970713-571593804.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744119976453-561921996.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744120001522-328375078.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744120323256-223912695.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744120998884-930482486.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744121050381-436541518.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744121163447-848176983.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744121227729-439745693.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744121229672-432546191.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744122436907-47521821.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744122469485-767079382.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744122631926-202969045.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744122977470-281644428.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1744123017760-20940462.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1748426759476-956075976.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1748426941156-635040883.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1748426980823-968546225.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/logos/1748427806488-638216349.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744119900623-596829701.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744119928308-68990500.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744119953220-244117621.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744119961586-466913458.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744119970718-267502860.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744119976455-84721430.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744120001524-744070172.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744120323262-606403364.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744120998888-164114370.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744121050385-548390482.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744121163450-370183354.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744121227741-402231980.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744121229676-14200242.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744122436911-956593798.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744122469490-213398221.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744122631930-838089088.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744122977485-117776653.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1744123017763-511637402.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1748426759493-607553383.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1748426941169-786686574.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1748426980830-863009558.png",
+  "/Users/elohim/Documents/xkorin-backend/public/uploads/programs/signatures/1748427806494-528399337.png",
+  "/Users/elohim/Documents/xkorin-backend/publics/certificate.pdf",
+  "/Users/elohim/Documents/xkorin-backend/pull_request_template.md",
+  "/Users/elohim/Documents/xkorin-backend/repositories/ActivitySectorRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/AnswerRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/CandidaterRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/CandidatureRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/CategoryRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/CategoryTranslationRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/CertificateTemplateRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/CompanyRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/CompanyUserRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/EmployeeRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/ExamRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/ExamStateRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/FactorRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/ImprintInstitutionRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/ImprintNoProgramRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/ImprintRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/InstitutionRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/LanguageRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/NeedRangeRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/OptionRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/ParticipantRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/PersonRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/PhaseRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/PrecomputedImprintRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/ProfilRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/ProgramImprintRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/ProgramProjectRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/ProgramRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/ProjectRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/PropositionRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/QuestionRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/StandardFieldRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/StepRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/SubCategoryImprintRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/SubCategoryRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/UsagerCompanyRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/UsagerRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/UserRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/VariableRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/repositories/WeightRepository.js",
+  "/Users/elohim/Documents/xkorin-backend/requests.log",
+  "/Users/elohim/Documents/xkorin-backend/routes/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/routes/auth.route.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Category/category.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Category/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/CertificateTemplate/certificateTemplate.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/CertificateTemplate/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/ImprintNoProgram/imprintNoProgram.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/ImprintNoProgram/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Imprints/imprint.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Imprints/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Institution/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Institution/institution.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Language/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Language/language.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Option/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Option/option.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Phase/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Phase/phase.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Profil/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Profil/profil.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Program/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Program/program.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Propositions/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Propositions/propositions.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Questions/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Questions/question.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Step/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Step/step.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/SubCategory/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/SubCategory/subcategory.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Variables/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/Variables/variable.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/auth.route.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/back-office/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/ActivitySector/activitySector.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/ActivitySector/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Answer/answer.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Answer/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Category/category.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Category/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Company/company.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Company/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Exam/exam.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Exam/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Imprint/imprint.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Imprint/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/ImprintInstitution/imprintInstitution.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/ImprintInstitution/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/ImprintProgram/imprintProgramRoutes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/ImprintProgram/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Institution/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Institution/institution.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/NeedRange/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/NeedRange/needrange.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Option/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Option/option.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Participant/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Participant/participant.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Profil/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Profil/profil.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Program/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Program/program.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/ProgramProject/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/ProgramProject/programProject.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/ProgramSetup/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/ProgramSetup/program-setup.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Project/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Project/project.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Ressource/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Ressource/resource.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/StandardField/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/StandardField/standardField.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/SubCategory/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/SubCategory/subcategory.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/User/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/User/user.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Variable/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Variable/variables.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Weight/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/Weight/weight.routes.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/front-office/index.js",
+  "/Users/elohim/Documents/xkorin-backend/routes/index.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ActivitySectorService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/AnswerService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/AuthService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/CandidaterService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/CandidatureService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/CategoryService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/CertificateTemplateService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/CompanyService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ExamService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ImprintInstitutionService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ImprintNoProgramService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ImprintService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/InstitutionService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/InstitutionServices.js",
+  "/Users/elohim/Documents/xkorin-backend/services/NeedRangeService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/OptionService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ParticipantService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/PhaseService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ProfilService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ProgramImprintService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ProgramProjectService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ProgramService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ProgramSetupService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ProjectService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/QuestionService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ResourceService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/StepService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/SubCategoryImprintService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/SubCategoryService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/UsagerService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/UserService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/VariableService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/emailService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/keycloakService.js",
+  "/Users/elohim/Documents/xkorin-backend/sonar-project.properties",
+  "/Users/elohim/Documents/xkorin-backend/strategies/CompanyRegistrationStrategy.js",
+  "/Users/elohim/Documents/xkorin-backend/strategies/InstitutionRegistrationStrategy.js",
+  "/Users/elohim/Documents/xkorin-backend/strategies/RegistrationStrategy.js",
+  "/Users/elohim/Documents/xkorin-backend/stryker.conf.js",
+  "/Users/elohim/Documents/xkorin-backend/templates/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/templates/Certificat/page.html",
+  "/Users/elohim/Documents/xkorin-backend/templates/Dashboard/imprint-dashboard.html",
+  "/Users/elohim/Documents/xkorin-backend/templates/Forgot_password-template.hbs",
+  "/Users/elohim/Documents/xkorin-backend/templates/connexion_respo-template.hbs",
+  "/Users/elohim/Documents/xkorin-backend/templates/invitation-template.hbs",
+  "/Users/elohim/Documents/xkorin-backend/templates/notification-template.hbs",
+  "/Users/elohim/Documents/xkorin-backend/templates/reset_password-template.hbs",
+  "/Users/elohim/Documents/xkorin-backend/templates/valid_email-template.hbs",
+  "/Users/elohim/Documents/xkorin-backend/tests/.DS_Store",
+  "/Users/elohim/Documents/xkorin-backend/tests/answer-prototype-demo.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/integrations/front-office/answer.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/integrations/front-office/category.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/integrations/front-office/company.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/integrations/front-office/exam.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/integrations/front-office/programProject.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/setup.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/unit/controllers/candidater.controller.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/unit/controllers/program.controller.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/unit/services/CandidatureService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/AuthInvalidCredentialsError.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/AuthMissingFieldError.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/AuthWeakPasswordError.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/CustomError.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/ExamService.mock.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/PasswordResetTooManyRequestsError.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/PasswordResetUserNotFoundError.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/ProfileDatabaseError.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/ProgramSetupService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/QuestionService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/SubCategoryImprintService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/SubCategoryService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/VariableService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/answer.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/answerService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/authController.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/authService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/calculatePopulationImprintForExam.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/confirmPasswordReset.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/exam.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/forgotPassword.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/getProgramCompleteDetails.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/imprintNoProgramService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/imprintRepoCalculation.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/institutionService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/languageService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/logger.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/option.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/optionService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/participantService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/personService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/phaseService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/profilService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/programImprintService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/programOpenService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/programProjectService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/programService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/projectService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/refreshToken.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/requestPasswordReset.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/resendConfirmationEmail.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/signInWithToken.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/stepService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/updateUserandUsager.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/userController.test.js",
+  "/Users/elohim/Documents/xkorin-backend/tests/units/userService.test.js",
+  "/Users/elohim/Documents/xkorin-backend/utils/enum.js",
+  "/Users/elohim/Documents/xkorin-backend/utils/errorCatalog.js",
+  "/Users/elohim/Documents/xkorin-backend/utils/jwtUtil.js",
+  "/Users/elohim/Documents/xkorin-backend/utils/tokenGenerator.js",
+  "/Users/elohim/Documents/xkorin-backend/views/adminuserregister.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/clientadmininqiryemail.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/complimentmail.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/contactUsmail.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/corporateofferform.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/employeeRegisterEmail.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/enComplimentmail.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/error.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/forgotPassword.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/frComplimentmail.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/index.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/register.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/sendEmailErrorRequestClient.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/sendeventmail.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/sendsuggestionmail.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/serviceorderform.ejs",
+  "/Users/elohim/Documents/xkorin-backend/views/stripeUserRegisterWebhook.ejs"
+]
+11:54:40 (87187) DEBUG ProjectReader Files to mutate: [
+  "/Users/elohim/Documents/xkorin-backend/controllers/activitySector.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/answer.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/auth/auth.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/candidater.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/category.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/certificateTemplate.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/exam.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/imprint-program.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/imprint.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/imprintNoProgram.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/institution.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/needrange.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/option.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/participant.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/phase.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/profil.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/program-setup.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/program.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/programProject.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/project.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/resource.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/standardField.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/step.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/subcategory.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/controllers/user.controller.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ActivitySector.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Answer.js",
+  "/Users/elohim/Documents/xkorin-backend/models/AssessmentAnswer.js",
+  "/Users/elohim/Documents/xkorin-backend/models/AuditedAnswer.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Auditor.js",
+  "/Users/elohim/Documents/xkorin-backend/models/AuditorExam.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Category.js",
+  "/Users/elohim/Documents/xkorin-backend/models/CategoryTranslation.js",
+  "/Users/elohim/Documents/xkorin-backend/models/CertificateTemplate.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Company.js",
+  "/Users/elohim/Documents/xkorin-backend/models/CriteriaAssessment.js",
+  "/Users/elohim/Documents/xkorin-backend/models/CriteriaEligibility.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Exam.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ExamState.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Imprint.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ImprintInstitution.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ImprintNoProgram.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Institution.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Language.js",
+  "/Users/elohim/Documents/xkorin-backend/models/NeedRange.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Option.js",
+  "/Users/elohim/Documents/xkorin-backend/models/OptionTranslation.js",
+  "/Users/elohim/Documents/xkorin-backend/models/OrganisationVariable.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Organization.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Participant.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Person.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Phase.js",
+  "/Users/elohim/Documents/xkorin-backend/models/PhaseProgram.js",
+  "/Users/elohim/Documents/xkorin-backend/models/PrecomputedImprint.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Profil.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ProfilTranslation.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Program.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ProgramImprint.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ProgramProject.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Project.js",
+  "/Users/elohim/Documents/xkorin-backend/models/ProjectTree.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Proposition.js",
+  "/Users/elohim/Documents/xkorin-backend/models/PropositionTranslation.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Question.js",
+  "/Users/elohim/Documents/xkorin-backend/models/QuestionTranslation.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Resources.js",
+  "/Users/elohim/Documents/xkorin-backend/models/StandardField.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Step.js",
+  "/Users/elohim/Documents/xkorin-backend/models/SubCategory.js",
+  "/Users/elohim/Documents/xkorin-backend/models/SubCategoryImprint.js",
+  "/Users/elohim/Documents/xkorin-backend/models/SubCategoryTranslation.js",
+  "/Users/elohim/Documents/xkorin-backend/models/UpdatedAnswer.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Usager.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Usager_compagny.js",
+  "/Users/elohim/Documents/xkorin-backend/models/User.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Variable.js",
+  "/Users/elohim/Documents/xkorin-backend/models/VariableTranslation.js",
+  "/Users/elohim/Documents/xkorin-backend/models/Weight.js",
+  "/Users/elohim/Documents/xkorin-backend/models/employee.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ActivitySectorService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/AnswerService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/AuthService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/CandidaterService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/CandidatureService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/CategoryService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/CertificateTemplateService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/CompanyService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ExamService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ImprintInstitutionService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ImprintNoProgramService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ImprintService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/InstitutionService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/InstitutionServices.js",
+  "/Users/elohim/Documents/xkorin-backend/services/NeedRangeService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/OptionService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ParticipantService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/PhaseService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ProfilService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ProgramImprintService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ProgramProjectService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ProgramService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ProgramSetupService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ProjectService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/QuestionService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/ResourceService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/StepService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/SubCategoryImprintService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/SubCategoryService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/UsagerService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/UserService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/VariableService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/emailService.js",
+  "/Users/elohim/Documents/xkorin-backend/services/keycloakService.js"
+]
+11:54:40 (87187) DEBUG TemporaryDirectory Using temp directory "/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv"
+11:54:40 (87187) DEBUG Instrumenter Instrumenting 113 source files with mutants
+11:54:40 (87187) DEBUG Instrumenter Instrumented controllers/activitySector.controller.js (123 mutant(s))
+11:54:40 (87187) DEBUG Instrumenter Instrumented controllers/answer.controller.js (18 mutant(s))
+11:54:40 (87187) DEBUG Instrumenter Instrumented controllers/auth/auth.controller.js (273 mutant(s))
+11:54:40 (87187) DEBUG Instrumenter Instrumented controllers/candidater.controller.js (14 mutant(s))
+11:54:40 (87187) DEBUG Instrumenter Instrumented controllers/category.controller.js (8 mutant(s))
+11:54:40 (87187) DEBUG Instrumenter Instrumented controllers/certificateTemplate.controller.js (139 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/exam.controller.js (255 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/imprint-program.controller.js (58 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/imprint.controller.js (316 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/imprintNoProgram.controller.js (27 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/institution.controller.js (69 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/needrange.controller.js (50 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/option.controller.js (6 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/participant.controller.js (444 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/phase.controller.js (60 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/profil.controller.js (8 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/program-setup.controller.js (180 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/program.controller.js (510 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/programProject.controller.js (252 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/project.controller.js (462 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/resource.controller.js (138 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/standardField.controller.js (148 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/step.controller.js (60 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/subcategory.controller.js (25 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented controllers/user.controller.js (57 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/ActivitySector.js (43 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/Answer.js (51 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/AssessmentAnswer.js (2 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/AuditedAnswer.js (2 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/Auditor.js (45 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/AuditorExam.js (8 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/Category.js (13 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/CategoryTranslation.js (10 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/CertificateTemplate.js (74 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/Company.js (44 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/CriteriaAssessment.js (16 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/CriteriaEligibility.js (52 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/Exam.js (18 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/ExamState.js (8 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/Imprint.js (8 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/ImprintInstitution.js (14 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/ImprintNoProgram.js (6 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/Institution.js (55 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/Language.js (8 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/NeedRange.js (25 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/Option.js (16 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/OptionTranslation.js (10 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/OrganisationVariable.js (10 mutant(s))
+11:54:41 (87187) DEBUG Instrumenter Instrumented models/Organization.js (42 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/Participant.js (52 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/Person.js (45 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/Phase.js (8 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/PhaseProgram.js (47 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/PrecomputedImprint.js (13 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/Profil.js (6 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/ProfilTranslation.js (10 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/Program.js (71 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/ProgramImprint.js (8 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/ProgramProject.js (65 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/Project.js (48 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/ProjectTree.js (19 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/Proposition.js (10 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/PropositionTranslation.js (10 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/Question.js (12 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/QuestionTranslation.js (10 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/Resources.js (63 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/StandardField.js (26 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/Step.js (12 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/SubCategory.js (7 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/SubCategoryImprint.js (8 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/SubCategoryTranslation.js (10 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/UpdatedAnswer.js (2 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/Usager.js (36 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/Usager_compagny.js (12 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/User.js (68 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/Variable.js (25 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/VariableTranslation.js (14 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/Weight.js (10 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented models/employee.js (11 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/ActivitySectorService.js (15 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/AnswerService.js (205 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/AuthService.js (384 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/CandidaterService.js (293 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/CandidatureService.js (62 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/CategoryService.js (78 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/CertificateTemplateService.js (109 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/CompanyService.js (55 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/ExamService.js (927 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/ImprintInstitutionService.js (33 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/ImprintNoProgramService.js (24 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/ImprintService.js (227 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/InstitutionService.js (58 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/InstitutionServices.js (9 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/NeedRangeService.js (56 mutant(s))
+11:54:42 (87187) DEBUG Instrumenter Instrumented services/OptionService.js (24 mutant(s))
+11:54:43 (87187) DEBUG Instrumenter Instrumented services/ParticipantService.js (849 mutant(s))
+11:54:43 (87187) DEBUG Instrumenter Instrumented services/PhaseService.js (107 mutant(s))
+11:54:43 (87187) DEBUG Instrumenter Instrumented services/ProfilService.js (44 mutant(s))
+11:54:43 (87187) DEBUG Instrumenter Instrumented services/ProgramImprintService.js (68 mutant(s))
+11:54:43 (87187) DEBUG Instrumenter Instrumented services/ProgramProjectService.js (505 mutant(s))
+11:54:44 (87187) DEBUG Instrumenter Instrumented services/ProgramService.js (598 mutant(s))
+11:54:44 (87187) DEBUG Instrumenter Instrumented services/ProgramSetupService.js (217 mutant(s))
+11:54:44 (87187) DEBUG Instrumenter Instrumented services/ProjectService.js (181 mutant(s))
+11:54:44 (87187) DEBUG Instrumenter Instrumented services/QuestionService.js (40 mutant(s))
+11:54:44 (87187) DEBUG Instrumenter Instrumented services/ResourceService.js (256 mutant(s))
+11:54:44 (87187) DEBUG Instrumenter Instrumented services/StepService.js (149 mutant(s))
+11:54:44 (87187) DEBUG Instrumenter Instrumented services/SubCategoryImprintService.js (8 mutant(s))
+11:54:44 (87187) DEBUG Instrumenter Instrumented services/SubCategoryService.js (62 mutant(s))
+11:54:44 (87187) DEBUG Instrumenter Instrumented services/UsagerService.js (21 mutant(s))
+11:54:44 (87187) DEBUG Instrumenter Instrumented services/UserService.js (91 mutant(s))
+11:54:44 (87187) DEBUG Instrumenter Instrumented services/VariableService.js (346 mutant(s))
+11:54:44 (87187) DEBUG Instrumenter Instrumented services/emailService.js (70 mutant(s))
+11:54:44 (87187) DEBUG Instrumenter Instrumented services/keycloakService.js (223 mutant(s))
+11:54:44 (87187) INFO Instrumenter Instrumented 113 source file(s) with 11412 mutant(s)
+11:54:46 (87187) WARN DisableTypeChecksPreprocessor Unable to disable type checking for file "/Users/elohim/Documents/xkorin-backend/Certificat/page.html". Shouldn't type checking be disabled for this file? Consider configuring a more restrictive "disableTypeChecks" settings (or turn it completely off with `false`) ParseError: Parse error in /Users/elohim/Documents/xkorin-backend/Certificat/page.html (34:12) Unexpected closing tag "p". It may happen when the tag has already been closed by another tag. For more info see https://www.w3.org/TR/html5/syntax.html#closing-elements-that-have-implied-end-tags
+    at ngHtmlParser (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/parsers/html-parser.js:28:15)
+    at async parse (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/parsers/html-parser.js:11:18)
+    at async DisableTypeChecksPreprocessor.disableTypeChecks [as impl] (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/disable-type-checks.js:28:17)
+    at async file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/sandbox/disable-type-checks-preprocessor.js:27:41
+    at async Promise.all (index 11)
+    at async DisableTypeChecksPreprocessor.preprocess (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/sandbox/disable-type-checks-preprocessor.js:24:9)
+    at async MultiPreprocessor.preprocess (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/sandbox/multi-preprocessor.js:8:13)
+    at async MutantInstrumenterExecutor.execute (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/process/2-mutant-instrumenter-executor.js:30:9)
+    at async Stryker.runMutationTest (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/stryker.js:33:48)
+11:54:46 (87187) WARN DisableTypeChecksPreprocessor Unable to disable type checking for file "/Users/elohim/Documents/xkorin-backend/templates/Certificat/page.html". Shouldn't type checking be disabled for this file? Consider configuring a more restrictive "disableTypeChecks" settings (or turn it completely off with `false`) ParseError: Parse error in /Users/elohim/Documents/xkorin-backend/templates/Certificat/page.html (73:12) Unexpected closing tag "p". It may happen when the tag has already been closed by another tag. For more info see https://www.w3.org/TR/html5/syntax.html#closing-elements-that-have-implied-end-tags
+    at ngHtmlParser (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/parsers/html-parser.js:28:15)
+    at async parse (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/parsers/html-parser.js:11:18)
+    at async DisableTypeChecksPreprocessor.disableTypeChecks [as impl] (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/disable-type-checks.js:28:17)
+    at async file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/sandbox/disable-type-checks-preprocessor.js:27:41
+    at async Promise.all (index 1103)
+    at async DisableTypeChecksPreprocessor.preprocess (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/sandbox/disable-type-checks-preprocessor.js:24:9)
+    at async MultiPreprocessor.preprocess (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/sandbox/multi-preprocessor.js:8:13)
+    at async MutantInstrumenterExecutor.execute (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/process/2-mutant-instrumenter-executor.js:30:9)
+    at async Stryker.runMutationTest (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/stryker.js:33:48)
+11:54:46 (87187) WARN DisableTypeChecksPreprocessor (disable "warnings.preprocessorErrors" to ignore this warning
+11:54:46 (87187) INFO ConcurrencyTokenProvider Creating 7 test runner process(es).
+11:54:46 (87187) DEBUG ChildProcessProxy Started CheckerWorker in worker process 0 with pid 87198 
+11:54:46 (87198) DEBUG PluginLoader Loading plugin @stryker-mutator/jest-runner
+11:54:46 (87198) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/frameworks/index.js
+11:54:46 (87198) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/reporters/index.js
+11:54:46 (87187) DEBUG Sandbox Creating a sandbox for files in /Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv
+11:54:47 (87187) DEBUG Sandbox Start symlink node_modules
+11:54:47 (87187) DEBUG Sandbox Create symlink from /Users/elohim/Documents/xkorin-backend/node_modules to /Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/node_modules
+11:54:47 (87187) DEBUG BroadcastReporter Broadcasting to reporters ["html","clear-text","progress"]
+11:54:47 (87187) DEBUG ChildProcessProxy Started ChildProcessTestRunnerWorker in worker process 0 with pid 87201 
+11:54:47 (87187) DEBUG ChildProcessProxy Started ChildProcessTestRunnerWorker in worker process 1 with pid 87202 
+11:54:47 (87201) DEBUG PluginLoader Loading plugin @stryker-mutator/jest-runner
+11:54:47 (87202) DEBUG PluginLoader Loading plugin @stryker-mutator/jest-runner
+11:54:47 (87201) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/frameworks/index.js
+11:54:47 (87201) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/reporters/index.js
+11:54:47 (87202) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/frameworks/index.js
+11:54:47 (87202) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/reporters/index.js
+11:54:47 (87201) DEBUG ChildProcessProxyWorker Changing current working directory for this process to /Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv
+11:54:47 (87202) DEBUG ChildProcessProxyWorker Changing current working directory for this process to /Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv
+11:54:48 (87201) DEBUG jestTestAdapterFactory Detected Jest version 29.7.0
+11:54:48 (87202) DEBUG jestTestAdapterFactory Detected Jest version 29.7.0
+11:54:48 (87202) DEBUG JestTestRunner Running jest with --findRelatedTests flag. Set jest.enableFindRelatedTests to false to run all tests on every mutant.
+11:54:48 (87201) DEBUG JestTestRunner Running jest with --findRelatedTests flag. Set jest.enableFindRelatedTests to false to run all tests on every mutant.
+11:54:48 (87202) DEBUG CustomJestConfigLoader Read config from "jest.config.js" (used native `readInitialOptions` from jest-config).
+11:54:48 (87202) DEBUG JestTestRunner Merging file-based config {
+  "testEnvironment": "node",
+  "collectCoverage": true,
+  "coverageDirectory": "coverage",
+  "testTimeout": 10000,
+  "roots": [
+    "<rootDir>"
+  ],
+  "testMatch": [
+    "**/tests/**/*.test.js"
+  ],
+  "moduleNameMapper": {
+    "^mongoose$": "<rootDir>/__mocks__/mongoose.js",
+    "^../logger$": "<rootDir>/__mocks__/logger.js",
+    "^../../logger$": "<rootDir>/__mocks__/logger.js",
+    "^../models/Program$": "<rootDir>/__mocks__/models/Program.js",
+    "^../models/CriteriaEligibility$": "<rootDir>/__mocks__/models/CriteriaEligibility.js",
+    "^../models/CriteriaAssessment$": "<rootDir>/__mocks__/models/CriteriaAssessment.js",
+    "^../models/Phase$": "<rootDir>/__mocks__/models/Phase.js",
+    "^../models/Step$": "<rootDir>/__mocks__/models/Step.js",
+    "^../models/PhaseProgram$": "<rootDir>/__mocks__/models/PhaseProgram.js",
+    "^../models/Exam$": "<rootDir>/__mocks__/models/Exam.js",
+    "^../models/Project$": "<rootDir>/__mocks__/models/Project.js",
+    "^../models/Person$": "<rootDir>/__mocks__/models/Person.js",
+    "^../repositories/ExamRepository$": "<rootDir>/__mocks__/repositories/ExamRepository.js",
+    "^../../repositories/ExamRepository$": "<rootDir>/__mocks__/repositories/ExamRepository.js"
+  },
+  "clearMocks": true,
+  "resetMocks": true,
+  "transformIgnorePatterns": [
+    "/node_modules/(?!chai)/"
+  ],
+  "automock": false,
+  "unmockedModulePathPatterns": [
+    "node_modules"
+  ],
+  "forceExit": true,
+  "detectOpenHandles": true,
+  "rootDir": "/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv"
+}
+      with custom config {
+  "testEnvironment": "node",
+  "preset": "@shelf/jest-mongodb"
+}
+      and default (internal) stryker config {
+  "collectCoverage": false,
+  "verbose": false,
+  "notify": false,
+  "bail": false,
+  "reporters": []
+}
+11:54:48 (87187) INFO DryRunExecutor Starting initial test run (jest test runner with "perTest" coverage analysis). This may take a while.
+11:54:48 (87187) DEBUG DryRunExecutor Using timeout of 300000 ms.
+11:54:48 (87187) DEBUG TimeoutDecorator Starting timeout timer (300000 ms) for a test run
+11:54:48 (87187) DEBUG ChildProcessProxy Started ChildProcessTestRunnerWorker in worker process 2 with pid 87203 
+11:54:48 (87201) DEBUG CustomJestConfigLoader Read config from "jest.config.js" (used native `readInitialOptions` from jest-config).
+11:54:48 (87201) DEBUG JestTestRunner Merging file-based config {
+  "testEnvironment": "node",
+  "collectCoverage": true,
+  "coverageDirectory": "coverage",
+  "testTimeout": 10000,
+  "roots": [
+    "<rootDir>"
+  ],
+  "testMatch": [
+    "**/tests/**/*.test.js"
+  ],
+  "moduleNameMapper": {
+    "^mongoose$": "<rootDir>/__mocks__/mongoose.js",
+    "^../logger$": "<rootDir>/__mocks__/logger.js",
+    "^../../logger$": "<rootDir>/__mocks__/logger.js",
+    "^../models/Program$": "<rootDir>/__mocks__/models/Program.js",
+    "^../models/CriteriaEligibility$": "<rootDir>/__mocks__/models/CriteriaEligibility.js",
+    "^../models/CriteriaAssessment$": "<rootDir>/__mocks__/models/CriteriaAssessment.js",
+    "^../models/Phase$": "<rootDir>/__mocks__/models/Phase.js",
+    "^../models/Step$": "<rootDir>/__mocks__/models/Step.js",
+    "^../models/PhaseProgram$": "<rootDir>/__mocks__/models/PhaseProgram.js",
+    "^../models/Exam$": "<rootDir>/__mocks__/models/Exam.js",
+    "^../models/Project$": "<rootDir>/__mocks__/models/Project.js",
+    "^../models/Person$": "<rootDir>/__mocks__/models/Person.js",
+    "^../repositories/ExamRepository$": "<rootDir>/__mocks__/repositories/ExamRepository.js",
+    "^../../repositories/ExamRepository$": "<rootDir>/__mocks__/repositories/ExamRepository.js"
+  },
+  "clearMocks": true,
+  "resetMocks": true,
+  "transformIgnorePatterns": [
+    "/node_modules/(?!chai)/"
+  ],
+  "automock": false,
+  "unmockedModulePathPatterns": [
+    "node_modules"
+  ],
+  "forceExit": true,
+  "detectOpenHandles": true,
+  "rootDir": "/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv"
+}
+      with custom config {
+  "testEnvironment": "node",
+  "preset": "@shelf/jest-mongodb"
+}
+      and default (internal) stryker config {
+  "collectCoverage": false,
+  "verbose": false,
+  "notify": false,
+  "bail": false,
+  "reporters": []
+}
+11:54:48 (87187) DEBUG ChildProcessProxy Started ChildProcessTestRunnerWorker in worker process 3 with pid 87204 
+11:54:48 (87202) TRACE JestTestRunner Invoking Jest with config {"fileNamesUnderTest":["/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/activitySector.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/answer.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/auth/auth.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/candidater.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/category.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/certificateTemplate.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/exam.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/imprint-program.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/imprint.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/imprintNoProgram.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/institution.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/needrange.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/option.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/participant.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/phase.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/profil.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/program-setup.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/program.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/programProject.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/project.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/resource.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/standardField.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/step.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/subcategory.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/user.controller.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/ActivitySector.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Answer.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/AssessmentAnswer.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/AuditedAnswer.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Auditor.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/AuditorExam.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Category.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/CategoryTranslation.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/CertificateTemplate.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Company.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/CriteriaAssessment.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/CriteriaEligibility.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Exam.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/ExamState.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Imprint.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/ImprintInstitution.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/ImprintNoProgram.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Institution.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Language.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/NeedRange.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Option.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/OptionTranslation.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/OrganisationVariable.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Organization.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Participant.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Person.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Phase.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/PhaseProgram.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/PrecomputedImprint.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Profil.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/ProfilTranslation.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Program.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/ProgramImprint.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/ProgramProject.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Project.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/ProjectTree.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Proposition.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/PropositionTranslation.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Question.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/QuestionTranslation.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Resources.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/StandardField.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Step.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/SubCategory.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/SubCategoryImprint.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/SubCategoryTranslation.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/UpdatedAnswer.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Usager.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Usager_compagny.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/User.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Variable.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/VariableTranslation.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/Weight.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models/employee.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/ActivitySectorService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/AnswerService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/AuthService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/CandidaterService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/CandidatureService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/CategoryService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/CertificateTemplateService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/CompanyService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/ExamService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/ImprintInstitutionService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/ImprintNoProgramService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/ImprintService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/InstitutionService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/InstitutionServices.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/NeedRangeService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/OptionService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/ParticipantService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/PhaseService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/ProfilService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/ProgramImprintService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/ProgramProjectService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/ProgramService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/ProgramSetupService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/ProjectService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/QuestionService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/ResourceService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/StepService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/SubCategoryImprintService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/SubCategoryService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/UsagerService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/UserService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/VariableService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/emailService.js","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services/keycloakService.js"],"jestConfig":{"testEnvironment":"/Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/jest-runner/dist/src/jest-plugins/jest-environment-generic.cjs","collectCoverage":false,"coverageDirectory":"coverage","testTimeout":10000,"roots":["<rootDir>","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/controllers/auth","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/models","/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/services"],"testMatch":["**/tests/**/*.test.js"],"moduleNameMapper":{"^mongoose$":"<rootDir>/__mocks__/mongoose.js","^../logger$":"<rootDir>/__mocks__/logger.js","^../../logger$":"<rootDir>/__mocks__/logger.js","^../models/Program$":"<rootDir>/__mocks__/models/Program.js","^../models/CriteriaEligibility$":"<rootDir>/__mocks__/models/CriteriaEligibility.js","^../models/CriteriaAssessment$":"<rootDir>/__mocks__/models/CriteriaAssessment.js","^../models/Phase$":"<rootDir>/__mocks__/models/Phase.js","^../models/Step$":"<rootDir>/__mocks__/models/Step.js","^../models/PhaseProgram$":"<rootDir>/__mocks__/models/PhaseProgram.js","^../models/Exam$":"<rootDir>/__mocks__/models/Exam.js","^../models/Project$":"<rootDir>/__mocks__/models/Project.js","^../models/Person$":"<rootDir>/__mocks__/models/Person.js","^../repositories/ExamRepository$":"<rootDir>/__mocks__/repositories/ExamRepository.js","^../../repositories/ExamRepository$":"<rootDir>/__mocks__/repositories/ExamRepository.js"},"clearMocks":true,"resetMocks":true,"transformIgnorePatterns":["/node_modules/(?!chai)/"],"automock":false,"unmockedModulePathPatterns":["node_modules"],"forceExit":true,"detectOpenHandles":true,"rootDir":"/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv","preset":"@shelf/jest-mongodb","verbose":false,"notify":false,"bail":false,"reporters":[],"globals":{"__strykerGlobalNamespace__":"__stryker__"}},"testLocationInResults":true}
+11:54:48 (87203) DEBUG PluginLoader Loading plugin @stryker-mutator/jest-runner
+11:54:48 (87203) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/frameworks/index.js
+11:54:48 (87203) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/reporters/index.js
+11:54:48 (87204) DEBUG PluginLoader Loading plugin @stryker-mutator/jest-runner
+11:54:48 (87204) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/frameworks/index.js
+11:54:48 (87204) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/reporters/index.js
+11:54:48 (87203) DEBUG ChildProcessProxyWorker Changing current working directory for this process to /Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv
+11:54:48 (87204) DEBUG ChildProcessProxyWorker Changing current working directory for this process to /Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv
+11:54:48 (87204) DEBUG jestTestAdapterFactory Detected Jest version 29.7.0
+11:54:48 (87203) DEBUG jestTestAdapterFactory Detected Jest version 29.7.0
+11:54:48 (87203) DEBUG JestTestRunner Running jest with --findRelatedTests flag. Set jest.enableFindRelatedTests to false to run all tests on every mutant.
+11:54:48 (87204) DEBUG JestTestRunner Running jest with --findRelatedTests flag. Set jest.enableFindRelatedTests to false to run all tests on every mutant.
+11:54:48 (87203) DEBUG CustomJestConfigLoader Read config from "jest.config.js" (used native `readInitialOptions` from jest-config).
+11:54:48 (87203) DEBUG JestTestRunner Merging file-based config {
+  "testEnvironment": "node",
+  "collectCoverage": true,
+  "coverageDirectory": "coverage",
+  "testTimeout": 10000,
+  "roots": [
+    "<rootDir>"
+  ],
+  "testMatch": [
+    "**/tests/**/*.test.js"
+  ],
+  "moduleNameMapper": {
+    "^mongoose$": "<rootDir>/__mocks__/mongoose.js",
+    "^../logger$": "<rootDir>/__mocks__/logger.js",
+    "^../../logger$": "<rootDir>/__mocks__/logger.js",
+    "^../models/Program$": "<rootDir>/__mocks__/models/Program.js",
+    "^../models/CriteriaEligibility$": "<rootDir>/__mocks__/models/CriteriaEligibility.js",
+    "^../models/CriteriaAssessment$": "<rootDir>/__mocks__/models/CriteriaAssessment.js",
+    "^../models/Phase$": "<rootDir>/__mocks__/models/Phase.js",
+    "^../models/Step$": "<rootDir>/__mocks__/models/Step.js",
+    "^../models/PhaseProgram$": "<rootDir>/__mocks__/models/PhaseProgram.js",
+    "^../models/Exam$": "<rootDir>/__mocks__/models/Exam.js",
+    "^../models/Project$": "<rootDir>/__mocks__/models/Project.js",
+    "^../models/Person$": "<rootDir>/__mocks__/models/Person.js",
+    "^../repositories/ExamRepository$": "<rootDir>/__mocks__/repositories/ExamRepository.js",
+    "^../../repositories/ExamRepository$": "<rootDir>/__mocks__/repositories/ExamRepository.js"
+  },
+  "clearMocks": true,
+  "resetMocks": true,
+  "transformIgnorePatterns": [
+    "/node_modules/(?!chai)/"
+  ],
+  "automock": false,
+  "unmockedModulePathPatterns": [
+    "node_modules"
+  ],
+  "forceExit": true,
+  "detectOpenHandles": true,
+  "rootDir": "/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv"
+}
+      with custom config {
+  "testEnvironment": "node",
+  "preset": "@shelf/jest-mongodb"
+}
+      and default (internal) stryker config {
+  "collectCoverage": false,
+  "verbose": false,
+  "notify": false,
+  "bail": false,
+  "reporters": []
+}
+11:54:48 (87187) DEBUG ChildProcessProxy Started ChildProcessTestRunnerWorker in worker process 4 with pid 87229 
+11:54:48 (87204) DEBUG CustomJestConfigLoader Read config from "jest.config.js" (used native `readInitialOptions` from jest-config).
+11:54:48 (87204) DEBUG JestTestRunner Merging file-based config {
+  "testEnvironment": "node",
+  "collectCoverage": true,
+  "coverageDirectory": "coverage",
+  "testTimeout": 10000,
+  "roots": [
+    "<rootDir>"
+  ],
+  "testMatch": [
+    "**/tests/**/*.test.js"
+  ],
+  "moduleNameMapper": {
+    "^mongoose$": "<rootDir>/__mocks__/mongoose.js",
+    "^../logger$": "<rootDir>/__mocks__/logger.js",
+    "^../../logger$": "<rootDir>/__mocks__/logger.js",
+    "^../models/Program$": "<rootDir>/__mocks__/models/Program.js",
+    "^../models/CriteriaEligibility$": "<rootDir>/__mocks__/models/CriteriaEligibility.js",
+    "^../models/CriteriaAssessment$": "<rootDir>/__mocks__/models/CriteriaAssessment.js",
+    "^../models/Phase$": "<rootDir>/__mocks__/models/Phase.js",
+    "^../models/Step$": "<rootDir>/__mocks__/models/Step.js",
+    "^../models/PhaseProgram$": "<rootDir>/__mocks__/models/PhaseProgram.js",
+    "^../models/Exam$": "<rootDir>/__mocks__/models/Exam.js",
+    "^../models/Project$": "<rootDir>/__mocks__/models/Project.js",
+    "^../models/Person$": "<rootDir>/__mocks__/models/Person.js",
+    "^../repositories/ExamRepository$": "<rootDir>/__mocks__/repositories/ExamRepository.js",
+    "^../../repositories/ExamRepository$": "<rootDir>/__mocks__/repositories/ExamRepository.js"
+  },
+  "clearMocks": true,
+  "resetMocks": true,
+  "transformIgnorePatterns": [
+    "/node_modules/(?!chai)/"
+  ],
+  "automock": false,
+  "unmockedModulePathPatterns": [
+    "node_modules"
+  ],
+  "forceExit": true,
+  "detectOpenHandles": true,
+  "rootDir": "/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv"
+}
+      with custom config {
+  "testEnvironment": "node",
+  "preset": "@shelf/jest-mongodb"
+}
+      and default (internal) stryker config {
+  "collectCoverage": false,
+  "verbose": false,
+  "notify": false,
+  "bail": false,
+  "reporters": []
+}
+11:54:48 (87187) DEBUG ChildProcessProxy Started ChildProcessTestRunnerWorker in worker process 5 with pid 87230 
+11:54:49 (87229) DEBUG PluginLoader Loading plugin @stryker-mutator/jest-runner
+11:54:49 (87229) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/frameworks/index.js
+11:54:49 (87229) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/reporters/index.js
+11:54:49 (87230) DEBUG PluginLoader Loading plugin @stryker-mutator/jest-runner
+11:54:49 (87230) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/frameworks/index.js
+11:54:49 (87230) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/reporters/index.js
+11:54:50 (87229) DEBUG ChildProcessProxyWorker Changing current working directory for this process to /Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv
+11:54:50 (87230) DEBUG ChildProcessProxyWorker Changing current working directory for this process to /Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv
+11:54:50 (87230) DEBUG jestTestAdapterFactory Detected Jest version 29.7.0
+11:54:50 (87229) DEBUG jestTestAdapterFactory Detected Jest version 29.7.0
+11:54:50 (87230) DEBUG JestTestRunner Running jest with --findRelatedTests flag. Set jest.enableFindRelatedTests to false to run all tests on every mutant.
+11:54:50 (87229) DEBUG JestTestRunner Running jest with --findRelatedTests flag. Set jest.enableFindRelatedTests to false to run all tests on every mutant.
+11:54:50 (87230) DEBUG CustomJestConfigLoader Read config from "jest.config.js" (used native `readInitialOptions` from jest-config).
+11:54:50 (87230) DEBUG JestTestRunner Merging file-based config {
+  "testEnvironment": "node",
+  "collectCoverage": true,
+  "coverageDirectory": "coverage",
+  "testTimeout": 10000,
+  "roots": [
+    "<rootDir>"
+  ],
+  "testMatch": [
+    "**/tests/**/*.test.js"
+  ],
+  "moduleNameMapper": {
+    "^mongoose$": "<rootDir>/__mocks__/mongoose.js",
+    "^../logger$": "<rootDir>/__mocks__/logger.js",
+    "^../../logger$": "<rootDir>/__mocks__/logger.js",
+    "^../models/Program$": "<rootDir>/__mocks__/models/Program.js",
+    "^../models/CriteriaEligibility$": "<rootDir>/__mocks__/models/CriteriaEligibility.js",
+    "^../models/CriteriaAssessment$": "<rootDir>/__mocks__/models/CriteriaAssessment.js",
+    "^../models/Phase$": "<rootDir>/__mocks__/models/Phase.js",
+    "^../models/Step$": "<rootDir>/__mocks__/models/Step.js",
+    "^../models/PhaseProgram$": "<rootDir>/__mocks__/models/PhaseProgram.js",
+    "^../models/Exam$": "<rootDir>/__mocks__/models/Exam.js",
+    "^../models/Project$": "<rootDir>/__mocks__/models/Project.js",
+    "^../models/Person$": "<rootDir>/__mocks__/models/Person.js",
+    "^../repositories/ExamRepository$": "<rootDir>/__mocks__/repositories/ExamRepository.js",
+    "^../../repositories/ExamRepository$": "<rootDir>/__mocks__/repositories/ExamRepository.js"
+  },
+  "clearMocks": true,
+  "resetMocks": true,
+  "transformIgnorePatterns": [
+    "/node_modules/(?!chai)/"
+  ],
+  "automock": false,
+  "unmockedModulePathPatterns": [
+    "node_modules"
+  ],
+  "forceExit": true,
+  "detectOpenHandles": true,
+  "rootDir": "/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv"
+}
+      with custom config {
+  "testEnvironment": "node",
+  "preset": "@shelf/jest-mongodb"
+}
+      and default (internal) stryker config {
+  "collectCoverage": false,
+  "verbose": false,
+  "notify": false,
+  "bail": false,
+  "reporters": []
+}
+11:54:50 (87187) DEBUG ChildProcessProxy Started ChildProcessTestRunnerWorker in worker process 6 with pid 87237 
+11:54:50 (87229) DEBUG CustomJestConfigLoader Read config from "jest.config.js" (used native `readInitialOptions` from jest-config).
+11:54:50 (87229) DEBUG JestTestRunner Merging file-based config {
+  "testEnvironment": "node",
+  "collectCoverage": true,
+  "coverageDirectory": "coverage",
+  "testTimeout": 10000,
+  "roots": [
+    "<rootDir>"
+  ],
+  "testMatch": [
+    "**/tests/**/*.test.js"
+  ],
+  "moduleNameMapper": {
+    "^mongoose$": "<rootDir>/__mocks__/mongoose.js",
+    "^../logger$": "<rootDir>/__mocks__/logger.js",
+    "^../../logger$": "<rootDir>/__mocks__/logger.js",
+    "^../models/Program$": "<rootDir>/__mocks__/models/Program.js",
+    "^../models/CriteriaEligibility$": "<rootDir>/__mocks__/models/CriteriaEligibility.js",
+    "^../models/CriteriaAssessment$": "<rootDir>/__mocks__/models/CriteriaAssessment.js",
+    "^../models/Phase$": "<rootDir>/__mocks__/models/Phase.js",
+    "^../models/Step$": "<rootDir>/__mocks__/models/Step.js",
+    "^../models/PhaseProgram$": "<rootDir>/__mocks__/models/PhaseProgram.js",
+    "^../models/Exam$": "<rootDir>/__mocks__/models/Exam.js",
+    "^../models/Project$": "<rootDir>/__mocks__/models/Project.js",
+    "^../models/Person$": "<rootDir>/__mocks__/models/Person.js",
+    "^../repositories/ExamRepository$": "<rootDir>/__mocks__/repositories/ExamRepository.js",
+    "^../../repositories/ExamRepository$": "<rootDir>/__mocks__/repositories/ExamRepository.js"
+  },
+  "clearMocks": true,
+  "resetMocks": true,
+  "transformIgnorePatterns": [
+    "/node_modules/(?!chai)/"
+  ],
+  "automock": false,
+  "unmockedModulePathPatterns": [
+    "node_modules"
+  ],
+  "forceExit": true,
+  "detectOpenHandles": true,
+  "rootDir": "/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv"
+}
+      with custom config {
+  "testEnvironment": "node",
+  "preset": "@shelf/jest-mongodb"
+}
+      and default (internal) stryker config {
+  "collectCoverage": false,
+  "verbose": false,
+  "notify": false,
+  "bail": false,
+  "reporters": []
+}
+11:54:51 (87237) DEBUG PluginLoader Loading plugin @stryker-mutator/jest-runner
+11:54:51 (87237) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/instrumenter/dist/src/frameworks/index.js
+11:54:51 (87237) DEBUG PluginLoader Loading plugin file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/reporters/index.js
+11:54:51 (87237) DEBUG ChildProcessProxyWorker Changing current working directory for this process to /Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv
+11:54:51 (87237) DEBUG jestTestAdapterFactory Detected Jest version 29.7.0
+11:54:51 (87237) DEBUG JestTestRunner Running jest with --findRelatedTests flag. Set jest.enableFindRelatedTests to false to run all tests on every mutant.
+11:54:51 (87237) DEBUG CustomJestConfigLoader Read config from "jest.config.js" (used native `readInitialOptions` from jest-config).
+11:54:51 (87237) DEBUG JestTestRunner Merging file-based config {
+  "testEnvironment": "node",
+  "collectCoverage": true,
+  "coverageDirectory": "coverage",
+  "testTimeout": 10000,
+  "roots": [
+    "<rootDir>"
+  ],
+  "testMatch": [
+    "**/tests/**/*.test.js"
+  ],
+  "moduleNameMapper": {
+    "^mongoose$": "<rootDir>/__mocks__/mongoose.js",
+    "^../logger$": "<rootDir>/__mocks__/logger.js",
+    "^../../logger$": "<rootDir>/__mocks__/logger.js",
+    "^../models/Program$": "<rootDir>/__mocks__/models/Program.js",
+    "^../models/CriteriaEligibility$": "<rootDir>/__mocks__/models/CriteriaEligibility.js",
+    "^../models/CriteriaAssessment$": "<rootDir>/__mocks__/models/CriteriaAssessment.js",
+    "^../models/Phase$": "<rootDir>/__mocks__/models/Phase.js",
+    "^../models/Step$": "<rootDir>/__mocks__/models/Step.js",
+    "^../models/PhaseProgram$": "<rootDir>/__mocks__/models/PhaseProgram.js",
+    "^../models/Exam$": "<rootDir>/__mocks__/models/Exam.js",
+    "^../models/Project$": "<rootDir>/__mocks__/models/Project.js",
+    "^../models/Person$": "<rootDir>/__mocks__/models/Person.js",
+    "^../repositories/ExamRepository$": "<rootDir>/__mocks__/repositories/ExamRepository.js",
+    "^../../repositories/ExamRepository$": "<rootDir>/__mocks__/repositories/ExamRepository.js"
+  },
+  "clearMocks": true,
+  "resetMocks": true,
+  "transformIgnorePatterns": [
+    "/node_modules/(?!chai)/"
+  ],
+  "automock": false,
+  "unmockedModulePathPatterns": [
+    "node_modules"
+  ],
+  "forceExit": true,
+  "detectOpenHandles": true,
+  "rootDir": "/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv"
+}
+      with custom config {
+  "testEnvironment": "node",
+  "preset": "@shelf/jest-mongodb"
+}
+      and default (internal) stryker config {
+  "collectCoverage": false,
+  "verbose": false,
+  "notify": false,
+  "bail": false,
+  "reporters": []
+}
+11:57:06 (87187) TRACE ChildProcessProxy 
+Jest has detected the following 6 open handles potentially keeping Jest from exiting:
+
+  ●  Timeout
+
+      151 |
+      152 | // Nettoyer le cache toutes les heures
+    > 153 | setInterval(() => {
+          | ^
+      154 |   if (stryMutAct_9fa48("8674")) {
+      155 |     {}
+      156 |   } else {
+
+      at Object.setInterval (services/ProgramProjectService.js:153:1)
+      at Object.require (tests/units/programProjectService.test.js:4:31)
+
+
+  ●  Timeout
+
+      151 |
+      152 | // Nettoyer le cache toutes les heures
+    > 153 | setInterval(() => {
+          | ^
+      154 |   if (stryMutAct_9fa48("8674")) {
+      155 |     {}
+      156 |   } else {
+
+      at Object.setInterval (services/ProgramProjectService.js:153:1)
+      at Object.require (controllers/programProject.controller.js:50:31)
+      at Object.require (routes/front-office/ProgramProject/programProject.routes.js:3:34)
+      at Object.require (routes/front-office/ProgramProject/index.js:4:29)
+      at Object.require (tests/integrations/front-office/programProject.test.js:4:30)
+
+
+  ●  Timeout
+
+      151 |
+      152 | // Nettoyer le cache toutes les heures
+    > 153 | setInterval(() => {
+          | ^
+      154 |   if (stryMutAct_9fa48("8674")) {
+      155 |     {}
+      156 |   } else {
+
+      at Object.setInterval (services/ProgramProjectService.js:153:1)
+      at Object.require (services/ExamService.js:83:31)
+      at Object.require (routes/front-office/Exam/exam.routes.js:4:21)
+      at Object.require (routes/front-office/Exam/index.js:4:20)
+      at Object.require (tests/integrations/front-office/exam.test.js:4:20)
+
+
+  ●  Timeout
+
+      151 |
+      152 | // Nettoyer le cache toutes les heures
+    > 153 | setInterval(() => {
+          | ^
+      154 |   if (stryMutAct_9fa48("8674")) {
+      155 |     {}
+      156 |   } else {
+
+      at Object.setInterval (services/ProgramProjectService.js:153:1)
+      at Object.require (services/ExamService.js:83:31)
+      at Object.require (tests/units/exam.test.js:2:21)
+
+
+  ●  Timeout
+
+      151 |
+      152 | // Nettoyer le cache toutes les heures
+    > 153 | setInterval(() => {
+          | ^
+      154 |   if (stryMutAct_9fa48("8674")) {
+      155 |     {}
+      156 |   } else {
+
+      at Object.setInterval (services/ProgramProjectService.js:153:1)
+      at Object.require (services/ExamService.js:83:31)
+      at Object.require (services/AnswerService.js:66:21)
+      at Object.require (tests/units/answerService.test.js:2:23)
+
+
+  ●  Timeout
+
+      151 |
+      152 | // Nettoyer le cache toutes les heures
+    > 153 | setInterval(() => {
+          | ^
+      154 |   if (stryMutAct_9fa48("8674")) {
+      155 |     {}
+      156 |   } else {
+
+      at Object.setInterval (services/ProgramProjectService.js:153:1)
+      at Object.require (services/ExamService.js:83:31)
+      at Object.require (services/AnswerService.js:66:21)
+      at Object.require (routes/front-office/Answer/answer.routes.js:4:23)
+      at Object.require (routes/front-office/Answer/index.js:4:22)
+      at Object.require (tests/integrations/front-office/answer.test.js:4:22)
+
+
+11:57:06 (87187) ERROR DryRunExecutor One or more tests resulted in an error:
+	 TypeError: Cannot read properties of undefined (reading 'readyState')
+    at Object.readyState (/Users/elohim/Documents/xkorin-backend/.stryker-tmp/sandbox-470pQv/tests/units/answer.test.js:41:29)
+    at Promise.then.completed (/Users/elohim/Documents/xkorin-backend/node_modules/jest-circus/build/utils.js:298:28)
+    at new Promise (<anonymous>)
+    at callAsyncCircusFn (/Users/elohim/Documents/xkorin-backend/node_modules/jest-circus/build/utils.js:231:10)
+    at _callCircusHook (/Users/elohim/Documents/xkorin-backend/node_modules/jest-circus/build/run.js:281:40)
+    at processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at _runTestsForDescribeBlock (/Users/elohim/Documents/xkorin-backend/node_modules/jest-circus/build/run.js:154:7)
+    at run (/Users/elohim/Documents/xkorin-backend/node_modules/jest-circus/build/run.js:71:3)
+    at runAndTransformResultsToJestFormat (/Users/elohim/Documents/xkorin-backend/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)
+    at jestAdapter (/Users/elohim/Documents/xkorin-backend/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:74:19)
+    at runTestInternal (/Users/elohim/Documents/xkorin-backend/node_modules/jest-runner/build/runTest.js:281:16)
+    at runTest (/Users/elohim/Documents/xkorin-backend/node_modules/jest-runner/build/runTest.js:341:7)
+11:57:06 (87187) DEBUG Stryker Not removing the temp dir because an error occurred
+11:57:06 (87187) ERROR Stryker Unexpected error occurred while running Stryker Error: Something went wrong in the initial test run
+    at DryRunExecutor.validateResultCompleted (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/process/3-dry-run-executor.js:76:15)
+    at DryRunExecutor.executeDryRun (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/process/3-dry-run-executor.js:96:14)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async WorkItem.execute (file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/concurrent/pool.js:32:28)
+    at async file:///Users/elohim/Documents/xkorin-backend/node_modules/@stryker-mutator/core/dist/src/concurrent/pool.js:69:13
+11:57:06 (87187) INFO Stryker This might be a known problem with a solution documented in our troubleshooting guide.
+11:57:06 (87187) INFO Stryker You can find it at https://stryker-mutator.io/docs/stryker-js/troubleshooting/
+11:57:06 (87187) DEBUG ChildProcessProxy Disposing of worker process 87202
+11:57:06 (87187) DEBUG ChildProcessProxy Kill 87202
+11:57:07 (87187) DEBUG ChildProcessProxy Disposing of worker process 87230
+11:57:07 (87187) DEBUG ChildProcessProxy Disposing of worker process 87237
+11:57:07 (87187) DEBUG ChildProcessProxy Disposing of worker process 87201
+11:57:07 (87187) DEBUG ChildProcessProxy Disposing of worker process 87203
+11:57:07 (87187) DEBUG ChildProcessProxy Disposing of worker process 87229
+11:57:07 (87187) DEBUG ChildProcessProxy Disposing of worker process 87204
+11:57:07 (87187) DEBUG ChildProcessProxy Kill 87201
+11:57:07 (87187) DEBUG ChildProcessProxy Kill 87230
+11:57:07 (87187) DEBUG ChildProcessProxy Kill 87203
+11:57:07 (87187) DEBUG ChildProcessProxy Kill 87229
+11:57:07 (87187) DEBUG ChildProcessProxy Kill 87237
+11:57:07 (87187) DEBUG ChildProcessProxy Kill 87204
+11:57:07 (87187) DEBUG ChildProcessProxy Disposing of worker process 87198
+11:57:07 (87187) DEBUG ChildProcessProxy Kill 87198
