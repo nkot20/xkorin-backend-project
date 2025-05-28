@@ -282,7 +282,7 @@ router.get(
 
 /**
  * @route GET /api/program-projects/program/:programId/activity-sectors
- * @desc Récupérer les statistiques des secteurs d'activité pour un programme
+ * @desc Get the activity sectors statistics for a program
  * @access Private
  */
 router.get(

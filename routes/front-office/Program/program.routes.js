@@ -294,4 +294,36 @@ router.get(
   asyncHandler(ProgramController.getImportantVariables)
 );
 
+/**
+ * @route GET /:programId/demographic-stats
+ * @desc Get demographic statistics for a program
+ * @param {string} programId - The ID of the program
+ */
+router.get(
+  "/:programId/demographic-stats",
+  asyncHandler(ProgramController.getProgramDemographicStats)
+);
+
+/**
+ * @route GET /:programId/participants-stats
+ * @desc Récupère les statistiques de participants par phase et par étape pour un programme
+ * @access Private
+ * @param {string} programId - ID du programme
+ */
+router.get(
+  "/:programId/participants-stats",
+  asyncHandler(ProgramController.getProgramParticipantsByPhaseAndStep)
+);
+
+/**
+ * @route GET /:programId/phases-with-steps
+ * @desc Get all phases with their steps and statuses for a given program
+ * @access Private
+ * @param {string} programId - Program ID
+ */
+router.get(
+  "/:programId/phases-with-steps",
+  asyncHandler(ProgramController.getProgramPhasesWithStepsAndStatuses)
+);
+
 module.exports = router;
