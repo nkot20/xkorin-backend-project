@@ -6,6 +6,7 @@ const { AnswerTypes } = require("../../models/Answer");
 const AuditedAnswer = require("../../models/AuditedAnswer");
 const AssessmentAnswer = require("../../models/AssessmentAnswer");
 const UpdatedAnswer = require("../../models/UpdatedAnswer");
+const logger = require("../../logger");
 
 let mongoServer;
 let mongoConnection;
@@ -20,7 +21,7 @@ beforeAll(async () => {
       useUnifiedTopology: true,
     });
   } catch (error) {
-    console.error(
+    logger.error(
       "Failed to start or connect to the in-memory database:",
       error
     );
@@ -35,7 +36,7 @@ beforeEach(async () => {
       await Answer.deleteMany({});
     }
   } catch (error) {
-    console.error("Failed to clean up the database:", error);
+    logger.error("Failed to clean up the database:", error);
   }
 });
 
@@ -49,7 +50,7 @@ afterAll(async () => {
       await mongoServer.stop();
     }
   } catch (error) {
-    console.error("Failed to stop the in-memory database:", error);
+    logger.error("Failed to stop the in-memory database:", error);
   }
 });
 
