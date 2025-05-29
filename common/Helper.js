@@ -1,21 +1,27 @@
-const bcrypt = require('bcryptjs');
-const base64Img = require('base64-img');
-const config = require('../config/config.js');
+const bcrypt = require("bcryptjs");
+const base64Img = require("base64-img");
+const config = require("../config/config.js");
 //Required package
 const pdf = require("pdf-creator-node");
 const fs = require("fs");
-const path = require('path');
+const path = require("path");
 // Read HTML Template
-const templateCertificat = fs.readFileSync("./templates/Certificat/page.html", "utf8");
-const templateDashboard = fs.readFileSync("./templates/Dashboard/imprint-dashboard.html", "utf8");
-const QRCode = require('qrcode');
-const mustache = require('mustache')
-const puppeteer = require('puppeteer');
-const { PDFDocument } = require('pdf-lib');
-const logger = require('../logger.js');
+const templateCertificat = fs.readFileSync(
+  "./templates/Certificat/page.html",
+  "utf8"
+);
+const templateDashboard = fs.readFileSync(
+  "./templates/Dashboard/imprint-dashboard.html",
+  "utf8"
+);
+const QRCode = require("qrcode");
+const mustache = require("mustache");
+const puppeteer = require("puppeteer");
+const { PDFDocument } = require("pdf-lib");
+const logger = require("../logger.js");
 
 module.exports = class Helper {
-  static async apiSuccessResponse(data, message = '') {
+  static async apiSuccessResponse(data, message = "") {
     return {
       success: true,
       data,
@@ -23,7 +29,7 @@ module.exports = class Helper {
     };
   }
 
-  static async apiErrorResponse(data, message = '') {
+  static async apiErrorResponse(data, message = "") {
     return {
       success: false,
       data,
@@ -46,7 +52,7 @@ module.exports = class Helper {
         if (err) {
           reject(err);
         } else {
-          console.log('err');
+          logger.info("err");
           resolve(hash);
         }
       });
@@ -58,7 +64,7 @@ module.exports = class Helper {
       const uniqueCode = `_${Math.random().toString(36).substr(2, 9)}`;
       return uniqueCode;
     } catch (error) {
-      console.log(`Could not fetch Admin Email ${error}`);
+      logger.info(`Could not fetch Admin Email ${error}`);
       throw error;
     }
   }
@@ -66,20 +72,15 @@ module.exports = class Helper {
   static async imageUpload(image, directory, imageName, imageType) {
     const aPromise = new Promise((resolve, reject) => {
       try {
-        base64Img.img(
-          image,
-          directory,
-          imageName,
-          async (err) => {
-            if (err) {
-              console.log('profile image upload error ', err);
-              reject(err);
-            } else {
-              const uploadedImageName = `${imageName}.${imageType}`;
-              resolve(uploadedImageName);
-            }
-          },
-        );
+        base64Img.img(image, directory, imageName, async (err) => {
+          if (err) {
+            logger.info("profile image upload error ", err);
+            reject(err);
+          } else {
+            const uploadedImageName = `${imageName}.${imageType}`;
+            resolve(uploadedImageName);
+          }
+        });
       } catch (error) {
         reject(error);
       }
@@ -91,20 +92,20 @@ module.exports = class Helper {
     return new Promise((resolve, reject) => {
       try {
         fs.stat(filepath, (err, stats) => {
-          console.log(stats);// here we got all information of file in stats variable
+          logger.info(stats); // here we got all information of file in stats variable
 
           if (err) {
-            reject('file deleted error');
-            return console.error(err);
+            reject("file deleted error");
+            return logger.error(err);
           }
 
           fs.unlink(filepath, (err) => {
             if (err) {
-              reject('file deleted error');
-              return console.log(err);
+              reject("file deleted error");
+              return logger.info(err);
             }
-            console.log('file deleted successfully');
-            resolve('file deleted successfully');
+            logger.info("file deleted successfully");
+            resolve("file deleted successfully");
           });
         });
       } catch (error) {
@@ -125,7 +126,7 @@ module.exports = class Helper {
       page,
       per_page: perPage,
       pre_page: page - 1 ? page - 1 : null,
-      next_page: (totalPages > page) ? page + 1 : null,
+      next_page: totalPages > page ? page + 1 : null,
       total: items.length,
       total_pages: totalPages,
       data: paginatedItems,
@@ -141,7 +142,8 @@ module.exports = class Helper {
         data: {
           user: datas,
         },
-        path: "./public/certificats/formation/"+idQuiz+"_"+idUsager+".pdf",
+        path:
+          "./public/certificats/formation/" + idQuiz + "_" + idUsager + ".pdf",
         type: "",
       };
       const options = {
@@ -153,73 +155,84 @@ module.exports = class Helper {
         },
         footer: {
           height: "5mm",
-        }
+        },
       };
       pdf
-          .create(document, options)
-          .then((res) => {
-            console.log(res);
-          })
-          .catch((error) => {
-            console.error(error);
-          });
+        .create(document, options)
+        .then((res) => {
+          logger.info(res);
+        })
+        .catch((error) => {
+          logger.error(error);
+        });
     } catch (error) {
       throw error;
     }
   }
 
   static generateQrCode(datas, personId, examId, imprint) {
-    const directoryPath = 'public/qrcode/'+ imprint + '_' +examId+'_'+personId+'.png';
+    const directoryPath =
+      "public/qrcode/" + imprint + "_" + examId + "_" + personId + ".png";
 
-    if (fs.existsSync(directoryPath)){
+    if (fs.existsSync(directoryPath)) {
       return;
     }
-    QRCode.toFile('public/qrcode/'+ imprint + '_' +examId+'_'+personId+'.png', JSON.stringify(datas), {
-      errorCorrectionLevel: 'H',
-      width: 150,
-      height: 150
-    }, function(err) {
-      if (err) throw err;
-      logger.info('QR code saved!');
-    });
+    QRCode.toFile(
+      "public/qrcode/" + imprint + "_" + examId + "_" + personId + ".png",
+      JSON.stringify(datas),
+      {
+        errorCorrectionLevel: "H",
+        width: 150,
+        height: 150,
+      },
+      function (err) {
+        if (err) throw err;
+        logger.info("QR code saved!");
+      }
+    );
   }
 
   static async exportCertificatExamAsPdf(data, examId, imprint, personId) {
     try {
-      this.generateQrCode({
-        date: data.date,
-        nom: data.name,
-        formation: data.formation,
-        score: data.points + '/1216'
-      }, personId, examId, imprint.name);
-      const directoryPath = "public/certificats/imprints/"+examId;
+      this.generateQrCode(
+        {
+          date: data.date,
+          nom: data.name,
+          formation: data.formation,
+          score: data.points + "/1216",
+        },
+        personId,
+        examId,
+        imprint.name
+      );
+      const directoryPath = "public/certificats/imprints/" + examId;
 
-      if (!fs.existsSync(directoryPath)){
+      if (!fs.existsSync(directoryPath)) {
         fs.mkdirSync(directoryPath, { recursive: true });
       }
       const html = mustache.render(templateCertificat, data);
       // Create a browser instance
       const browser = await puppeteer.launch({
-        headless: 'new'
+        headless: "new",
       });
 
       // Create a new page
       const page = await browser.newPage();
 
-      await page.setContent(html, { waitUntil: 'domcontentloaded' });
+      await page.setContent(html, { waitUntil: "domcontentloaded" });
 
-      await page.waitForSelector('img', { timeout: 30000 });
+      await page.waitForSelector("img", { timeout: 30000 });
 
       // To reflect CSS used for screens instead of print
-      await page.emulateMediaType('screen');
+      await page.emulateMediaType("screen");
 
       //this.createDirectoryIfNotExistsSync(directoryPath);
       // Download the PDF
       const PDF = await page.pdf({
-        path: directoryPath + "/" +imprint+ ".pdf",
-        margin: { top: '5px', right: '10px', bottom: '5px', left: '10px' },
+        path: directoryPath + "/" + imprint + ".pdf",
+        margin: { top: "5px", right: "10px", bottom: "5px", left: "10px" },
         printBackground: true,
-        format: 'A4',
+        format: "A4",
       });
 
       // Close the browser instance
@@ -236,97 +249,94 @@ module.exports = class Helper {
     const squareData = [];
     for (let i = 0; i < totalSquares; i++) {
       if (i < totalSquares - value) {
-        squareData.push({ class: 'gray', star: '' });
+        squareData.push({ class: "gray", star: "" });
       } else {
-        let className = '';
-        let star = '';
+        let className = "";
+        let star = "";
         switch (value) {
           case 7:
-            className = 'green star';
-            star = '★';
+            className = "green star";
+            star = "★";
             break;
           case 6:
-            className = 'green';
+            className = "green";
             break;
           case 5:
-            className = 'green-white';
+            className = "green-white";
             break;
           case 4:
-            className = 'orange';
+            className = "orange";
             break;
           case 3:
-            className = 'grow';
+            className = "grow";
             break;
           case 2:
-            className = 'grow-white';
+            className = "grow-white";
             break;
           case 1:
-            className = 'red';
+            className = "red";
             break;
         }
         squareData.push({ class: className, star: star });
       }
     }
-    console.log()
     return squareData;
   }
 
   static addPositionClasses(variables) {
     return variables.forEach((variable, index) => {
-      variable.isOdd = (index % 2 !== 0);
-      variable.isEven = (index % 2 === 0);
+      variable.isOdd = index % 2 !== 0;
+      variable.isEven = index % 2 === 0;
     });
   }
 
-
-
   static async exportDashboardExamAsPdf(data, examId, imprint) {
     try {
-      // Définir les fonctions de calcul
+      // Define the calculation functions
 
-      // Préparer les données
-      data.variables.forEach(variable => {
-        variable.children.forEach(child => {
-          child.squares = this.createSquares(child.value)
+      // Prepare the data
+      data.variables.forEach((variable) => {
+        variable.children.forEach((child) => {
+          child.squares = this.createSquares(child.value);
         });
-        variable.progressBarHeight = ((variable.children.length * 100)/2);
-        variable.progressHeight = ((variable.value * 100) / 7);
+        variable.progressBarHeight = (variable.children.length * 100) / 2;
+        variable.progressHeight = (variable.value * 100) / 7;
       });
       this.addPositionClasses(data.variables);
-      // Vérifiez le nombre d'enfants de la première variable
+      // Check
       if (data.variables.length > 0 && data.variables[0].children.length > 6) {
         data.variables[data.variables.length - 2].newPage = true;
         data.variables[data.variables.length - 1].newPage = true;
       }
-      // Rendre le template Mustache avec les données préparées
+      // Render the Mustache template with the prepared data
       const html = mustache.render(templateDashboard, data);
 
       const directoryPath = "public/dashboard/" + examId;
       fs.mkdirSync(directoryPath, { recursive: true });
 
-      // Créer une instance de navigateur
+      // Create a browser instance
       const browser = await puppeteer.launch({
-        headless: 'new'
+        headless: "new",
       });
 
-      // Créer une nouvelle page
+      // Create a new page
       const page = await browser.newPage();
-      await page.setContent(html, { waitUntil: 'domcontentloaded' });
+      await page.setContent(html, { waitUntil: "domcontentloaded" });
 
       //await page.waitForSelector('img', { timeout: 120000 });
 
-      // Pour refléter le CSS utilisé pour les écrans au lieu de l'impression
-      await page.emulateMediaType('screen');
+      // To reflect the CSS used for screens instead of print
+      await page.emulateMediaType("screen");
 
-      // Télécharger le PDF
+      // Download the PDF
       const PDF = await page.pdf({
         path: "public/dashboard/" + examId + "/" + imprint + ".pdf",
-        margin: { top: '5px', right: '10px', bottom: '5px', left: '10px' },
+        margin: { top: "5px", right: "10px", bottom: "5px", left: "10px" },
         printBackground: true,
-        format: 'A4',
+        format: "A4",
       });
 
-      // Fermer l'instance du navigateur
+      // Close the browser instance
       await browser.close();
 
       return PDF;
@@ -347,97 +357,99 @@ module.exports = class Helper {
           return reject(err);
         }
         // Convert binary data to base64
-        const base64Image = data.toString('base64');
+        const base64Image = data.toString("base64");
         resolve(base64Image);
       });
     });
   }
 
   /**
-   * Fonction pour combiner des PDF en un seul fichier
-   * @param {string} pdfDirCertificat - Chemin du répertoire contenant les fichiers PDF à combiner
-   * @param {string} outputFilePath - Chemin du fichier PDF combiné à générer
+   * Function to combine PDFs into a single file
+   * @param {string} pdfDirCertificat - Path to the directory containing the PDF files to combine
+   * @param {string} outputFilePath - Path to the combined PDF file to generate
    */
-  static async combinePdfs(pdfDirCertificat,pdfDirDashboard,  outputFilePath) {
+  static async combinePdfs(pdfDirCertificat, pdfDirDashboard, outputFilePath) {
     try {
-
-      // Lire tous les fichiers du répertoire
+      // Read all files in the directory
       const filesCertificates = await fs.promises.readdir(pdfDirCertificat);
       const filesDashboard = await fs.promises.readdir(pdfDirDashboard);
-      // Filtrer pour obtenir uniquement les fichiers PDF
-      const pdfPathsCertificates = filesCertificates.filter(file => path.extname(file).toLowerCase() === '.pdf')
-          .map(file => path.join(pdfDirCertificat, file));
-      const pdfPathsDashboards = filesDashboard.filter(file => path.extname(file).toLowerCase() === '.pdf')
-          .map(file => path.join(pdfDirDashboard, file));
+      // Filter to get only PDF files
+      const pdfPathsCertificates = filesCertificates
+        .filter((file) => path.extname(file).toLowerCase() === ".pdf")
+        .map((file) => path.join(pdfDirCertificat, file));
+      const pdfPathsDashboards = filesDashboard
+        .filter((file) => path.extname(file).toLowerCase() === ".pdf")
+        .map((file) => path.join(pdfDirDashboard, file));
       if (pdfPathsCertificates.length === 0) {
-        throw new Error('Aucun fichier PDF trouvé dans le répertoire spécifié.');
+        throw new Error("No PDF files found in the specified directory.");
       }
 
-      const pdfPaths = [...pdfPathsCertificates, ...pdfPathsDashboards]
-      // Créer un nouveau document PDF combiné
+      const pdfPaths = [...pdfPathsCertificates, ...pdfPathsDashboards];
+      // Create a new combined PDF document
       const combinedPdf = await PDFDocument.create();
 
       for (const pdfPath of pdfPaths) {
-        // Lire chaque fichier PDF
+        // Read each PDF file
         const existingPdfBytes = fs.readFileSync(pdfPath);
         const pdfDoc = await PDFDocument.load(existingPdfBytes);
-        const copiedPages = await combinedPdf.copyPages(pdfDoc, pdfDoc.getPageIndices());
+        const copiedPages = await combinedPdf.copyPages(
+          pdfDoc,
+          pdfDoc.getPageIndices()
+        );
         copiedPages.forEach((page) => combinedPdf.addPage(page));
       }
 
-      // Enregistrer le document PDF combiné
+      // Save the combined PDF document
       const combinedPdfBytes = await combinedPdf.save();
       fs.writeFileSync(outputFilePath, combinedPdfBytes);
 
-      console.log('PDF combiné avec succès !');
+      logger.info("PDF combined successfully !");
     } catch (error) {
-      console.error('Erreur lors de la combinaison des PDF :', error);
+      logger.error("Error combining the PDFs :", error);
     }
   }
 
   /**
-   * Fonction pour créer un dossier si nécessaire (version synchrone)
-   * @param {string} dirPath - Chemin du dossier à créer
+   * Function to create a directory if it does not exist (synchronous version)
+   * @param {string} dirPath - Path of the directory to create
    */
-   static createDirectoryIfNotExistsSync =(dirPath) => {
+  static createDirectoryIfNotExistsSync = (dirPath) => {
     try {
-      console.log(`Vérification de l'existence du répertoire : ${dirPath}`);
+      logger.info(`Checking the existence of the directory : ${dirPath}`);
       if (!fs.existsSync(dirPath)) {
-        fs.mkdirSync(dirPath, {recursive: true});
-        console.log(`Répertoire créé avec succès : ${dirPath}`);
+        fs.mkdirSync(dirPath, { recursive: true });
+        logger.info(`Directory created successfully : ${dirPath}`);
       } else {
-        console.log(`Le répertoire existe déjà : ${dirPath}`);
+        logger.info(`The directory already exists : ${dirPath}`);
       }
     } catch (error) {
-      console.error(`Erreur lors de la création du répertoire : ${error.message}`);
+      logger.error(`Error creating the directory : ${error.message}`);
     }
-  }
+  };
 
   static imageFileToBase64(filePath) {
     try {
-      logger.info(`Conversion de l'image en base64 depuis le chemin : ${filePath}`);
+      logger.info(
+        `Conversion of the image to base64 from the path : ${filePath}`
+      );
       const imageData = fs.readFileSync(filePath);
-      return Buffer.from(imageData).toString('base64');
+      return Buffer.from(imageData).toString("base64");
     } catch (error) {
-      logger.error('Erreur lors de la conversion de l\'image en base64 :', error.message);
+      logger.error("Error converting the image to base64 :", error.message);
       return null;
     }
   }
-  
-  
 
   static formatDate(date) {
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
     const year = date.getFullYear();
     return `${day}/${month}/${year}`;
   }
 
   static addYearsToDate(date, yearsToAdd) {
-    const newDate = new Date(date); // Crée une copie de la date d'origine
-    newDate.setFullYear(newDate.getFullYear() + yearsToAdd); // Ajoute le nombre d'années spécifié
+    const newDate = new Date(date); // create a copy of the original date
+    newDate.setFullYear(newDate.getFullYear() + yearsToAdd); // add the specified number of years
     return newDate;
   }
-
-
 };

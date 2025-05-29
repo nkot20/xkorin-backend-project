@@ -104,7 +104,6 @@ router.get(
       req.params.institutionId,
       options
     );
-    console.log(response);
     const pagination = {
       hasNextPage: response.hasNextPage,
       hasPrevPage: response.hasPrevPage,

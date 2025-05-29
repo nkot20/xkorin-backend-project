@@ -15,6 +15,8 @@ const programRouter = require("./Program");
 const imprintNoProgramRouter = require("./ImprintNoProgram");
 const phaseRouter = require("./Phase");
 const stepRouter = require("./Step");
+const certificateTemplateRoutes = require("./CertificateTemplate");
+
 router.use("/imprints", imprintRouter);
 router.use("/imprints-no-program", imprintNoProgramRouter);
 router.use("/variable", variableRouter);
@@ -30,4 +32,6 @@ router.use("/option", optionRouter);
 router.use("/program", programRouter);
 router.use("/phase", phaseRouter);
 router.use("/step", stepRouter);
+router.use("/certificate-templates", certificateTemplateRoutes);
+
 module.exports = router;

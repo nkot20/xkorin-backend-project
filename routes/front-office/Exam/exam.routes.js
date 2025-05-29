@@ -11,7 +11,9 @@ const examController = require("../../../controllers/exam.controller");
 
 const examCreateSchema = Joi.object({
   usagerId: Joi.string().optional(),
-  projectId: Joi.string().optional(),
+  aim: Joi.string().required(),
+  amount: Joi.number().optional(),
+  programId: Joi.string().optional(),
 });
 
 /**
@@ -22,7 +24,7 @@ const examCreateSchema = Joi.object({
  */
 router.post(
   "/create",
-  validateSchema(examCreateSchema),
+  validateSchema(examCreateSchema), // Middleware de validation
   asyncHandler(examController.createExam)
 );
 
@@ -59,12 +61,13 @@ router.get(
   "/all/:institutionId",
   asyncHandler(examController.getExamsByInstitution)
 );
-
+//done
 router.get(
   "/usagers/:usagerId/exams/count",
   asyncHandler(examController.getExamCountByUsagerId)
 );
 
+//done
 router.get(
   "/usagers/:usagerId/programs/:programId/confidence-index",
   asyncHandler(examController.getConfidenceIndexByUsagerAndProgram)
@@ -92,87 +95,24 @@ router.get(
   asyncHandler(examController.getAuditPercentageByUsager)
 );
 
-/**
- * @route GET /project-stats/:usagerId
- * @desc Get project statistics for a specific user and global statistics
- * @access Public
- * @returns {Object} Object containing:
- *  - user: {totalProjects, statusDistribution} for the specific user
- *  - global: {totalProjects, statusDistribution} for all projects
- * Each statusDistribution contains count and percentage for each status (completed, in_progress, audited)
- */
 router.get(
-  "/project-stats/:usagerId",
-  asyncHandler(examController.getProjectStatistics)
+  "/global-monthly-min-cci",
+  asyncHandler(examController.getGlobalMonthlyMinCCIForLast12Months)
 );
 
-/**
- * @route GET /confidence-index-evolution/:usagerId/:programId?/:projectId?
- * @desc Get evolution of the confidence index (min, max, avg, user)
- * @desc if programId and projectId are provided: indices for specific program and project
- * @desc if programId and projectId are not provided: global indices for all exams
- * @access Public
- * @returns {Object} Monthly data containing min, max, avg and user-specific CCI values
- */
 router.get(
-  "/confidence-index-evolution/:usagerId/:programId?/:projectId?",
-  asyncHandler(examController.getConfidenceIndexEvolution)
+  "/global-monthly-max-cci",
+  asyncHandler(examController.getGlobalMonthlyMaxCCIForLast12Months)
 );
 
-/**
- * @route GET /programs/:programId/confidence-indices/:usagerId?
- * @desc Get comprehensive confidence indices for a program
- * @access Public
- * @returns {Object} Contains:
- *  - user: User's initialIndex, auditedIndex, lastIndex and graduated (change from last) if usagerId provided
- *  - global: Global stats with average initialIndex, auditedIndex, lastIndex and graduated for all users
- */
 router.get(
-  "/programs/:programId/confidence-indices/:usagerId?",
-  asyncHandler(examController.getProgramConfidenceIndices)
+  "/global-monthly-avg-cci",
+  asyncHandler(examController.getGlobalMonthlyAvgCCIForLast12Months)
 );
 
-/**
- * @route GET /programs/:programId/projects/:projectId/confidence-indices/:usagerId?
- * @desc Get comprehensive confidence indices for a specific program and project
- * @access Public
- * @returns {Object} Contains:
- *  - user: User's initialIndex, auditedIndex, lastIndex and graduated (change from last) if usagerId provided
- *  - global: Global stats with average initialIndex, auditedIndex, lastIndex and graduated for all users
- */
 router.get(
-  "/programs/:programId/projects/:projectId/confidence-indices/:usagerId?",
-  asyncHandler(examController.getProgramProjectConfidenceIndices)
-);
-
-/**
- * @route GET /usagers/:usagerId/categories
- * @desc Get all exams with their categories for a specific user
- * @access Public
- */
-router.get(
-  "/usagers/:usagerId/categories",
-  asyncHandler(examController.getExamsWithCategories)
-);
-
-/**
- * @route GET /usagers/:usagerId/program-projects
- * @desc Get all exams with their program-project relationships for a specific user
- * @access Public
- */
-router.get(
-  "/usagers/:usagerId/program-projects",
-  asyncHandler(examController.getExamsProgramProjects)
-);
-
-/**
- * @route GET /usagers/:usagerId/applied-programs
- * @desc Get all programs that a user has applied to with their statuses
- * @access Public
- */
-router.get(
-  "/usagers/:usagerId/applied-programs",
-  asyncHandler(examController.getUserAppliedPrograms)
+  "/user-monthly-cci/:usagerId",
+  asyncHandler(examController.getUserMonthlyCCIForLast12Months)
 );
 
 module.exports = router;

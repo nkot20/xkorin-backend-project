@@ -788,15 +788,17 @@ class ProgramService {
       }
 
       logger.info(`Counting active programs for institution: ${institutionId}`);
-      
+
       // Count programs with status OPEN
       const activeCount = await Program.countDocuments({
         institutionId,
-        status: ProgramStatus.OPEN
+        status: ProgramStatus.OPEN,
       });
-      
-      logger.info(`Found ${activeCount} active programs for institution: ${institutionId}`);
-      
+
+      logger.info(
+        `Found ${activeCount} active programs for institution: ${institutionId}`
+      );
+
       return activeCount;
     } catch (error) {
       logger.error(`Error counting active programs: ${error.stack}`);
@@ -807,6 +809,829 @@ class ProgramService {
     }
   }
 
+  /**
+   * Get demographic statistics for a program
+   * @param {string} programId - The ID of the program
+   * @returns {Promise<Object>} Demographic statistics (parity, average age)
+   */
+  async getProgramDemographicStats(programId) {
+    try {
+      logger.info(`Getting demographic statistics for program: ${programId}`);
+      
+      // Validate if the program ID is valid
+      if (!mongoose.Types.ObjectId.isValid(programId)) {
+        logger.error(`Invalid program ID: ${programId}`);
+        throw new InvalidIdError();
+      }
+      
+      // Check if the program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        logger.error(`Program not found: ${programId}`);
+        throw new ProgramNotFoundError();
+      }
+      
+      // Utilisez des requêtes plus sûres avec try/catch pour chaque modèle
+      let programProjects = [];
+      try {
+        // Get all ProgramProject related to this program
+        const ProgramProject = mongoose.model('ProgramProject');
+        programProjects = await ProgramProject.find({ programId });
+      } catch (error) {
+        logger.error(`Error accessing ProgramProject model: ${error.message}`);
+        return {
+          success: false,
+          message: "Error accessing program-project data",
+          error: error.message
+        };
+      }
+      
+      if (!programProjects || programProjects.length === 0) {
+        return {
+          success: true,
+          message: "No project found for this program",
+          stats: {
+            gender: {
+              male: { count: 0, percentage: 0 },
+              female: { count: 0, percentage: 0 },
+              other: { count: 0, percentage: 0 },
+              unknown: { count: 0, percentage: 0 },
+              total: 0
+            },
+            age: {
+              average: 0,
+              min: 0,
+              max: 0,
+              ranges: {
+                "18-25": 0,
+                "26-35": 0,
+                "36-45": 0,
+                "46-55": 0,
+                "56+": 0,
+                "unknown": 0
+              },
+              count: 0
+            }
+          }
+        };
+      }
+      
+      // Get the IDs of the projects
+      const projectIds = programProjects.map(pp => pp.projectId);
+      
+      let projects = [];
+      try {
+        // Get the projects with their usagers
+        const Project = require('../models/Project'); // Importation directe du modèle
+        projects = await Project.find({
+          _id: { $in: projectIds }
+        });
+      } catch (error) {
+        logger.error(`Error accessing Project model: ${error.message}`);
+        return {
+          success: false,
+          message: "Error accessing project data",
+          error: error.message
+        };
+      }
+      
+      if (!projects || projects.length === 0) {
+        return {
+          success: true,
+          message: "No valid projects found for this program",
+          stats: {
+            gender: {
+              male: { count: 0, percentage: 0 },
+              female: { count: 0, percentage: 0 },
+              other: { count: 0, percentage: 0 },
+              unknown: { count: 0, percentage: 0 },
+              total: 0
+            },
+            age: {
+              average: 0,
+              min: 0,
+              max: 0,
+              ranges: {
+                "18-25": 0,
+                "26-35": 0,
+                "36-45": 0,
+                "46-55": 0,
+                "56+": 0,
+                "unknown": 0
+              },
+              count: 0
+            }
+          }
+        };
+      }
+      
+      // Get the IDs of the usagers
+      const usagerIds = projects.map(project => project.usagerId).filter(id => id); // Filter null/undefined values
+      
+      let usagers = [];
+      try {
+        // Get the usager data
+        const Usager = require('../models/Usager'); // Importation directe du modèle
+        usagers = await Usager.find({
+          _id: { $in: usagerIds }
+        });
+      } catch (error) {
+        logger.error(`Error accessing Usager model: ${error.message}`);
+        return {
+          success: false,
+          message: "Error accessing usager data",
+          error: error.message
+        };
+      }
+      
+      // Initialize the counters
+      let maleCount = 0;
+      let femaleCount = 0;
+      let otherCount = 0;
+      let unknownCount = 0;
+      
+      let ageSum = 0;
+      let ageCount = 0;
+      let minAge = Infinity;
+      let maxAge = 0;
+      const ageRanges = {
+        "18-25": 0,
+        "26-35": 0,
+        "36-45": 0,
+        "46-55": 0,
+        "56+": 0,
+        "unknown": 0
+      };
+      
+      // Loop through the usagers to calculate the statistics
+      usagers.forEach(usager => {
+        // Gender statistics
+        if (usager.gender) {
+          const gender = usager.gender.toLowerCase();
+          if (gender === "male" || gender === "homme" || gender === "masculin") {
+            maleCount++;
+          } else if (gender === "female" || gender === "femme" || gender === "féminin") {
+            femaleCount++;
+          } else {
+            otherCount++;
+          }
+        } else {
+          unknownCount++;
+        }
+        
+        // Age statistics
+        if (usager.birthdate) {
+          const birthdate = new Date(usager.birthdate);
+          const today = new Date();
+          let age = today.getFullYear() - birthdate.getFullYear();
+          
+          // Adjustment if the birthday hasn't passed this year
+          const m = today.getMonth() - birthdate.getMonth();
+          if (m < 0 || (m === 0 && today.getDate() < birthdate.getDate())) {
+            age--;
+          }
+          
+          // Update age statistics
+          ageSum += age;
+          ageCount++;
+          
+          if (age < minAge) minAge = age;
+          if (age > maxAge) maxAge = age;
+          
+          // Age classification by range
+          if (age >= 18 && age <= 25) {
+            ageRanges["18-25"]++;
+          } else if (age > 25 && age <= 35) {
+            ageRanges["26-35"]++;
+          } else if (age > 35 && age <= 45) {
+            ageRanges["36-45"]++;
+          } else if (age > 45 && age <= 55) {
+            ageRanges["46-55"]++;
+          } else if (age > 55) {
+            ageRanges["56+"]++;
+          }
+        } else {
+          ageRanges["unknown"]++;
+        }
+      });
+      
+      // Calculate percentages for gender
+      const totalUsers = maleCount + femaleCount + otherCount + unknownCount;
+      const malePercent = totalUsers > 0 ? (maleCount / totalUsers * 100) : 0;
+      const femalePercent = totalUsers > 0 ? (femaleCount / totalUsers * 100) : 0;
+      const otherPercent = totalUsers > 0 ? (otherCount / totalUsers * 100) : 0;
+      const unknownPercent = totalUsers > 0 ? (unknownCount / totalUsers * 100) : 0;
+      
+      // Calculate the average age
+      const averageAge = ageCount > 0 ? ageSum / ageCount : 0;
+      
+      // Build the results
+      return {
+        success: true,
+        stats: {
+          gender: {
+            male: {
+              count: maleCount,
+              percentage: parseFloat(malePercent.toFixed(2))
+            },
+            female: {
+              count: femaleCount,
+              percentage: parseFloat(femalePercent.toFixed(2))
+            },
+            other: {
+              count: otherCount,
+              percentage: parseFloat(otherPercent.toFixed(2))
+            },
+            unknown: {
+              count: unknownCount,
+              percentage: parseFloat(unknownPercent.toFixed(2))
+            },
+            total: totalUsers
+          },
+          age: {
+            average: parseFloat(averageAge.toFixed(1)),
+            min: minAge === Infinity ? 0 : minAge,
+            max: maxAge,
+            ranges: ageRanges,
+            count: ageCount
+          }
+        }
+      };
+    } catch (error) {
+      logger.error(`Error while retrieving demographic statistics: ${error.message}`);
+      // Do not propagate the technical error to the higher level, return a structured error response
+      return {
+        success: false,
+        message: "Error while retrieving demographic statistics",
+        error: error.message
+      };
+    }
+  }
+
+  /**
+   * Get the participants statistics by phase and step for a program
+   * @param {string} programId - The ID of the program
+   * @returns {Promise<Object>} Participants statistics by phase and step
+   */
+  async getProgramParticipantsByPhaseAndStep(programId) {
+    try {
+      logger.info(`Getting participants statistics by phase/step for program: ${programId}`);
+      
+      // Vérifier si l'ID du programme est valide
+      if (!mongoose.Types.ObjectId.isValid(programId)) {
+        logger.error(`Invalid program ID: ${programId}`);
+        throw new InvalidIdError();
+      }
+      
+      // Check if the program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        logger.error(`Program not found: ${programId}`);
+        throw new ProgramNotFoundError();
+      }
+      
+      // Get all ProgramProject related to this program
+      let programProjects = [];
+      try {
+        const ProgramProject = mongoose.model('ProgramProject');
+        programProjects = await ProgramProject.find({ programId });
+      } catch (error) {
+        logger.error(`Error accessing ProgramProject model: ${error.message}`);
+        return {
+          success: false,
+          message: "Error accessing program-project data",
+          error: error.message
+        };
+      }
+      
+      if (!programProjects || programProjects.length === 0) {
+        return {
+          success: true,
+          message: "No project found for this program",
+          stats: {
+            phases: {},
+            steps: {},
+            totalParticipants: 0
+          }
+        };
+      }
+      
+      // Get the phases of the program to have the complete information
+      let phasePrograms = [];
+      try {
+        const PhaseProgram = mongoose.model('PhaseProgram');
+        phasePrograms = await PhaseProgram.find({ programId })
+          .populate('phaseId')
+          .populate('steps.stepId');
+      } catch (error) {
+        logger.error(`Error accessing PhaseProgram model: ${error.message}`);
+        return {
+          success: false,
+          message: "Error accessing program phase data",
+          error: error.message
+        };
+      }
+      
+      // Initialize the counters
+      const phaseStats = {};
+      const stepStats = {};
+      let totalParticipants = 0;
+      
+      // Create a mapping of phases and steps to have the names
+      const phaseMapping = {};
+      const stepMapping = {};
+      
+      phasePrograms.forEach(phaseProgram => {
+        if (phaseProgram.phaseId) {
+          phaseMapping[phaseProgram.phaseId._id.toString()] = {
+            name: phaseProgram.phaseId.name || 'Phase without name',
+            order: phaseProgram.order || 0
+          };
+        }
+        
+        phaseProgram.steps.forEach(step => {
+          if (step.stepId) {
+            stepMapping[step.stepId._id.toString()] = {
+              name: step.stepId.name || 'Step without name',
+              phaseId: phaseProgram.phaseId._id.toString()
+            };
+          }
+        });
+      });
+      
+      // Loop through all ProgramProject to count the participants
+      programProjects.forEach(programProject => {
+        let participantCounted = false;
+        
+        // Loop through the phases_status of each ProgramProject
+        if (programProject.phases_status && Array.isArray(programProject.phases_status)) {
+          programProject.phases_status.forEach(phaseStatus => {
+            const phaseId = phaseStatus.phaseId.toString();
+            const phaseInfo = phaseMapping[phaseId];
+            
+            // Check if the phase has a valid status
+            if (['in_progress', 'completed', 'failed'].includes(phaseStatus.status)) {
+              // Initialize the phase counter if necessary
+              if (!phaseStats[phaseId]) {
+                phaseStats[phaseId] = {
+                  phaseId: phaseId,
+                  phaseName: phaseInfo ? phaseInfo.name : 'Phase inconnue',
+                  order: phaseInfo ? phaseInfo.order : 0,
+                  participants: 0,
+                  statuses: {
+                    in_progress: 0,
+                    completed: 0,
+                    failed: 0
+                  }
+                };
+              }
+              
+              // Count the participant for this phase
+              phaseStats[phaseId].participants++;
+              phaseStats[phaseId].statuses[phaseStatus.status]++;
+              
+              if (!participantCounted) {
+                totalParticipants++;
+                participantCounted = true;
+              }
+              
+              // Loop through the steps of this phase
+              if (phaseStatus.steps && Array.isArray(phaseStatus.steps)) {
+                phaseStatus.steps.forEach(stepStatus => {
+                  const stepId = stepStatus.stepId.toString();
+                  const stepInfo = stepMapping[stepId];
+                  
+                  // Check if the step has a valid status
+                  if (['in_progress', 'completed', 'failed'].includes(stepStatus.status)) {
+                    // Initialize the step counter if necessary
+                    if (!stepStats[stepId]) {
+                      stepStats[stepId] = {
+                        stepId: stepId,
+                        stepName: stepInfo ? stepInfo.name : 'Étape inconnue',
+                        phaseId: stepInfo ? stepInfo.phaseId : phaseId,
+                        phaseName: phaseInfo ? phaseInfo.name : 'Phase inconnue',
+                        participants: 0,
+                        statuses: {
+                          in_progress: 0,
+                          completed: 0,
+                          failed: 0
+                        }
+                      };
+                    }
+                    
+                    // Count the participant for this step
+                    stepStats[stepId].participants++;
+                    stepStats[stepId].statuses[stepStatus.status]++;
+                  }
+                });
+              }
+            }
+          });
+        }
+      });
+      
+      // Convert the objects to arrays and sort them
+      const sortedPhases = Object.values(phaseStats).sort((a, b) => a.order - b.order);
+      const sortedSteps = Object.values(stepStats);
+      
+      return {
+        success: true,
+        stats: {
+          phases: sortedPhases,
+          steps: sortedSteps,
+          totalParticipants: totalParticipants,
+          summary: {
+            totalPhases: sortedPhases.length,
+            totalSteps: sortedSteps.length,
+            programId: programId
+          }
+        }
+      };
+    } catch (error) {
+      logger.error(`Error while retrieving participants statistics: ${error.message}`);
+      return {
+        success: false,
+        message: "Error while retrieving participants statistics",
+        error: error.message
+      };
+    }
+  }
+
+  /**
+   * Get all phases with their steps and statuses for a given program
+   * @param {string} programId - Program ID
+   * @returns {Promise<Object>} Program phases with steps and statuses
+   */
+  async getProgramPhasesWithStepsAndStatuses(programId) {
+    try {
+      logger.info(`Getting phases with steps and statuses for program: ${programId}`);
+      
+      // Validate program ID format
+      if (!mongoose.Types.ObjectId.isValid(programId)) {
+        logger.error(`Invalid program ID format: ${programId}`);
+        throw new InvalidIdError();
+      }
+      
+      // Check if program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        logger.error(`Program not found: ${programId}`);
+        throw new ProgramNotFoundError();
+      }
+      
+      // Retrieve all PhaseProgram entries for this program
+      let phasePrograms = [];
+      try {
+        const PhaseProgram = mongoose.model('PhaseProgram');
+        phasePrograms = await PhaseProgram.find({ programId })
+          .populate({
+            path: 'phaseId',
+            select: 'name description order'
+          })
+          .populate({
+            path: 'steps.stepId',
+            select: 'name description order'
+          })
+          .sort({ order: 1 });
+      } catch (error) {
+        logger.error(`Error accessing PhaseProgram model: ${error.message}`);
+        return {
+          success: false,
+          message: "Error accessing program phase data",
+          error: error.message
+        };
+      }
+      
+      if (!phasePrograms || phasePrograms.length === 0) {
+        return {
+          success: true,
+          message: "No phases found for this program",
+          phases: []
+        };
+      }
+      
+      // Format the phases with their steps and statuses
+      const formattedPhases = phasePrograms.map(phaseProgram => {
+        const phase = {
+          phaseId: phaseProgram.phaseId._id,
+          phaseName: phaseProgram.phaseId.name || 'Unnamed Phase',
+          phaseDescription: phaseProgram.phaseId.description || '',
+          phaseOrder: phaseProgram.phaseId.order || 0,
+          programPhaseOrder: phaseProgram.order || 0,
+          startDate: phaseProgram.startDate,
+          endDate: phaseProgram.endDate,
+          status: phaseProgram.status,
+          createdAt: phaseProgram.createdAt,
+          updatedAt: phaseProgram.updatedAt,
+          steps: []
+        };
+        
+        // Format steps with their statuses
+        if (phaseProgram.steps && Array.isArray(phaseProgram.steps)) {
+          phase.steps = phaseProgram.steps.map(step => ({
+            stepId: step.stepId._id,
+            stepName: step.stepId.name || 'Unnamed Step',
+            stepDescription: step.stepId.description || '',
+            stepOrder: step.stepId.order || 0,
+            startDate: step.startDate,
+            endDate: step.endDate,
+            status: step.status,
+            description: step.description || ''
+          }));
+          
+          // Sort steps by order
+          phase.steps.sort((a, b) => a.stepOrder - b.stepOrder);
+        }
+        
+        return phase;
+      });
+      
+      // Sort phases by program phase order
+      formattedPhases.sort((a, b) => a.programPhaseOrder - b.programPhaseOrder);
+      
+      return {
+        success: true,
+        programId: programId,
+        programName: program.name,
+        phases: formattedPhases,
+        summary: {
+          totalPhases: formattedPhases.length,
+          totalSteps: formattedPhases.reduce((total, phase) => total + phase.steps.length, 0),
+          phaseStatuses: {
+            current: formattedPhases.filter(p => p.status === 'Current Phase').length,
+            locked: formattedPhases.filter(p => p.status === 'Locked').length,
+            completed: formattedPhases.filter(p => p.status === 'Completed').length
+          }
+        }
+      };
+    } catch (error) {
+      logger.error(`Error retrieving program phases with steps and statuses: ${error.message}`);
+      return {
+        success: false,
+        message: "Error retrieving program phases with steps and statuses",
+        error: error.message
+      };
+    }
+  }
+
+  /**
+   * Get important variables for a program and user (OPTIMIZED VERSION)
+   * @param {string} programId - Program ID
+   * @param {string} usagerId - User ID
+   * @returns {Promise<Object>} Important variables grouped by imprint and dimension
+   */
+  async getImportantVariables(programId, usagerId) {
+    try {
+      logger.info(
+        `Getting important variables for program: ${programId}, user: ${usagerId}`
+      );
+
+      // Get the program and verify it exists
+      const program = await this.getById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // 1. Get all program-project relationships for this program in one query
+      const ProgramProject = require("../models/ProgramProject");
+      const programProjects = await ProgramProject.find({ programId })
+        .select("projectId")
+        .lean();
+
+      if (!programProjects || programProjects.length === 0) {
+        return {
+          program: { id: program._id, name: program.name },
+          imprints: [],
+        };
+      }
+
+      const projectIds = programProjects.map((pp) => pp.projectId);
+
+      // 2. Get all exams for these projects and this user in one query
+      const Exam = require("../models/Exam");
+      const exams = await Exam.find({
+        projectId: { $in: projectIds },
+        usagerId: usagerId,
+      })
+        .select("_id")
+        .lean();
+
+      if (!exams || exams.length === 0) {
+        return {
+          program: { id: program._id, name: program.name },
+          imprints: [],
+        };
+      }
+
+      const examIds = exams.map((exam) => exam._id);
+
+      // 3. Get answers with their basic information
+      const Answer = require("../models/Answer");
+      const answers = await Answer.find({ examId: { $in: examIds } })
+        .select("optionId questionId")
+        .lean();
+
+      // 4. Get all unique questionIds and optionIds
+      const questionIds = [...new Set(answers.map((a) => a.questionId))];
+      const optionIds = [
+        ...new Set(answers.map((a) => a.optionId).filter((id) => id)),
+      ];
+
+      // 5. Get all questions in a separate query
+      const Question = require("../models/Question");
+      const questions = await Question.find({
+        _id: { $in: questionIds },
+      })
+        .select("variableId")
+        .lean();
+
+      // Create a map of questions for easy lookup
+      const questionsMap = questions.reduce((map, question) => {
+        map[question._id.toString()] = question;
+        return map;
+      }, {});
+
+      // 6. Get all variables for these questions
+      const variableIds = questions.map((q) => q.variableId).filter((id) => id);
+      const Variable = require("../models/Variable");
+      const variables = await Variable.find({
+        _id: { $in: variableIds },
+        children: { $size: 0 }, // Only leaf variables
+      })
+        .select("name parent children imprintId")
+        .lean();
+
+      // Create a map of variables
+      const variablesMap = variables.reduce((map, variable) => {
+        map[variable._id.toString()] = variable;
+        return map;
+      }, {});
+
+      // 7. Get all imprints for these variables
+      const imprintIds = variables.map((v) => v.imprintId).filter((id) => id);
+      const Imprint = require("../models/Imprint");
+      const imprintDocuments = await Imprint.find({
+        _id: { $in: imprintIds },
+      })
+        .select("name")
+        .lean();
+
+      // Create a map of imprints
+      const imprintsMap = imprintDocuments.reduce((map, imprint) => {
+        map[imprint._id.toString()] = imprint;
+        return map;
+      }, {});
+
+      // 8. Get all options in a separate query
+      const Option = require("../models/Option");
+      const options = await Option.find({
+        _id: { $in: optionIds },
+        value: { $gte: 5 },
+        isItImportant: true,
+      }).lean();
+
+      // Create a map of options
+      const optionsMap = options.reduce((map, option) => {
+        map[option._id.toString()] = option;
+        return map;
+      }, {});
+
+      // 9. Combine all the data
+      const validAnswers = answers
+        .filter((answer) => {
+          const question = questionsMap[answer.questionId.toString()];
+          if (!question) return false;
+
+          const variable = question.variableId
+            ? variablesMap[question.variableId.toString()]
+            : null;
+          if (!variable || !variable.imprintId) return false;
+
+          const option = answer.optionId
+            ? optionsMap[answer.optionId.toString()]
+            : null;
+          if (!option) return false;
+
+          return true;
+        })
+        .map((answer) => {
+          const question = questionsMap[answer.questionId.toString()];
+          const variable = variablesMap[question.variableId.toString()];
+          const imprint = imprintsMap[variable.imprintId.toString()];
+          const option = optionsMap[answer.optionId.toString()];
+
+          return {
+            variable,
+            imprint,
+            option,
+          };
+        });
+
+      if (validAnswers.length === 0) {
+        return {
+          program: { id: program._id, name: program.name },
+          imprints: [],
+        };
+      }
+
+      // 10. Get all parent variables (dimensions) in one batch query
+      const parentIds = [
+        ...new Set(
+          validAnswers
+            .map((answer) => answer.variable.parent)
+            .filter((id) => id)
+        ),
+      ];
+
+      const parentVariables = {};
+      if (parentIds.length > 0) {
+        const parents = await Variable.find({
+          _id: { $in: parentIds },
+          parent: null, // Only root parents (dimensions)
+        })
+          .select("_id name")
+          .lean();
+
+        parents.forEach((parent) => {
+          parentVariables[parent._id.toString()] = parent;
+        });
+      }
+
+      // 11. Group results efficiently
+      const result = {};
+
+      validAnswers.forEach((answer) => {
+        const variable = answer.variable;
+        const imprint = answer.imprint;
+        const option = answer.option;
+
+        const imprintId = imprint._id.toString();
+
+        // Initialize imprint if not exists
+        if (!result[imprintId]) {
+          result[imprintId] = {
+            imprint: {
+              id: imprint._id,
+              name: imprint.name || "Unknown Imprint",
+            },
+            dimensions: {},
+          };
+        }
+
+        // Determine dimension (use parent if exists, otherwise the variable itself)
+        let dimensionVariable = variable;
+        if (variable.parent && parentVariables[variable.parent.toString()]) {
+          dimensionVariable = parentVariables[variable.parent.toString()];
+        }
+
+        const dimensionId = dimensionVariable._id.toString();
+
+        // Initialize dimension if not exists
+        if (!result[imprintId].dimensions[dimensionId]) {
+          result[imprintId].dimensions[dimensionId] = {
+            dimension: {
+              id: dimensionVariable._id,
+              name: dimensionVariable.name || "Unknown Dimension",
+            },
+            importantVariables: [],
+          };
+        }
+
+        // Check if variable already exists to avoid duplicates
+        const existingVariable = result[imprintId].dimensions[
+          dimensionId
+        ].importantVariables.find(
+          (v) => v.id.toString() === variable._id.toString()
+        );
+
+        if (!existingVariable) {
+          result[imprintId].dimensions[dimensionId].importantVariables.push({
+            id: variable._id,
+            name: variable.name || "Unknown Variable",
+            value: option.value,
+            isItImportant: option.isItImportant,
+          });
+        }
+      });
+
+      // 12. Convert to array format
+      const imprints = Object.values(result).map((imprintData) => ({
+        ...imprintData,
+        dimensions: Object.values(imprintData.dimensions),
+      }));
+
+      return {
+        program: {
+          id: program._id,
+          name: program.name,
+        },
+        imprints,
+      };
+    } catch (error) {
+      logger.error(`Error getting important variables: ${error.message}`);
+      throw error;
+    }
+  }
   /**
    * Get demographic statistics for a program
    * @param {string} programId - The ID of the program

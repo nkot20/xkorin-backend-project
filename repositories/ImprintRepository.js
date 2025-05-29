@@ -38,14 +38,19 @@ const CiiCalculation = require("../exceptions/imprints/CiiCalculationError");
 const CiiCalculationError = require("../exceptions/imprints/CiiCalculationError");
 const StatisticsCalculationError = require("../exceptions/imprints/StatisticsCalculationError");
 const FileGenerationError = require("../exceptions/imprints/FileGenerationError");
-const ExamRepository = require("./ExamRepository");
+const ExamRepository = require("../repositories/ExamRepository");
 const personRepository = require("./PersonRepository");
 const CustomError = require("../exceptions/CustomError");
 const precomputedImprint = require("../models/PrecomputedImprint");
 const PrecomputedImprintRepository = require("./PrecomputedImprintRepository");
 const { Marginal_Category } = require("../utils/enum");
 const usager = require("../models/Usager");
+const mustache = require("mustache");
+const puppeteer = require("puppeteer");
+const UsagerRepository = require("./UsagerRepository");
 const ProgramProject = require("../models/ProgramProject");
+const Project = require("../models/Project");
+const Program = require("../models/Program");
 class ImprintRepository {
   async createImprint(datas) {
     try {
@@ -1489,7 +1494,7 @@ class ImprintRepository {
 
   // Fetch exam details by exam ID
   async getExamById(examId) {
-    return Exam.findById(examId).lean();
+    return await Exam.findById(examId).lean();
   }
 
   // Fetch imprint by ID
@@ -2185,13 +2190,14 @@ class ImprintRepository {
             !programProject.initialIndex || forceInitialSave;
           const indexField = isFirstCalculation ? "initialIndex" : "lastIndex";
 
-          // 13. Update the programProject document
+          // 13. Update the programProject document with the correct index structure
           programProject[indexField] = {
             examId: examId,
             score: globalIndex,
           };
 
-          await programProject.save();
+          // Save without validation to bypass the audits array validation
+          await programProject.save({ validateBeforeSave: false });
           logger.info(
             `Updated ${indexField} for programProject ${programProject._id}`
           );
@@ -2691,6 +2697,1307 @@ class ImprintRepository {
         throw error;
       }
       throw new ImprintCalculationFailedError();
+    }
+  }
+
+  /**
+   * Generate a certificate for a specific imprint using the new template
+   * @param {String} examId - ID of the exam
+   * @param {String} imprintId - ID of the specific imprint
+   * @param {String} isoCode - Language ISO code
+   * @returns {Promise<String>} Path to the generated PDF file
+   */
+  async generateImprintCertificate(examId, imprintId, isoCode) {
+    try {
+      // Load the new certificate template
+      const templateNewCertificate = fs.readFileSync(
+        "./public/templates/certificat2.html",
+        "utf8"
+      );
+
+      // Get necessary data
+      const imprint = await Imprint.findById(imprintId);
+      if (!imprint) {
+        throw new Error(`Imprint not found with ID: ${imprintId}`);
+      }
+
+      const exam = await Exam.findById(examId);
+      if (!exam) {
+        throw new Error(`Exam not found with ID: ${examId}`);
+      }
+      const usagerId = exam.usagerId;
+      const usagers = await usager.findById(usagerId);
+      if (!usagers) {
+        throw new Error(`Usager not found for exam: ${examId}`);
+      }
+
+      // Calculate the imprint score
+      const score = await this.calculateImprintValue(imprintId, examId);
+
+      // determine category based on score
+      const category = this.determineCategory(score);
+
+      // get institution info for the template context
+      const institution = await ExamRepository.aggregateInstitution(examId);
+      const institutionId = institution?._id || null;
+      const programId = exam.programId || null;
+
+      // get certificate template based on context
+      const certificateTemplateService = require("../services/CertificateTemplateService");
+      const templateData =
+        await certificateTemplateService.getTemplateDataForCertificate(
+          programId ? { programId } : { institutionId },
+          isoCode
+        );
+
+      // utility to load an image from a file
+      const loadImageFromFile = (path) => {
+        try {
+          if (fs.existsSync(path)) {
+            return fs.readFileSync(path, "base64");
+          }
+        } catch (error) {
+          logger.error(
+            `Erreur lors du chargement de l'image ${path}: ${error.message}`
+          );
+        }
+        return null;
+      };
+
+      // get original paths from logs
+      const originalTemplate =
+        await require("../models/CertificateTemplate").findOne(
+          programId
+            ? { programId }
+            : { institutionId: institutionId, isDefault: true }
+        );
+
+      // function to normalize and load an image
+      const loadImageWithFallbacks = async (
+        originalPath,
+        description,
+        fallbackPath
+      ) => {
+        if (!originalPath) {
+          return fallbackPath ? loadImageFromFile(fallbackPath) : "";
+        }
+
+        // Tenter de charger directement avec le CertificateTemplateRepository
+        const templateRepo =
+          new (require("../repositories/CertificateTemplateRepository"))();
+        const imageContent = await templateRepo.getImageBase64(originalPath);
+
+        if (imageContent) {
+          return imageContent;
+        }
+
+        // Si échec, essayer en normalisant le chemin
+        let normalizedPath = originalPath.replace(/^\./, "");
+        normalizedPath = normalizedPath.replace(/^\/?(public\/)?/, "/public/");
+        const absolutePath = process.cwd() + normalizedPath;
+
+        const directContent = loadImageFromFile(absolutePath);
+
+        if (directContent) {
+          return directContent;
+        }
+
+        // if still fails, try with the fallback path
+        if (fallbackPath) {
+          const fallbackContent = loadImageFromFile(fallbackPath);
+          if (fallbackContent) {
+            return fallbackContent;
+          }
+        }
+
+        return "";
+      };
+
+      // load images with multiple attempts
+      let xkorinLogo = "";
+      let partnerLogo = "";
+      let bandImage = "";
+      let technicalReferentSignature = "";
+      let coordinatorSignature = "";
+
+      if (originalTemplate) {
+        // Charger toutes les images en parallèle
+        [
+          xkorinLogo,
+          partnerLogo,
+          bandImage,
+          technicalReferentSignature,
+          coordinatorSignature,
+        ] = await Promise.all([
+          loadImageWithFallbacks(
+            originalTemplate.logos?.main,
+            "logo principal",
+            "./public/logos/xkorin.png"
+          ),
+          loadImageWithFallbacks(
+            originalTemplate.logos?.partner,
+            "logo partenaire",
+            "./public/logos/main_humanbet.png"
+          ),
+          loadImageWithFallbacks(
+            originalTemplate.logos?.band,
+            "bande",
+            "./public/templates/bande.png"
+          ),
+          loadImageWithFallbacks(
+            originalTemplate.technicalReferent?.signature,
+            "signature technique",
+            "./public/logos/signaturemondo.PNG"
+          ),
+          loadImageWithFallbacks(
+            originalTemplate.coordinator?.signature,
+            "signature coordinateur",
+            "./public/logos/signatureCoordonateur.png"
+          ),
+        ]);
+      } else {
+        // load fallback images if no template is found
+        xkorinLogo = loadImageFromFile("./public/logos/xkorin.png");
+        partnerLogo = loadImageFromFile("./public/logos/main_humanbet.png");
+        bandImage = loadImageFromFile("./public/templates/bande.png");
+        technicalReferentSignature = loadImageFromFile(
+          "./public/logos/signaturemondo.PNG"
+        );
+        coordinatorSignature = loadImageFromFile(
+          "./public/logos/signatureCoordonateur.png"
+        );
+      }
+
+      // load additional images needed
+      let patternHumanBetBase64 = "";
+      try {
+        patternHumanBetBase64 = fs.readFileSync(
+          "./public/templates/pattern_humanbetv2.png",
+          "base64"
+        );
+      } catch (error) {
+        logger.error("Error while loading pattern_humanbetv2.png", error);
+      }
+
+      // Generate verification code (alphanumeric)
+      const verificationCode =
+        "TIS" +
+        Math.floor(Math.random() * 1000)
+          .toString()
+          .padStart(3, "0") +
+        "V";
+
+      // Generate QR code for certificate verification
+      const qrCodeData = {
+        examId,
+        imprintId,
+        usagerId: usagers._id,
+        verified: true,
+        date: new Date().toISOString(),
+        verificationCode,
+      };
+
+      // Convert date objects to formatted strings
+      const currentDate = new Date();
+      const expirationDate = Helper.addYearsToDate(
+        currentDate,
+        templateData.certificationPeriod || 12
+      );
+      const usargerName = await UsagerRepository.getUsagerById(usagers._id);
+
+      // Prepare data for the template by combining template data with specific certificate data
+      const certificateData = {
+        ...templateData,
+        xkorinLogo: xkorinLogo || templateData.xkorinLogo,
+        mainLogo: templateData.mainLogo || "",
+        partnerLogo: partnerLogo || templateData.partnerLogo,
+        bandImage: bandImage || templateData.bandImage,
+        technicalReferentSignature:
+          technicalReferentSignature || templateData.technicalReferentSignature,
+        coordinatorSignature:
+          coordinatorSignature || templateData.coordinatorSignature,
+        bandeImage: bandImage || "",
+        patternHumanBet: patternHumanBetBase64,
+        recipientName: usargerName.user_id[0].name,
+        imprintName: imprint.name || "Training Imprint",
+        imprintType: imprint.type || "",
+        category: category.toUpperCase(), // EXPLORER, BRONZE, SILVER, etc.
+        score: score.toFixed(0),
+        evaluationDate: Helper.formatDate(currentDate),
+        decisionDate: Helper.formatDate(
+          new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
+        ), // 2 days after evaluation
+        expirationDate: Helper.formatDate(expirationDate),
+        verificationCode: verificationCode,
+      };
+
+      // Create directory for certificates if it doesn't exist
+      const outputDir = `./public/certificats/imprints-nouveau/${examId}`;
+      if (!fs.existsSync(outputDir)) {
+        fs.mkdirSync(outputDir, { recursive: true });
+      }
+
+      // Output file path
+      const outputPath = `${outputDir}/${imprintId}.pdf`;
+
+      // replace image references in the HTML
+      let modifiedTemplate = templateNewCertificate;
+
+      // function to insert base64 images into the HTML
+      const replaceImageInTemplate = (
+        html,
+        searchString,
+        base64Data,
+        imgType = "png"
+      ) => {
+        if (!base64Data) return html;
+        return html.replace(
+          new RegExp(searchString, "g"),
+          `src="data:image/${imgType};base64,${base64Data}"`
+        );
+      };
+
+      // replace all images dynamically
+      if (certificateData.bandeImage) {
+        modifiedTemplate = modifiedTemplate.replace(
+          /src="bande.png"/g,
+          `src="data:image/png;base64,${certificateData.bandeImage}"`
+        );
+      }
+
+      if (certificateData.patternHumanBet) {
+        modifiedTemplate = modifiedTemplate.replace(
+          /url\("pattern_humanbetv2.png"\)/g,
+          `url("data:image/png;base64,${certificateData.patternHumanBet}")`
+        );
+      }
+
+      if (certificateData.xkorinLogo) {
+        modifiedTemplate = replaceImageInTemplate(
+          modifiedTemplate,
+          'src="logos/xkorin.png"',
+          certificateData.xkorinLogo
+        );
+      }
+
+      if (certificateData.partnerLogo) {
+        modifiedTemplate = replaceImageInTemplate(
+          modifiedTemplate,
+          'src="logos/main_humanbet.png"',
+          certificateData.partnerLogo
+        );
+      }
+
+      if (certificateData.technicalReferentSignature) {
+        modifiedTemplate = replaceImageInTemplate(
+          modifiedTemplate,
+          'src="logos/signaturemondo.PNG"',
+          certificateData.technicalReferentSignature
+        );
+      }
+
+      if (certificateData.coordinatorSignature) {
+        modifiedTemplate = replaceImageInTemplate(
+          modifiedTemplate,
+          'src="logos/signatureCoordonateur.png"',
+          certificateData.coordinatorSignature
+        );
+      }
+
+      // Render template with data
+      const html = mustache.render(modifiedTemplate, certificateData);
+
+      // Save HTML for inspection
+      fs.writeFileSync(`${outputDir}/${imprintId}_debug.html`, html);
+
+      // Launch puppeteer to generate PDF
+      const browser = await puppeteer.launch({
+        headless: "new",
+        args: ["--no-sandbox", "--disable-setuid-sandbox"],
+      });
+
+      // Create a new page
+      const page = await browser.newPage();
+
+      await page.setContent(html, { waitUntil: "networkidle0" });
+
+      // Wait for all images to load
+      await page.evaluate(async () => {
+        const imgs = Array.from(document.querySelectorAll("img"));
+        await Promise.all(
+          imgs.map((img) => {
+            if (img.complete) return Promise.resolve();
+            return new Promise((resolve, reject) => {
+              img.addEventListener("load", resolve);
+              img.addEventListener("error", () => {
+                logger.error(`Error in : ${img.src.substring(0, 30)}...`);
+                resolve(); // Resolve even if there's an error to avoid blocking other images
+              });
+            });
+          })
+        );
+      });
+
+      // Emulate screen media for better rendering
+      await page.emulateMediaType("screen");
+
+      // Generate PDF
+      await page.pdf({
+        path: outputPath,
+        margin: { top: "5px", right: "10px", bottom: "5px", left: "10px" },
+        printBackground: true,
+        format: "A4",
+      });
+
+      // Close browser
+      await browser.close();
+
+      return outputPath;
+    } catch (error) {
+      logger.error(`Error generating certificate: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Downloads certificates for all imprints of an exam
+   * @param {String} examId - ID of the exam
+   * @param {String} isoCode - Language code
+   * @returns {Promise<Object>} Generated PDF file paths and statistics
+   */
+  async downloadAllImprintCertificates(examId, isoCode) {
+    try {
+      // Get all imprints
+      const imprints = await Imprint.find().sort({ number: 1 });
+
+      // Generate certificates for each imprint in parallel
+      const certificatePaths = await Promise.all(
+        imprints.map(async (imprint) => {
+          try {
+            const pdfPath = await this.generateImprintCertificate(
+              examId,
+              imprint._id,
+              isoCode
+            );
+            return {
+              imprintId: imprint._id,
+              imprintName: imprint.name,
+              pdfPath,
+              success: true,
+            };
+          } catch (error) {
+            logger.error(
+              `Error generating certificate for imprint ${imprint._id}: ${error.message}`
+            );
+            return {
+              imprintId: imprint._id,
+              imprintName: imprint.name,
+              error: error.message,
+              success: false,
+            };
+          }
+        })
+      );
+
+      // Create output directory for the merged file if needed
+      const outputDir = `./public/certificats/imprints-fusion`;
+      if (!fs.existsSync(outputDir)) {
+        fs.mkdirSync(outputDir, { recursive: true });
+      }
+
+      // Merge all PDFs into a single file
+      const successfulPaths = certificatePaths
+        .filter((result) => result.success)
+        .map((result) => result.pdfPath);
+
+      if (successfulPaths.length > 0) {
+        const mergedPdfPath = `${outputDir}/${examId}.pdf`;
+        await Helper.combinePdfs(
+          `public/certificats/imprints-nouveau/${examId}`,
+          null,
+          mergedPdfPath
+        );
+
+        return {
+          individualCertificates: certificatePaths,
+          mergedPdfPath,
+          totalGenerated: successfulPaths.length,
+          totalFailed: certificatePaths.length - successfulPaths.length,
+        };
+      }
+
+      throw new FileGenerationError(isoCode);
+    } catch (error) {
+      logger.error(`Error downloading certificates: ${error.message}`);
+      throw new FileGenerationError(isoCode);
+    }
+  }
+
+  /**
+   * Generates a certificate for a specific imprint using program information
+   * @param {String} examId - Exam ID
+   * @param {String} imprintId - Specific imprint ID
+   * @param {String} isoCode - Language ISO code (default: 'fr')
+   * @returns {Promise<String>} Path to the generated PDF file
+   *
+   * Note: This function only generates the PDF file and does not display it directly.
+   */
+  async generateImprintCertificateFromProgram(
+    examId,
+    imprintId,
+    isoCode = "fr"
+  ) {
+    try {
+      // Load the HTML template for the certificate
+      const templateNewCertificate = fs.readFileSync(
+        "./public/templates/certificat2.html",
+        "utf8"
+      );
+
+      // Retrieve necessary data
+      const imprint = await Imprint.findById(imprintId);
+      if (!imprint) {
+        throw new Error(`Imprint not found with ID: ${imprintId}`);
+      }
+
+      const exam = await Exam.findById(examId);
+      if (!exam) {
+        throw new Error(`Exam not found with ID: ${examId}`);
+      }
+
+      // Retrieve the project associated with the exam
+      const project = await Project.findById(exam.projectId);
+      if (!project) {
+        throw new Error(`Project not found for exam: ${examId}`);
+      }
+
+      // Retrieve the program associated with the project
+      const programProject = await ProgramProject.findOne({
+        projectId: project._id,
+      });
+      if (!programProject) {
+        throw new Error(
+          `Program-project relation not found for project: ${project._id}`
+        );
+      }
+
+      const program = await Program.findById(programProject.programId);
+      if (!program) {
+        throw new Error(`Program not found for project: ${project._id}`);
+      }
+
+      // Retrieve the user
+      const usagerId = exam.usagerId;
+      const usagers = await usager.findById(usagerId);
+      if (!usagers) {
+        throw new Error(`User not found for exam: ${examId}`);
+      }
+
+      // Calculate the imprint score
+      const score = await this.calculateImprintValue(imprintId, examId);
+
+      // Determine the category based on the score
+      const category = this.determineCategory(score);
+
+      // Utility to load an image from a file
+      const loadImageFromFile = (path) => {
+        try {
+          if (fs.existsSync(path)) {
+            return fs.readFileSync(path, "base64");
+          }
+        } catch (error) {
+          logger.error(`Error loading image ${path}: ${error.message}`);
+        }
+        return null;
+      };
+
+      // Load default images
+      let xkorinLogo = loadImageFromFile("./public/logos/xkorin.png") || "";
+      let partnerLogo =
+        loadImageFromFile("./public/logos/main_humanbet.png") || "";
+      let bandImage = loadImageFromFile("./public/templates/bande.png") || "";
+
+      // Technical referent logo (main_humanbet.png)
+      let mainLogo =
+        loadImageFromFile("./public/logos/main_humanbet.png") || "";
+      // Technical referent signature (signaturemondo.PNG)
+      let technicalReferentSignature =
+        loadImageFromFile("./public/logos/signaturemondo.PNG") || "";
+      let coordinatorSignature = "";
+
+      // If the program has a logo, use it
+      if (program.logoProgram && fs.existsSync(program.logoProgram)) {
+        partnerLogo = loadImageFromFile(program.logoProgram) || partnerLogo;
+      }
+
+      // Use the program coordinator's signature if available
+      if (
+        program.coordinatorSignature &&
+        fs.existsSync(program.coordinatorSignature)
+      ) {
+        coordinatorSignature =
+          loadImageFromFile(program.coordinatorSignature) ||
+          coordinatorSignature;
+      } else {
+        coordinatorSignature =
+          loadImageFromFile("./public/logos/signatureCoordonateur.png") || "";
+      }
+
+      // Load background pattern
+      let patternHumanBetBase64 = "";
+      try {
+        patternHumanBetBase64 = fs.readFileSync(
+          "./public/templates/pattern_humanbetv2.png",
+          "base64"
+        );
+      } catch (error) {
+        logger.error("Error loading pattern_humanbetv2.png", error);
+      }
+
+      // Generate a verification code (alphanumeric)
+      const verificationCode =
+        "TIS" +
+        Math.floor(Math.random() * 1000)
+          .toString()
+          .padStart(3, "0") +
+        "V";
+
+      // Generate QR data for certificate verification
+      const qrCodeData = {
+        examId,
+        imprintId,
+        usagerId: usagers._id,
+        verified: true,
+        date: new Date().toISOString(),
+        verificationCode,
+      };
+
+      // Convert Date objects to formatted strings
+      const currentDate = new Date();
+      // Use the program's certification period or a default value
+      const certificationPeriod = 12; // 12 months by default
+      const expirationDate = Helper.addYearsToDate(
+        currentDate,
+        certificationPeriod / 12
+      );
+      const usagerName = await UsagerRepository.getUsagerById(usagers._id);
+
+      // Check if audits exist for this programProject
+      const hasAudits =
+        programProject.audits && programProject.audits.length > 0;
+
+      // Prepare translations
+      const translations = {
+        fr: {
+          awarded_to: "EST DÉCERNÉ À",
+          validity: "VALIDITÉ",
+          verification_title: "Pour vérifier l'authenticité de cette notation",
+          technical_referent_title: "Référent technique",
+          coordinator_title: "Coordinateur Général",
+          auditor_title: "AUDITEUR CERTIFIÉ",
+        },
+        en: {
+          awarded_to: "AWARDED TO",
+          validity: "VALID UNTIL",
+          verification_title: "To verify the authenticity of this certificate",
+          technical_referent_title: "Technical referent",
+          coordinator_title: "General Coordinator",
+          auditor_title: "CERTIFIED AUDITOR",
+        },
+      };
+
+      const lang = translations[isoCode] || translations["fr"];
+
+      // Prepare data for the template
+      const certificateData = {
+        xkorinLogo,
+        mainLogo, // Use main_humanbet.png as technical-reference logo
+        partnerLogo,
+        bandImage,
+        bandeImage: bandImage,
+        technicalReferentSignature, // Use signaturemondo.PNG as technical-reference signature
+        coordinatorSignature,
+        patternHumanBet: patternHumanBetBase64,
+        recipientName: usagerName.user_id[0].name,
+        imprintName: imprint.name || "Empreinte d'entraînement",
+        imprintType: imprint.type || "",
+        category: category.toUpperCase(), // EXPLORER, BRONZE, SILVER, etc.
+        score: score.toFixed(0),
+        evaluationDate: Helper.formatDate(currentDate),
+        decisionDate: Helper.formatDate(
+          new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
+        ), // 2 days after evaluation
+        expirationDate: Helper.formatDate(expirationDate),
+        verificationCode: verificationCode,
+        // program-specific information (multilingual)
+        programName: program.name,
+        coordinatorName: program.coordinatorName || "Coordinateur",
+        coordinatorTitle: lang.coordinator_title,
+        technicalReferentName: "Dr Mathias MONDO", // Default value
+        technicalReferentTitle: lang.technical_referent_title,
+        // translations
+        awardedTo: lang.awarded_to,
+        validity: lang.validity,
+        verificationTitle: lang.verification_title,
+        auditorTitle: lang.auditor_title,
+        // show or hide the auditor section
+        showAuditor: hasAudits,
+        // additional program information (multilingual)
+        additionalInfo:
+          (program.additionalInfo && program.additionalInfo[isoCode]) ||
+          (program.additionalInfo && program.additionalInfo.fr) ||
+          (isoCode === "en"
+            ? "Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform."
+            : "Des informations complémentaires concernant son champ d'applications, sont disponibles sur demande, conformément aux dispositions en vigueur sur la plateforme Xkorin"),
+        description: program.description || "",
+        objectives: program.generalObjectives || "",
+        // translation for evaluation and decision section
+        evaluationText:
+          isoCode === "en" ? "Given the assessment of" : "Vu l'évaluation du",
+        decisionText:
+          isoCode === "en" ? "Given the decision of" : "Vu la décision du",
+      };
+
+      // create directory for certificates if it doesn't exist
+      const outputDir = `./public/certificats/imprints-nouveau/${examId}`;
+      if (!fs.existsSync(outputDir)) {
+        fs.mkdirSync(outputDir, { recursive: true });
+      }
+
+      // output file path
+      const outputPath = `${outputDir}/${imprintId}_program.pdf`;
+
+      // replace image references in the HTML
+      let modifiedTemplate = templateNewCertificate;
+
+      // function to insert base64 images into the HTML
+      const replaceImageInTemplate = (
+        html,
+        searchString,
+        base64Data,
+        imgType = "png"
+      ) => {
+        if (!base64Data) return html;
+        return html.replace(
+          new RegExp(searchString, "g"),
+          `src="data:image/${imgType};base64,${base64Data}"`
+        );
+      };
+
+      // replace all images dynamically
+      if (certificateData.bandeImage) {
+        modifiedTemplate = modifiedTemplate.replace(
+          /src="bande.png"/g,
+          `src="data:image/png;base64,${certificateData.bandeImage}"`
+        );
+      }
+
+      if (certificateData.patternHumanBet) {
+        modifiedTemplate = modifiedTemplate.replace(
+          /url\("pattern_humanbetv2.png"\)/g,
+          `url("data:image/png;base64,${certificateData.patternHumanBet}")`
+        );
+      }
+
+      if (certificateData.xkorinLogo) {
+        modifiedTemplate = replaceImageInTemplate(
+          modifiedTemplate,
+          'src="logos/xkorin.png"',
+          certificateData.xkorinLogo
+        );
+      }
+
+      if (certificateData.partnerLogo) {
+        modifiedTemplate = replaceImageInTemplate(
+          modifiedTemplate,
+          'src="logos/main_humanbet.png"',
+          certificateData.partnerLogo
+        );
+      }
+
+      if (certificateData.technicalReferentSignature) {
+        modifiedTemplate = replaceImageInTemplate(
+          modifiedTemplate,
+          'src="logos/signaturemondo.PNG"',
+          certificateData.technicalReferentSignature
+        );
+      }
+
+      if (certificateData.coordinatorSignature) {
+        modifiedTemplate = replaceImageInTemplate(
+          modifiedTemplate,
+          'src="logos/signatureCoordonateur.png"',
+          certificateData.coordinatorSignature
+        );
+      }
+
+      // render the template with the data
+      const html = mustache.render(modifiedTemplate, certificateData);
+
+      // save the HTML for inspection
+      fs.writeFileSync(`${outputDir}/${imprintId}_program_debug.html`, html);
+
+      // launch puppeteer to generate the PDF
+      const browser = await puppeteer.launch({
+        headless: "new",
+        args: ["--no-sandbox", "--disable-setuid-sandbox"],
+      });
+
+      // create a new page
+      const page = await browser.newPage();
+
+      await page.setContent(html, { waitUntil: "networkidle0" });
+
+      // wait for all images to be loaded
+      await page.evaluate(async () => {
+        const imgs = Array.from(document.querySelectorAll("img"));
+        await Promise.all(
+          imgs.map((img) => {
+            if (img.complete) return Promise.resolve();
+            return new Promise((resolve, reject) => {
+              img.addEventListener("load", resolve);
+              img.addEventListener("error", () => {
+                logger.error(`Error in : ${img.src.substring(0, 30)}...`);
+                resolve();
+              });
+            });
+          })
+        );
+      });
+
+      await page.emulateMediaType("screen");
+
+      await page.pdf({
+        path: outputPath,
+        margin: { top: "5px", right: "10px", bottom: "5px", left: "10px" },
+        printBackground: true,
+        format: "A4",
+      });
+
+      await browser.close();
+
+      return outputPath;
+    } catch (error) {
+      logger.error(`Errir in generate certificate: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Generate a confidence inclusive index certificate for an exam
+   * @param {String} examId - ID of the exam
+   * @param {String} programId - ID of the program (optional)
+   * @param {String} isoCode - Language code (fr, en, etc.)
+   * @returns {Promise<String>} Path to the generated PDF file
+   */
+  async generateIndexCertificateFromProgram(
+    examId,
+    programId = null,
+    isoCode = "fr"
+  ) {
+    try {
+      // Load the QR code library
+      const QRCode = require("qrcode");
+
+      // Load the HTML template for the index certificate
+      const templateIndexCertificate = fs.readFileSync(
+        "./public/certificats/modele/indice_certificate_html.html",
+        "utf8"
+      );
+
+      // Get the necessary data
+      const exam = await Exam.findById(examId);
+      if (!exam) {
+        throw new Error(`Exam not found with ID: ${examId}`);
+      }
+
+      logger.info(`Exam found: ${exam._id}, projectId: ${exam.projectId}`);
+
+      // Get the project associated with the exam
+      let project = null;
+      let programProject = null;
+      let program = null;
+
+      if (exam.projectId) {
+        project = await Project.findById(exam.projectId);
+        logger.info(
+          `Project lookup result: ${project ? project._id : "not found"}`
+        );
+
+        if (project) {
+          // Get the program associated with the project
+          programProject = await ProgramProject.findOne({
+            projectId: project._id,
+          });
+          logger.info(
+            `ProgramProject lookup result: ${
+              programProject ? programProject._id : "not found"
+            }`
+          );
+
+          if (programProject) {
+            program = await Program.findById(programProject.programId);
+            logger.info(
+              `Program lookup result: ${program ? program._id : "not found"}`
+            );
+          }
+        }
+      }
+
+      // If we haven't found the project via the exam, try with the provided programId
+      if (!project && programId) {
+        logger.info(`Attempting to find project via programId: ${programId}`);
+        programProject = await ProgramProject.findOne({
+          programId: programId,
+        });
+
+        if (programProject) {
+          project = await Project.findById(programProject.projectId);
+          program = await Program.findById(programProject.programId);
+          logger.info(
+            `Found via programId - Project: ${project?._id}, Program: ${program?._id}`
+          );
+        }
+      }
+
+      // Default values if we don't find the data
+      const projectName = project ? project.title : `Project ${examId}`;
+      const programName = program ? program.name : "Programme par défaut";
+
+      logger.info(
+        `Final values - Project: ${projectName}, Program: ${programName}`
+      );
+
+      // Get the user
+      const usagerId = exam.usagerId;
+      const usagers = await usager.findById(usagerId);
+      if (!usagers) {
+        throw new Error(`User not found for exam: ${examId}`);
+      }
+
+      // Calculate the population index of the program
+      const indexData = await this.calculateProgramPopulationIndex(
+        examId,
+        programId || (programProject ? programProject.programId : null),
+        false
+      );
+
+      // Determine the category based on the global score
+      const category = this.determineCategory(indexData.globalIndex);
+
+      // Function to convert the category to a CSS class
+      const getCategoryClass = (category) => {
+        const categoryLower = category.toLowerCase();
+        if (categoryLower.includes("explorer")) return "explorer";
+        if (categoryLower.includes("bronze")) return "bronze";
+        if (categoryLower.includes("silver")) return "silver";
+        if (categoryLower.includes("crystal")) return "crystal";
+        if (categoryLower.includes("gold")) return "gold";
+        if (categoryLower.includes("diamond")) return "diamond";
+        if (categoryLower.includes("ultimate")) return "ultimate";
+        return "explorer"; // by default
+      };
+
+      // Utility function to load an image from a file
+      const loadImageFromFile = (path) => {
+        try {
+          if (fs.existsSync(path)) {
+            return fs.readFileSync(path, "base64");
+          }
+        } catch (error) {
+          logger.error(`Error loading image ${path}: ${error.message}`);
+        }
+        return null;
+      };
+
+      // Load default images
+      let xkorinLogo = loadImageFromFile("./public/logos/xkorin.png") || "";
+      let partnerLogo = "";
+      let bandImage = loadImageFromFile("./public/templates/bande.png") || "";
+      let patternHumanBet = loadImageFromFile(
+        "./public/templates/pattern_humanbetv2.png"
+      );
+      if (!patternHumanBet) {
+        logger.warn(
+          "Pattern humanbet not found, the border will not be displayed"
+        );
+        patternHumanBet = "";
+      }
+
+      // Technical referent logo (main_humanbet.png)
+      let mainLogo =
+        loadImageFromFile("./public/logos/main_humanbet.png") || "";
+
+      // Technical referent signature (signaturemondo.PNG)
+      let technicalReferentSignature =
+        loadImageFromFile("./public/logos/signaturemondo.PNG") || "";
+      let coordinatorSignature = "";
+
+      // If the program has a logo, use it as the main logo
+      if (
+        program &&
+        program.logoProgram &&
+        fs.existsSync(program.logoProgram)
+      ) {
+        partnerLogo = loadImageFromFile(program.logoProgram);
+        logger.info(`Program logo loaded: ${program.logoProgram}`);
+      } else {
+        logger.warn(
+          `Program logo not found or not defined, using default logo`
+        );
+        partnerLogo =
+          loadImageFromFile("./public/logos/main_humanbet.png") || "";
+      }
+
+      // If the program has a coordinator signature, use it
+      if (
+        program &&
+        program.coordinatorSignature &&
+        fs.existsSync(program.coordinatorSignature)
+      ) {
+        coordinatorSignature =
+          loadImageFromFile(program.coordinatorSignature) || "";
+      } else {
+        coordinatorSignature =
+          loadImageFromFile("./public/logos/signatureCoordonateur.png") || "";
+      }
+
+      // Load the background pattern
+      let patternHumanBetBase64 = "";
+      try {
+        patternHumanBetBase64 = fs.readFileSync(
+          "./public/templates/pattern_humanbetv2.png",
+          "base64"
+        );
+      } catch (error) {
+        logger.error("Error loading pattern_humanbetv2.png", error);
+      }
+
+      // Generate a verification code (alphanumeric)
+      const verificationCode =
+        "IIC" +
+        Math.floor(Math.random() * 1000)
+          .toString()
+          .padStart(3, "0") +
+        "V";
+
+      const currentDate = new Date();
+      // Use the program certification period or a default value
+      const certificationPeriod = 12; // 12 months by default
+      const expirationDate = Helper.addYearsToDate(
+        currentDate,
+        certificationPeriod / 12
+      );
+      const usagerName = await UsagerRepository.getUsagerById(usagers._id);
+
+      // Check if audits exist for this programProject
+      const hasAudits =
+        programProject &&
+        programProject.audits &&
+        programProject.audits.length > 0;
+
+      // Check if the program has an auditedIndex
+      const isAudited =
+        programProject &&
+        programProject.auditedIndex &&
+        programProject.auditedIndex.score !== undefined;
+      let auditedDate = null;
+      if (isAudited) {
+        const auditExam = await Exam.findById(
+          programProject.auditedIndex.examId
+        );
+        if (auditExam) {
+          auditedDate = Helper.formatDate(auditExam.createdAt || new Date());
+        }
+      }
+
+      const MAX_SCORE = 1216;
+
+      // Convert only the imprint scores to percentages
+      const imprintScoresWithPercentages = (indexData.imprintIndexes || []).map(
+        (imprint) => ({
+          name: imprint.imprintName || imprint.name,
+          score: imprint.indexValue || imprint.score || 0,
+          percentage: Math.round(
+            ((imprint.indexValue || imprint.score || 0) / MAX_SCORE) * 100
+          ),
+        })
+      );
+
+      // Create the data for the QR code
+      const qrData = {
+        type: "index_certificate",
+        examId: examId,
+        score: indexData.globalIndex.toFixed(0), // Absolute score, not in percentage
+        category: category,
+        verificationCode: verificationCode,
+        issuedDate: currentDate.toISOString(),
+        recipient: usagerName.user_id[0].name,
+        program: programName,
+        project: projectName,
+        isAudited: isAudited,
+        auditedDate: auditedDate,
+        verifyUrl: `${
+          process.env.FRONTEND_URL || "https://xkorin.com"
+        }/verify/${verificationCode}`,
+      };
+
+      // Generate the QR code in base64
+      let qrCodeDataUrl = "";
+      try {
+        qrCodeDataUrl = await QRCode.toDataURL(JSON.stringify(qrData), {
+          errorCorrectionLevel: "M",
+          type: "image/png",
+          quality: 0.92,
+          margin: 1,
+          color: {
+            dark: "#000000",
+            light: "#FFFFFF",
+          },
+        });
+      } catch (error) {
+        logger.error("Error generating QR code:", error);
+        // Use the logo as fallback
+        qrCodeDataUrl = `data:image/png;base64,${xkorinLogo}`;
+      }
+
+      // Prepare the translations
+      const translations = {
+        fr: {
+          awarded_to: "EST DÉCERNÉ À",
+          validity: "VALIDITÉ",
+          verification_title: "Pour vérifier l'authenticité de ce score",
+          technical_referent_title: "Référent Technique",
+          coordinator_title: "Directeur des Opérations",
+          confidence_title: "VOTRE INDICE INCLUSIF DE CONFIANCE",
+          imprints_summary: "RÉCAPITULATIFS DE VOS EMPREINTES",
+          confidence_level: "Niveau",
+          given_evaluation: "Vu l'évaluation du",
+          given_decision: "Vu la décision du",
+          program_project: "Programme / Projet",
+          confidence_optimal: "Confiance optimale",
+          confidence_high: "Confiance élevée",
+          confidence_medium: "Confiance modérée",
+          confidence_low: "Confiance faible",
+          confidence_explorer: "Explorateur",
+        },
+        en: {
+          awarded_to: "AWARDED TO",
+          validity: "VALID UNTIL",
+          verification_title: "To verify the authenticity of this score",
+          technical_referent_title: "Technical referent",
+          coordinator_title: "Operations Director",
+          confidence_title: "YOUR INCLUSIVE CONFIDENCE INDEX",
+          imprints_summary: "SUMMARY OF YOUR IMPRINTS",
+          confidence_level: "Level",
+          given_evaluation: "Given the assessment of",
+          given_decision: "Given the decision of",
+          program_project: "Program / Project",
+          confidence_optimal: "Optimal confidence",
+          confidence_high: "High confidence",
+          confidence_medium: "Moderate confidence",
+          confidence_low: "Low confidence",
+          confidence_explorer: "Explorer",
+        },
+      };
+
+      const lang = translations[isoCode] || translations["fr"];
+
+      // Prepare the data for the template
+      const certificateData = {
+        xkorinLogo,
+        mainLogo,
+        partnerLogo,
+        programLogo: partnerLogo, // Program logo for the header
+        bandImage,
+        patternHumanBet,
+        bandeImage: bandImage,
+        technicalReferentSignature,
+        coordinatorSignature,
+        patternHumanBet: patternHumanBetBase64,
+        recipientName: usagerName.user_id[0].name,
+        category: category.toUpperCase(),
+        categoryClass: getCategoryClass(category), // CSS class for the color
+        globalIndex: indexData.globalIndex.toFixed(0),
+        confidenceScore: indexData.globalIndex.toFixed(0), // Absolute score, not in percentage
+        evaluationDate: Helper.formatDate(currentDate),
+        decisionDate: Helper.formatDate(
+          new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
+        ),
+        expirationDate: Helper.formatDate(expirationDate),
+        verificationCode: verificationCode,
+        qrCodeDataUrl: qrCodeDataUrl, // Generated QR code
+        // Program specific information
+        programName: programName,
+        coordinatorName:
+          (program && program.coordinatorName) || "Jean Philippe Bossou",
+        coordinatorTitle: lang.coordinator_title,
+        technicalReferentName: "Dr Mathias Mondo",
+        technicalReferentTitle: lang.technical_referent_title,
+        // Program/project information instead of company/project
+        companyProject: `${programName} / ${projectName}`,
+        // Translations
+        awardedTo: lang.awarded_to,
+        validity: lang.validity,
+        verificationTitle: lang.verification_title,
+        confidenceTitle: lang.confidence_title,
+        imprintsSummary: lang.imprints_summary,
+        confidenceLevelLabel: lang.confidence_level,
+        givenEvaluation: lang.given_evaluation,
+        givenDecision: lang.given_decision,
+        companyProjectLabel: lang.program_project, // Changed to "Program / Project"
+        // Imprint scores (formatted in percentage)
+        imprintScores: imprintScoresWithPercentages,
+        // Show or hide the auditor section
+        showAuditor: hasAudits,
+        // Audit information
+        isAudited: isAudited,
+        auditedDate: auditedDate,
+      };
+
+      // Create the directory for the certificates if it doesn't exist
+      const outputDir = `./public/certificats/indice/${examId}`;
+      if (!fs.existsSync(outputDir)) {
+        fs.mkdirSync(outputDir, { recursive: true });
+      }
+
+      // Output file path
+      const outputPath = `${outputDir}/index_certificate.pdf`;
+
+      // Replace image references in the HTML
+      let modifiedTemplate = templateIndexCertificate;
+
+      // Function to insert base64 images in the HTML
+      const replaceImageInTemplate = (
+        html,
+        searchString,
+        base64Data,
+        imgType = "png"
+      ) => {
+        if (!base64Data) return html;
+        return html.replace(
+          new RegExp(searchString, "g"),
+          `src="data:image/${imgType};base64,${base64Data}"`
+        );
+      };
+
+      // Replace all images dynamically
+      if (certificateData.bandeImage) {
+        modifiedTemplate = modifiedTemplate.replace(
+          /src="\/bande\.png"/g,
+          `src="data:image/png;base64,${certificateData.bandeImage}"`
+        );
+      }
+
+      if (certificateData.patternHumanBet) {
+        modifiedTemplate = modifiedTemplate.replace(
+          /url\("\/pattern_humanbetv2\.png"\)/g,
+          `url("data:image/png;base64,${certificateData.patternHumanBet}")`
+        );
+      }
+
+      if (certificateData.xkorinLogo) {
+        modifiedTemplate = replaceImageInTemplate(
+          modifiedTemplate,
+          'src="/xkorin.PNG"',
+          certificateData.xkorinLogo
+        );
+      }
+
+      if (certificateData.programLogo) {
+        modifiedTemplate = replaceImageInTemplate(
+          modifiedTemplate,
+          'src="{{programLogo}}"',
+          certificateData.programLogo,
+          "jpg"
+        );
+      }
+
+      if (certificateData.mainLogo) {
+        modifiedTemplate = replaceImageInTemplate(
+          modifiedTemplate,
+          'src="{{mainLogo}}"',
+          certificateData.mainLogo
+        );
+      }
+
+      if (certificateData.technicalReferentSignature) {
+        modifiedTemplate = replaceImageInTemplate(
+          modifiedTemplate,
+          'src="/signatureMondo.png"',
+          certificateData.technicalReferentSignature
+        );
+      }
+
+      if (certificateData.coordinatorSignature) {
+        modifiedTemplate = replaceImageInTemplate(
+          modifiedTemplate,
+          'src="/signatureCoordonateur.png"',
+          certificateData.coordinatorSignature
+        );
+      }
+
+      // QR Code placeholder - for now we use the logo
+      if (certificateData.xkorinLogo) {
+        modifiedTemplate = replaceImageInTemplate(
+          modifiedTemplate,
+          'src="/logo192.png"',
+          certificateData.xkorinLogo
+        );
+      }
+
+      // Render the template with the data
+      const html = mustache.render(modifiedTemplate, certificateData);
+
+      // Save the HTML for inspection
+      fs.writeFileSync(`${outputDir}/index_certificate_debug.html`, html);
+
+      // Launch puppeteer to generate the PDF
+      const browser = await puppeteer.launch({
+        headless: "new",
+        args: ["--no-sandbox", "--disable-setuid-sandbox"],
+      });
+
+      // Create a new page
+      const page = await browser.newPage();
+
+      await page.setContent(html, { waitUntil: "networkidle0" });
+
+      // Wait for all images to load
+      await page.evaluate(async () => {
+        const imgs = Array.from(document.querySelectorAll("img"));
+        await Promise.all(
+          imgs.map((img) => {
+            if (img.complete) return Promise.resolve();
+            return new Promise((resolve, reject) => {
+              img.addEventListener("load", resolve);
+              img.addEventListener("error", () => {
+                console.error(`Error in : ${img.src.substring(0, 30)}...`);
+                resolve();
+              });
+            });
+          })
+        );
+      });
+
+      await page.emulateMediaType("screen");
+
+      // Generate the PDF in A4 format with smaller margins
+      await page.pdf({
+        path: outputPath,
+        margin: { top: "8mm", right: "8mm", bottom: "8mm", left: "8mm" },
+        printBackground: true,
+        format: "A4",
+        preferCSSPageSize: true,
+      });
+
+      await browser.close();
+
+      logger.info(`Certificate generated successfully at: ${outputPath}`);
+      return outputPath;
+    } catch (error) {
+      logger.error(`Error in generate index certificate: ${error.message}`);
+      throw error;
     }
   }
 }

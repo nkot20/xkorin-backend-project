@@ -316,4 +316,14 @@ router.get(
   asyncHandler(ProgramController.getProgramPhasesWithStepsAndStatuses)
 );
 
+/**
+ * @route GET /:programId/user/:usagerId/important-variables
+ * @desc Get important variables for a program and user
+ * @access Public
+ */
+router.get(
+  "/:programId/user/:usagerId/important-variables",
+  asyncHandler(ProgramController.getImportantVariables)
+);
+
 module.exports = router;
