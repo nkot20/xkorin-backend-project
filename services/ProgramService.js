@@ -831,7 +831,7 @@ class ProgramService {
         throw new ProgramNotFoundError();
       }
       
-      // Utilisez des requêtes plus sûres avec try/catch pour chaque modèle
+      // Use safer queries with try/catch for each model
       let programProjects = [];
       try {
         // Get all ProgramProject related to this program
@@ -882,7 +882,7 @@ class ProgramService {
       let projects = [];
       try {
         // Get the projects with their usagers
-        const Project = require('../models/Project'); // Importation directe du modèle
+        const Project = require('../models/Project'); // Direct model import
         projects = await Project.find({
           _id: { $in: projectIds }
         });
@@ -1077,7 +1077,7 @@ class ProgramService {
     try {
       logger.info(`Getting participants statistics by phase/step for program: ${programId}`);
       
-      // Vérifier si l'ID du programme est valide
+      // Check if the program ID is valid
       if (!mongoose.Types.ObjectId.isValid(programId)) {
         logger.error(`Invalid program ID: ${programId}`);
         throw new InvalidIdError();
@@ -1654,7 +1654,7 @@ class ProgramService {
         throw new ProgramNotFoundError();
       }
       
-      // Utilisez des requêtes plus sûres avec try/catch pour chaque modèle
+      // Use safer queries with try/catch for each model
       let programProjects = [];
       try {
         // Get all ProgramProject related to this program
@@ -1900,7 +1900,7 @@ class ProgramService {
     try {
       logger.info(`Getting participants statistics by phase/step for program: ${programId}`);
       
-      // Vérifier si l'ID du programme est valide
+      // Check if the program ID is valid
       if (!mongoose.Types.ObjectId.isValid(programId)) {
         logger.error(`Invalid program ID: ${programId}`);
         throw new InvalidIdError();

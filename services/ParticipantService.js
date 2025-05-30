@@ -1254,7 +1254,7 @@ class ParticipantService {
 
       logger.info(`Retrieving participants by phase for institution: ${institutionId}`);
 
-      // Utilisation directe du modèle Program au lieu du service
+      // Direct use of the Program model instead of the service
       const programs = await Program.find({ institutionId });
       
       if (!programs || programs.length === 0) {

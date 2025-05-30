@@ -564,7 +564,7 @@ class ProgramProjectController {
   }
 
   /**
-   * Récupère les statistiques des secteurs d'activité pour un programme
+   * Retrieves business sector statistics for a program 
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
    */
@@ -583,7 +583,7 @@ class ProgramProjectController {
       const sectorStats = await ProgramProjectService.getProgramActivitySectorsStats(programId);
       return res.status(200).json(sectorStats);
     } catch (error) {
-      logger.error("Erreur dans getProgramActivitySectorsStats controller:", error.message);
+      logger.error("Error in getProgramActivitySectorsStats controller:", error.message);
       
       if (error instanceof CustomError) {
         return res.status(error.status).json({
