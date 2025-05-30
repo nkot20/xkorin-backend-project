@@ -457,6 +457,8 @@ class ResourceService {
       throw error;
     }
   }
+
+  
 }
 
 module.exports = new ResourceService();
