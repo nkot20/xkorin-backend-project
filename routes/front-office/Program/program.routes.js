@@ -298,7 +298,7 @@ router.get(
  * @route GET /:programId/participants-stats
  * @desc Retrieves participant statistics by phase and stage for a program
  * @access Private
- * @param {string} programId - ID du programme
+ * @param {string} programId - Program ID
  */
 router.get(
   "/:programId/participants-stats",
@@ -340,7 +340,7 @@ router.get(
  * @route GET /:programId/participants-stats
  * @desc Retrieves participant statistics by phase and stage for a program
  * @access Private
- * @param {string} programId - ID du programme
+ * @param {string} programId - Program ID 
  */
 router.get(
   "/:programId/participants-stats",

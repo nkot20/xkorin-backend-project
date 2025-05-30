@@ -67,7 +67,7 @@ const confidenceIndexCache = {
 // Clear cache every hour
 setInterval(() => {
   confidenceIndexCache.cleanup();
-}, 3600000); // 1 hours to milliseconds
+}, 3600000); // 1 hour to milliseconds
 
 /**
  * Service class for ProgramProject

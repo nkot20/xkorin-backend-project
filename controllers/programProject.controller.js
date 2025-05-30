@@ -576,7 +576,7 @@ class ProgramProjectController {
         return res.status(400).json({
           success: false,
           code: "MISSING_PROGRAM_ID",
-          message: "L'ID du programme est requis"
+          message: "Program ID is required"
         });
       }
 
