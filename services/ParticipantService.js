@@ -33,7 +33,6 @@ const ProgramProject = require("../models/ProgramProject");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 const ParticipantRepository = require("../repositories/ParticipantRepository");
 const ProgramRepository = require("../repositories/ProgramRepository");
-const programService = require("./ParticipantService");
 const Institution = require("../models/Institution");
 
 const isValidObjectId = (id) => {
@@ -535,7 +534,7 @@ class ParticipantService {
       logger.info(`Getting participants for institution ID: ${institutionId}`);
       
       // Get programs
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      const programs = await Program.find({ institutionId });
       if (!programs) {
         logger.error(`Program service returned null for institution: ${institutionId}`);
         throw new ProgramServiceUnavailableError();
@@ -600,7 +599,7 @@ class ParticipantService {
       startOfPreviousDay.setHours(0, 0, 0, 0);
       
       // Get programs of the institution
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      const programs = await Program.find({ institutionId });
       
       if (!programs || programs.length === 0) {
         logger.info(`No programs found for institution ID: ${institutionId}`);
@@ -682,7 +681,7 @@ class ParticipantService {
       logger.info(`Getting participant selection rate for institution ID: ${institutionId}`);
       
       // Get programs of the institution
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      const programs = await Program.find({ institutionId });
       
       if (!programs || programs.length === 0) {
         logger.info(`No programs found for institution ID: ${institutionId}`);
@@ -974,7 +973,7 @@ class ParticipantService {
       logger.info(`Calculating growth rate for institution ID: ${institutionId} over ${periodInDays} days`);
 
       // Retrieving institution programs
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      const programs = await Program.find({ institutionId });
       
       if (!programs) {
         logger.error(`Program service returned null for institution: ${institutionId}`);
@@ -1060,7 +1059,7 @@ class ParticipantService {
       logger.info(`Getting selected participants count for institution ID: ${institutionId}`);
 
       // Retrieving institution programs
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      const programs = await Program.find({ institutionId });
       
       if (!programs) {
         logger.error(`Program service returned null for institution: ${institutionId}`);
@@ -1123,7 +1122,7 @@ class ParticipantService {
       logger.info(`Calculating selection rate comparison for institution: ${institutionId}`);
 
       // Retrieving institution programs
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      const programs = await Program.find({ institutionId });
       
       if (!programs) {
         logger.error(`Program service returned null for institution: ${institutionId}`);
@@ -1255,8 +1254,8 @@ class ParticipantService {
 
       logger.info(`Retrieving participants by phase for institution: ${institutionId}`);
 
-      // Get programs for the institution
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      // Direct use of the Program model instead of the service
+      const programs = await Program.find({ institutionId });
       
       if (!programs || programs.length === 0) {
         logger.info(`No programs found for institution ID: ${institutionId}`);
