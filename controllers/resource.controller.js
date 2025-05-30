@@ -92,6 +92,45 @@ class ResourceController {
   }
 
   /**
+   * Get cumulative financial needs for all projects in a program
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getCumulativeFinancialNeedsByProgramId(req, res) {
+    try {
+      const { programId } = req.params;
+      
+      logger.info(`Retrieving cumulative financial needs for program: ${programId}`);
+      
+      const cumulativeNeeds = await ResourceService.getCumulativeFinancialNeedsByProgramId(programId);
+      
+      return res.status(200).json({
+        success: true,
+        data: cumulativeNeeds,
+        message: "Cumulative financial needs retrieved successfully"
+      });
+      
+    } catch (error) {
+      logger.error(`Error in getCumulativeFinancialNeedsByProgramId: ${error.stack}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr")
+        });
+      }
+    }
+  }
+
+  /**
    * Submit resource needs
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
