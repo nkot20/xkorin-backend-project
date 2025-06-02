@@ -2,104 +2,182 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Candidature Non Retenue - {{programName}}</title>
+    <title>Candidature Non Retenue - Application Not Selected -
+      {{programName}}</title>
     <style>
       body { font-family: 'Arial', sans-serif; background-color: #f8f9fa;
-      margin: 0; padding: 20px; color: #333; } .container { max-width: 600px;
-      margin: 0 auto; background-color: #ffffff; border-radius: 10px;
-      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); overflow: hidden; } .header {
+      margin: 0; padding: 20px; color: #333; } .main-container { max-width:
+      1200px; margin: 0 auto; } .container { max-width: 580px; margin: 0 10px;
+      background-color: #ffffff; border-radius: 10px; box-shadow: 0 4px 6px
+      rgba(0, 0, 0, 0.1); overflow: hidden; display: inline-block;
+      vertical-align: top; } @media (max-width: 768px) { .container { max-width:
+      100%; display: block; margin: 0 0 20px 0; } } .header { background:
+      linear-gradient(135deg, #6c757d, #495057); color: white; padding: 30px
+      20px; text-align: center; } .header h1 { margin: 0; font-size: 24px;
+      font-weight: bold; } .header .icon { font-size: 48px; margin-bottom: 10px;
+      } .header .language-flag { font-size: 24px; margin-right: 10px; } .content
+      { padding: 25px; } .info-message { background-color: #fff3cd; border: 1px
+      solid #ffeaa7; border-radius: 5px; padding: 20px; margin-bottom: 20px;
+      text-align: center; } .info-message h2 { color: #856404; margin: 0 0 10px
+      0; font-size: 20px; } .info-message p { color: #856404; margin: 0;
+      font-size: 14px; } .score-section { background-color: #f8f9fa;
+      border-left: 4px solid #6c757d; padding: 15px; margin: 15px 0; }
+      .score-section h3 { margin: 0 0 10px 0; color: #495057; font-size: 16px; }
+      .score-display { text-align: center; margin: 20px 0; } .score-circle {
+      display: inline-block; width: 70px; height: 70px; border-radius: 50%;
       background: linear-gradient(135deg, #6c757d, #495057); color: white;
-      padding: 30px 20px; text-align: center; } .header h1 { margin: 0;
-      font-size: 28px; font-weight: bold; } .header .icon { font-size: 48px;
-      margin-bottom: 10px; } .content { padding: 30px; } .info-message {
-      background-color: #fff3cd; border: 1px solid #ffeaa7; border-radius: 5px;
-      padding: 20px; margin-bottom: 20px; text-align: center; } .info-message h2
-      { color: #856404; margin: 0 0 10px 0; font-size: 24px; } .info-message p {
-      color: #856404; margin: 0; font-size: 16px; } .score-section {
-      background-color: #f8f9fa; border-left: 4px solid #6c757d; padding: 20px;
-      margin: 20px 0; } .score-section h3 { margin: 0 0 10px 0; color: #495057;
-      font-size: 18px; } .score-display { text-align: center; margin: 20px 0; }
-      .score-circle { display: inline-block; width: 80px; height: 80px;
-      border-radius: 50%; background: linear-gradient(135deg, #6c757d, #495057);
-      color: white; line-height: 80px; font-size: 24px; font-weight: bold; }
-      .threshold-info { background-color: #e9ecef; border-radius: 5px; padding:
-      15px; margin: 15px 0; text-align: center; } .threshold-info p { margin: 0;
-      color: #495057; } .encouragement { background-color: #d1ecf1;
-      border-radius: 5px; padding: 20px; margin: 20px 0; } .encouragement h3 {
-      color: #0c5460; margin: 0 0 15px 0; } .encouragement ul { margin: 0;
-      padding-left: 20px; } .encouragement li { margin-bottom: 8px; color:
-      #0c5460; } .footer { background-color: #f8f9fa; padding: 20px; text-align:
-      center; font-size: 14px; color: #6c757d; } .footer p { margin: 5px 0; }
-      .signature { margin-top: 30px; padding-top: 20px; border-top: 1px solid
-      #e9ecef; color: #6c757d; font-size: 14px; }
+      line-height: 70px; font-size: 20px; font-weight: bold; } .threshold-info {
+      background-color: #e9ecef; border-radius: 5px; padding: 15px; margin: 15px
+      0; text-align: center; } .threshold-info p { margin: 0; color: #495057;
+      font-size: 14px; } .encouragement { background-color: #d1ecf1;
+      border-radius: 5px; padding: 15px; margin: 15px 0; } .encouragement h3 {
+      color: #0c5460; margin: 0 0 15px 0; font-size: 16px; } .encouragement ul {
+      margin: 0; padding-left: 20px; } .encouragement li { margin-bottom: 8px;
+      color: #0c5460; font-size: 14px; } .footer { background-color: #f8f9fa;
+      padding: 20px; text-align: center; font-size: 12px; color: #6c757d; }
+      .footer p { margin: 5px 0; } .signature { margin-top: 25px; padding-top:
+      15px; border-top: 1px solid #e9ecef; color: #6c757d; font-size: 13px; }
     </style>
   </head>
   <body>
-    <div class="container">
-      <div class="header">
-        <div class="icon">📋</div>
-        <h1>Candidature Non Retenue</h1>
-        <p>Résultat de votre candidature</p>
-      </div>
-
-      <div class="content">
-        <div class="info-message">
-          <h2>Candidature Non Retenue</h2>
-          <p>Nous vous remercions pour votre intérêt pour le programme
-            <strong>{{programName}}</strong>.</p>
+    <div class="main-container">
+      <!-- Version Française -->
+      <div class="container">
+        <div class="header">
+          <div class="language-flag">🇫🇷</div>
+          <div class="icon">📋</div>
+          <h1>Candidature Non Retenue</h1>
+          <p>Résultat de votre candidature</p>
         </div>
 
-        <p>Bonjour <strong>{{participantName}}</strong>,</p>
-
-        <p>Nous vous remercions d'avoir soumis votre candidature pour le
-          programme
-          <strong>{{programName}}</strong>. Après examen attentif de votre
-          dossier, nous regrettons de vous informer que votre candidature n'a
-          pas été retenue pour cette session.</p>
-
-        <div class="score-section">
-          <h3>📊 Résultat de l'évaluation</h3>
-          <div class="score-display">
-            <div class="score-circle">{{eligibilityPercentage}}%</div>
-            <p><strong>Score d'éligibilité obtenu</strong></p>
+        <div class="content">
+          <div class="info-message">
+            <h2>Candidature Non Retenue</h2>
+            <p>Nous vous remercions pour votre intérêt pour le programme
+              <strong>{{programName}}</strong>.</p>
           </div>
 
-          <div class="threshold-info">
-            <p><strong>Seuil requis :</strong> {{threshold}}%</p>
-            <p>Votre score : {{eligibilityPercentage}}%</p>
+          <p>Bonjour <strong>{{participantName}}</strong>,</p>
+
+          <p>Nous vous remercions d'avoir soumis votre candidature pour le
+            programme
+            <strong>{{programName}}</strong>. Après examen attentif de votre
+            dossier, nous regrettons de vous informer que votre candidature n'a
+            pas été retenue pour cette session.</p>
+
+          <div class="score-section">
+            <h3>📊 Résultat de l'évaluation</h3>
+            <div class="score-display">
+              <div class="score-circle">{{eligibilityPercentage}}%</div>
+              <p><strong>Score d'éligibilité obtenu</strong></p>
+            </div>
+
+            <div class="threshold-info">
+              <p><strong>Seuil requis :</strong> {{threshold}}%</p>
+              <p>Votre score : {{eligibilityPercentage}}%</p>
+            </div>
+          </div>
+
+          <p>Cette décision ne remet pas en question la qualité de votre projet
+            ou vos compétences, mais reflète simplement l'alignement avec les
+            critères spécifiques de ce programme.</p>
+
+          <div class="encouragement">
+            <h3>💡 Nous vous encourageons à :</h3>
+            <ul>
+              <li>Continuer à développer votre projet</li>
+              <li>Postuler aux prochaines sessions du programme</li>
+              <li>Explorer d'autres programmes qui pourraient mieux correspondre
+                à votre profil</li>
+              <li>Nous contacter pour obtenir des conseils d'amélioration</li>
+            </ul>
+          </div>
+
+          <p>Nous restons ouverts à de futures collaborations et vous
+            encourageons à poursuivre vos efforts. N'hésitez pas à nous
+            contacter si vous avez des questions concernant cette décision.</p>
+
+          <div class="signature">
+            <p>Cordialement,</p>
+            <p><strong>L'équipe du programme {{programName}}</strong></p>
+            <p><em>Plateforme Xkorin</em></p>
           </div>
         </div>
 
-        <p>Cette décision ne remet pas en question la qualité de votre projet ou
-          vos compétences, mais reflète simplement l'alignement avec les
-          critères spécifiques de ce programme.</p>
-
-        <div class="encouragement">
-          <h3>💡 Nous vous encourageons à :</h3>
-          <ul>
-            <li>Continuer à développer votre projet</li>
-            <li>Postuler aux prochaines sessions du programme</li>
-            <li>Explorer d'autres programmes qui pourraient mieux correspondre à
-              votre profil</li>
-            <li>Nous contacter pour obtenir des conseils d'amélioration</li>
-          </ul>
-        </div>
-
-        <p>Nous restons ouverts à de futures collaborations et vous encourageons
-          à poursuivre vos efforts. N'hésitez pas à nous contacter si vous avez
-          des questions concernant cette décision.</p>
-
-        <div class="signature">
-          <p>Cordialement,</p>
-          <p><strong>L'équipe du programme {{programName}}</strong></p>
-          <p><em>Plateforme Xkorin</em></p>
+        <div class="footer">
+          <p>&copy; {{currentYear}} Plateforme Xkorin. Tous droits réservés.</p>
+          <p>Cet email a été envoyé automatiquement, merci de ne pas y répondre
+            directement.</p>
         </div>
       </div>
 
-      <div class="footer">
-        <p>&copy; {{currentYear}} Plateforme Xkorin. Tous droits réservés.</p>
-        <p>Cet email a été envoyé automatiquement, merci de ne pas y répondre
-          directement.</p>
+      <!-- English Version -->
+      <div class="container">
+        <div class="header">
+          <div class="language-flag">🇬🇧</div>
+          <div class="icon">📋</div>
+          <h1>Application Not Selected</h1>
+          <p>Your application results</p>
+        </div>
+
+        <div class="content">
+          <div class="info-message">
+            <h2>Application Not Selected</h2>
+            <p>Thank you for your interest in the
+              <strong>{{programName}}</strong>
+              program.</p>
+          </div>
+
+          <p>Hello <strong>{{participantName}}</strong>,</p>
+
+          <p>Thank you for submitting your application for the
+            <strong>{{programName}}</strong>
+            program. After careful review of your application, we regret to
+            inform you that your application has not been selected for this
+            session.</p>
+
+          <div class="score-section">
+            <h3>📊 Evaluation Results</h3>
+            <div class="score-display">
+              <div class="score-circle">{{eligibilityPercentage}}%</div>
+              <p><strong>Eligibility score obtained</strong></p>
+            </div>
+
+            <div class="threshold-info">
+              <p><strong>Required threshold:</strong> {{threshold}}%</p>
+              <p>Your score: {{eligibilityPercentage}}%</p>
+            </div>
+          </div>
+
+          <p>This decision does not question the quality of your project or your
+            skills, but simply reflects the alignment with the specific criteria
+            of this program.</p>
+
+          <div class="encouragement">
+            <h3>💡 We encourage you to:</h3>
+            <ul>
+              <li>Continue developing your project</li>
+              <li>Apply for future program sessions</li>
+              <li>Explore other programs that might better match your profile</li>
+              <li>Contact us for improvement advice</li>
+            </ul>
+          </div>
+
+          <p>We remain open to future collaborations and encourage you to
+            continue your efforts. Please feel free to contact us if you have
+            any questions regarding this decision.</p>
+
+          <div class="signature">
+            <p>Best regards,</p>
+            <p><strong>The {{programName}} Program Team</strong></p>
+            <p><em>Xkorin Platform</em></p>
+          </div>
+        </div>
+
+        <div class="footer">
+          <p>&copy; {{currentYear}} Xkorin Platform. All rights reserved.</p>
+          <p>This email was sent automatically, please do not reply directly.</p>
+        </div>
       </div>
     </div>
   </body>
