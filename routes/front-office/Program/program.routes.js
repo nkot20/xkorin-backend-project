@@ -285,6 +285,38 @@ router.get(
 );
 
 /**
+ * @route GET /:programId/demographic-stats
+ * @desc Get demographic statistics for a program
+ * @param {string} programId - The ID of the program
+ */
+router.get(
+  "/:programId/demographic-stats",
+  asyncHandler(ProgramController.getProgramDemographicStats)
+);
+
+/**
+ * @route GET /:programId/participants-stats
+ * @desc Retrieves participant statistics by phase and stage for a program
+ * @access Private
+ * @param {string} programId - Program ID
+ */
+router.get(
+  "/:programId/participants-stats",
+  asyncHandler(ProgramController.getProgramParticipantsByPhaseAndStep)
+);
+
+/**
+ * @route GET /:programId/phases-with-steps
+ * @desc Get all phases with their steps and statuses for a given program
+ * @access Private
+ * @param {string} programId - Program ID
+ */
+router.get(
+  "/:programId/phases-with-steps",
+  asyncHandler(ProgramController.getProgramPhasesWithStepsAndStatuses)
+);
+
+/**
  * @route GET /:programId/user/:usagerId/important-variables
  * @desc Get important variables for a program and user
  * @access Public
@@ -292,6 +324,38 @@ router.get(
 router.get(
   "/:programId/user/:usagerId/important-variables",
   asyncHandler(ProgramController.getImportantVariables)
+);
+
+/**
+ * @route GET /:programId/demographic-stats
+ * @desc Get demographic statistics for a program
+ * @param {string} programId - The ID of the program
+ */
+router.get(
+  "/:programId/demographic-stats",
+  asyncHandler(ProgramController.getProgramDemographicStats)
+);
+
+/**
+ * @route GET /:programId/participants-stats
+ * @desc Retrieves participant statistics by phase and stage for a program
+ * @access Private
+ * @param {string} programId - Program ID 
+ */
+router.get(
+  "/:programId/participants-stats",
+  asyncHandler(ProgramController.getProgramParticipantsByPhaseAndStep)
+);
+
+/**
+ * @route GET /:programId/phases-with-steps
+ * @desc Get all phases with their steps and statuses for a given program
+ * @access Private
+ * @param {string} programId - Program ID
+ */
+router.get(
+  "/:programId/phases-with-steps",
+  asyncHandler(ProgramController.getProgramPhasesWithStepsAndStatuses)
 );
 
 module.exports = router;

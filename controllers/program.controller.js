@@ -864,6 +864,123 @@ class ProgramController {
       }
     }
   }
+
+  /**
+   * Get the demographic statistics for a program
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProgramDemographicStats(req, res) {
+    try {
+      const { programId } = req.params;
+      
+      if (!programId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_PROGRAM_ID",
+          message: "The program ID is required"
+        });
+      }
+      
+      const stats = await ProgramService.getProgramDemographicStats(programId);
+      return res.status(200).json(stats);
+    } catch (error) {
+      logger.error(`Error in getProgramDemographicStats controller: ${error.message}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr")
+        });
+      }
+    }
+  }
+
+  /**
+   * Get the participants statistics by phase and step for a program
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProgramParticipantsByPhaseAndStep(req, res) {
+    try {
+      const { programId } = req.params;
+      
+      if (!programId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_PROGRAM_ID",
+          message: "The program ID is required"
+        });
+      }
+      
+      const stats = await ProgramService.getProgramParticipantsByPhaseAndStep(programId);
+      return res.status(200).json(stats);
+    } catch (error) {
+      logger.error(`Erreur dans getProgramParticipantsByPhaseAndStep controller: ${error.message}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr")
+        });
+      }
+    }
+  }
+
+  /**
+   * Get all phases with their steps and statuses for a given program
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProgramPhasesWithStepsAndStatuses(req, res) {
+    try {
+      const { programId } = req.params;
+      
+      if (!programId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_PROGRAM_ID",
+          message: "Program ID is required"
+        });
+      }
+      
+      const phases = await ProgramService.getProgramPhasesWithStepsAndStatuses(programId);
+      return res.status(200).json(phases);
+    } catch (error) {
+      logger.error(`Error in getProgramPhasesWithStepsAndStatuses controller: ${error.message}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "en")
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "en")
+        });
+      }
+    }
+  }
 }
 
 module.exports = new ProgramController();

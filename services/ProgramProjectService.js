@@ -19,40 +19,41 @@ const mongoose = require("mongoose");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
+const ProgramProject = require("../models/ProgramProject");
 
-// Cache pour les indices de confiance
+// Cache for trust indices
 const confidenceIndexCache = {
   data: new Map(),
   expiration: new Map(),
-  CACHE_DURATION: 24 * 60 * 60 * 1000, // 24 heures en millisecondes
+  CACHE_DURATION: 24 * 60 * 60 * 1000, // 24 hours to milliseconds
 
-  // Ajouter une entrée au cache
+  // Add an entry to the cache
   set(examId, data) {
     this.data.set(examId, data);
     this.expiration.set(examId, Date.now() + this.CACHE_DURATION);
   },
 
-  // Récupérer une entrée du cache
+  // Retrieve a cache entry
   get(examId) {
-    // Vérifier si l'entrée existe et n'est pas expirée
+    // Check if the entry exists and is not expired
     if (this.data.has(examId) && Date.now() < this.expiration.get(examId)) {
       return this.data.get(examId);
     }
     return null;
   },
 
-  // Vérifier si une entrée est dans le cache et valide
+  // Check if an entry is in the cache and valid
   has(examId) {
     return this.data.has(examId) && Date.now() < this.expiration.get(examId);
   },
 
-  // Supprimer une entrée du cache
+  // Delete a cache entry
   delete(examId) {
     this.data.delete(examId);
     this.expiration.delete(examId);
   },
 
-  // Nettoyer les entrées expirées
+  // Clean up expired entries
   cleanup() {
     const now = Date.now();
     for (const [examId, expiry] of this.expiration.entries()) {
@@ -63,10 +64,10 @@ const confidenceIndexCache = {
   },
 };
 
-// Nettoyer le cache toutes les heures
+// Clear cache every hour
 setInterval(() => {
   confidenceIndexCache.cleanup();
-}, 3600000); // 1 heure en millisecondes
+}, 3600000); // 1 hour to milliseconds
 
 /**
  * Service class for ProgramProject
@@ -889,6 +890,76 @@ class ProgramProjectService {
       return Object.values(projectResults);
     } catch (error) {
       logger.error(`Error in getUserProjectPrograms: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Retrieves business sector statistics for a given program
+   * @param {string} programId - ID du programme
+   * @returns {Object} Distribution of sectors of activity in percentage
+   */
+  async getProgramActivitySectorsStats(programId) {
+    try {
+      // Retrieve all ProgramProjects for this program
+      const programProjects = await ProgramProject.find({ programId })
+        .populate({
+          path: 'projectId',
+          select: 'activitySector',
+          // Avoid compiling the Project template directly
+          populate: {
+            path: 'activitySector',
+            model: 'ActivitySector',
+            select: 'ACTIVITY_SECTOR'
+          }
+        });
+
+      // If no project found for this program
+      if (!programProjects || programProjects.length === 0) {
+        return {
+          success: false,
+          message: 'No projects found for this program',
+          sectors: []
+        };
+      }
+
+      // Extract business sectors
+      const sectors = {};
+      let totalProjects = 0;
+
+      // Count the occurrences of each sector
+      programProjects.forEach(programProject => {
+        if (programProject.projectId && programProject.projectId.activitySector) {
+          const sector = programProject.projectId.activitySector;
+          const sectorId = sector._id.toString();
+          
+          if (!sectors[sectorId]) {
+            sectors[sectorId] = {
+              _id: sectorId,
+              title: sector.ACTIVITY_SECTOR.Title,
+              count: 0
+            };
+          }
+          sectors[sectorId].count++;
+          totalProjects++;
+        }
+      });
+
+      // Calculate percentages
+      const sectorStats = Object.values(sectors).map(sector => ({
+        _id: sector._id,
+        title: sector.title,
+        count: sector.count,
+        percentage: (sector.count / totalProjects) * 100
+      }));
+
+      return {
+        success: true,
+        totalProjects,
+        sectors: sectorStats
+      };
+    } catch (error) {
+      logger.error(`Error retrieving business sector statistics: ${error.message}`);
       throw error;
     }
   }
