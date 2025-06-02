@@ -484,7 +484,9 @@ class ProgramController {
       const eligibilityCriteria = await CriteriaEligibility.find({
         programId,
         isActive: true,
-      }).populate("standardFieldId");
+      })
+        .populate("standardFieldId")
+        .populate("optionId");
 
       if (!eligibilityCriteria || eligibilityCriteria.length === 0) {
         return res.status(200).json({
@@ -519,6 +521,7 @@ class ProgramController {
       // Transform criteria for frontend
       const formattedCriteria = eligibilityCriteria.map((criterion) => {
         const standardField = criterion.standardFieldId;
+        const option = criterion.optionId;
         const fieldName = standardField.name;
 
         // Check if value is available in user data
@@ -536,12 +539,29 @@ class ProgramController {
           validationRules: criterion.validationRules,
           userValue: hasUserValue ? userValue : null,
           isPreFilled: hasUserValue,
+          // Include weight information from optionId
+          weight: option ? option.value : 3, // Default weight if option not found
+          option: option
+            ? {
+                id: option._id,
+                value: option.value,
+                label: option.fr || option.en || "No label",
+                isImportant: option.isItImportant,
+              }
+            : null,
         };
       });
 
       return res.status(200).json({
         success: true,
         criteria: formattedCriteria,
+        summary: {
+          totalCriteria: formattedCriteria.length,
+          preFilledCriteria: formattedCriteria.filter((c) => c.isPreFilled)
+            .length,
+          remainingToFill: formattedCriteria.filter((c) => !c.isPreFilled)
+            .length,
+        },
       });
     } catch (error) {
       return res.status(500).json({

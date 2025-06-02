@@ -48,13 +48,15 @@ class CandidaterRepository {
   /**
    * Get eligibility criteria for a program
    * @param {string} programId - Program ID
-   * @returns {Promise<Array>} - List of eligibility criteria
+   * @returns {Promise<Array>} - List of eligibility criteria with populated fields
    */
   async findEligibilityCriteria(programId) {
     return await CriteriaEligibility.find({
       programId,
       isActive: true,
-    }).populate("standardFieldId");
+    })
+      .populate("standardFieldId")
+      .populate("optionId");
   }
 
   /**

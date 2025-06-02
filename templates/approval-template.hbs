@@ -1,0 +1,99 @@
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Candidature Approuvée - {{programName}}</title>
+    <style>
+      body { font-family: 'Arial', sans-serif; background-color: #f8f9fa;
+      margin: 0; padding: 20px; color: #333; } .container { max-width: 600px;
+      margin: 0 auto; background-color: #ffffff; border-radius: 10px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); overflow: hidden; } .header {
+      background: linear-gradient(135deg, #28a745, #20c997); color: white;
+      padding: 30px 20px; text-align: center; } .header h1 { margin: 0;
+      font-size: 28px; font-weight: bold; } .header .icon { font-size: 48px;
+      margin-bottom: 10px; } .content { padding: 30px; } .success-message {
+      background-color: #d4edda; border: 1px solid #c3e6cb; border-radius: 5px;
+      padding: 20px; margin-bottom: 20px; text-align: center; } .success-message
+      h2 { color: #155724; margin: 0 0 10px 0; font-size: 24px; }
+      .success-message p { color: #155724; margin: 0; font-size: 16px; }
+      .info-box { background-color: #f8f9fa; border-left: 4px solid #28a745;
+      padding: 20px; margin: 20px 0; } .info-box h3 { margin: 0 0 10px 0; color:
+      #28a745; font-size: 18px; } .score-display { text-align: center; margin:
+      20px 0; } .score-circle { display: inline-block; width: 80px; height:
+      80px; border-radius: 50%; background: linear-gradient(135deg, #28a745,
+      #20c997); color: white; line-height: 80px; font-size: 24px; font-weight:
+      bold; } .next-steps { background-color: #e3f2fd; border-radius: 5px;
+      padding: 20px; margin: 20px 0; } .next-steps h3 { color: #1976d2; margin:
+      0 0 15px 0; } .next-steps ul { margin: 0; padding-left: 20px; }
+      .next-steps li { margin-bottom: 8px; color: #424242; } .footer {
+      background-color: #f8f9fa; padding: 20px; text-align: center; font-size:
+      14px; color: #6c757d; } .footer p { margin: 5px 0; } .signature {
+      margin-top: 30px; padding-top: 20px; border-top: 1px solid #e9ecef; color:
+      #6c757d; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <div class="icon">✅</div>
+        <h1>Félicitations !</h1>
+        <p>Votre candidature a été approuvée</p>
+      </div>
+
+      <div class="content">
+        <div class="success-message">
+          <h2>Candidature Approuvée</h2>
+          <p>Nous avons le plaisir de vous annoncer que votre candidature au
+            programme
+            <strong>{{programName}}</strong>
+            a été approuvée.</p>
+        </div>
+
+        <p>Bonjour <strong>{{participantName}}</strong>,</p>
+
+        <p>Nous sommes ravis de vous informer que votre candidature a été
+          <strong>approuvée</strong>
+          avec succès. Votre profil correspond parfaitement aux critères
+          d'éligibilité de notre programme.</p>
+
+        <div class="score-display">
+          <div class="score-circle">{{eligibilityPercentage}}%</div>
+          <p><strong>Score d'éligibilité</strong></p>
+        </div>
+
+        <div class="info-box">
+          <h3>🎯 Programme sélectionné</h3>
+          <p><strong>{{programName}}</strong></p>
+          <p>Vous faites maintenant partie de ce programme d'excellence.</p>
+        </div>
+
+        <div class="next-steps">
+          <h3>Prochaines étapes</h3>
+          <ul>
+            <li>Vous recevrez prochainement un email avec les détails du
+              programme</li>
+            <li>Un membre de notre équipe vous contactera dans les 5 jours
+              ouvrables</li>
+            <li>Préparez vos documents nécessaires pour la validation finale</li>
+            <li>Consultez régulièrement votre espace participant</li>
+          </ul>
+        </div>
+
+        <p>Nous sommes impatients de travailler avec vous et de vous accompagner
+          dans cette nouvelle étape de votre parcours.</p>
+
+        <div class="signature">
+          <p>Cordialement,</p>
+          <p><strong>L'équipe du programme {{programName}}</strong></p>
+          <p><em>Plateforme Xkorin</em></p>
+        </div>
+      </div>
+
+      <div class="footer">
+        <p>&copy; {{currentYear}} Plateforme Xkorin. Tous droits réservés.</p>
+        <p>Cet email a été envoyé automatiquement, merci de ne pas y répondre
+          directement.</p>
+      </div>
+    </div>
+  </body>
+</html>

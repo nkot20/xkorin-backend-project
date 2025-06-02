@@ -38,6 +38,41 @@ const sourceInvitation = fs.readFileSync(
 );
 const templateInvitation = Handlebars.compile(sourceInvitation);
 
+// Nouveaux templates pour la candidature
+const sourceApplicationConfirmation = fs.readFileSync(
+  "templates/application-confirmation-template.hbs",
+  "utf8"
+);
+const templateApplicationConfirmation = Handlebars.compile(
+  sourceApplicationConfirmation
+);
+
+const sourceDeadlineNotification = fs.readFileSync(
+  "templates/deadline-notification-template.hbs",
+  "utf8"
+);
+const templateDeadlineNotification = Handlebars.compile(
+  sourceDeadlineNotification
+);
+
+// Templates pour approbation et rejet
+const sourceApproval = fs.readFileSync(
+  "templates/approval-template.hbs",
+  "utf8"
+);
+const templateApproval = Handlebars.compile(sourceApproval);
+
+const sourceRejection = fs.readFileSync(
+  "templates/rejection-template.hbs",
+  "utf8"
+);
+const templateRejection = Handlebars.compile(sourceRejection);
+
+// Registrer les helpers Handlebars pour les comparaisons
+Handlebars.registerHelper("gte", function (a, b) {
+  return a >= b;
+});
+
 class EmailService {
   transporter = nodemailer.createTransport({
     // service: process.env.MAIL_SERVICE,
@@ -58,6 +93,52 @@ class EmailService {
         port: process.env.MAIL_PORT,
         secure: false,
     });*/
+
+  /**
+   * Load and compile template dynamically
+   * @param {string} templateName - Name of the template file (without .hbs extension)
+   * @returns {Function} - Compiled handlebars template
+   */
+  loadTemplate(templateName) {
+    try {
+      const templatePath = `templates/${templateName}.hbs`;
+      const source = fs.readFileSync(templatePath, "utf8");
+      return Handlebars.compile(source);
+    } catch (error) {
+      logger.error(`Failed to load template ${templateName}:`, error);
+      throw new Error(`Template ${templateName} not found or invalid`);
+    }
+  }
+
+  // Load templates for approval and rejection
+  templateApproval = null;
+  templateRejection = null;
+
+  constructor() {
+    try {
+      const sourceApproval = fs.readFileSync(
+        "templates/approval-template.hbs",
+        "utf8"
+      );
+      this.templateApproval = Handlebars.compile(sourceApproval);
+    } catch (error) {
+      logger.warn(
+        "Approval template not found, approval emails will not be sent"
+      );
+    }
+
+    try {
+      const sourceRejection = fs.readFileSync(
+        "templates/rejection-template.hbs",
+        "utf8"
+      );
+      this.templateRejection = Handlebars.compile(sourceRejection);
+    } catch (error) {
+      logger.warn(
+        "Rejection template not found, rejection emails will not be sent"
+      );
+    }
+  }
 
   sendMailForConnection = (data) => {
     const emailContent = templateConnexion(data);
@@ -162,6 +243,271 @@ class EmailService {
         }
       });
     });
+  };
+
+  /**
+   * Send application confirmation email
+   * @param {Object} data - Email data
+   */
+  sendApplicationConfirmationEmail = async (data) => {
+    try {
+      const emailData = {
+        ...data,
+        currentYear: new Date().getFullYear(),
+        eligibilityMessage: this.getEligibilityMessage(
+          data.eligibilityPercentage
+        ),
+        eligibilityMessageEn: this.getEligibilityMessageEn(
+          data.eligibilityPercentage
+        ),
+      };
+
+      const emailContent = templateApplicationConfirmation(emailData);
+      const mailOptions = {
+        from: process.env.MAIL_SOURCE,
+        to: data.email,
+        subject: `Confirmation de candidature - ${data.programName}`,
+        html: emailContent,
+      };
+
+      return new Promise((resolve, reject) => {
+        this.transporter.sendMail(mailOptions, (error, info) => {
+          if (error) {
+            logger.error("Error while sending confirmation email:", error);
+            reject(error);
+          } else {
+            logger.info("Confirmation email sent:", info.response);
+            resolve(info);
+          }
+        });
+      });
+    } catch (error) {
+      logger.error("Error in sendApplicationConfirmationEmail:", error);
+      throw error;
+    }
+  };
+
+  /**
+   * Send deadline notification to multiple participants
+   * @param {Array} participants - Array of participants
+   * @param {Object} program - Program data
+   */
+  sendDeadlineNotificationToParticipants = async (participants, program) => {
+    try {
+      let successful = 0;
+      let failed = 0;
+
+      const emailPromises = participants.map(async (participant) => {
+        try {
+          await this.sendDeadlineNotificationEmail({
+            email: participant.email,
+            participantName: participant.promoterName || "Participant",
+            programName: program.name,
+            eligibilityPercentage: participant.eligibilityPercentage || 0,
+            status: participant.status,
+            deadlineDate: this.formatDeadlineDate(program.endDate),
+            daysRemaining: this.calculateDaysRemaining(program.endDate),
+          });
+          successful++;
+        } catch (emailError) {
+          logger.error(
+            `Failed to send deadline email to ${participant.email}:`,
+            emailError
+          );
+          failed++;
+        }
+      });
+
+      await Promise.all(emailPromises);
+
+      return { successful, failed };
+    } catch (error) {
+      logger.error("Error in sendDeadlineNotificationToParticipants:", error);
+      throw error;
+    }
+  };
+
+  /**
+   * Send deadline notification email to a single participant
+   * @param {Object} data - Email data
+   */
+  sendDeadlineNotificationEmail = async (data) => {
+    try {
+      const emailData = {
+        ...data,
+        currentYear: new Date().getFullYear(),
+        eligibilityMessage: this.getEligibilityMessage(
+          data.eligibilityPercentage
+        ),
+        eligibilityMessageEn: this.getEligibilityMessageEn(
+          data.eligibilityPercentage
+        ),
+      };
+
+      const emailContent = templateDeadlineNotification(emailData);
+      const mailOptions = {
+        from: process.env.MAIL_SOURCE,
+        to: data.email,
+        subject: `URGENT: Date limite approche - ${data.programName}`,
+        html: emailContent,
+      };
+
+      return new Promise((resolve, reject) => {
+        this.transporter.sendMail(mailOptions, (error, info) => {
+          if (error) {
+            logger.error(
+              "Error while sending deadline notification email:",
+              error
+            );
+            reject(error);
+          } else {
+            logger.info("Deadline notification email sent:", info.response);
+            resolve(info);
+          }
+        });
+      });
+    } catch (error) {
+      logger.error("Error in sendDeadlineNotificationEmail:", error);
+      throw error;
+    }
+  };
+
+  /**
+   * Get eligibility message based on percentage (French)
+   * @param {number} percentage - Eligibility percentage
+   * @returns {string} - Message
+   */
+  getEligibilityMessage = (percentage) => {
+    if (percentage >= 80) {
+      return "Excellent ! Votre profil correspond très bien aux critères du programme.";
+    } else if (percentage >= 60) {
+      return "Très bien ! Votre profil répond à la plupart des critères du programme.";
+    } else if (percentage >= 40) {
+      return "Votre profil répond partiellement aux critères du programme.";
+    } else {
+      return "Votre candidature sera évaluée avec les autres participants.";
+    }
+  };
+
+  /**
+   * Get eligibility message based on percentage (English)
+   * @param {number} percentage - Eligibility percentage
+   * @returns {string} - Message
+   */
+  getEligibilityMessageEn = (percentage) => {
+    if (percentage >= 80) {
+      return "Excellent! Your profile matches very well with the program criteria.";
+    } else if (percentage >= 60) {
+      return "Very good! Your profile meets most of the program criteria.";
+    } else if (percentage >= 40) {
+      return "Your profile partially meets the program criteria.";
+    } else {
+      return "Your application will be evaluated with other participants.";
+    }
+  };
+
+  /**
+   * Format deadline date
+   * @param {Date} date - Deadline date
+   * @returns {string} - Formatted date
+   */
+  formatDeadlineDate = (date) => {
+    if (!date) return "Date non définie";
+    return new Date(date).toLocaleDateString("fr-FR", {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  };
+
+  /**
+   * Calculate days remaining until deadline
+   * @param {Date} deadlineDate - Deadline date
+   * @returns {number} - Days remaining
+   */
+  calculateDaysRemaining = (deadlineDate) => {
+    if (!deadlineDate) return 0;
+    const today = new Date();
+    const deadline = new Date(deadlineDate);
+    const diffTime = deadline - today;
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return Math.max(0, diffDays);
+  };
+
+  /**
+   * Send approval email to participant
+   * @param {Object} data - Email data
+   */
+  sendApprovalEmail = async (data) => {
+    try {
+      const emailData = {
+        ...data,
+        currentYear: new Date().getFullYear(),
+      };
+
+      const emailContent = templateApproval(emailData);
+      const mailOptions = {
+        from: process.env.MAIL_SOURCE,
+        to: data.email,
+        subject: `🎉 Candidature Approuvée - ${data.programName}`,
+        html: emailContent,
+      };
+
+      return new Promise((resolve, reject) => {
+        this.transporter.sendMail(mailOptions, (error, info) => {
+          if (error) {
+            logger.error("Error while sending approval email:", error);
+            reject(error);
+          } else {
+            logger.info(`Approval email sent to ${data.email}:`, info.response);
+            resolve(info);
+          }
+        });
+      });
+    } catch (error) {
+      logger.error("Error in sendApprovalEmail:", error);
+      throw error;
+    }
+  };
+
+  /**
+   * Send rejection email to participant
+   * @param {Object} data - Email data (must include threshold)
+   */
+  sendRejectionEmail = async (data) => {
+    try {
+      const emailData = {
+        ...data,
+        currentYear: new Date().getFullYear(),
+      };
+
+      const emailContent = templateRejection(emailData);
+      const mailOptions = {
+        from: process.env.MAIL_SOURCE,
+        to: data.email,
+        subject: `Résultat de candidature - ${data.programName}`,
+        html: emailContent,
+      };
+
+      return new Promise((resolve, reject) => {
+        this.transporter.sendMail(mailOptions, (error, info) => {
+          if (error) {
+            logger.error("Error while sending rejection email:", error);
+            reject(error);
+          } else {
+            logger.info(
+              `Rejection email sent to ${data.email}:`,
+              info.response
+            );
+            resolve(info);
+          }
+        });
+      });
+    } catch (error) {
+      logger.error("Error in sendRejectionEmail:", error);
+      throw error;
+    }
   };
 }
 
