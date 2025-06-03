@@ -1,5 +1,6 @@
 const candidaterRepository = require("../repositories/CandidaterRepository");
 const { ParticipantStatus } = require("../utils/enum");
+const emailService = require("./emailService");
 const {
   CandidaterMissingParametersError,
   CandidaterProgramClosedError,
@@ -12,6 +13,8 @@ const { UserNotFoundError } = require("../exceptions/UserNotFoundError");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
 const logger = require("../logger");
+const UsagerCompanyRepository = require("../repositories/UsagerCompanyRepository");
+const CompanyRepository = require("../repositories/CompanyRepository");
 
 class CandidaterService {
   /**
@@ -54,6 +57,43 @@ class CandidaterService {
       const userEmail = user ? user.email : null;
       const userTel = user ? user.mobile_no : usager.mobile_no;
 
+      // 2.1. Get company and promoter information via UserCompany relationship
+      let promoterName = null;
+      let companyName = null;
+
+      try {
+        // Find the user company relationship for this usager
+        const usagerCompanyRelations =
+          await UsagerCompanyRepository.findByUsagerId(usagerId);
+
+        if (usagerCompanyRelations && usagerCompanyRelations.length > 0) {
+          // Find the company where user is promoter
+          const promoterRelation = usagerCompanyRelations.find(
+            (relation) => relation.isPromoter === true
+          );
+
+          if (promoterRelation && promoterRelation.company) {
+            // Get company name
+            const company = await CompanyRepository.getCompany(
+              promoterRelation.company
+            );
+            if (company) {
+              companyName = company.name;
+            }
+
+            // Get promoter name from user
+            if (user) {
+              promoterName = user.name;
+            }
+          }
+        }
+      } catch (companyError) {
+        logger.warn(
+          `Could not fetch company information for usager ${usagerId}: ${companyError.message}`
+        );
+        // Continue with null values
+      }
+
       // 3. Get project
       const project = await candidaterRepository.findProjectById(projectId);
       if (!project) {
@@ -69,7 +109,7 @@ class CandidaterService {
       const eligibilityCriteria =
         await candidaterRepository.findEligibilityCriteria(programId);
 
-      // 6. Check if all required criteria are met
+      // 6. Validate criteria and calculate eligibility percentage
       const validationErrors = this.validateEligibilityCriteria(
         eligibilityCriteria,
         formData,
@@ -77,8 +117,23 @@ class CandidaterService {
         usager
       );
 
+      // Calculate eligibility percentage regardless of validation errors
+      const eligibilityPercentage = this.calculateEligibilityPercentage(
+        eligibilityCriteria,
+        formData,
+        user || {},
+        usager
+      );
+
+      // Log validation errors but continue with application
       if (validationErrors.length > 0) {
-        throw new CandidaterCriteriaNotMetError(validationErrors);
+        logger.info(
+          `Validation errors found but continuing with application:`,
+          {
+            errors: validationErrors,
+            eligibilityPercentage,
+          }
+        );
       }
 
       // 7. Check if user has already applied to this program with this project
@@ -135,59 +190,50 @@ class CandidaterService {
         programId
       );
 
-      // 9. Prepare phases_status data
+      // 9. Prepare phases_status data avec phase et step spécifiques
       const phases_status = programPhases.map((phase) => {
+        const isTargetPhase =
+          phase.phaseId._id.toString() === "67e209c6fcaf986a824946b6"; // Phase identification beneficiaries
+
         return {
           phaseId: phase.phaseId._id,
-          status: "failed", // Default value to be modified below
-          steps: phase.steps.map((step) => ({
-            stepId: step.stepId._id,
-            status: "failed", // Default value to be modified below
-          })),
+          status: isTargetPhase ? "in_progress" : "failed", // Target phase is in progress, other phases are failed
+          steps: phase.steps.map((step) => {
+            const isTargetStep =
+              step.stepId._id.toString() === "67ee5e43c7ae04ebe100a02d"; // Step candidature
+            return {
+              stepId: step.stepId._id,
+              status: isTargetPhase && isTargetStep ? "in_progress" : "failed", // Target step is in progress, other steps are failed
+            };
+          }),
         };
       });
 
-      // Set only first phase and first step as "in_progress"
-      if (phases_status.length > 0) {
-        // All phases are in "failed" state by default (as secure fallback)
-        phases_status.forEach((phase) => {
-          phase.status = "failed";
-          phase.steps.forEach((step) => {
-            step.status = "failed";
-          });
-        });
-
-        // Except first phase and its first step
-        if (phases_status[0]) {
-          phases_status[0].status = "in_progress";
-          if (phases_status[0].steps && phases_status[0].steps.length > 0) {
-            phases_status[0].steps[0].status = "in_progress";
-          }
-        }
-      }
-
-      // 10. Save participant with form data
+      // 10. Save participant with correct information
       const participantData = {
         email: userEmail,
         tel: userTel,
         programId,
-        promoterName: usager.function,
-        companyName: formData.company_name || formData["Company Name"] || "", // If available in submitted data
-        status: ParticipantStatus.REGISTERED,
+        promoterName: promoterName || "", // Use promoter name from company relation or fallback to usager.function
+        companyName: companyName || "", // Use company name from company relation
+        status:
+          eligibilityPercentage === 100
+            ? ParticipantStatus.APPROVED
+            : ParticipantStatus.REJECTED,
         registeredAt: new Date(),
-        // Save all form data
-        formData: formData,
+        eligibilityPercentage: eligibilityPercentage,
       };
 
       const participant = await candidaterRepository.saveParticipant(
         participantData
       );
 
-      // 11. Create program-project link with phases
+      // 11. Create program-project link with phases and form data
       const programProjectData = {
         programId,
         projectId,
         phases_status: phases_status,
+        formData: formData, // Save form data in ProgramProject instead of Participant
       };
 
       const programProject = await candidaterRepository.saveProgramProject(
@@ -197,10 +243,33 @@ class CandidaterService {
       // 12. Update program with user
       await candidaterRepository.updateProgramAddUser(programId, usager._id);
 
+      // 13. Send confirmation email with eligibility percentage
+      try {
+        // Use user name from User model for participantName
+        const participantName = user ? user.name : usager.function;
+
+        await emailService.sendApplicationConfirmationEmail({
+          email: userEmail,
+          participantName: participantName,
+          programName: program.name,
+          eligibilityPercentage: eligibilityPercentage,
+          projectTitle: project.title,
+        });
+        logger.info(
+          `Confirmation email sent to ${userEmail} for program ${programId}`
+        );
+      } catch (emailError) {
+        logger.error(
+          `Failed to send confirmation email: ${emailError.message}`,
+          { emailError }
+        );
+      }
+
       return {
         participantId: participant._id,
         programProjectId: programProject._id,
         phases: phases_status,
+        eligibilityPercentage: eligibilityPercentage,
       };
     } catch (error) {
       logger.error(`Error during application: ${error.message}`, { error });
@@ -416,6 +485,247 @@ class CandidaterService {
     }
 
     return null;
+  }
+
+  /**
+   * Calculate eligibility percentage based on criteria and form data
+   * Follows the exact logic from the Python script
+   * @param {Array} criteria - Eligibility criteria
+   * @param {Object} formData - Submitted form data
+   * @param {Object} user - User data
+   * @param {Object} usager - Usager data
+   * @returns {number} - Eligibility percentage (0-100)
+   */
+  calculateEligibilityPercentage(criteria, formData, user, usager) {
+    try {
+      // Combine user and usager data for evaluation
+      const userData = {
+        ...user,
+        ...usager.toObject(),
+        ...formData,
+      };
+
+      // Group criteria by groups
+      const groups = this.groupCriteriaByTarget(criteria);
+
+      let maxPercentage = 0;
+
+      // Calculate percentage for each group and take the maximum (alt_rank_candidates logic)
+      Object.keys(groups).forEach((groupKey) => {
+        const groupCriteria = groups[groupKey];
+
+        if (groupCriteria.length === 0) {
+          return; // Skip empty groups
+        }
+
+        let totalWeight = 0; // total in Python
+        let passedWeight = 0; // passed in Python
+
+        groupCriteria.forEach((criterion) => {
+          const fieldName = criterion.standardFieldId.name;
+          const fieldValue = userData[fieldName];
+          const weight = this.getFieldWeight(criterion);
+
+          totalWeight += weight;
+
+          // Check if criterion is satisfied (similar to Python comparatives logic)
+          let criterionPassed = false;
+          criterion.validationRules.forEach((rule) => {
+            if (
+              this.evaluateRule(
+                rule,
+                fieldValue,
+                criterion.standardFieldId.type
+              )
+            ) {
+              criterionPassed = true;
+            }
+          });
+
+          if (criterionPassed) {
+            passedWeight += weight;
+          }
+        });
+
+        // Calculate group percentage: (passed/total)*100
+        const groupPercentage =
+          totalWeight > 0 ? (passedWeight / totalWeight) * 100 : 0;
+
+        // Take the maximum percentage across all groups
+        if (groupPercentage > maxPercentage) {
+          maxPercentage = groupPercentage;
+        }
+      });
+
+      return Math.round(maxPercentage);
+    } catch (error) {
+      logger.error(
+        `Error calculating eligibility percentage: ${error.message}`,
+        {
+          error,
+        }
+      );
+      return 0;
+    }
+  }
+
+  /**
+   * Group criteria by target groups (similar to Python conditions groups)
+   * @param {Array} criteria - Eligibility criteria
+   * @returns {Object} - Grouped criteria
+   */
+  groupCriteriaByTarget(criteria) {
+    const groups = {
+      women: [], // group1
+      youth: [], // group2
+      general: [], // general group for other criteria
+    };
+
+    criteria.forEach((criterion) => {
+      const fieldName = criterion.standardFieldId.name.toLowerCase();
+
+      // Analyze validation rules to determine group classification
+      let isWomenCriteria = false;
+      let isYouthCriteria = false;
+
+      // Check if it's a gender/women-specific criterion
+      if (fieldName.includes("gender") || fieldName.includes("genre")) {
+        // Check if the rule specifically targets women
+        criterion.validationRules.forEach((rule) => {
+          if (
+            rule.type === "EQUALS" &&
+            (rule.value === "F" ||
+              rule.value === "FEMININ" ||
+              rule.value === "Female")
+          ) {
+            isWomenCriteria = true;
+          }
+        });
+      }
+
+      // Check if it's an age/youth-specific criterion
+      if (fieldName.includes("age") || fieldName.includes("birthdate")) {
+        // Check if the rule targets youth (less than certain age)
+        criterion.validationRules.forEach((rule) => {
+          if (
+            (rule.type === "LESS_THAN" || rule.type === "MAX_VALUE") &&
+            parseInt(rule.value) <= 35
+          ) {
+            // Consider youth as <= 35
+            isYouthCriteria = true;
+          }
+        });
+      }
+
+      // Classification logic
+      if (isWomenCriteria) {
+        groups.women.push(criterion);
+      } else if (isYouthCriteria) {
+        groups.youth.push(criterion);
+      } else {
+        // Add to both women and youth groups if it's a general criterion
+        // This follows the Python logic where location, activity_sector, children
+        // appear in both group1 and group2
+        if (
+          fieldName.includes("location") ||
+          fieldName.includes("lieu") ||
+          fieldName.includes("activity") ||
+          fieldName.includes("secteur") ||
+          fieldName.includes("children") ||
+          fieldName.includes("enfants")
+        ) {
+          groups.women.push(criterion);
+          groups.youth.push(criterion);
+        } else {
+          groups.general.push(criterion);
+        }
+      }
+    });
+
+    return groups;
+  }
+
+  /**
+   * Get weight for a field based on its OptionId value (dynamic from database)
+   * @param {Object} criterion - Criterion object with populated optionId
+   * @returns {number} - Weight value from option.value
+   */
+  getFieldWeight(criterion) {
+    try {
+      // Use the value from the populated optionId
+      if (criterion.optionId && criterion.optionId.value !== undefined) {
+        return criterion.optionId.value;
+      }
+
+      // Fallback to a default weight if optionId is not populated or value is missing
+      logger.warn(
+        `Missing option value for criterion ${criterion._id}, using default weight`
+      );
+      return 3; // Default weight
+    } catch (error) {
+      logger.error(`Error getting field weight: ${error.message}`);
+      return 3; // Default weight in case of error
+    }
+  }
+
+  /**
+   * Evaluate a rule against a value (Python comparatives functions)
+   * @param {Object} rule - Validation rule
+   * @param {*} value - Value to evaluate
+   * @param {string} fieldType - Field type
+   * @returns {boolean} - Whether rule is satisfied
+   */
+  evaluateRule(rule, value, fieldType) {
+    if (value === undefined || value === null) {
+      return rule.type !== "REQUIRED";
+    }
+
+    switch (rule.type) {
+      case "REQUIRED":
+        return value !== "" && value !== null && value !== undefined;
+
+      case "EQUALS": // equals function in Python
+        return value === rule.value;
+
+      case "NOT_EQUALS": // different function in Python
+        return value !== rule.value;
+
+      case "IN_LIST": // belongs_to function in Python
+        return rule.values && rule.values.includes(value);
+
+      case "NOT_IN_LIST": // doesnt_belong_to function in Python
+        return rule.values && !rule.values.includes(value);
+
+      case "GREATER_THAN": // greater_than function in Python
+        return parseFloat(value) > parseFloat(rule.value);
+
+      case "GREATER_OR_EQUALS": // greater_or_equals function in Python
+        return parseFloat(value) >= parseFloat(rule.value);
+
+      case "LESS_THAN": // less_than function in Python
+        return parseFloat(value) < parseFloat(rule.value);
+
+      case "LESS_OR_EQUALS": // less_or_equals function in Python
+        return parseFloat(value) <= parseFloat(rule.value);
+
+      case "MIN_VALUE": // Equivalent to greater_or_equals
+        return parseFloat(value) >= parseFloat(rule.value);
+
+      case "MAX_VALUE": // Equivalent to less_or_equals
+        return parseFloat(value) <= parseFloat(rule.value);
+
+      case "BETWEEN": // inclusive_between function in Python
+        if (rule.values && rule.values.length === 2) {
+          const minVal = parseFloat(rule.values[0]);
+          const maxVal = parseFloat(rule.values[1]);
+          const numVal = parseFloat(value);
+          return numVal >= minVal && numVal <= maxVal;
+        }
+        return false;
+
+      default:
+        return true; // Unknown rule type, consider as passed
+    }
   }
 }
 

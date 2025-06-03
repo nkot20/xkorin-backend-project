@@ -111,6 +111,10 @@ const ProgramProjectSchema = new Schema(
       ],
       default: [],
     },
+    formData: {
+      type: Schema.Types.Mixed,
+      default: {},
+    },
     createdAt: {
       type: Date,
       default: Date.now,

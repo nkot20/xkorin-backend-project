@@ -99,32 +99,36 @@ class ResourceController {
   async getCumulativeFinancialNeedsByProgramId(req, res) {
     try {
       const { programId } = req.params;
-      
-      logger.info(`Retrieving cumulative financial needs for program: ${programId}`);
-      
-      const cumulativeNeeds = await ResourceService.getCumulativeFinancialNeedsByProgramId(programId);
-      
+
+      logger.info(
+        `Retrieving cumulative financial needs for program: ${programId}`
+      );
+
+      const cumulativeNeeds =
+        await ResourceService.getCumulativeFinancialNeedsByProgramId(programId);
+
       return res.status(200).json({
         success: true,
         data: cumulativeNeeds,
-        message: "Cumulative financial needs retrieved successfully"
+        message: "Cumulative financial needs retrieved successfully",
       });
-      
     } catch (error) {
-      logger.error(`Error in getCumulativeFinancialNeedsByProgramId: ${error.stack}`);
-      
+      logger.error(
+        `Error in getCumulativeFinancialNeedsByProgramId: ${error.stack}`
+      );
+
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "fr"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr")
+          message: internalError.getMessage(req.lang || "fr"),
         });
       }
     }
