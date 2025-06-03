@@ -778,7 +778,10 @@ class ParticipantController {
 
       return res.status(200).json({
         success: true,
-        message: "Participants eligibility retrieved successfully",
+        message:
+          req.lang === "fr"
+            ? "Participants traités avec succès"
+            : "Participants processed successfully",
         data: result,
       });
     } catch (error) {
@@ -812,7 +815,10 @@ class ParticipantController {
       if (threshold < 0 || threshold > 100) {
         return res.status(400).json({
           success: false,
-          message: "Le seuil doit être entre 0 et 100",
+          message:
+            req.lang === "en"
+              ? "Threshold must be between 0 and 100"
+              : "Le seuil doit être entre 0 et 100",
         });
       }
 
@@ -824,7 +830,7 @@ class ParticipantController {
 
       return res.status(200).json({
         success: true,
-        message: "Participants traités avec succès",
+        message: "Participant success",
         data: result,
       });
     } catch (error) {
@@ -837,10 +843,7 @@ class ParticipantController {
         });
       }
 
-      return res.status(500).json({
-        success: false,
-        message: "Erreur interne du serveur",
-      });
+      throw new GeneralInternalServerError();
     }
   }
 
@@ -859,7 +862,7 @@ class ParticipantController {
 
       return res.status(200).json({
         success: true,
-        message: "Résumé des participants récupéré avec succès",
+        message: "Resume participants success",
         data: result,
       });
     } catch (error) {
@@ -872,10 +875,7 @@ class ParticipantController {
         });
       }
 
-      return res.status(500).json({
-        success: false,
-        message: "Erreur interne du serveur",
-      });
+      throw new GeneralInternalServerError();
     }
   }
 
@@ -916,11 +916,7 @@ class ParticipantController {
       logger.error(`Error in sendDeadlineNotifications: ${error.message}`, {
         error,
       });
-      return res.status(500).json({
-        success: false,
-        message: "Internal server error",
-        error: error.message,
-      });
+      throw new GeneralInternalServerError();
     }
   }
 }

@@ -6,6 +6,7 @@ const ResourceNotFoundError = require("../exceptions/resource/ResourceNotFoundEr
 const ProgramProjectNotFoundError = require("../exceptions/programProject/ProgramProjectNotFoundError");
 const InvalidIdError = require("../exceptions/InvalidIdError");
 const NeedRange = require("../models/NeedRange");
+const Resources = require("../models/Resources");
 
 /**
  * Service class for Resources
@@ -26,14 +27,18 @@ class ResourceService {
       }
 
       // Check if programProject exists
-      const programProject = await ResourceRepository.findProgramProjectById(programProjectId);
+      const programProject = await ResourceRepository.findProgramProjectById(
+        programProjectId
+      );
       if (!programProject) {
         logger.error(`ProgramProject not found with ID: ${programProjectId}`);
         throw new ProgramProjectNotFoundError();
       }
 
       // Retrieve the associated resource
-      const resource = await ResourceRepository.findByProgramProjectId(programProjectId);
+      const resource = await ResourceRepository.findByProgramProjectId(
+        programProjectId
+      );
       if (!resource) {
         logger.error(
           `Resource not found for programProjectId: ${programProjectId}`
@@ -136,22 +141,36 @@ class ResourceService {
     try {
       // Validate programProjectId
       if (!ResourceRepository.isValidObjectId(resourceData.programProjectId)) {
-        logger.error(`Invalid programProject ID format: ${resourceData.programProjectId}`);
+        logger.error(
+          `Invalid programProject ID format: ${resourceData.programProjectId}`
+        );
         throw new InvalidIdError();
       }
 
       // Check if programProject exists
-      const programProject = await ResourceRepository.findProgramProjectById(resourceData.programProjectId);
+      const programProject = await ResourceRepository.findProgramProjectById(
+        resourceData.programProjectId
+      );
       if (!programProject) {
-        logger.error(`ProgramProject not found with ID: ${resourceData.programProjectId}`);
+        logger.error(
+          `ProgramProject not found with ID: ${resourceData.programProjectId}`
+        );
         throw new ProgramProjectNotFoundError();
       }
 
       // Check if resource already exists for this programProject
-      const existingResource = await ResourceRepository.findByProgramProjectId(resourceData.programProjectId);
+      const existingResource = await ResourceRepository.findByProgramProjectId(
+        resourceData.programProjectId
+      );
       if (existingResource) {
-        logger.error(`Resource already exists for programProjectId: ${resourceData.programProjectId}`);
-        throw new CustomError("RESOURCE_ALREADY_EXISTS", "Une ressource existe déjà pour ce projet de programme", 409);
+        logger.error(
+          `Resource already exists for programProjectId: ${resourceData.programProjectId}`
+        );
+        throw new CustomError(
+          "RESOURCE_ALREADY_EXISTS",
+          "Une ressource existe déjà pour ce projet de programme",
+          409
+        );
       }
 
       return await ResourceRepository.create(resourceData);
@@ -179,13 +198,20 @@ class ResourceService {
       }
 
       // Check if resource exists
-      const existingResource = await ResourceRepository.findByProgramProjectId(programProjectId);
+      const existingResource = await ResourceRepository.findByProgramProjectId(
+        programProjectId
+      );
       if (!existingResource) {
-        logger.error(`Resource not found for programProjectId: ${programProjectId}`);
+        logger.error(
+          `Resource not found for programProjectId: ${programProjectId}`
+        );
         throw new ResourceNotFoundError();
       }
 
-      return await ResourceRepository.updateByProgramProjectId(programProjectId, updateData);
+      return await ResourceRepository.updateByProgramProjectId(
+        programProjectId,
+        updateData
+      );
     } catch (error) {
       logger.error(`Error in updateResource: ${error.stack}`);
       if (error instanceof CustomError) {
@@ -208,28 +234,37 @@ class ResourceService {
         throw new InvalidIdError();
       }
 
-      logger.info(`Getting cumulative financial needs for program: ${programId}`);
+      logger.info(
+        `Getting cumulative financial needs for program: ${programId}`
+      );
 
-      const cumulativeNeeds = await ResourceRepository.getCumulativeFinancialNeedsByProgramId(programId);
+      const cumulativeNeeds =
+        await ResourceRepository.getCumulativeFinancialNeedsByProgramId(
+          programId
+        );
 
       // Calculate ratios
-      const allocatedToEstimatedRatio = cumulativeNeeds.totalEstimated > 0 
-        ? cumulativeNeeds.totalAllowed / cumulativeNeeds.totalEstimated 
-        : 0;
+      const allocatedToEstimatedRatio =
+        cumulativeNeeds.totalEstimated > 0
+          ? cumulativeNeeds.totalAllowed / cumulativeNeeds.totalEstimated
+          : 0;
 
-      const allocatedToAuditedRatio = cumulativeNeeds.totalAudited > 0 
-        ? cumulativeNeeds.totalAllowed / cumulativeNeeds.totalAudited 
-        : 0;
+      const allocatedToAuditedRatio =
+        cumulativeNeeds.totalAudited > 0
+          ? cumulativeNeeds.totalAllowed / cumulativeNeeds.totalAudited
+          : 0;
 
       return {
         ...cumulativeNeeds,
         ratios: {
           allocatedToEstimated: allocatedToEstimatedRatio,
-          allocatedToAudited: allocatedToAuditedRatio
-        }
+          allocatedToAudited: allocatedToAuditedRatio,
+        },
       };
     } catch (error) {
-      logger.error(`Error in getCumulativeFinancialNeedsByProgramId: ${error.stack}`);
+      logger.error(
+        `Error in getCumulativeFinancialNeedsByProgramId: ${error.stack}`
+      );
       if (error instanceof CustomError) {
         throw error;
       }
@@ -457,8 +492,6 @@ class ResourceService {
       throw error;
     }
   }
-
-  
 }
 
 module.exports = new ResourceService();

@@ -38,7 +38,6 @@ const sourceInvitation = fs.readFileSync(
 );
 const templateInvitation = Handlebars.compile(sourceInvitation);
 
-// Nouveaux templates pour la candidature
 const sourceApplicationConfirmation = fs.readFileSync(
   "templates/application-confirmation-template.hbs",
   "utf8"
@@ -55,7 +54,6 @@ const templateDeadlineNotification = Handlebars.compile(
   sourceDeadlineNotification
 );
 
-// Templates pour approbation et rejet
 const sourceApproval = fs.readFileSync(
   "templates/approval-template.hbs",
   "utf8"
@@ -68,7 +66,7 @@ const sourceRejection = fs.readFileSync(
 );
 const templateRejection = Handlebars.compile(sourceRejection);
 
-// Registrer les helpers Handlebars pour les comparaisons
+// Register helpers handlebars for comparaisons
 Handlebars.registerHelper("gte", function (a, b) {
   return a >= b;
 });

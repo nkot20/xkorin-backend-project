@@ -1,6 +1,6 @@
 const candidaterRepository = require("../repositories/CandidaterRepository");
 const { ParticipantStatus } = require("../utils/enum");
-const emailService = require("./EmailService");
+const emailService = require("./emailService");
 const {
   CandidaterMissingParametersError,
   CandidaterProgramClosedError,
@@ -263,7 +263,6 @@ class CandidaterService {
           `Failed to send confirmation email: ${emailError.message}`,
           { emailError }
         );
-        // N'interrompons pas le processus si l'email échoue
       }
 
       return {
@@ -590,7 +589,7 @@ class CandidaterService {
       let isYouthCriteria = false;
 
       // Check if it's a gender/women-specific criterion
-      if (fieldName.includes("gender") || fieldName.includes("sexe")) {
+      if (fieldName.includes("gender") || fieldName.includes("genre")) {
         // Check if the rule specifically targets women
         criterion.validationRules.forEach((rule) => {
           if (
