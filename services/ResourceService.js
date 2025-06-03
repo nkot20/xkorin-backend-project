@@ -168,7 +168,7 @@ class ResourceService {
         );
         throw new CustomError(
           "RESOURCE_ALREADY_EXISTS",
-          "Une ressource existe déjà pour ce projet de programme",
+          "Ressource Already exist for this program",
           409
         );
       }

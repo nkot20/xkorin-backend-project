@@ -862,7 +862,7 @@ class ParticipantController {
 
       return res.status(200).json({
         success: true,
-        message: "Resume participants success",
+        message: "Participants summary successfully retrieved",
         data: result,
       });
     } catch (error) {
