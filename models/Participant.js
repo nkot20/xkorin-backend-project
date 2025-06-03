@@ -55,9 +55,19 @@ const participantSchema = new Schema(
       type: Date,
       default: null,
     },
-    formData: {
-      type: Schema.Types.Mixed,
-      default: {},
+    approvedAt: {
+      type: Date,
+      default: null,
+    },
+    rejectedAt: {
+      type: Date,
+      default: null,
+    },
+    eligibilityPercentage: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 100,
     },
   },
   {

@@ -3,20 +3,23 @@ const router = express.Router();
 const Joi = require("joi");
 const multer = require("multer");
 const path = require("path");
-const participantController = require("../../../controllers/participant.controller");
+const ParticipantController = require("../../../controllers/participant.controller");
 const validateSchema = require("../../../middlewares/validationSchema");
 const asyncHandler = require("../../../middlewares/asyncHandler");
 
 // Schema for creating multiple participants
-const participantsBatchCreateSchema = Joi.array().items(
-  Joi.object({
-    email: Joi.string().email().required(),
-    tel: Joi.string().allow("", null),
-    programId: Joi.string().required(),
-    promoterName: Joi.string().allow("", null),
-    companyName: Joi.string().allow("", null),
-  })
-).min(1).required();
+const participantsBatchCreateSchema = Joi.array()
+  .items(
+    Joi.object({
+      email: Joi.string().email().required(),
+      tel: Joi.string().allow("", null),
+      programId: Joi.string().required(),
+      promoterName: Joi.string().allow("", null),
+      companyName: Joi.string().allow("", null),
+    })
+  )
+  .min(1)
+  .required();
 
 // schema for creating a participant
 const participantCreateSchema = Joi.object({
@@ -41,7 +44,7 @@ const linkUsagerSchema = Joi.object({
 router.post(
   "/create",
   validateSchema(participantCreateSchema),
-  asyncHandler(participantController.createParticipant)
+  asyncHandler(ParticipantController.createParticipant)
 );
 
 /**
@@ -52,7 +55,7 @@ router.post(
 router.post(
   "/create-with-list",
   validateSchema(participantsBatchCreateSchema),
-  asyncHandler(participantController.createMultipleParticipants)
+  asyncHandler(ParticipantController.createMultipleParticipants)
 );
 /**
  * @route GET /program/:programId
@@ -61,7 +64,7 @@ router.post(
  */
 router.get(
   "/program/:programId",
-  asyncHandler(participantController.getParticipantsByProgram)
+  asyncHandler(ParticipantController.getParticipantsByProgram)
 );
 
 /**
@@ -71,7 +74,7 @@ router.get(
  */
 router.get(
   "/code/:code",
-  asyncHandler(participantController.getParticipantByCode)
+  asyncHandler(ParticipantController.getParticipantByCode)
 );
 
 /**
@@ -81,8 +84,8 @@ router.get(
  */
 router.get(
   "/institution/:institutionId",
-  asyncHandler(participantController.getParticipantsByInstitutionId)
-); 
+  asyncHandler(ParticipantController.getParticipantsByInstitutionId)
+);
 /**
  * @route POST /link-usager
  * @desc Link a usager to a participant
@@ -91,10 +94,8 @@ router.get(
 router.post(
   "/link-usager",
   validateSchema(linkUsagerSchema),
-  asyncHandler(participantController.linkUsagerToParticipant)
+  asyncHandler(ParticipantController.linkUsagerToParticipant)
 );
-
-
 
 /**
  * @route GET /institution/:institutionId/participants/evolution
@@ -103,7 +104,7 @@ router.post(
  */
 router.get(
   "/institution/:institutionId/participants/evolution",
-  asyncHandler(participantController.getParticipantCountEvolution)
+  asyncHandler(ParticipantController.getParticipantCountEvolution)
 );
 
 /**
@@ -113,7 +114,7 @@ router.get(
  */
 router.get(
   "/institution/:institutionId/participants/selection-rate",
-  asyncHandler(participantController.getParticipantSelectionRate)
+  asyncHandler(ParticipantController.getParticipantSelectionRate)
 );
 
 /**
@@ -123,7 +124,7 @@ router.get(
  */
 router.get(
   "/participants/global-selection-rate",
-  asyncHandler(participantController.getGlobalParticipantSelectionRate)
+  asyncHandler(ParticipantController.getGlobalParticipantSelectionRate)
 );
 
 /**
@@ -133,7 +134,7 @@ router.get(
  */
 router.get(
   "/participants/growth-rate/:institutionId",
-  asyncHandler(participantController.getParticipantGrowthRate)
+  asyncHandler(ParticipantController.getParticipantGrowthRate)
 );
 
 /**
@@ -143,7 +144,7 @@ router.get(
  */
 router.get(
   "/participants/selected/:institutionId",
-  asyncHandler(participantController.getSelectedParticipantsCount)
+  asyncHandler(ParticipantController.getSelectedParticipantsCount)
 );
 
 /**
@@ -153,7 +154,7 @@ router.get(
  */
 router.get(
   "/participants/selection-rate-comparison/:institutionId",
-  asyncHandler(participantController.getSelectionRateComparison)
+  asyncHandler(ParticipantController.getSelectionRateComparison)
 );
 
 /**
@@ -163,7 +164,7 @@ router.get(
  */
 router.get(
   "/participants/by-phase/:institutionId",
-  asyncHandler(participantController.getParticipantsByPhase)
+  asyncHandler(ParticipantController.getParticipantsByPhase)
 );
 
 /**
@@ -173,7 +174,57 @@ router.get(
  */
 router.get(
   "/participants/evolution-status/:programId/:phaseId",
-  asyncHandler(participantController.getParticipantEvolutionStatus)
+  asyncHandler(ParticipantController.getParticipantEvolutionStatus)
+);
+
+/**
+ * @route GET /:programId/eligibility
+ * @desc Get participants of a program with their eligibility percentages
+ * @access Private
+ * @param {string} programId - The ID of the program
+ * @param {number} page - Page number for pagination (optional)
+ * @param {number} limit - Number of items per page (optional)
+ * @param {string} sortBy - Field to sort by (optional)
+ * @param {string} sortOrder - Sort order: 'asc' or 'desc' (optional)
+ */
+router.get(
+  "/:programId/eligibility",
+  asyncHandler(ParticipantController.getParticipantsEligibility)
+);
+
+/**
+ * @route POST /:programId/deadline-notifications
+ * @desc Send deadline notification emails to all participants of a program
+ * @access Private
+ * @param {string} programId - The ID of the program
+ */
+router.post(
+  "/:programId/deadline-notifications",
+  asyncHandler(ParticipantController.sendDeadlineNotifications)
+);
+
+/**
+ * @route POST /:programId/process-by-threshold
+ * @desc Process participants approval/rejection based on eligibility threshold
+ * @access Private
+ * @param {string} programId - The ID of the program
+ * @param {number} threshold - Eligibility threshold percentage (0-100)
+ * @param {boolean} sendEmails - Whether to send notification emails
+ */
+router.post(
+  "/:programId/process-by-threshold",
+  asyncHandler(ParticipantController.processParticipantsByThreshold)
+);
+
+/**
+ * @route GET /:programId/summary
+ * @desc Get participants summary by status for a program
+ * @access Private
+ * @param {string} programId - The ID of the program
+ */
+router.get(
+  "/:programId/summary",
+  asyncHandler(ParticipantController.getParticipantsSummaryByStatus)
 );
 
 module.exports = router;

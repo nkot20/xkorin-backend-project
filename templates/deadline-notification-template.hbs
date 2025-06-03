@@ -1,0 +1,136 @@
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Notification Date Limite | Deadline Notification</title>
+    <style>
+      body { font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.8;
+      color: #1f2937; margin: 0; padding: 0; background-color: #f3f4f6; }
+      .container { max-width: 600px; margin: 40px auto; padding: 0;
+      background-color: #ffffff; border-radius: 8px; box-shadow: 0 4px 6px -1px
+      rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); } .header {
+      background: linear-gradient(135deg, #dc2626, #b91c1c); color: white;
+      text-align: center; padding: 40px 20px; border-radius: 8px 8px 0 0; }
+      .header h1 { margin: 0; font-size: 28px; font-weight: 600; } .content {
+      padding: 40px; background-color: #ffffff; border-radius: 0 0 8px 8px; }
+      .section { margin-bottom: 30px; padding-bottom: 30px; border-bottom: 1px
+      solid #e5e7eb; } .section:last-child { border-bottom: none; margin-bottom:
+      0; padding-bottom: 0; } .deadline-alert { background:
+      linear-gradient(135deg, #fef2f2, #fee2e2); border: 2px solid #fca5a5;
+      border-radius: 8px; padding: 20px; margin: 20px 0; text-align: center; }
+      .deadline-date { font-size: 24px; font-weight: bold; color: #dc2626;
+      margin: 10px 0; } .urgency-message { font-size: 18px; color: #991b1b;
+      font-weight: 600; } .eligibility-reminder { background: #f3f4f6; padding:
+      20px; border-radius: 8px; margin: 20px 0; } .score-display { font-size:
+      20px; font-weight: bold; color: #059669; } .action-required { background:
+      #fffbeb; border: 2px solid #f59e0b; padding: 20px; border-radius: 8px;
+      margin: 20px 0; } .footer { text-align: center; margin-top: 30px;
+      font-size: 14px; color: #6b7280; } .language-divider { border-top: 2px
+      solid #e5e7eb; margin: 30px 0; } .warning-icon { font-size: 48px;
+      text-align: center; margin: 20px 0; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>⚠️ Date Limite Approche</h1>
+      </div>
+      <div class="content">
+        <!-- French Section -->
+        <div class="section">
+          <div class="warning-icon">⏰</div>
+
+          <p>Bonjour {{participantName}},</p>
+
+          <p>Nous espérons que vous allez bien. Nous vous écrivons concernant
+            votre candidature au programme
+            <strong>{{programName}}</strong>.</p>
+
+          <div class="deadline-alert">
+            <div class="urgency-message">ATTENTION : Date limite approche !</div>
+            <div class="deadline-date">{{deadlineDate}}</div>
+            <p>Il vous reste
+              <strong>{{daysRemaining}} jour(s)</strong>
+              pour finaliser votre candidature.</p>
+          </div>
+
+          <div class="eligibility-reminder">
+            <h3>Rappel de votre éligibilité :</h3>
+            <div class="score-display">Score actuel :
+              {{eligibilityPercentage}}%</div>
+            <p>{{eligibilityMessage}}</p>
+          </div>
+
+          <div class="action-required">
+            <h3>Actions requises :</h3>
+            <ul>
+              <li>Vérifiez que tous vos documents sont complets</li>
+              <li>Assurez-vous que votre profil est à jour</li>
+              <li>Contactez-nous si vous avez des questions</li>
+              <li>Finalisez votre candidature avant la date limite</li>
+            </ul>
+          </div>
+
+          <p><strong>Statut actuel de votre candidature :</strong>
+            {{status}}</p>
+
+          <p>Si vous avez des questions ou besoin d'assistance, n'hésitez pas à
+            nous contacter immédiatement.</p>
+
+          <p>Cordialement,<br />L'équipe Xkorin</p>
+        </div>
+
+        <div class="language-divider"></div>
+
+        <!-- English Section -->
+        <div class="section">
+          <div class="warning-icon">⏰</div>
+
+          <p>Hello {{participantName}},</p>
+
+          <p>We hope you are doing well. We are writing regarding your
+            application for the
+            <strong>{{programName}}</strong>
+            program.</p>
+
+          <div class="deadline-alert">
+            <div class="urgency-message">WARNING: Deadline approaching!</div>
+            <div class="deadline-date">{{deadlineDate}}</div>
+            <p>You have
+              <strong>{{daysRemaining}} day(s)</strong>
+              left to finalize your application.</p>
+          </div>
+
+          <div class="eligibility-reminder">
+            <h3>Eligibility reminder:</h3>
+            <div class="score-display">Current score:
+              {{eligibilityPercentage}}%</div>
+            <p>{{eligibilityMessageEn}}</p>
+          </div>
+
+          <div class="action-required">
+            <h3>Required actions:</h3>
+            <ul>
+              <li>Check that all your documents are complete</li>
+              <li>Make sure your profile is up to date</li>
+              <li>Contact us if you have any questions</li>
+              <li>Finalize your application before the deadline</li>
+            </ul>
+          </div>
+
+          <p><strong>Current status of your application:</strong> {{status}}</p>
+
+          <p>If you have any questions or need assistance, please contact us
+            immediately.</p>
+
+          <p>Best regards,<br />The Xkorin Team</p>
+        </div>
+      </div>
+      <div class="footer">
+        <p>©
+          {{currentYear}}
+          Xkorin. Tous droits réservés | All rights reserved.</p>
+      </div>
+    </div>
+  </body>
+</html>

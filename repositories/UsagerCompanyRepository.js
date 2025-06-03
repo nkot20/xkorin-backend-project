@@ -1,17 +1,19 @@
-const { logger } = require('express-winston');
-const UsagerCompany = require('../models/Usager_compagny');
+const { logger } = require("express-winston");
+const UsagerCompany = require("../models/Usager_compagny");
 
 class UsagerCompanyRepository {
-
   async createOrUpdateUsagerCompany(usagerId, companyId, isPromoter) {
     try {
-      let usagerCompany = await UsagerCompany.findOne({ usager: usagerId, company: companyId });
+      let usagerCompany = await UsagerCompany.findOne({
+        usager: usagerId,
+        company: companyId,
+      });
 
       if (!usagerCompany) {
         usagerCompany = new UsagerCompany({
           usager: usagerId,
           company: companyId,
-          isPromoter
+          isPromoter,
         });
       } else {
         usagerCompany.isPromoter = isPromoter;
@@ -19,7 +21,7 @@ class UsagerCompanyRepository {
 
       const savedUsagerCompany = await usagerCompany.save();
       if (!savedUsagerCompany) {
-        logger.error('Failed to save UsagerCompany.');
+        logger.error("Failed to save UsagerCompany.");
         throw new UsagerCompanyCreationFailedError();
       }
 
@@ -34,14 +36,16 @@ class UsagerCompanyRepository {
    * Get a UsagerCompany by usagerId and companyId
    * @param {String} usagerId
    * @param {String} companyId
-   * @param {String} 
+   * @param {String}
    */
   async getUsagerCompanyByUsagerAndCompany(usagerId, companyId) {
     try {
-      const usagerCompany = await UsagerCompany
-        .findOne({ usager: usagerId, company: companyId })
-        .populate('usager')
-        .populate('company')
+      const usagerCompany = await UsagerCompany.findOne({
+        usager: usagerId,
+        company: companyId,
+      })
+        .populate("usager")
+        .populate("company")
         .exec();
 
       if (!usagerCompany) {
@@ -60,14 +64,13 @@ class UsagerCompanyRepository {
 
   /**
    * Get all UsagerCompanies
-   * @param {String} 
+   * @param {String}
    */
   async getAllUsagerCompanies() {
     try {
-      return await UsagerCompany
-        .find({})
-        .populate('usager')
-        .populate('company')
+      return await UsagerCompany.find({})
+        .populate("usager")
+        .populate("company")
         .exec();
     } catch (error) {
       logger.error(`Error in getAllUsagerCompanies: ${error}`);
@@ -79,11 +82,14 @@ class UsagerCompanyRepository {
    * Delete a UsagerCompany by usagerId and companyId
    * @param {String} usagerId
    * @param {String} companyId
-   * @param {String} 
+   * @param {String}
    */
   async deleteUsagerCompany(usagerId, companyId) {
     try {
-      const result = await UsagerCompany.deleteOne({ usager: usagerId, company: companyId });
+      const result = await UsagerCompany.deleteOne({
+        usager: usagerId,
+        company: companyId,
+      });
       if (result.deletedCount === 0) {
         // Means no document was deleted, so not found
         throw new UsagerCompanyNotFoundError();
@@ -102,7 +108,7 @@ class UsagerCompanyRepository {
   /**
    * Get a single UsagerCompany by usagerId (any company)
    * @param {String} usagerId
-   * @param {String} 
+   * @param {String}
    */
   async getByUsagerId(usagerId) {
     try {
@@ -117,11 +123,14 @@ class UsagerCompanyRepository {
   /**
    * Find a promoter by usagerId
    * @param {String} usagerId
-   * @param {String} 
+   * @param {String}
    */
   async findPromoterByUsagerId(usagerId) {
     try {
-      return await UsagerCompany.findOne({ usager: usagerId, isPromoter: true });
+      return await UsagerCompany.findOne({
+        usager: usagerId,
+        isPromoter: true,
+      });
     } catch (error) {
       logger.error(`Error in findPromoterByUsagerId: ${error}`);
       throw new UsagerCompanyFetchFailedError();
@@ -129,19 +138,19 @@ class UsagerCompanyRepository {
   }
 
   async getCompanyByUserId(userId) {
-    try{
-      return await UsagerCompany.findOne({ user_id: userId }).populate('company');
-    } catch(error){
+    try {
+      return await UsagerCompany.findOne({ user_id: userId }).populate(
+        "company"
+      );
+    } catch (error) {
       logger.error(`Error in findPromoterByUsagerId: ${error}`);
       throw new UsagerCompanyFetchFailedError();
     }
-  
   }
 
   async findByUsagerId(usagerId) {
-    return UsagerCompany.find({ usager: usagerId }).populate('company');
+    return UsagerCompany.find({ usager: usagerId }).populate("company");
+  }
 }
-}
-
 
 module.exports = new UsagerCompanyRepository();
