@@ -368,8 +368,14 @@ class AuthService {
         };
       }
 
+      // Get tokens from Keycloak
       const tokens = await this.authenticateUserWithKeycloak(email, password);
-      let responseData = { ...tokens, user: { ...user._doc } };
+
+      let responseData = {
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        user: { ...user._doc },
+      };
 
       if (
         user.role.includes(Roles.INSTITUTION_ADMIN) ||

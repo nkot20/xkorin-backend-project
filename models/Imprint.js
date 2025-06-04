@@ -15,6 +15,17 @@ const imprintSchema = new mongoose.Schema(
     preambule: {
       type: String,
     },
+    isAddedForAnInstitution: {
+      type: Boolean,
+      default: false,
+    },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Institution",
+      required: function () {
+        return this.isAddedForAnInstitution === true;
+      },
+    },
   },
   { timestamps: true }
 );
