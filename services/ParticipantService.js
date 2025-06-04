@@ -2,7 +2,7 @@ const Participant = require("../models/Participant");
 const Program = require("../models/Program");
 const { v4: uuidv4 } = require("uuid");
 const logger = require("../logger");
-const emailService = require("./EmailService");
+const emailService = require("./emailService");
 const { ParticipantStatus } = require("../utils/enum");
 const mongoose = require("mongoose");
 const {
@@ -713,8 +713,11 @@ class ParticipantService {
       );
 
       // Get programs of the institution
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
-      
+      const programs =
+        await programService.listProgramsByInstitutionWithoutPagination(
+          institutionId
+        );
+
       if (!programs || programs.length === 0) {
         logger.info(`No programs found for institution ID: ${institutionId}`);
         return {
@@ -1041,8 +1044,11 @@ class ParticipantService {
       );
 
       // Retrieving institution programs
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
-      
+      const programs =
+        await programService.listProgramsByInstitutionWithoutPagination(
+          institutionId
+        );
+
       if (!programs) {
         logger.error(
           `Program service returned null for institution: ${institutionId}`
@@ -1132,8 +1138,11 @@ class ParticipantService {
       );
 
       // Retrieving institution programs
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
-      
+      const programs =
+        await programService.listProgramsByInstitutionWithoutPagination(
+          institutionId
+        );
+
       if (!programs) {
         logger.error(
           `Program service returned null for institution: ${institutionId}`
@@ -1202,8 +1211,11 @@ class ParticipantService {
       );
 
       // Retrieving institution programs
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
-      
+      const programs =
+        await programService.listProgramsByInstitutionWithoutPagination(
+          institutionId
+        );
+
       if (!programs) {
         logger.error(
           `Program service returned null for institution: ${institutionId}`
@@ -1372,8 +1384,11 @@ class ParticipantService {
       );
 
       // Get programs for the institution
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
-      
+      const programs =
+        await programService.listProgramsByInstitutionWithoutPagination(
+          institutionId
+        );
+
       if (!programs || programs.length === 0) {
         logger.info(`No programs found for institution ID: ${institutionId}`);
         return [];
