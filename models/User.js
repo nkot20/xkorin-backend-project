@@ -16,7 +16,7 @@ const UserSchema = new mongoose.Schema(
     email: {
       type: String,
       required: false,
-      unique: true, // Ensure emails are unique
+      unique: true,
     },
     password: {
       type: String,
@@ -76,7 +76,6 @@ const UserSchema = new mongoose.Schema(
       type: Date,
     },
     keycloakId: {
-      // Nouveau champ pour l'intégration avec Keycloak
       type: String,
       required: false,
       unique: true,

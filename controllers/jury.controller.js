@@ -211,14 +211,14 @@ class JuryController {
       if (password && password !== confirmPassword) {
         return res.status(400).json({
           success: false,
-          message: "Les mots de passe ne correspondent pas",
+          message: "Password do not match",
         });
       }
 
       if (password && password.length < 8) {
         return res.status(400).json({
           success: false,
-          message: "Le mot de passe doit contenir au moins 8 caractères",
+          message: "Password must be at least 8 characters long",
         });
       }
 
@@ -226,7 +226,7 @@ class JuryController {
 
       res.status(200).json({
         success: true,
-        message: "Invitation acceptée avec succès",
+        message: "Invitation accepted successfully",
         data: updatedJury,
       });
     } catch (error) {
@@ -236,7 +236,7 @@ class JuryController {
         return res.status(404).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.headers["accept-language"] || "fr"),
+          message: error.getMessage(req.headers["accept-language"] || "en"),
         });
       }
 
@@ -244,13 +244,13 @@ class JuryController {
         return res.status(409).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.headers["accept-language"] || "fr"),
+          message: error.getMessage(req.headers["accept-language"] || "en"),
         });
       }
 
       res.status(500).json({
         success: false,
-        message: "Erreur interne du serveur",
+        message: "Internal server error",
         error:
           process.env.NODE_ENV === "development" ? error.message : undefined,
       });
