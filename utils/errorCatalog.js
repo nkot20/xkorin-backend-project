@@ -1753,6 +1753,138 @@ const ERROR_CATALOG = {
       fr: "Échec de la mise à jour de la plage de besoins",
     },
   },
+
+  // Backoffice related errors
+  ADMIN_NOT_FOUND: {
+    code: "ADMIN_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Administrator not found",
+      fr: "Administrateur non trouvé",
+    },
+  },
+  ADMIN_CREATION_FAILED: {
+    code: "ADMIN_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create administrator",
+      fr: "Échec de la création de l'administrateur",
+    },
+  },
+  ADMIN_DELETION_FAILED: {
+    code: "ADMIN_DELETION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete administrator",
+      fr: "Échec de la suppression de l'administrateur",
+    },
+  },
+  INVALID_ADMIN_DATA: {
+    code: "INVALID_ADMIN_DATA",
+    status: 400,
+    messages: {
+      en: "Invalid administrator data provided",
+      fr: "Données d'administrateur invalides",
+    },
+  },
+  NOT_AN_ADMIN: {
+    code: "NOT_AN_ADMIN",
+    status: 400,
+    messages: {
+      en: "The specified user is not an administrator",
+      fr: "L'utilisateur spécifié n'est pas un administrateur",
+    },
+  },
+  MISSING_ADMIN_ID: {
+    code: "MISSING_ADMIN_ID",
+    status: 400,
+    messages: {
+      en: "Administrator ID is required",
+      fr: "L'ID de l'administrateur est requis",
+    },
+  },
+  ADMIN_SIGNIN_FAILED: {
+    code: "ADMIN_SIGNIN_FAILED",
+    status: 401,
+    messages: {
+      en: "Invalid administrator credentials",
+      fr: "Identifiants administrateur invalides",
+    },
+  },
+  ADMIN_ACCOUNT_INACTIVE: {
+    code: "ADMIN_ACCOUNT_INACTIVE",
+    status: 403,
+    messages: {
+      en: "Administrator account is inactive",
+      fr: "Le compte administrateur est inactif",
+    },
+  },
+  ADMIN_ACCESS_DENIED: {
+    code: "ADMIN_ACCESS_DENIED",
+    status: 403,
+    messages: {
+      en: "Access denied. Administrator privileges required",
+      fr: "Accès refusé. Privilèges d'administrateur requis",
+    },
+  },
+
+  // Imprint Errors
+  IMPRINT_VALIDATION_ERROR: {
+    code: "IMPRINT_VALIDATION_ERROR",
+    status: 400,
+    messages: {
+      en: "Invalid imprint data",
+      fr: "Données d'empreinte invalides",
+    },
+  },
+  IMPRINT_NAME_EXISTS: {
+    code: "IMPRINT_NAME_EXISTS",
+    status: 409,
+    messages: {
+      en: "An imprint with this name already exists",
+      fr: "Une empreinte avec ce nom existe déjà",
+    },
+  },
+  IMPRINT_INVALID_ID: {
+    code: "IMPRINT_INVALID_ID",
+    status: 400,
+    messages: {
+      en: "Invalid imprint ID format",
+      fr: "Format d'ID d'empreinte invalide",
+    },
+  },
+  IMPRINT_CREATION_FAILED: {
+    code: "IMPRINT_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create imprint",
+      fr: "Échec de la création de l'empreinte",
+    },
+  },
+  IMPRINT_UPDATE_FAILED: {
+    code: "IMPRINT_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update imprint",
+      fr: "Échec de la mise à jour de l'empreinte",
+    },
+  },
+  IMPRINT_DELETE_FAILED: {
+    code: "IMPRINT_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete imprint",
+      fr: "Échec de la suppression de l'empreinte",
+    },
+  },
+  IMPRINT_IN_USE: {
+    code: "IMPRINT_IN_USE",
+    status: 409,
+    messages: {
+      en: "Cannot delete imprint as it is being used",
+      fr: "Impossible de supprimer l'empreinte car elle est utilisée",
+    },
+  },
 };
 
 module.exports = { ERROR_CATALOG };
