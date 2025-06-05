@@ -23,6 +23,7 @@ const programSetupRouter = require("./ProgramSetup");
 const activitySectorRouter = require("./ActivitySector");
 const resourceRouter = require("./Ressource");
 const needRangeRouter = require("./NeedRange");
+const juryRouter = require("./Jury");
 
 router.use("/category", categoryRouter);
 router.use("/sub-category", subCategoryRouter);
@@ -47,5 +48,6 @@ router.use("/program-setup", programSetupRouter);
 router.use("/activity-sectors", activitySectorRouter);
 router.use("/resources", resourceRouter);
 router.use("/need-range", needRangeRouter);
+router.use("/jury", juryRouter);
 
 module.exports = router;

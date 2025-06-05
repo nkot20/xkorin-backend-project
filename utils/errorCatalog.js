@@ -1885,6 +1885,124 @@ const ERROR_CATALOG = {
       fr: "Impossible de supprimer l'empreinte car elle est utilisée",
     },
   },
+
+  // Jury Errors
+  JURY_NOT_FOUND: {
+    code: "JURY_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Jury member not found",
+      fr: "Membre du jury non trouvé",
+    },
+  },
+
+  JURY_CREATION_FAILED: {
+    code: "JURY_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create jury member",
+      fr: "Échec de la création du membre du jury",
+    },
+  },
+
+  JURY_UPDATE_FAILED: {
+    code: "JURY_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update jury member",
+      fr: "Échec de la mise à jour du membre du jury",
+    },
+  },
+
+  JURY_DELETE_FAILED: {
+    code: "JURY_DELETE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete jury member",
+      fr: "Échec de la suppression du membre du jury",
+    },
+  },
+
+  JURY_ALREADY_EXISTS: {
+    code: "JURY_ALREADY_EXISTS",
+    status: 409,
+    messages: {
+      en: "This user is already a jury member for this program",
+      fr: "Cet utilisateur est déjà membre du jury pour ce programme",
+    },
+  },
+
+  JURY_INVITATION_NOT_FOUND: {
+    code: "JURY_INVITATION_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Invalid invitation token",
+      fr: "Token d'invitation invalide",
+    },
+  },
+
+  JURY_INVITATION_ALREADY_ACCEPTED: {
+    code: "JURY_INVITATION_ALREADY_ACCEPTED",
+    status: 409,
+    messages: {
+      en: "Invitation already accepted",
+      fr: "Invitation déjà acceptée",
+    },
+  },
+
+  JURY_INVITATION_EXPIRED: {
+    code: "JURY_INVITATION_EXPIRED",
+    status: 410,
+    messages: {
+      en: "Invitation has expired",
+      fr: "L'invitation a expiré",
+    },
+  },
+
+  JURY_INVITATION_SEND_FAILED: {
+    code: "JURY_INVITATION_SEND_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to send jury invitation",
+      fr: "Échec de l'envoi de l'invitation au jury",
+    },
+  },
+
+  JURY_INVALID_DATA: {
+    code: "JURY_INVALID_DATA",
+    status: 400,
+    messages: {
+      en: "Invalid jury member data provided",
+      fr: "Données de membre du jury invalides",
+    },
+  },
+
+  JURY_UNAUTHORIZED_ACCESS: {
+    code: "JURY_UNAUTHORIZED_ACCESS",
+    status: 403,
+    messages: {
+      en: "Unauthorized access to jury functionality",
+      fr: "Accès non autorisé aux fonctionnalités du jury",
+    },
+  },
+
+  JURY_PROGRAM_NOT_FOUND: {
+    code: "JURY_PROGRAM_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Program not found for jury assignment",
+      fr: "Programme non trouvé pour l'affectation du jury",
+    },
+  },
+
+  JURY_REQUIRED_FIELDS_MISSING: {
+    code: "JURY_REQUIRED_FIELDS_MISSING",
+    status: 400,
+    messages: {
+      en: "Required fields are missing for jury member creation",
+      fr: "Des champs obligatoires sont manquants pour la création du membre du jury",
+    },
+  },
 };
 
 module.exports = { ERROR_CATALOG };
