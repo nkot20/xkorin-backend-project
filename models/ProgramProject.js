@@ -111,6 +111,10 @@ const ProgramProjectSchema = new Schema(
       ],
       default: [],
     },
+    formData: {
+      type: Schema.Types.Mixed,
+      default: {},
+    },
     createdAt: {
       type: Date,
       default: Date.now,
@@ -131,5 +135,8 @@ ProgramProjectSchema.index({ programId: 1, projectId: 1 }, { unique: true });
 // Create indexes to improve query performance
 ProgramProjectSchema.index({ "phases_status.phaseId": 1 });
 ProgramProjectSchema.index({ "phases_status.steps.stepId": 1 });
+
+// Add index for performance optimization
+ProgramProjectSchema.index({ programId: 1 });
 
 module.exports = mongoose.model("ProgramProject", ProgramProjectSchema);

@@ -1153,7 +1153,7 @@ class ProgramRepository {
               companyName: participant.companyName,
               status: participant.status,
               registeredAt: participant.registeredAt,
-              formData: participant.formData || {},
+              formData: programProject.formData || {},
             }
           : null,
       };

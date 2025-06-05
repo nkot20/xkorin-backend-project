@@ -19,7 +19,6 @@ class AuthController {
       throw new Error("Invalid or expired reset token.");
     }
   }
-
   async signup(req, res) {
     const {
       username,
@@ -62,6 +61,7 @@ class AuthController {
       }
     }
   }
+
   async signin(req, res) {
     try {
       const lang = req.lang;

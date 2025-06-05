@@ -147,10 +147,21 @@ class ProgramSetupService {
             throw new StandardFieldNotFoundError();
           }
 
+          // Verify that option exists (required for weighting)
+          if (!criteria.optionId) {
+            throw new Error("optionId is required for eligibility criteria");
+          }
+
+          const option = await optionRepository.findById(criteria.optionId);
+          if (!option) {
+            throw new OptionNotFoundError();
+          }
+
           // Create eligibility criterion
           return await CriteriaEligibility.create({
             programId,
             standardFieldId: criteria.standardFieldId,
+            optionId: criteria.optionId,
             name: criteria.name || standardField.name,
             description: criteria.description,
             validationRules: criteria.validationRules,
@@ -168,7 +179,8 @@ class ProgramSetupService {
       if (
         !(
           error instanceof ProgramNotFoundError ||
-          error instanceof StandardFieldNotFoundError
+          error instanceof StandardFieldNotFoundError ||
+          error instanceof OptionNotFoundError
         )
       ) {
         throw new ProgramEligibilityCriteriaError();

@@ -64,3 +64,9 @@ logs
 
 # Documentation
 PROJECT_STRUCTURE.md
+CANDIDATURE-IMPROVEMENTS.md
+JURY_MANAGEMENT_DOCUMENTATION.md
+
+# Documentation files
+*.md
+!README.md  

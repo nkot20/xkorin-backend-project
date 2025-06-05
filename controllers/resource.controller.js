@@ -15,32 +15,35 @@ class ResourceController {
   async getAllocatedToEstimatedRatio(req, res) {
     try {
       const { programProjectId } = req.params;
-      
-      logger.info(`Retrieving allocated/estimated ratio for programProject: ${programProjectId}`);
-      
-      const ratio = await ResourceService.getAllocatedToEstimatedRatio(programProjectId);
-      
+
+      logger.info(
+        `Retrieving allocated/estimated ratio for programProject: ${programProjectId}`
+      );
+
+      const ratio = await ResourceService.getAllocatedToEstimatedRatio(
+        programProjectId
+      );
+
       return res.status(200).json({
         success: true,
         data: ratio,
-        message: "Allocated/estimated ratio retrieved successfully"
+        message: "Allocated/estimated ratio retrieved successfully",
       });
-      
     } catch (error) {
       logger.error(`Error in getAllocatedToEstimatedRatio: ${error.stack}`);
-      
+
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "fr"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr")
+          message: internalError.getMessage(req.lang || "fr"),
         });
       }
     }
@@ -54,36 +57,259 @@ class ResourceController {
   async getAllocatedToAuditedRatio(req, res) {
     try {
       const { programProjectId } = req.params;
-      
-      logger.info(`Retrieving allocated/audited ratio for programProject: ${programProjectId}`);
-      
-      const ratio = await ResourceService.getAllocatedToAuditedRatio(programProjectId);
-      
+
+      logger.info(
+        `Retrieving allocated/audited ratio for programProject: ${programProjectId}`
+      );
+
+      const ratio = await ResourceService.getAllocatedToAuditedRatio(
+        programProjectId
+      );
+
       return res.status(200).json({
         success: true,
         data: ratio,
-        message: "Allocated/audited ratio retrieved successfully"
+        message: "Allocated/audited ratio retrieved successfully",
       });
-      
     } catch (error) {
       logger.error(`Error in getAllocatedToAuditedRatio: ${error.stack}`);
-      
+
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "fr"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr")
+          message: internalError.getMessage(req.lang || "fr"),
         });
       }
     }
   }
+
+  /**
+   * Get cumulative financial needs for all projects in a program
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getCumulativeFinancialNeedsByProgramId(req, res) {
+    try {
+      const { programId } = req.params;
+
+      logger.info(
+        `Retrieving cumulative financial needs for program: ${programId}`
+      );
+
+      const cumulativeNeeds =
+        await ResourceService.getCumulativeFinancialNeedsByProgramId(programId);
+
+      return res.status(200).json({
+        success: true,
+        data: cumulativeNeeds,
+        message: "Cumulative financial needs retrieved successfully",
+      });
+    } catch (error) {
+      logger.error(
+        `Error in getCumulativeFinancialNeedsByProgramId: ${error.stack}`
+      );
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr"),
+        });
+      }
+    }
+  }
+
+  /**
+   * Submit resource needs
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async submitResourceNeeds(req, res) {
+    try {
+      const payload = req.body;
+
+      // Validation of required data
+      if (
+        !payload.programProjectId ||
+        !payload.variableId ||
+        !payload.resourceType
+      ) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "The programProjectId, variableId and resourceType fields are required",
+        });
+      }
+
+      const result = await ResourceService.submitResourceNeeds(payload);
+
+      return res.status(201).json({
+        success: true,
+        message: "Resource needs submitted successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error(`Error in submitResourceNeeds: ${error.message}`);
+      return res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get resource needs for a program project
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getResourceNeeds(req, res) {
+    try {
+      const { programProjectId } = req.params;
+
+      if (!programProjectId) {
+        return res.status(400).json({
+          success: false,
+          message: "programProjectId is required",
+        });
+      }
+
+      const result = await ResourceService.getResourceNeeds(programProjectId);
+
+      return res.status(200).json({
+        success: true,
+        message: "Resource needs retrieved successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error(`Error in getResourceNeeds: ${error.message}`);
+      return res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get resource needs by variable
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getResourceNeedsByVariable(req, res) {
+    try {
+      const { programProjectId, variableId } = req.params;
+
+      if (!programProjectId || !variableId) {
+        return res.status(400).json({
+          success: false,
+          message: "programProjectId and variableId are required",
+        });
+      }
+
+      const result = await ResourceService.getResourceNeedsByVariable(
+        programProjectId,
+        variableId
+      );
+
+      if (!result) {
+        return res.status(404).json({
+          success: false,
+          message: "Resource needs not found for this variable",
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Resource needs retrieved successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error(`Error in getResourceNeedsByVariable: ${error.message}`);
+      return res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  }
+
+  /**
+   * Update resource needs
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async updateResourceNeeds(req, res) {
+    try {
+      const { programProjectId, variableId } = req.params;
+      const payload = {
+        ...req.body,
+        programProjectId,
+        variableId,
+      };
+
+      const result = await ResourceService.submitResourceNeeds(payload);
+
+      return res.status(200).json({
+        success: true,
+        message: "Resource needs updated successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error(`Error in updateResourceNeeds: ${error.message}`);
+      return res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  }
+
+  /**
+   * Delete resource needs by variable
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async deleteResourceNeedsByVariable(req, res) {
+    try {
+      const { programProjectId, variableId } = req.params;
+
+      if (!programProjectId || !variableId) {
+        return res.status(400).json({
+          success: false,
+          message: "programProjectId and variableId are required",
+        });
+      }
+
+      const result = await ResourceService.deleteResourceNeedsByVariable(
+        programProjectId,
+        variableId
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Resource needs deleted successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error(`Error in deleteResourceNeedsByVariable: ${error.message}`);
+      return res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  }
 }
 
-module.exports = new ResourceController(); 
+module.exports = new ResourceController();

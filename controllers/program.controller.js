@@ -484,7 +484,9 @@ class ProgramController {
       const eligibilityCriteria = await CriteriaEligibility.find({
         programId,
         isActive: true,
-      }).populate("standardFieldId");
+      })
+        .populate("standardFieldId")
+        .populate("optionId");
 
       if (!eligibilityCriteria || eligibilityCriteria.length === 0) {
         return res.status(200).json({
@@ -519,6 +521,7 @@ class ProgramController {
       // Transform criteria for frontend
       const formattedCriteria = eligibilityCriteria.map((criterion) => {
         const standardField = criterion.standardFieldId;
+        const option = criterion.optionId;
         const fieldName = standardField.name;
 
         // Check if value is available in user data
@@ -536,12 +539,29 @@ class ProgramController {
           validationRules: criterion.validationRules,
           userValue: hasUserValue ? userValue : null,
           isPreFilled: hasUserValue,
+          // Include weight information from optionId
+          weight: option ? option.value : 3, // Default weight if option not found
+          option: option
+            ? {
+                id: option._id,
+                value: option.value,
+                label: option.fr || option.en || "No label",
+                isImportant: option.isItImportant,
+              }
+            : null,
         };
       });
 
       return res.status(200).json({
         success: true,
         criteria: formattedCriteria,
+        summary: {
+          totalCriteria: formattedCriteria.length,
+          preFilledCriteria: formattedCriteria.filter((c) => c.isPreFilled)
+            .length,
+          remainingToFill: formattedCriteria.filter((c) => !c.isPreFilled)
+            .length,
+        },
       });
     } catch (error) {
       return res.status(500).json({
@@ -745,32 +765,127 @@ class ProgramController {
   async getActiveProgramsCount(req, res) {
     try {
       const { institutionId } = req.params;
-      
+
       if (!institutionId) {
         return res.status(400).json({
           success: false,
           code: "MISSING_INSTITUTION_ID",
-          message: "Institution ID is required"
+          message: "Institution ID is required",
         });
       }
-      
-      logger.info(`Request to get active programs count for institution: ${institutionId}`);
-      
+
+      logger.info(
+        `Request to get active programs count for institution: ${institutionId}`
+      );
+
       const activeCount = await ProgramService.getActivePrograms(institutionId);
-      
-      logger.info(`Successfully retrieved active programs count: ${activeCount}`);
-      
+
+      logger.info(
+        `Successfully retrieved active programs count: ${activeCount}`
+      );
+
       return res.status(200).json({
         success: true,
         data: {
           count: activeCount,
-          institutionId
+          institutionId,
         },
-        message: `Retrieved active programs count for institution ID: ${institutionId}`
+        message: `Retrieved active programs count for institution ID: ${institutionId}`,
       });
-      
     } catch (error) {
       logger.error(`Error in getActiveProgramsCount: ${error.stack}`);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr"),
+        });
+      }
+    }
+  }
+
+  /**
+   * Get important variables for a program and user
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getImportantVariables(req, res) {
+    try {
+      const { programId, usagerId } = req.params;
+
+      if (!programId || !usagerId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_PARAMETERS",
+          message: "Program ID and User ID are required",
+        });
+      }
+
+      logger.info(
+        `Request to get important variables for program: ${programId}, user: ${usagerId}`
+      );
+
+      const importantVariables = await ProgramService.getImportantVariables(
+        programId,
+        usagerId
+      );
+
+      logger.info(`Successfully retrieved important variables`);
+
+      return res.status(200).json({
+        success: true,
+        data: importantVariables,
+        message: `Retrieved important variables for program ID: ${programId} and user ID: ${usagerId}`,
+      });
+    } catch (error) {
+      logger.error(`Error in getImportantVariables: ${error.stack}`);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr"),
+        });
+      }
+    }
+  }
+
+  /**
+   * Get the demographic statistics for a program
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProgramDemographicStats(req, res) {
+    try {
+      const { programId } = req.params;
+      
+      if (!programId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_PROGRAM_ID",
+          message: "The program ID is required"
+        });
+      }
+      
+      const stats = await ProgramService.getProgramDemographicStats(programId);
+      return res.status(200).json(stats);
+    } catch (error) {
+      logger.error(`Error in getProgramDemographicStats controller: ${error.message}`);
       
       if (error instanceof CustomError) {
         return res.status(error.status).json({
@@ -784,6 +899,84 @@ class ProgramController {
           success: false,
           code: internalError.code,
           message: internalError.getMessage(req.lang || "fr")
+        });
+      }
+    }
+  }
+
+  /**
+   * Get the participants statistics by phase and step for a program
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProgramParticipantsByPhaseAndStep(req, res) {
+    try {
+      const { programId } = req.params;
+      
+      if (!programId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_PROGRAM_ID",
+          message: "The program ID is required"
+        });
+      }
+      
+      const stats = await ProgramService.getProgramParticipantsByPhaseAndStep(programId);
+      return res.status(200).json(stats);
+    } catch (error) {
+      logger.error(`Erreur dans getProgramParticipantsByPhaseAndStep controller: ${error.message}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr")
+        });
+      }
+    }
+  }
+
+  /**
+   * Get all phases with their steps and statuses for a given program
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProgramPhasesWithStepsAndStatuses(req, res) {
+    try {
+      const { programId } = req.params;
+      
+      if (!programId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_PROGRAM_ID",
+          message: "Program ID is required"
+        });
+      }
+      
+      const phases = await ProgramService.getProgramPhasesWithStepsAndStatuses(programId);
+      return res.status(200).json(phases);
+    } catch (error) {
+      logger.error(`Error in getProgramPhasesWithStepsAndStatuses controller: ${error.message}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "en")
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "en")
         });
       }
     }

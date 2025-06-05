@@ -72,7 +72,7 @@ router.get(
 );
 
 /**
- * @route GET /score/:id
+ * @route GET /score/:imprintId/:examId
  * @desc Calculate an imprint score
  * @access Public
  */

@@ -4,7 +4,7 @@ const { v4: uuidv4 } = require("uuid");
 const logger = require("../logger");
 const emailService = require("./emailService");
 const { ParticipantStatus } = require("../utils/enum");
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 const {
   ParticipantNotFoundError,
   ParticipantCreationFailedError,
@@ -21,7 +21,8 @@ const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundErro
 const MissingRequiredFieldError = require("../exceptions/participant/MissingRequiredFieldError");
 
 // Importation of the new error classes
-const InvalidIdError = require("../exceptions/participant/InvalidIdError").default;
+const InvalidIdError =
+  require("../exceptions/participant/InvalidIdError").default;
 const ProgramServiceUnavailableError = require("../exceptions/participant/ProgramServiceUnavailableError");
 const ParticipantsFetchError = require("../exceptions/participant/ParticipantsFetchError");
 
@@ -33,8 +34,9 @@ const ProgramProject = require("../models/ProgramProject");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 const ParticipantRepository = require("../repositories/ParticipantRepository");
 const ProgramRepository = require("../repositories/ProgramRepository");
-const programService = require("./ParticipantService");
 const Institution = require("../models/Institution");
+const participantRepository = require("../repositories/ParticipantRepository");
+const Project = require("../models/Project");
 
 const isValidObjectId = (id) => {
   return mongoose.Types.ObjectId.isValid(id);
@@ -131,29 +133,28 @@ class ParticipantService {
     }
   }
 
-  
   /**
    * Creates multiple participants from an array of participant data
    * @param {Array<Object>} participantsDataArray - Array of participant data objects
    * @returns {Promise<Array<Object>>} Array of creation results with status and data
    */
   async createMultipleParticipants(participantsDataArray) {
-    const { validParticipants, errors } = await this.validateAndPrepareParticipants(participantsDataArray);
+    const { validParticipants, errors } =
+      await this.validateAndPrepareParticipants(participantsDataArray);
 
     if (!validParticipants.length) return errors;
 
     try {
-      const createdParticipants = await ParticipantRepository.bulkCreate(validParticipants);
+      const createdParticipants = await ParticipantRepository.bulkCreate(
+        validParticipants
+      );
       this.sendInvitationsAsync(createdParticipants);
-      
-      return [
-        ...this.formatSuccessResults(createdParticipants),
-        ...errors
-      ];
+
+      return [...this.formatSuccessResults(createdParticipants), ...errors];
     } catch (error) {
       return [
         ...this.handleBulkCreateError(error, validParticipants),
-        ...errors
+        ...errors,
       ];
     }
   }
@@ -162,109 +163,113 @@ class ParticipantService {
   async validateAndPrepareParticipants(participantsData) {
     const validParticipants = [];
     const errors = [];
-  
+
     for (const data of participantsData) {
       try {
         const validated = await this.validateData(data);
         validParticipants.push({
           ...validated,
           code: uuidv4().substring(0, 8).toUpperCase(),
-          status: ParticipantStatus.PENDING
+          status: ParticipantStatus.PENDING,
         });
       } catch (error) {
         errors.push(this.formatError(error, data));
       }
     }
-  
+
     return { validParticipants, errors };
   }
 
   async validateData(data) {
     // Verification of the obligated fields
-    if (!data.email) throw new MissingRequiredFieldError('email');
-    if (!data.programId) throw new MissingRequiredFieldError('programId');
-  
+    if (!data.email) throw new MissingRequiredFieldError("email");
+    if (!data.programId) throw new MissingRequiredFieldError("programId");
+
     // Validation of the format of ObjectId
     if (!mongoose.Types.ObjectId.isValid(data.programId)) {
       throw new InvalidProgramIdError(data.programId);
     }
-  
+
     // Verification the existence of the program
     const programExists = await ProgramRepository.findById(data.programId);
     if (!programExists) throw new ProgramNotFoundError(data.programId);
-  
+
     return {
       email: data.email,
       programId: data.programId,
       tel: data.tel || null,
       promoterName: data.promoterName || null,
-      companyName: data.companyName || null
+      companyName: data.companyName || null,
     };
   }
 
   formatError(error, data) {
     const baseError = {
-      status: 'error',
-      email: data?.email || 'unknown',
-      programId: data?.programId || 'unknown',
-      details: error.message
+      status: "error",
+      email: data?.email || "unknown",
+      programId: data?.programId || "unknown",
+      details: error.message,
     };
-  
-    if (error instanceof MissingRequiredFieldError || 
-        error instanceof ProgramNotFoundError) {
+
+    if (
+      error instanceof MissingRequiredFieldError ||
+      error instanceof ProgramNotFoundError
+    ) {
       return { ...baseError, error: error.message };
     }
-  
-    return { 
-      ...baseError, 
-      error: 'Validation failed',
-      stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+
+    return {
+      ...baseError,
+      error: "Validation failed",
+      stack: process.env.NODE_ENV === "development" ? error.stack : undefined,
     };
   }
 
   formatSuccessResults(participants) {
-    return participants.map(p => ({
-      status: 'success',
+    return participants.map((p) => ({
+      status: "success",
       data: p,
       email: p.email,
-      message: 'Participant created successfully'
+      message: "Participant created successfully",
     }));
   }
 
   handleBulkCreateError(error, participants) {
     return error.code === 11000
-      ? participants.map(p => this.formatDuplicateError(p))
-      : participants.map(p => this.formatDatabaseError(p, error));
+      ? participants.map((p) => this.formatDuplicateError(p))
+      : participants.map((p) => this.formatDatabaseError(p, error));
   }
 
   formatDuplicateError(participant) {
     return {
-      status: 'error',
+      status: "error",
       email: participant.email,
-      error: 'Participant already exists',
-      details: 'Duplicate key error'
+      error: "Participant already exists",
+      details: "Duplicate key error",
     };
   }
 
   formatDatabaseError(participant, error) {
     return {
-      status: 'error',
+      status: "error",
       email: participant.email,
-      error: 'Database operation failed',
-      details: error.message
+      error: "Database operation failed",
+      details: error.message,
     };
   }
 
   async sendInvitationsAsync(participants) {
     try {
-      await Promise.all(participants.map(p => 
-        emailService.sendMailForInvitation({
-          email: p.email,
-          signupUrl: `${process.env.CONFIRM_ACCOUNT_LINK}/register?code=${p.code}`
-        })
-      ));
+      await Promise.all(
+        participants.map((p) =>
+          emailService.sendMailForInvitation({
+            email: p.email,
+            signupUrl: `${process.env.CONFIRM_ACCOUNT_LINK}/register?code=${p.code}`,
+          })
+        )
+      );
     } catch (emailError) {
-      logger.error('Batch email sending failed', emailError);
+      logger.error("Batch email sending failed", emailError);
     }
   }
   //******Helpers end **/
@@ -325,8 +330,18 @@ class ParticipantService {
   isValidStatusTransition(currentStatus, newStatus) {
     const validTransitions = {
       [ParticipantStatus.PENDING]: [ParticipantStatus.INVITED],
-      [ParticipantStatus.INVITED]: [ParticipantStatus.REGISTERED],
-      [ParticipantStatus.REGISTERED]: [ParticipantStatus.COMPLETED],
+      [ParticipantStatus.INVITED]: [
+        ParticipantStatus.REGISTERED,
+        ParticipantStatus.APPROVED,
+        ParticipantStatus.REJECTED,
+      ],
+      [ParticipantStatus.REGISTERED]: [
+        ParticipantStatus.APPROVED,
+        ParticipantStatus.REJECTED,
+        ParticipantStatus.COMPLETED,
+      ],
+      [ParticipantStatus.APPROVED]: [ParticipantStatus.COMPLETED],
+      [ParticipantStatus.REJECTED]: [], // Final status
       [ParticipantStatus.COMPLETED]: [],
     };
 
@@ -531,41 +546,49 @@ class ParticipantService {
         logger.error(`Invalid institution ID format: ${institutionId}`);
         throw new InvalidIdError();
       }
-  
+
       logger.info(`Getting participants for institution ID: ${institutionId}`);
-      
+
       // Get programs
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      const programs =
+        await programService.listProgramsByInstitutionWithoutPagination(
+          institutionId
+        );
       if (!programs) {
-        logger.error(`Program service returned null for institution: ${institutionId}`);
+        logger.error(
+          `Program service returned null for institution: ${institutionId}`
+        );
         throw new ProgramServiceUnavailableError();
       }
-      
+
       if (programs.length === 0) {
         logger.info(`No programs found for institution ID: ${institutionId}`);
         return [];
       }
-      
-      logger.info(`Found ${programs.length} programs for institution: ${institutionId}`);
-      
+
+      logger.info(
+        `Found ${programs.length} programs for institution: ${institutionId}`
+      );
+
       // Retrieving participants
       try {
         const participantsArrays = await Promise.all(
-          programs.map(program => {
+          programs.map((program) => {
             logger.info(`Fetching participants for program: ${program._id}`);
             return this.getParticipantsByProgram(program._id);
           })
         );
-        
+
         const allParticipants = participantsArrays.flat();
-        logger.info(`Found ${allParticipants.length} total participants for institution: ${institutionId}`);
-        
+        logger.info(
+          `Found ${allParticipants.length} total participants for institution: ${institutionId}`
+        );
+
         return allParticipants;
       } catch (fetchError) {
         logger.error(`Error fetching participants: ${fetchError.message}`);
         throw new ParticipantsFetchError();
       }
-      
     } catch (error) {
       logger.error(`Failed to get participants: ${error.stack}`);
       if (error instanceof CustomError) {
@@ -583,25 +606,30 @@ class ParticipantService {
    */
   async getParticipantCountEvolution(institutionId, daysInterval = 1) {
     try {
-      logger.info(`Getting participant count evolution for institution ID: ${institutionId}`);
-      
+      logger.info(
+        `Getting participant count evolution for institution ID: ${institutionId}`
+      );
+
       // Get current date and previous date
       const currentDate = new Date();
       const previousDate = new Date();
       previousDate.setDate(previousDate.getDate() - daysInterval);
-      
+
       // Format dates to start/end of days
       const today = new Date(currentDate.setHours(23, 59, 59, 999));
       const startOfToday = new Date(currentDate);
       startOfToday.setHours(0, 0, 0, 0);
-      
+
       const previousDay = new Date(previousDate.setHours(23, 59, 59, 999));
       const startOfPreviousDay = new Date(previousDate);
       startOfPreviousDay.setHours(0, 0, 0, 0);
-      
+
       // Get programs of the institution
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
-      
+      const programs =
+        await programService.listProgramsByInstitutionWithoutPagination(
+          institutionId
+        );
+
       if (!programs || programs.length === 0) {
         logger.info(`No programs found for institution ID: ${institutionId}`);
         return {
@@ -609,54 +637,55 @@ class ParticipantService {
           previousCount: 0,
           difference: 0,
           percentageChange: 0,
-          trend: 'stable'
+          trend: "stable",
         };
       }
-      
-      const programIds = programs.map(program => program._id);
-      
+
+      const programIds = programs.map((program) => program._id);
+
       // Count all participants until today
       const currentTotalCount = await Participant.countDocuments({
         programId: { $in: programIds },
-        createdAt: { $lte: today }
+        createdAt: { $lte: today },
       });
-      
+
       // Count all participants until previous day
       const previousTotalCount = await Participant.countDocuments({
         programId: { $in: programIds },
-        createdAt: { $lte: previousDay }
+        createdAt: { $lte: previousDay },
       });
-      
+
       // Count participants added today
       const todayCount = await Participant.countDocuments({
         programId: { $in: programIds },
-        createdAt: { $gte: startOfToday, $lte: today }
+        createdAt: { $gte: startOfToday, $lte: today },
       });
-      
+
       // Count participants added on previous day
       const previousDayCount = await Participant.countDocuments({
         programId: { $in: programIds },
-        createdAt: { $gte: startOfPreviousDay, $lte: previousDay }
+        createdAt: { $gte: startOfPreviousDay, $lte: previousDay },
       });
-      
+
       // Calculate difference and percentage change
       const difference = todayCount - previousDayCount;
       let percentageChange = 0;
-      
+
       if (previousDayCount > 0) {
-        percentageChange = ((todayCount - previousDayCount) / previousDayCount) * 100;
+        percentageChange =
+          ((todayCount - previousDayCount) / previousDayCount) * 100;
       } else if (todayCount > 0) {
         percentageChange = 100; // If previous day had 0, and today has some, that's 100% increase
       }
-      
+
       // Determine trend
-      let trend = 'stable';
+      let trend = "stable";
       if (percentageChange > 0) {
-        trend = 'increasing';
+        trend = "increasing";
       } else if (percentageChange < 0) {
-        trend = 'decreasing';
+        trend = "decreasing";
       }
-      
+
       return {
         currentTotalCount,
         previousTotalCount,
@@ -664,7 +693,7 @@ class ParticipantService {
         previousDayCount,
         difference,
         percentageChange: parseFloat(percentageChange.toFixed(2)),
-        trend
+        trend,
       };
     } catch (error) {
       logger.error(`Error in getParticipantCountEvolution: ${error.stack}`);
@@ -679,103 +708,117 @@ class ParticipantService {
    */
   async getParticipantSelectionRate(institutionId, includeDetails = false) {
     try {
-      logger.info(`Getting participant selection rate for institution ID: ${institutionId}`);
-      
+      logger.info(
+        `Getting participant selection rate for institution ID: ${institutionId}`
+      );
+
       // Get programs of the institution
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
-      
+      const programs =
+        await programService.listProgramsByInstitutionWithoutPagination(
+          institutionId
+        );
+
       if (!programs || programs.length === 0) {
         logger.info(`No programs found for institution ID: ${institutionId}`);
         return {
           totalParticipants: 0,
           selectedParticipants: 0,
           selectionRate: 0,
-          programsAnalyzed: 0
+          programsAnalyzed: 0,
         };
       }
-      
-      const programIds = programs.map(program => program._id);
-      
+
+      const programIds = programs.map((program) => program._id);
+
       // Count total registered participants (those who have at least started the process)
       const totalParticipants = await Participant.countDocuments({
         programId: { $in: programIds },
-        status: { $in: [
-          ParticipantStatus.REGISTERED, 
-          ParticipantStatus.PROCESSING, 
-          ParticipantStatus.SELECTED, 
-          ParticipantStatus.REJECTED, 
-          ParticipantStatus.COMPLETED
-        ]}
+        status: {
+          $in: [
+            ParticipantStatus.REGISTERED,
+            ParticipantStatus.PROCESSING,
+            ParticipantStatus.SELECTED,
+            ParticipantStatus.REJECTED,
+            ParticipantStatus.COMPLETED,
+          ],
+        },
       });
-      
+
       // Count selected participants (those who have been selected after evaluation)
       const selectedParticipants = await Participant.countDocuments({
         programId: { $in: programIds },
-        status: { $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED] }
+        status: {
+          $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED],
+        },
       });
-      
+
       // Calculate selection rate
       let selectionRate = 0;
       if (totalParticipants > 0) {
         selectionRate = (selectedParticipants / totalParticipants) * 100;
       }
-      
+
       // Get monthly comparison for trend analysis
       const currentDate = new Date();
       const lastMonthDate = new Date();
       lastMonthDate.setMonth(lastMonthDate.getMonth() - 1);
-      
+
       // Selection rate for previous month
       const lastMonthTotalParticipants = await Participant.countDocuments({
         programId: { $in: programIds },
-        status: { $in: [
-          ParticipantStatus.REGISTERED, 
-          ParticipantStatus.PROCESSING, 
-          ParticipantStatus.SELECTED, 
-          ParticipantStatus.REJECTED, 
-          ParticipantStatus.COMPLETED
-        ]},
-        createdAt: { $lte: lastMonthDate }
+        status: {
+          $in: [
+            ParticipantStatus.REGISTERED,
+            ParticipantStatus.PROCESSING,
+            ParticipantStatus.SELECTED,
+            ParticipantStatus.REJECTED,
+            ParticipantStatus.COMPLETED,
+          ],
+        },
+        createdAt: { $lte: lastMonthDate },
       });
-      
+
       const lastMonthSelectedParticipants = await Participant.countDocuments({
         programId: { $in: programIds },
-        status: { $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED] },
-        createdAt: { $lte: lastMonthDate }
+        status: {
+          $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED],
+        },
+        createdAt: { $lte: lastMonthDate },
       });
-      
+
       let lastMonthSelectionRate = 0;
       if (lastMonthTotalParticipants > 0) {
-        lastMonthSelectionRate = (lastMonthSelectedParticipants / lastMonthTotalParticipants) * 100;
+        lastMonthSelectionRate =
+          (lastMonthSelectedParticipants / lastMonthTotalParticipants) * 100;
       }
-      
+
       // Calculate change in selection rate
       const selectionRateChange = selectionRate - lastMonthSelectionRate;
-      
+
       // Determine trend
-      let trend = 'stable';
+      let trend = "stable";
       if (selectionRateChange > 0) {
-        trend = 'increasing';
+        trend = "increasing";
       } else if (selectionRateChange < 0) {
-        trend = 'decreasing';
+        trend = "decreasing";
       }
-      
+
       // If details are requested, get the selection rates by program
       let programDetails = [];
       if (includeDetails) {
-        const programDetailsPromises = programs.map(program => 
+        const programDetailsPromises = programs.map((program) =>
           this.getSelectionRateByProgram(program._id)
         );
-        
+
         programDetails = await Promise.all(programDetailsPromises);
-        
+
         // Add program name for better readability
         programDetails = programDetails.map((detail, index) => ({
           ...detail,
-          programName: programs[index].name
+          programName: programs[index].name,
         }));
       }
-      
+
       return {
         totalParticipants,
         selectedParticipants,
@@ -784,7 +827,7 @@ class ParticipantService {
         selectionRateChange: parseFloat(selectionRateChange.toFixed(2)),
         trend,
         programsAnalyzed: programs.length,
-        programDetails: includeDetails ? programDetails : undefined
+        programDetails: includeDetails ? programDetails : undefined,
       };
     } catch (error) {
       logger.error(`Error in getParticipantSelectionRate: ${error.stack}`);
@@ -797,30 +840,34 @@ class ParticipantService {
   async getSelectionRateByProgram(programId) {
     const totalParticipants = await Participant.countDocuments({
       programId: programId,
-      status: { $in: [
-        ParticipantStatus.REGISTERED, 
-        ParticipantStatus.PROCESSING, 
-        ParticipantStatus.SELECTED, 
-        ParticipantStatus.REJECTED, 
-        ParticipantStatus.COMPLETED
-      ]}
+      status: {
+        $in: [
+          ParticipantStatus.REGISTERED,
+          ParticipantStatus.PROCESSING,
+          ParticipantStatus.SELECTED,
+          ParticipantStatus.REJECTED,
+          ParticipantStatus.COMPLETED,
+        ],
+      },
     });
-    
+
     const selectedParticipants = await Participant.countDocuments({
       programId: programId,
-      status: { $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED] }
+      status: {
+        $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED],
+      },
     });
-    
+
     let selectionRate = 0;
     if (totalParticipants > 0) {
       selectionRate = (selectedParticipants / totalParticipants) * 100;
     }
-    
+
     return {
       programId,
       totalParticipants,
       selectedParticipants,
-      selectionRate: parseFloat(selectionRate.toFixed(2))
+      selectionRate: parseFloat(selectionRate.toFixed(2)),
     };
   }
 
@@ -830,71 +877,80 @@ class ParticipantService {
    */
   async getGlobalParticipantSelectionRate() {
     try {
-      logger.info('Getting global participant selection rate');
-      
+      logger.info("Getting global participant selection rate");
+
       // Count total registered participants (those who have at least started the process)
       const totalParticipants = await Participant.countDocuments({
-        status: { $in: [
-          ParticipantStatus.REGISTERED, 
-          ParticipantStatus.PROCESSING, 
-          ParticipantStatus.SELECTED, 
-          ParticipantStatus.REJECTED, 
-          ParticipantStatus.COMPLETED
-        ]}
+        status: {
+          $in: [
+            ParticipantStatus.REGISTERED,
+            ParticipantStatus.PROCESSING,
+            ParticipantStatus.SELECTED,
+            ParticipantStatus.REJECTED,
+            ParticipantStatus.COMPLETED,
+          ],
+        },
       });
-      
+
       // Count selected participants (those who have been selected after evaluation)
       const selectedParticipants = await Participant.countDocuments({
-        status: { $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED] }
+        status: {
+          $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED],
+        },
       });
-      
+
       // Calculate selection rate
       let selectionRate = 0;
       if (totalParticipants > 0) {
         selectionRate = (selectedParticipants / totalParticipants) * 100;
       }
-      
+
       // Get monthly comparison for trend analysis
       const currentDate = new Date();
       const lastMonthDate = new Date();
       lastMonthDate.setMonth(lastMonthDate.getMonth() - 1);
-      
+
       // Selection rate for previous month
       const lastMonthTotalParticipants = await Participant.countDocuments({
-        status: { $in: [
-          ParticipantStatus.REGISTERED, 
-          ParticipantStatus.PROCESSING, 
-          ParticipantStatus.SELECTED, 
-          ParticipantStatus.REJECTED, 
-          ParticipantStatus.COMPLETED
-        ]},
-        createdAt: { $lte: lastMonthDate }
+        status: {
+          $in: [
+            ParticipantStatus.REGISTERED,
+            ParticipantStatus.PROCESSING,
+            ParticipantStatus.SELECTED,
+            ParticipantStatus.REJECTED,
+            ParticipantStatus.COMPLETED,
+          ],
+        },
+        createdAt: { $lte: lastMonthDate },
       });
-      
+
       const lastMonthSelectedParticipants = await Participant.countDocuments({
-        status: { $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED] },
-        createdAt: { $lte: lastMonthDate }
+        status: {
+          $in: [ParticipantStatus.SELECTED, ParticipantStatus.COMPLETED],
+        },
+        createdAt: { $lte: lastMonthDate },
       });
-      
+
       let lastMonthSelectionRate = 0;
       if (lastMonthTotalParticipants > 0) {
-        lastMonthSelectionRate = (lastMonthSelectedParticipants / lastMonthTotalParticipants) * 100;
+        lastMonthSelectionRate =
+          (lastMonthSelectedParticipants / lastMonthTotalParticipants) * 100;
       }
-      
+
       // Calculate change in selection rate
       const selectionRateChange = selectionRate - lastMonthSelectionRate;
-      
+
       // Determine trend
-      let trend = 'stable';
+      let trend = "stable";
       if (selectionRateChange > 0) {
-        trend = 'increasing';
+        trend = "increasing";
       } else if (selectionRateChange < 0) {
-        trend = 'decreasing';
+        trend = "decreasing";
       }
-      
+
       // Count total programs
       const totalPrograms = await Program.countDocuments({});
-      
+
       return {
         totalParticipants,
         selectedParticipants,
@@ -902,10 +958,12 @@ class ParticipantService {
         lastMonthSelectionRate: parseFloat(lastMonthSelectionRate.toFixed(2)),
         selectionRateChange: parseFloat(selectionRateChange.toFixed(2)),
         trend,
-        totalPrograms
+        totalPrograms,
       };
     } catch (error) {
-      logger.error(`Error in getGlobalParticipantSelectionRate: ${error.stack}`);
+      logger.error(
+        `Error in getGlobalParticipantSelectionRate: ${error.stack}`
+      );
       throw error;
     }
   }
@@ -917,39 +975,49 @@ class ParticipantService {
    */
   async compareInstitutionSelectionRates(limit = 10) {
     try {
-      logger.info(`Comparing selection rates between institutions (limit: ${limit})`);
-      
+      logger.info(
+        `Comparing selection rates between institutions (limit: ${limit})`
+      );
+
       // Get all institutions
       const institutions = await Institution.find({}).limit(limit);
-      
+
       // Calculate selection rate for each institution
-      const institutionRatesPromises = institutions.map(async institution => {
-        const selectionRateData = await this.getParticipantSelectionRate(institution._id);
-        
+      const institutionRatesPromises = institutions.map(async (institution) => {
+        const selectionRateData = await this.getParticipantSelectionRate(
+          institution._id
+        );
+
         return {
           institutionId: institution._id,
           institutionName: institution.name,
           selectionRate: selectionRateData.selectionRate,
           totalParticipants: selectionRateData.totalParticipants,
           selectedParticipants: selectionRateData.selectedParticipants,
-          trend: selectionRateData.trend
+          trend: selectionRateData.trend,
         };
       });
-      
+
       let institutionRates = await Promise.all(institutionRatesPromises);
-      
+
       // Sort by selection rate (highest first)
-      institutionRates = institutionRates.sort((a, b) => b.selectionRate - a.selectionRate);
-      
+      institutionRates = institutionRates.sort(
+        (a, b) => b.selectionRate - a.selectionRate
+      );
+
       // Calculate global average for comparison
       const globalData = await this.getGlobalParticipantSelectionRate();
       const globalAverage = globalData.selectionRate;
-      
+
       return {
         institutions: institutionRates,
         globalAverage,
-        highestRate: institutionRates.length > 0 ? institutionRates[0].selectionRate : 0,
-        lowestRate: institutionRates.length > 0 ? institutionRates[institutionRates.length - 1].selectionRate : 0
+        highestRate:
+          institutionRates.length > 0 ? institutionRates[0].selectionRate : 0,
+        lowestRate:
+          institutionRates.length > 0
+            ? institutionRates[institutionRates.length - 1].selectionRate
+            : 0,
       };
     } catch (error) {
       logger.error(`Error in compareInstitutionSelectionRates: ${error.stack}`);
@@ -971,50 +1039,57 @@ class ParticipantService {
         throw new InvalidIdError();
       }
 
-      logger.info(`Calculating growth rate for institution ID: ${institutionId} over ${periodInDays} days`);
+      logger.info(
+        `Calculating growth rate for institution ID: ${institutionId} over ${periodInDays} days`
+      );
 
       // Retrieving institution programs
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
-      
+      const programs =
+        await programService.listProgramsByInstitutionWithoutPagination(
+          institutionId
+        );
+
       if (!programs) {
-        logger.error(`Program service returned null for institution: ${institutionId}`);
+        logger.error(
+          `Program service returned null for institution: ${institutionId}`
+        );
         throw new ProgramServiceUnavailableError();
       }
-      
+
       if (programs.length === 0) {
         logger.info(`No programs found for institution ID: ${institutionId}`);
         return {
           growthRate: 0,
           currentCount: 0,
           previousCount: 0,
-          periodInDays: periodInDays
+          periodInDays: periodInDays,
         };
       }
-      
-      const programIds = programs.map(program => program._id);
-      
+
+      const programIds = programs.map((program) => program._id);
+
       // Current date
       const currentDate = new Date();
-      
+
       // Previous date (periodInDays days ago)
       const previousDate = new Date();
       previousDate.setDate(previousDate.getDate() - periodInDays);
-      
+
       // Current number of participants
       const currentCount = await Participant.countDocuments({
         programId: { $in: programIds },
-        createdAt: { $lte: currentDate }
+        createdAt: { $lte: currentDate },
       });
-      
+
       // Number of participants at the previous date
       const previousCount = await Participant.countDocuments({
         programId: { $in: programIds },
-        createdAt: { $lte: previousDate }
+        createdAt: { $lte: previousDate },
       });
-      
+
       // Growth rate calculation
       let growthRate = 0;
-      
+
       if (previousCount > 0) {
         // Formula: ((current value - previous value) / previous value) * 100
         growthRate = ((currentCount - previousCount) / previousCount) * 100;
@@ -1022,19 +1097,20 @@ class ParticipantService {
         // If no participants before but there are now, growth is considered 100%
         growthRate = 100;
       }
-      
+
       // Round to 2 decimal places
       growthRate = Math.round(growthRate * 100) / 100;
-      
-      logger.info(`Growth rate calculated: ${growthRate}% for institution: ${institutionId}`);
-      
+
+      logger.info(
+        `Growth rate calculated: ${growthRate}% for institution: ${institutionId}`
+      );
+
       return {
         growthRate,
         currentCount,
         previousCount,
-        periodInDays
+        periodInDays,
       };
-      
     } catch (error) {
       logger.error(`Failed to calculate growth rate: ${error.stack}`);
       if (error instanceof CustomError) {
@@ -1057,26 +1133,35 @@ class ParticipantService {
         throw new InvalidIdError();
       }
 
-      logger.info(`Getting selected participants count for institution ID: ${institutionId}`);
+      logger.info(
+        `Getting selected participants count for institution ID: ${institutionId}`
+      );
 
       // Retrieving institution programs
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
-      
+      const programs =
+        await programService.listProgramsByInstitutionWithoutPagination(
+          institutionId
+        );
+
       if (!programs) {
-        logger.error(`Program service returned null for institution: ${institutionId}`);
+        logger.error(
+          `Program service returned null for institution: ${institutionId}`
+        );
         throw new ProgramServiceUnavailableError();
       }
-      
+
       if (programs.length === 0) {
         logger.info(`No programs found for institution ID: ${institutionId}`);
         return 0;
       }
-      
-      logger.info(`Found ${programs.length} programs for institution: ${institutionId}`);
-      
+
+      logger.info(
+        `Found ${programs.length} programs for institution: ${institutionId}`
+      );
+
       // Retrieve program IDs
-      const programIds = programs.map(program => program._id);
-      
+      const programIds = programs.map((program) => program._id);
+
       // Count active projects for each program
       const selectedCount = await ProgramProject.countDocuments({
         programId: { $in: programIds },
@@ -1087,17 +1172,18 @@ class ParticipantService {
             // Check that the phase has at least one active step
             steps: {
               $elemMatch: {
-                status: "in_progress"
-              }
-            }
-          }
-        }
+                status: "in_progress",
+              },
+            },
+          },
+        },
       });
-      
-      logger.info(`Found ${selectedCount} selected participants for institution: ${institutionId}`);
-      
+
+      logger.info(
+        `Found ${selectedCount} selected participants for institution: ${institutionId}`
+      );
+
       return selectedCount;
-      
     } catch (error) {
       logger.error(`Failed to get selected participants count: ${error.stack}`);
       if (error instanceof CustomError) {
@@ -1120,44 +1206,72 @@ class ParticipantService {
         throw new InvalidIdError();
       }
 
-      logger.info(`Calculating selection rate comparison for institution: ${institutionId}`);
+      logger.info(
+        `Calculating selection rate comparison for institution: ${institutionId}`
+      );
 
       // Retrieving institution programs
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
-      
+      const programs =
+        await programService.listProgramsByInstitutionWithoutPagination(
+          institutionId
+        );
+
       if (!programs) {
-        logger.error(`Program service returned null for institution: ${institutionId}`);
+        logger.error(
+          `Program service returned null for institution: ${institutionId}`
+        );
         throw new ProgramServiceUnavailableError();
       }
-      
+
       if (programs.length === 0) {
         logger.info(`No programs found for institution ID: ${institutionId}`);
         return {
           variationPercentage: 0,
           currentRate: 0,
           previousRate: 0,
-          currentMonth: new Date().toLocaleString('fr', { month: 'long', year: 'numeric' }),
-          previousMonth: new Date(new Date().setMonth(new Date().getMonth() - 1)).toLocaleString('fr', { month: 'long', year: 'numeric' })
+          currentMonth: new Date().toLocaleString("fr", {
+            month: "long",
+            year: "numeric",
+          }),
+          previousMonth: new Date(
+            new Date().setMonth(new Date().getMonth() - 1)
+          ).toLocaleString("fr", { month: "long", year: "numeric" }),
         };
       }
-      
-      const programIds = programs.map(program => program._id);
-      
+
+      const programIds = programs.map((program) => program._id);
+
       // Dates for the current month
       const currentDate = new Date();
-      const firstDayCurrentMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
-      const lastDayCurrentMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
-      
+      const firstDayCurrentMonth = new Date(
+        currentDate.getFullYear(),
+        currentDate.getMonth(),
+        1
+      );
+      const lastDayCurrentMonth = new Date(
+        currentDate.getFullYear(),
+        currentDate.getMonth() + 1,
+        0
+      );
+
       // Dates for the previous month
-      const firstDayPreviousMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
-      const lastDayPreviousMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 0);
-      
+      const firstDayPreviousMonth = new Date(
+        currentDate.getFullYear(),
+        currentDate.getMonth() - 1,
+        1
+      );
+      const lastDayPreviousMonth = new Date(
+        currentDate.getFullYear(),
+        currentDate.getMonth(),
+        0
+      );
+
       // Calculation of the selection rate for the current month
       const currentTotalParticipants = await Participant.countDocuments({
         programId: { $in: programIds },
-        createdAt: { $lte: lastDayCurrentMonth }
+        createdAt: { $lte: lastDayCurrentMonth },
       });
-      
+
       const currentSelectedParticipants = await ProgramProject.countDocuments({
         programId: { $in: programIds },
         createdAt: { $lte: lastDayCurrentMonth },
@@ -1166,19 +1280,19 @@ class ParticipantService {
             status: "in_progress",
             steps: {
               $elemMatch: {
-                status: "in_progress"
-              }
-            }
-          }
-        }
+                status: "in_progress",
+              },
+            },
+          },
+        },
       });
-      
+
       // Calculation of the selection rate for the previous month
       const previousTotalParticipants = await Participant.countDocuments({
         programId: { $in: programIds },
-        createdAt: { $lte: lastDayPreviousMonth }
+        createdAt: { $lte: lastDayPreviousMonth },
       });
-      
+
       const previousSelectedParticipants = await ProgramProject.countDocuments({
         programId: { $in: programIds },
         createdAt: { $lte: lastDayPreviousMonth },
@@ -1187,52 +1301,64 @@ class ParticipantService {
             status: "in_progress",
             steps: {
               $elemMatch: {
-                status: "in_progress"
-              }
-            }
-          }
-        }
+                status: "in_progress",
+              },
+            },
+          },
+        },
       });
-      
+
       // Calculation of the selection rate
-      const currentRate = currentTotalParticipants > 0 
-        ? (currentSelectedParticipants / currentTotalParticipants) * 100 
-        : 0;
-        
-      const previousRate = previousTotalParticipants > 0 
-        ? (previousSelectedParticipants / previousTotalParticipants) * 100 
-        : 0;
-      
+      const currentRate =
+        currentTotalParticipants > 0
+          ? (currentSelectedParticipants / currentTotalParticipants) * 100
+          : 0;
+
+      const previousRate =
+        previousTotalParticipants > 0
+          ? (previousSelectedParticipants / previousTotalParticipants) * 100
+          : 0;
+
       // Calculation of the selection rate variation
       let variationPercentage = 0;
-      
+
       if (previousRate > 0) {
-        variationPercentage = ((currentRate - previousRate) / previousRate) * 100;
+        variationPercentage =
+          ((currentRate - previousRate) / previousRate) * 100;
       } else if (currentRate > 0) {
         variationPercentage = 100; // If the previous rate was 0, the variation is 100%
       }
-      
+
       // Round to 2 decimal places
       currentRate = Math.round(currentRate * 100) / 100;
       previousRate = Math.round(previousRate * 100) / 100;
       variationPercentage = Math.round(variationPercentage * 100) / 100;
-      
-      logger.info(`Selection rate comparison calculated: Current=${currentRate}%, Previous=${previousRate}%, Variation=${variationPercentage}%`);
-      
+
+      logger.info(
+        `Selection rate comparison calculated: Current=${currentRate}%, Previous=${previousRate}%, Variation=${variationPercentage}%`
+      );
+
       return {
         variationPercentage,
         currentRate,
         previousRate,
-        currentMonth: firstDayCurrentMonth.toLocaleString('fr', { month: 'long', year: 'numeric' }),
-        previousMonth: firstDayPreviousMonth.toLocaleString('fr', { month: 'long', year: 'numeric' }),
+        currentMonth: firstDayCurrentMonth.toLocaleString("fr", {
+          month: "long",
+          year: "numeric",
+        }),
+        previousMonth: firstDayPreviousMonth.toLocaleString("fr", {
+          month: "long",
+          year: "numeric",
+        }),
         currentSelectedCount: currentSelectedParticipants,
         currentTotalCount: currentTotalParticipants,
         previousSelectedCount: previousSelectedParticipants,
-        previousTotalCount: previousTotalParticipants
+        previousTotalCount: previousTotalParticipants,
       };
-      
     } catch (error) {
-      logger.error(`Failed to calculate selection rate comparison: ${error.stack}`);
+      logger.error(
+        `Failed to calculate selection rate comparison: ${error.stack}`
+      );
       if (error instanceof CustomError) {
         throw error;
       }
@@ -1253,87 +1379,95 @@ class ParticipantService {
         throw new InvalidIdError();
       }
 
-      logger.info(`Retrieving participants by phase for institution: ${institutionId}`);
+      logger.info(
+        `Retrieving participants by phase for institution: ${institutionId}`
+      );
 
       // Get programs for the institution
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
-      
+      const programs =
+        await programService.listProgramsByInstitutionWithoutPagination(
+          institutionId
+        );
+
       if (!programs || programs.length === 0) {
         logger.info(`No programs found for institution ID: ${institutionId}`);
         return [];
       }
-      
-      const programIds = programs.map(program => program._id);
-      
+
+      const programIds = programs.map((program) => program._id);
+
       // Get all program phases for these programs
-      const phasePrograms = await mongoose.model('PhaseProgram').find({
-        programId: { $in: programIds }
-      }).populate('phaseId');
-      
+      const phasePrograms = await mongoose
+        .model("PhaseProgram")
+        .find({
+          programId: { $in: programIds },
+        })
+        .populate("phaseId");
+
       // Group results by phase
       const resultsByPhase = {};
-      
+
       // Initialize results structure
       for (const phaseProgram of phasePrograms) {
-        const phaseName = phaseProgram.phaseId.name || `Phase ${phaseProgram.order}`;
+        const phaseName =
+          phaseProgram.phaseId.name || `Phase ${phaseProgram.order}`;
         const phaseId = phaseProgram.phaseId._id.toString();
-        
+
         if (!resultsByPhase[phaseId]) {
           resultsByPhase[phaseId] = {
             phaseId,
             phaseName,
             statuses: {
-              'Current Phase': 0,
-              'Locked': 0,
-              'Completed': 0
+              "Current Phase": 0,
+              Locked: 0,
+              Completed: 0,
             },
-            steps: {}
+            steps: {},
           };
         }
-        
+
         // Increment counter for this phase status
         resultsByPhase[phaseId].statuses[phaseProgram.status] += 1;
-        
+
         // Process the steps
         for (const step of phaseProgram.steps) {
           const stepId = step.stepId.toString();
-          
+
           if (!resultsByPhase[phaseId].steps[stepId]) {
             resultsByPhase[phaseId].steps[stepId] = {
               stepId,
               statuses: {
-                'No Start': 0,
-                'In Progress': 0,
-                'Completed': 0,
-                'Locked': 0
-              }
+                "No Start": 0,
+                "In Progress": 0,
+                Completed: 0,
+                Locked: 0,
+              },
             };
           }
-          
+
           // Increment counter for this step status
           resultsByPhase[phaseId].steps[stepId].statuses[step.status] += 1;
         }
       }
-      
+
       // Convert to array for final result
-      const results = Object.values(resultsByPhase).map(phase => ({
+      const results = Object.values(resultsByPhase).map((phase) => ({
         phaseId: phase.phaseId,
         phaseName: phase.phaseName,
         statuses: Object.entries(phase.statuses).map(([status, count]) => ({
           status,
-          count
+          count,
         })),
-        steps: Object.values(phase.steps).map(step => ({
+        steps: Object.values(phase.steps).map((step) => ({
           stepId: step.stepId,
           statuses: Object.entries(step.statuses).map(([status, count]) => ({
             status,
-            count
-          }))
-        }))
+            count,
+          })),
+        })),
       }));
-      
+
       return results;
-      
     } catch (error) {
       logger.error(`Error retrieving participants by phase: ${error.stack}`);
       if (error instanceof CustomError) {
@@ -1354,86 +1488,592 @@ class ParticipantService {
       // IDs validation
       if (!isValidObjectId(programId)) {
         logger.error(`Invalid program ID format: ${programId}`);
-        throw new InvalidIdError('programId');
+        throw new InvalidIdError("programId");
       }
-      
+
       if (!isValidObjectId(phaseId)) {
         logger.error(`Invalid phase ID format: ${phaseId}`);
-        throw new InvalidIdError('phaseId');
+        throw new InvalidIdError("phaseId");
       }
-      
-      logger.info(`Retrieving participant evolution for program ${programId} and phase ${phaseId}`);
-      
+
+      logger.info(
+        `Retrieving participant evolution for program ${programId} and phase ${phaseId}`
+      );
+
       // Check if program exists
       const program = await Program.findById(programId);
       if (!program) {
         logger.error(`Program not found: ${programId}`);
         throw new ProgramNotFoundError();
       }
-      
+
       // Get program-phases for this program and phase
-      const phaseProgram = await mongoose.model('PhaseProgram').findOne({
+      const phaseProgram = await mongoose.model("PhaseProgram").findOne({
         programId,
-        phaseId
+        phaseId,
       });
-      
+
       if (!phaseProgram) {
-        logger.info(`No program-phase found for program ${programId} and phase ${phaseId}`);
+        logger.info(
+          `No program-phase found for program ${programId} and phase ${phaseId}`
+        );
         return [];
       }
-      
+
       // Get start date (12 months back from today)
       const startDate = new Date();
       startDate.setMonth(startDate.getMonth() - 12);
-      
+
       // Get participants linked to this program
       const participants = await Participant.find({
         programId,
-        createdAt: { $gte: startDate }
+        createdAt: { $gte: startDate },
       });
-      
+
       // Organize data by month
       const monthlyData = {};
-      
+
       // Initialize last 12 months with 0 participants
       for (let i = 0; i <= 11; i++) {
         const date = new Date();
         date.setMonth(date.getMonth() - i);
-        const monthKey = date.toLocaleString('en', { month: 'long', year: 'numeric' });
+        const monthKey = date.toLocaleString("en", {
+          month: "long",
+          year: "numeric",
+        });
         monthlyData[monthKey] = 0;
       }
-      
+
       // Count participants by month
-      participants.forEach(participant => {
-        const monthKey = participant.createdAt.toLocaleString('en', { month: 'long', year: 'numeric' });
+      participants.forEach((participant) => {
+        const monthKey = participant.createdAt.toLocaleString("en", {
+          month: "long",
+          year: "numeric",
+        });
         if (monthlyData[monthKey] !== undefined) {
           monthlyData[monthKey]++;
         }
       });
-      
+
       // Convert to array for final result
-      const results = Object.entries(monthlyData).map(([month, numberOfParticipants]) => ({
-        month,
-        numberOfParticipants
-      }));
-      
+      const results = Object.entries(monthlyData).map(
+        ([month, numberOfParticipants]) => ({
+          month,
+          numberOfParticipants,
+        })
+      );
+
       // Sort by date (from oldest to newest)
       results.sort((a, b) => {
-        const [monthA, yearA] = a.month.split(' ');
-        const [monthB, yearB] = b.month.split(' ');
-        
+        const [monthA, yearA] = a.month.split(" ");
+        const [monthB, yearB] = b.month.split(" ");
+
         if (yearA !== yearB) {
           return parseInt(yearA) - parseInt(yearB);
         }
-        
-        const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+        const months = [
+          "January",
+          "February",
+          "March",
+          "April",
+          "May",
+          "June",
+          "July",
+          "August",
+          "September",
+          "October",
+          "November",
+          "December",
+        ];
         return months.indexOf(monthA) - months.indexOf(monthB);
       });
-      
+
       return results;
-      
     } catch (error) {
       logger.error(`Error retrieving participant evolution: ${error.stack}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get participants of a program with their eligibility percentages
+   * @param {string} programId - Program ID
+   * @param {Object} options - Pagination and sorting options
+   * @returns {Promise<Object>} - Participants with pagination info
+   */
+  async getParticipantsEligibility(programId, options = {}) {
+    try {
+      const {
+        page = 1,
+        limit = 10,
+        sortBy = "eligibilityPercentage",
+        sortOrder = "desc",
+      } = options;
+
+      // Validate program ID
+      if (!isValidObjectId(programId)) {
+        throw new InvalidIdError("programId");
+      }
+
+      // Check if program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // Build query for participants
+      const query = { programId };
+
+      // Calculate skip value for pagination
+      const skip = (page - 1) * limit;
+
+      // Build sort object
+      const sortObject = {};
+      sortObject[sortBy] = sortOrder === "desc" ? -1 : 1;
+
+      // Get participants with pagination
+      const [participants, totalParticipants] = await Promise.all([
+        Participant.find(query).sort(sortObject).skip(skip).limit(limit).lean(),
+        Participant.countDocuments(query),
+      ]);
+
+      // Get all program-projects for this program with project and usager information
+      const programProjects = await ProgramProject.find({ programId })
+        .populate({
+          path: "projectId",
+          select: "title usagerId",
+          populate: {
+            path: "usagerId",
+            model: "usager",
+            select: "user_id function",
+          },
+        })
+        .lean();
+
+      // Create a map of email -> project for faster lookup
+      const emailToProjectMap = new Map();
+
+      for (const pp of programProjects) {
+        if (pp.projectId && pp.projectId.usagerId) {
+          try {
+            // Get user information from usager
+            const user = await User.findOne({
+              _id: { $in: pp.projectId.usagerId.user_id },
+            })
+              .select("email")
+              .lean();
+
+            if (user && user.email) {
+              emailToProjectMap.set(user.email, {
+                id: pp.projectId._id,
+                title: pp.projectId.title,
+                usager: {
+                  function: pp.projectId.usagerId.function,
+                },
+              });
+            }
+          } catch (userError) {
+            logger.error(
+              `Error getting user for usager ${pp.projectId.usagerId._id}: ${userError.message}`
+            );
+          }
+        }
+      }
+
+      // Enrich participants with project information
+      const enrichedParticipants = participants.map((participant) => {
+        const projectInfo = emailToProjectMap.get(participant.email) || null;
+
+        return {
+          _id: participant._id,
+          email: participant.email,
+          tel: participant.tel,
+          promoterName:
+            participant.promoterName ||
+            (projectInfo ? projectInfo.usager.function : null),
+          companyName: participant.companyName,
+          status: participant.status,
+          eligibilityPercentage: participant.eligibilityPercentage || 0,
+          registeredAt: participant.registeredAt,
+          createdAt: participant.createdAt,
+          project: projectInfo,
+          code: participant.code,
+        };
+      });
+
+      // Calculate pagination info
+      const totalPages = Math.ceil(totalParticipants / limit);
+      const hasNextPage = page < totalPages;
+      const hasPrevPage = page > 1;
+
+      // Calculate eligibility statistics
+      const eligibilityStats = this.calculateEligibilityStats(participants);
+
+      return {
+        participants: enrichedParticipants,
+        pagination: {
+          currentPage: page,
+          totalPages,
+          totalParticipants,
+          hasNextPage,
+          hasPrevPage,
+          limit,
+        },
+        program: {
+          id: program._id,
+          name: program.name,
+          acronym: program.acronym,
+        },
+        eligibilityStats,
+      };
+    } catch (error) {
+      logger.error(`Error getting participants eligibility: ${error.message}`, {
+        error,
+      });
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Calculate eligibility statistics for participants
+   * @param {Array} participants - Array of participants
+   * @returns {Object} - Eligibility statistics
+   */
+  calculateEligibilityStats(participants) {
+    const stats = {
+      totalParticipants: participants.length,
+      averageEligibility: 0,
+      ranges: {
+        excellent: 0, // 80-100%
+        good: 0, // 60-79%
+        average: 0, // 40-59%
+        low: 0, // 0-39%
+      },
+    };
+
+    if (participants.length === 0) return stats;
+
+    let totalPercentage = 0;
+
+    participants.forEach((participant) => {
+      const percentage = participant.eligibilityPercentage || 0;
+      totalPercentage += percentage;
+
+      if (percentage >= 80) {
+        stats.ranges.excellent++;
+      } else if (percentage >= 60) {
+        stats.ranges.good++;
+      } else if (percentage >= 40) {
+        stats.ranges.average++;
+      } else {
+        stats.ranges.low++;
+      }
+    });
+
+    stats.averageEligibility = Math.round(
+      totalPercentage / participants.length
+    );
+
+    return stats;
+  }
+
+  /**
+   * Send deadline notifications to all participants of a program
+   * @param {string} programId - Program ID
+   * @returns {Promise<Object>} - Results of email sending
+   */
+  async sendDeadlineNotifications(programId) {
+    try {
+      // Validate program ID
+      if (!isValidObjectId(programId)) {
+        throw new InvalidIdError("programId");
+      }
+
+      // Get program information
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // Get all participants for this program
+      const participants = await Participant.find({
+        programId,
+        status: {
+          $in: [ParticipantStatus.REGISTERED, ParticipantStatus.INVITED],
+        },
+      }).lean();
+
+      if (participants.length === 0) {
+        return {
+          message: "No participants found for this program",
+          successful: 0,
+          failed: 0,
+          totalParticipants: 0,
+        };
+      }
+
+      // Send emails to all participants
+      const emailResults =
+        await emailService.sendDeadlineNotificationToParticipants(
+          participants,
+          program
+        );
+
+      logger.info(
+        `Deadline notifications sent for program ${programId}: ${emailResults.successful} successful, ${emailResults.failed} failed`
+      );
+
+      return {
+        message: "Deadline notifications sent",
+        successful: emailResults.successful,
+        failed: emailResults.failed,
+        totalParticipants: participants.length,
+        program: {
+          id: program._id,
+          name: program.name,
+          acronym: program.acronym,
+        },
+      };
+    } catch (error) {
+      logger.error(`Error sending deadline notifications: ${error.message}`, {
+        error,
+      });
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Process participants approval/rejection based on eligibility threshold
+   * @param {string} programId - Program ID
+   * @param {number} threshold - Eligibility threshold percentage (0-100)
+   * @param {boolean} sendEmails - Whether to send notification emails
+   * @returns {Promise<Object>} - Results of the processing
+   */
+  async processParticipantsByThreshold(
+    programId,
+    threshold = 70,
+    sendEmails = true
+  ) {
+    try {
+      // Validate program ID
+      if (!isValidObjectId(programId)) {
+        throw new InvalidIdError("programId");
+      }
+
+      // Validate threshold
+      if (threshold < 0 || threshold > 100) {
+        throw new Error("Threshold must be between 0 and 100");
+      }
+
+      // Get program information
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // Get all participants for this program who are still registered (not yet processed)
+      const participants = await Participant.find({
+        programId,
+        status: {
+          $in: [ParticipantStatus.REGISTERED, ParticipantStatus.INVITED],
+        },
+      });
+
+      if (participants.length === 0) {
+        return {
+          message: "No participants found for processing",
+          approved: 0,
+          rejected: 0,
+          totalProcessed: 0,
+          emailResults: {
+            successful: 0,
+            failed: 0,
+          },
+        };
+      }
+
+      const approvedParticipants = [];
+      const rejectedParticipants = [];
+
+      // Process each participant based on threshold
+      for (const participant of participants) {
+        const eligibilityPercentage = participant.eligibilityPercentage || 0;
+
+        if (eligibilityPercentage >= threshold) {
+          // Approve participant
+          participant.status = ParticipantStatus.APPROVED;
+          participant.approvedAt = new Date();
+          approvedParticipants.push(participant);
+        } else {
+          // Reject participant
+          participant.status = ParticipantStatus.REJECTED;
+          participant.rejectedAt = new Date();
+          rejectedParticipants.push(participant);
+        }
+
+        await participant.save();
+      }
+
+      logger.info(
+        `Processed ${participants.length} participants for program ${programId}: ${approvedParticipants.length} approved, ${rejectedParticipants.length} rejected`
+      );
+
+      // Send notification emails if requested
+      let emailResults = { successful: 0, failed: 0 };
+      if (sendEmails) {
+        try {
+          // Send approval emails
+          const approvalEmailResults = await Promise.allSettled(
+            approvedParticipants.map((participant) =>
+              emailService.sendApprovalEmail({
+                email: participant.email,
+                participantName: participant.promoterName || "Participant",
+                programName: program.name,
+                eligibilityPercentage: participant.eligibilityPercentage,
+              })
+            )
+          );
+
+          // Send rejection emails
+          const rejectionEmailResults = await Promise.allSettled(
+            rejectedParticipants.map((participant) =>
+              emailService.sendRejectionEmail({
+                email: participant.email,
+                participantName: participant.promoterName || "Participant",
+                programName: program.name,
+                eligibilityPercentage: participant.eligibilityPercentage,
+                threshold: threshold,
+              })
+            )
+          );
+
+          // Count successful emails
+          emailResults.successful = [
+            ...approvalEmailResults,
+            ...rejectionEmailResults,
+          ].filter((result) => result.status === "fulfilled").length;
+
+          emailResults.failed = [
+            ...approvalEmailResults,
+            ...rejectionEmailResults,
+          ].filter((result) => result.status === "rejected").length;
+
+          logger.info(
+            `Email notifications sent: ${emailResults.successful} successful, ${emailResults.failed} failed`
+          );
+        } catch (emailError) {
+          logger.error(
+            `Error sending notification emails: ${emailError.message}`
+          );
+          // Continue without failing the entire process
+        }
+      }
+
+      return {
+        message: "Participants processed successfully",
+        approved: approvedParticipants.length,
+        rejected: rejectedParticipants.length,
+        totalProcessed: participants.length,
+        threshold: threshold,
+        emailResults,
+        program: {
+          id: program._id,
+          name: program.name,
+          acronym: program.acronym,
+        },
+      };
+    } catch (error) {
+      logger.error(
+        `Error processing participants by threshold: ${error.message}`,
+        {
+          error,
+        }
+      );
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get participants summary by status for a program
+   * @param {string} programId - Program ID
+   * @returns {Promise<Object>} - Summary of participants by status
+   */
+  async getParticipantsSummaryByStatus(programId) {
+    try {
+      // Validate program ID
+      if (!isValidObjectId(programId)) {
+        throw new InvalidIdError("programId");
+      }
+
+      // Get program information
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // Get counts by status
+      const statusCounts = await Participant.aggregate([
+        { $match: { programId: mongoose.Types.ObjectId(programId) } },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+            averageEligibility: { $avg: "$eligibilityPercentage" },
+          },
+        },
+      ]);
+
+      // Get total count
+      const totalParticipants = await Participant.countDocuments({ programId });
+
+      // Format the results
+      const summary = {
+        totalParticipants,
+        byStatus: {},
+        program: {
+          id: program._id,
+          name: program.name,
+          acronym: program.acronym,
+        },
+      };
+
+      // Initialize all possible statuses
+      Object.values(ParticipantStatus).forEach((status) => {
+        summary.byStatus[status] = {
+          count: 0,
+          percentage: 0,
+          averageEligibility: 0,
+        };
+      });
+
+      // Fill in actual data
+      statusCounts.forEach(({ _id: status, count, averageEligibility }) => {
+        summary.byStatus[status] = {
+          count,
+          percentage:
+            totalParticipants > 0 ? (count / totalParticipants) * 100 : 0,
+          averageEligibility: Math.round(averageEligibility || 0),
+        };
+      });
+
+      return summary;
+    } catch (error) {
+      logger.error(`Error getting participants summary: ${error.message}`, {
+        error,
+      });
       if (error instanceof CustomError) {
         throw error;
       }

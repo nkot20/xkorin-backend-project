@@ -177,7 +177,7 @@ class AuthService {
           adminAccessToken
         );
         logger.info(
-          `User with ID ${kcUser.id} deleted from Keycloak due to failure during the process.`
+          `User ${kcUser.id} deleted from Keycloak due to failure during the process.`
         );
       } catch (deleteError) {
         logger.error(
@@ -199,7 +199,7 @@ class AuthService {
       if (newUser && newUser._id) {
         await UserRepository.deleteUser(newUser._id);
         logger.info(
-          `User with ID ${newUser._id} deleted from Mongo due to failure during the process.`
+          `User deleted from Mongo due to failure during the process.`
         );
       }
     } catch (mongoDeleteError) {
@@ -368,8 +368,14 @@ class AuthService {
         };
       }
 
+      // Get tokens from Keycloak
       const tokens = await this.authenticateUserWithKeycloak(email, password);
-      let responseData = { ...tokens, user: { ...user._doc } };
+
+      let responseData = {
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        user: { ...user._doc },
+      };
 
       if (
         user.role.includes(Roles.INSTITUTION_ADMIN) ||
