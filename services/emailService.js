@@ -66,9 +66,25 @@ const sourceRejection = fs.readFileSync(
 );
 const templateRejection = Handlebars.compile(sourceRejection);
 
+// Load jury invitation template
+const sourceJuryInvitation = fs.readFileSync(
+  "templates/jury-invitation-template.hbs",
+  "utf8"
+);
+const templateJuryInvitation = Handlebars.compile(sourceJuryInvitation);
+
 // Register helpers handlebars for comparaisons
 Handlebars.registerHelper("gte", function (a, b) {
   return a >= b;
+});
+
+// Register additional helpers for jury invitation template
+Handlebars.registerHelper("eq", function (a, b) {
+  return a === b;
+});
+
+Handlebars.registerHelper("contains", function (str, substring) {
+  return str && str.includes(substring);
 });
 
 class EmailService {
@@ -504,6 +520,77 @@ class EmailService {
       });
     } catch (error) {
       logger.error("Error in sendRejectionEmail:", error);
+      throw error;
+    }
+  };
+
+  /**
+   * Send jury invitation email
+   * @param {Object} data - Email data containing jury invitation details
+   * @returns {Promise} - Promise that resolves when email is sent
+   */
+  sendJuryInvitationEmail = async (data) => {
+    try {
+      const emailData = {
+        ...data,
+        currentYear: new Date().getFullYear(),
+      };
+
+      const emailContent = templateJuryInvitation(emailData);
+      const mailOptions = {
+        from: process.env.MAIL_SOURCE,
+        to: data.to,
+        subject: data.subject || `Invitation au Jury - ${data.programName}`,
+        html: emailContent,
+      };
+
+      return new Promise((resolve, reject) => {
+        this.transporter.sendMail(mailOptions, (error, info) => {
+          if (error) {
+            logger.error("Error while sending jury invitation email:", error);
+            reject(error);
+          } else {
+            logger.info(
+              `Jury invitation email sent to ${data.to}:`,
+              info.response
+            );
+            resolve(info);
+          }
+        });
+      });
+    } catch (error) {
+      logger.error("Error in sendJuryInvitationEmail:", error);
+      throw error;
+    }
+  };
+
+  /**
+   * Generic send email method for backward compatibility
+   * @param {Object} emailData - Email data with template type
+   * @returns {Promise} - Promise that resolves when email is sent
+   */
+  sendEmail = async (emailData) => {
+    try {
+      const { template, ...data } = emailData;
+
+      switch (template) {
+        case "jury-invitation":
+          return await this.sendJuryInvitationEmail(data);
+        case "invitation":
+          return await this.sendMailForInvitation(data);
+        case "application-confirmation":
+          return await this.sendApplicationConfirmationEmail(data);
+        case "deadline-notification":
+          return await this.sendDeadlineNotificationEmail(data);
+        case "approval":
+          return await this.sendApprovalEmail(data);
+        case "rejection":
+          return await this.sendRejectionEmail(data);
+        default:
+          throw new Error(`Unknown template type: ${template}`);
+      }
+    } catch (error) {
+      logger.error("Error in sendEmail:", error);
       throw error;
     }
   };

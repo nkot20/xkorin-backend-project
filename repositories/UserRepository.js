@@ -71,9 +71,9 @@ const UserRepository = {
     }
   },
 
-  async getUserByPhone(phone) {
+  async findByPhoneNumber(phoneNumber) {
     try {
-      return await User.findOne({ mobile_no: phone });
+      return await User.findOne({ mobile_no: phoneNumber });
     } catch (error) {
       logger.error(error);
       throw new GeneralInternalServerError();
