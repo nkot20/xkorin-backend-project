@@ -60,8 +60,9 @@ class JuryService {
         phoneNumber,
         areaOfExpertise,
         companyName,
-        roles = [JuryRoles.EVALUATEUR], // Default to evaluateur
+        roles = [JuryRoles.EVALUATEUR],
         programId,
+        language = "fr",
       } = juryData;
 
       // Validate required fields
@@ -160,7 +161,8 @@ class JuryService {
       await this.sendInvitationEmail(
         juryMember,
         user,
-        isNewUser ? tempPassword : null
+        isNewUser ? tempPassword : null,
+        language
       );
 
       logger.info(`Jury member added successfully: ${juryMember._id}`);
@@ -384,9 +386,10 @@ class JuryService {
    * @param {Object} juryMember - The jury member
    * @param {Object} user - The user
    * @param {String} tempPassword - The temporary password
+   * @param {String} language - The language code
    * @returns {Promise<void>}
    */
-  async sendInvitationEmail(juryMember, user, tempPassword) {
+  async sendInvitationEmail(juryMember, user, tempPassword, language = "fr") {
     try {
       const program = juryMember.programId;
       const invitationLink = `${process.env.FRONTEND_URL}/jury/invitation/${juryMember.invitationToken}`;
@@ -424,6 +427,7 @@ class JuryService {
         companyName: juryMember.companyName || "",
         areaOfExpertise: juryMember.areaOfExpertise || "",
         tempPassword,
+        language,
       };
 
       await EmailService.sendEmail(emailData);
@@ -438,9 +442,10 @@ class JuryService {
   /**
    * Resend invitation to jury member
    * @param {String} juryId - The jury ID
+   * @param {String} language - The language code
    * @returns {Promise<Object>} The updated jury member
    */
-  async resendInvitation(juryId) {
+  async resendInvitation(juryId, language = "fr") {
     try {
       if (!juryId) {
         throw new Error("Jury ID is required");
@@ -464,7 +469,12 @@ class JuryService {
       });
 
       // Send invitation email
-      await this.sendInvitationEmail(updatedJury, updatedJury.userId, null);
+      await this.sendInvitationEmail(
+        updatedJury,
+        updatedJury.userId,
+        null,
+        language
+      );
 
       logger.info(`Invitation resent to jury member: ${juryId}`);
       return updatedJury;

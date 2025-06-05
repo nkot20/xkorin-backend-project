@@ -17,7 +17,7 @@ class JuryController {
   async addJuryMember(req, res) {
     try {
       const { programId } = req.params;
-      const juryData = { ...req.body, programId };
+      const juryData = { ...req.body, programId, language: req.lang };
       const currentUserId = req.user?.id;
 
       const juryMember = await JuryService.addJuryMember(
@@ -266,7 +266,7 @@ class JuryController {
     try {
       const { juryId } = req.params;
 
-      const updatedJury = await JuryService.resendInvitation(juryId);
+      const updatedJury = await JuryService.resendInvitation(juryId, req.lang);
 
       res.status(200).json({
         success: true,

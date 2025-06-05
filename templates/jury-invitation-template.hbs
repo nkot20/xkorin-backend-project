@@ -1,87 +1,62 @@
-<html lang="fr">
+<!DOCTYPE html>
+<html lang="{{#if (eq language 'fr')}}fr{{else}}en{{/if}}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Invitation au Jury - {{programName}}</title>
+    <title>{{#if (eq language 'fr')}}Invitation au Jury - {{programName}}{{else}}Jury Invitation - {{programName}}{{/if}}</title>
     <style>
-      @import
-      url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-      body { margin: 0; padding: 0; font-family: 'Inter', Arial, sans-serif;
-      background-color: #f8fafc; color: #334155; line-height: 1.6; } .container
-      { max-width: 600px; margin: 0 auto; background-color: #ffffff; box-shadow:
-      0 10px 25px rgba(0, 0, 0, 0.1); } .header { background:
-      linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); padding: 40px 30px;
-      text-align: center; color: white; } .header h1 { margin: 0; font-size:
-      28px; font-weight: 700; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); }
-      .header p { margin: 10px 0 0 0; font-size: 16px; opacity: 0.9; } .content
-      { padding: 40px 30px; } .greeting { font-size: 18px; font-weight: 500;
-      color: #1e293b; margin-bottom: 20px; } .program-info { background-color:
-      #f1f5f9; border-left: 4px solid #3b82f6; padding: 20px; margin: 25px 0;
-      border-radius: 0 8px 8px 0; } .program-info h3 { margin: 0 0 10px 0;
-      color: #1e293b; font-size: 18px; font-weight: 600; } .role-badge {
-      display: inline-block; background-color: #3b82f6; color: white; padding:
-      6px 12px; border-radius: 20px; font-size: 14px; font-weight: 500; margin:
-      10px 0; } .cta-button { display: inline-block; background:
-      linear-gradient(135deg, #10b981 0%, #059669 100%); color: white;
-      text-decoration: none; padding: 15px 30px; border-radius: 8px;
-      font-weight: 600; font-size: 16px; margin: 20px 0; box-shadow: 0 4px 12px
-      rgba(16, 185, 129, 0.3); transition: all 0.3s ease; } .cta-button:hover {
-      transform: translateY(-2px); box-shadow: 0 6px 16px rgba(16, 185, 129,
-      0.4); } .details-grid { margin: 30px 0; padding: 20px; background-color:
-      #fafafa; border-radius: 8px; } .details-grid h4 { margin: 0 0 15px 0;
-      color: #1e293b; font-size: 16px; font-weight: 600; } .detail-item {
-      margin: 8px 0; font-size: 14px; } .detail-label { font-weight: 500; color:
-      #475569; } .detail-value { color: #2c3e50; margin-top: 5px; font-size:
-      14px; } .responsibilities { margin: 30px 0; } .responsibilities h3 {
-      color: #1e293b; font-size: 18px; font-weight: 600; margin-bottom: 15px; }
-      .resp-list { list-style-type: none; padding-left: 0; } .resp-list li {
-      padding: 8px 0; padding-left: 25px; position: relative; } .resp-list
-      li:before { content: "✓"; position: absolute; left: 0; color: #10b981;
-      font-weight: bold; } .note { background-color: #fef3c7; border-left: 4px
-      solid #f59e0b; padding: 15px; margin: 25px 0; border-radius: 0 8px 8px 0;
-      font-size: 14px; } .login-info { background-color: #f0f9ff; border-left:
-      4px solid #0ea5e9; padding: 20px; margin: 30px 0; border-radius: 0 8px 8px
-      0; } .login-info h3 { margin: 0 0 15px 0; color: #1e293b; font-size: 18px;
-      font-weight: 600; } .credentials { background-color: #ffffff; border: 1px
-      solid #e2e8f0; border-radius: 8px; padding: 15px; margin: 15px 0; }
-      .credential-item { display: flex; justify-content: space-between;
-      align-items: center; padding: 8px 0; border-bottom: 1px solid #f1f5f9; }
-      .credential-item:last-child { border-bottom: none; } .credential-label {
-      font-weight: 500; color: #475569; } .credential-value { font-family:
-      'Courier New', monospace; background-color: #f8fafc; padding: 4px 8px;
-      border-radius: 4px; font-weight: 600; color: #1e293b; } .login-note {
-      background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 6px;
-      padding: 12px; margin-top: 15px; font-size: 14px; color: #7f1d1d; }
-      .footer { background-color: #1e293b; color: #cbd5e1; padding: 30px;
-      text-align: center; font-size: 14px; } .footer p { margin: 5px 0; }
-      .support-info { margin-top: 20px; padding-top: 20px; border-top: 1px solid
-      #334155; } @media (max-width: 600px) { .container { margin: 0; box-shadow:
-      none; } .header, .content { padding: 30px 20px; } .header h1 { font-size:
-      24px; } .cta-button { display: block; text-align: center; margin: 20px 0;
-      } }
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+      body { margin: 0; padding: 0; font-family: 'Inter', Arial, sans-serif; background-color: #f8fafc; color: #334155; line-height: 1.6; }
+      .container { max-width: 600px; margin: 0 auto; background-color: #ffffff; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1); }
+      .header { background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); padding: 40px 30px; text-align: center; color: white; }
+      .header h1 { margin: 0; font-size: 28px; font-weight: 700; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); }
+      .header p { margin: 10px 0 0 0; font-size: 16px; opacity: 0.9; }
+      .content { padding: 40px 30px; }
+      .greeting { font-size: 18px; font-weight: 500; color: #1e293b; margin-bottom: 20px; }
+      .program-info { background-color: #f1f5f9; border-left: 4px solid #3b82f6; padding: 20px; margin: 25px 0; border-radius: 0 8px 8px 0; }
+      .role-badge { display: inline-block; background-color: #3b82f6; color: white; padding: 6px 12px; border-radius: 20px; font-size: 14px; font-weight: 500; margin: 10px 0; }
+      .cta-button { display: inline-block; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; text-decoration: none; padding: 15px 30px; border-radius: 8px; font-weight: 600; font-size: 16px; margin: 20px 0; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3); transition: all 0.3s ease; }
+      .cta-button:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4); }
+      .details-grid { margin: 30px 0; padding: 20px; background-color: #fafafa; border-radius: 8px; }
+      .details-grid h4 { margin: 0 0 15px 0; color: #1e293b; font-size: 16px; font-weight: 600; }
+      .detail-item { margin: 8px 0; font-size: 14px; }
+      .detail-label { font-weight: 500; color: #475569; }
+      .detail-value { color: #2c3e50; margin-top: 5px; font-size: 14px; }
+      .responsibilities { margin: 30px 0; }
+      .responsibilities h3 { color: #1e293b; font-size: 18px; font-weight: 600; margin-bottom: 15px; }
+      .resp-list { list-style-type: none; padding-left: 0; }
+      .resp-list li { padding: 8px 0; padding-left: 25px; position: relative; }
+      .resp-list li:before { content: "✓"; position: absolute; left: 0; color: #10b981; font-weight: bold; }
+      .note { background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; margin: 25px 0; border-radius: 0 8px 8px 0; font-size: 14px; }
+      .login-info { background-color: #f0f9ff; border-left: 4px solid #0ea5e9; padding: 20px; margin: 30px 0; border-radius: 0 8px 8px 0; }
+      .login-info h3 { margin: 0 0 15px 0; color: #1e293b; font-size: 18px; font-weight: 600; }
+      .credentials { background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; margin: 15px 0; }
+      .credential-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #f1f5f9; }
+      .credential-item:last-child { border-bottom: none; }
+      .credential-label { font-weight: 500; color: #475569; }
+      .credential-value { font-family: 'Courier New', monospace; background-color: #f8fafc; padding: 4px 8px; border-radius: 4px; font-weight: 600; color: #1e293b; }
+      .login-note { background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 12px; margin-top: 15px; font-size: 14px; color: #7f1d1d; }
+      .footer { background-color: #1e293b; color: #cbd5e1; padding: 30px; text-align: center; font-size: 14px; }
+      .footer p { margin: 5px 0; }
+      @media (max-width: 600px) { .container { margin: 0; box-shadow: none; } .header, .content { padding: 30px 20px; } .header h1 { font-size: 24px; } .cta-button { display: block; text-align: center; margin: 20px 0; } }
     </style>
   </head>
   <body>
     <div class="container">
-      <!-- Header -->
+      {{#if (eq language 'fr')}}
+      <!-- Version Française -->
       <div class="header">
         <h1>🎓 Invitation au Jury</h1>
         <p>Programme de Financement</p>
       </div>
 
-      <!-- Content -->
       <div class="content">
         <div class="greeting">
-          Bonjour
-          <strong>{{userName}}</strong>,
+          Bonjour <strong>{{userName}}</strong>,
         </div>
 
-        <p>
-          Nous avons le plaisir de vous inviter à rejoindre le jury d'évaluation
-          pour le programme de financement suivant :
-        </p>
+        <p>Nous avons le plaisir de vous inviter à rejoindre le jury d'évaluation pour le programme de financement suivant :</p>
 
-        <!-- Program Information -->
         <div class="program-info">
           <h2 style="margin: 0 0 15px 0; color: #2c3e50;">{{programName}}</h2>
           <div class="role-badge">{{fullRoleDescription}}</div>
@@ -117,8 +92,7 @@
         <div class="responsibilities">
           <h3>Vos responsabilités incluront :</h3>
           <ul class="resp-list">
-            <li>Évaluation des dossiers de candidature selon les critères
-              établis</li>
+            <li>Évaluation des dossiers de candidature selon les critères établis</li>
             <li>Participation aux réunions d'évaluation et de délibération</li>
             <li>Respect de la confidentialité des informations</li>
             <li>Contribution à la prise de décision collective</li>
@@ -136,8 +110,7 @@
         {{#if tempPassword}}
           <div class="login-info">
             <h3>🔐 Informations de connexion</h3>
-            <p>Un compte a été créé pour vous permettre d'accéder à la
-              plateforme :</p>
+            <p>Un compte a été créé pour vous permettre d'accéder à la plateforme :</p>
             <div class="credentials">
               <div class="credential-item">
                 <span class="credential-label">Email :</span>
@@ -150,8 +123,7 @@
             </div>
             <div class="login-note">
               <strong>⚠️ Important :</strong>
-              Ce mot de passe est temporaire. Vous devrez le modifier lors de
-              votre première connexion.
+              Ce mot de passe est temporaire. Vous devrez le modifier lors de votre première connexion.
             </div>
           </div>
         {{/if}}
@@ -164,13 +136,10 @@
 
         <div class="note">
           <strong>Note importante :</strong>
-          Cette invitation est personnelle et confidentielle. Veuillez cliquer
-          sur le lien ci-dessus pour confirmer votre participation avant la date
-          limite.
+          Cette invitation est personnelle et confidentielle. Veuillez cliquer sur le lien ci-dessus pour confirmer votre participation avant la date limite.
         </div>
 
-        <p>Nous comptons sur votre expertise pour contribuer à la sélection des
-          meilleurs projets.</p>
+        <p>Nous comptons sur votre expertise pour contribuer à la sélection des meilleurs projets.</p>
 
         <p style="margin-top: 30px;">
           Cordialement,<br />
@@ -178,14 +147,106 @@
         </p>
       </div>
 
+      {{else}}
+      <!-- English Version -->
+      <div class="header">
+        <h1>🎓 Jury Invitation</h1>
+        <p>Funding Program</p>
+      </div>
+
+      <div class="content">
+        <div class="greeting">
+          Hello <strong>{{userName}}</strong>,
+        </div>
+
+        <p>We are pleased to invite you to join the evaluation jury for the following funding program:</p>
+
+        <div class="program-info">
+          <h2 style="margin: 0 0 15px 0; color: #2c3e50;">{{programName}}</h2>
+          <div class="role-badge">{{fullRoleDescription}}</div>
+        </div>
+
+        {{#if companyName}}
+          {{#if areaOfExpertise}}
+            <div class="details-grid">
+              <div class="detail-item">
+                <div class="detail-label">Organization</div>
+                <div class="detail-value">{{companyName}}</div>
+              </div>
+              <div class="detail-item">
+                <div class="detail-label">Area of Expertise</div>
+                <div class="detail-value">{{areaOfExpertise}}</div>
+              </div>
+            </div>
+          {{/if}}
+        {{/if}}
+
+        <div class="responsibilities">
+          <h3>Your responsibilities will include:</h3>
+          <ul class="resp-list">
+            <li>Evaluation of applications according to established criteria</li>
+            <li>Participation in evaluation and deliberation meetings</li>
+            <li>Maintaining confidentiality of information</li>
+            <li>Contributing to collective decision-making</li>
+            {{#if (eq role "President")}}
+              <li><strong>Chairing deliberation sessions</strong></li>
+              <li><strong>Coordinating jury work</strong></li>
+            {{/if}}
+            {{#if (contains fullRoleDescription "Rapporteur")}}
+              <li><strong>Writing evaluation reports</strong></li>
+              <li><strong>Synthesizing jury discussions</strong></li>
+            {{/if}}
+          </ul>
+        </div>
+
+        {{#if tempPassword}}
+          <div class="login-info">
+            <h3>🔐 Login Information</h3>
+            <p>An account has been created for you to access the platform:</p>
+            <div class="credentials">
+              <div class="credential-item">
+                <span class="credential-label">Email:</span>
+                <span class="credential-value">{{to}}</span>
+              </div>
+              <div class="credential-item">
+                <span class="credential-label">Temporary Password:</span>
+                <span class="credential-value">{{tempPassword}}</span>
+              </div>
+            </div>
+            <div class="login-note">
+              <strong>⚠️ Important:</strong>
+              This password is temporary. You will need to change it upon your first login.
+            </div>
+          </div>
+        {{/if}}
+
+        <div style="text-align: center;">
+          <a href="{{invitationLink}}" class="cta-button">
+            Accept Invitation
+          </a>
+        </div>
+
+        <div class="note">
+          <strong>Important Note:</strong>
+          This invitation is personal and confidential. Please click the link above to confirm your participation before the deadline.
+        </div>
+
+        <p>We count on your expertise to help select the best projects.</p>
+
+        <p style="margin-top: 30px;">
+          Best regards,<br />
+          <strong>The Funding Program Team</strong>
+        </p>
+      </div>
+      {{/if}}
+
       <!-- Footer -->
       <div class="footer">
-        <p><strong>Plateforme de Gestion des Programmes de Financement</strong></p>
-        <p>Votre partenaire pour l'excellence dans l'évaluation</p>
+        <p><strong>{{#if (eq language 'fr')}}Plateforme de Gestion des Programmes de Financement{{else}}Funding Program Management Platform{{/if}}</strong></p>
+        <p>{{#if (eq language 'fr')}}Votre partenaire pour l'excellence dans l'évaluation{{else}}Your partner for excellence in evaluation{{/if}}</p>
 
-        <div class="support-info">
-          <p>Besoin d'aide ? Contactez notre équipe support</p>
-          <p>📧 support@platform.com | 📞 +1 234 567 8900</p>
+        <div style="margin-top: 20px; border-top: 1px solid #334155; padding-top: 20px;">
+          <p>© {{currentYear}} Xkorin. Tous droits réservés | All rights reserved</p>
         </div>
       </div>
     </div>
