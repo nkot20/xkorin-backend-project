@@ -210,4 +210,43 @@ router.get(
   asyncHandler(imprintController.calculateAuditedProgramPopulationIndex)
 );
 
+/**
+ * @route GET /certificate/:examId/:imprintId
+ * @desc Generate certificate for a specific imprint
+ * @access Public
+ * @param {string} examId - ID for exam
+ * @param {string} imprintId - ID for imprint
+ * @returns {Object} Path to the generated certificate
+ */
+router.get(
+  "/certificate/:examId/:imprintId",
+  asyncHandler(imprintController.generateImprintCertificate)
+);
+
+/**
+ * @route GET /certificate-from-program/:examId/:imprintId
+ * @desc Generate certificate from program
+ * @access Public
+ * @param {string} examId - ID for exam
+ * @param {string} imprintId - ID for imprint
+ * @returns {Object} Path to the generated certificate
+ */
+router.get(
+  "/certificate-from-program/:examId/:imprintId",
+  asyncHandler(imprintController.generateImprintCertificateFromProgram)
+);
+
+/**
+ * @route POST /index-certificate/:examId
+ * @desc Generate a confidence inclusive index certificate for an exam
+ * @access Public
+ * @param {string} examId - ID of the exam
+ * @param {string} programId - ID of the program (optional in the body)
+ * @returns {Object} Path to the generated index certificate
+ */
+router.get(
+  "/index-certificate/:examId",
+  asyncHandler(imprintController.generateIndexCertificateFromProgram)
+);
+
 module.exports = router;
