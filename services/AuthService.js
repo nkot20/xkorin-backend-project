@@ -177,7 +177,7 @@ class AuthService {
           adminAccessToken
         );
         logger.info(
-          `User with ID ${kcUser.id} deleted from Keycloak due to failure during the process.`
+          `User ${kcUser.id} deleted from Keycloak due to failure during the process.`
         );
       } catch (deleteError) {
         logger.error(
@@ -199,7 +199,7 @@ class AuthService {
       if (newUser && newUser._id) {
         await UserRepository.deleteUser(newUser._id);
         logger.info(
-          `User with ID ${newUser._id} deleted from Mongo due to failure during the process.`
+          `User deleted from Mongo due to failure during the process.`
         );
       }
     } catch (mongoDeleteError) {

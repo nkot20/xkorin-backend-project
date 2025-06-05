@@ -22,21 +22,19 @@ const UserRepository = {
 
       if (!user) {
         // If the user doesn't exist, log and throw an error
-        logger.error(`User with ID ${userId} not found.`);
         throw new UserNotFoundError();
       }
 
       // Delete the user
       const deletedUser = await User.deleteOne({ _id: userId });
       if (deletedUser.deletedCount === 0) {
-        logger.error(`Failed to delete user with ID ${userId}.`);
+        logger.error(`Failed to delete user`);
         throw new GeneralInternalServerError();
       }
 
-      logger.info(`User with ID ${userId} deleted successfully.`);
-      return { message: `User with ID ${userId} deleted successfully.` };
+      return { message: `User deleted successfully.` };
     } catch (error) {
-      logger.error(`Error while deleting user with ID ${userId}:`, error);
+      logger.error(`Error while deleting user:`, error);
       throw new GeneralInternalServerError();
     }
   },

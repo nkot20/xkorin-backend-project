@@ -6,9 +6,9 @@ const imprintInstitutionRepository = require("../repositories/ImprintInstitution
 
 class ImprintCrudRepository {
   /**
-   * Créer un nouvel imprint
-   * @param {Object} data - Les données de l'imprint
-   * @returns {Promise<Object>} L'imprint créé
+   * Create a new imprint
+   * @param {Object} data - The imprint data
+   * @returns {Promise<Object>} The created imprint
    */
   async create(data) {
     try {
@@ -26,28 +26,28 @@ class ImprintCrudRepository {
 
       return imprint;
     } catch (error) {
-      logger.error("Erreur lors de la création de l'imprint:", error);
+      logger.error("Error creating imprint:", error);
       throw new GeneralInternalServerError();
     }
   }
 
   /**
-   * Récupérer tous les imprints
-   * @returns {Promise<Array>} Liste des imprints
+   * Get all imprints
+   * @returns {Promise<Array>} List of imprints
    */
   async findAll() {
     try {
       return await Imprint.find().sort({ createdAt: -1 });
     } catch (error) {
-      logger.error("Erreur lors de la récupération des imprints:", error);
+      logger.error("Error retrieving imprints:", error);
       throw new GeneralInternalServerError();
     }
   }
 
   /**
-   * Récupérer un imprint par son ID
-   * @param {string} id - L'ID de l'imprint
-   * @returns {Promise<Object>} L'imprint trouvé
+   * Get an imprint by its ID
+   * @param {string} id - The ID of the imprint
+   * @returns {Promise<Object>} The found imprint
    */
   async findById(id) {
     try {
@@ -60,16 +60,16 @@ class ImprintCrudRepository {
       if (error instanceof ImprintNotFoundError) {
         throw error;
       }
-      logger.error("Erreur lors de la récupération de l'imprint:", error);
+      logger.error("Error retrieving imprint:", error);
       throw new GeneralInternalServerError();
     }
   }
 
   /**
-   * Mettre à jour un imprint
-   * @param {string} id - L'ID de l'imprint
-   * @param {Object} data - Les nouvelles données
-   * @returns {Promise<Object>} L'imprint mis à jour
+   * Update an imprint
+   * @param {string} id - The ID of the imprint
+   * @param {Object} data - The new data
+   * @returns {Promise<Object>} The updated imprint
    */
   async update(id, data) {
     try {
@@ -88,15 +88,15 @@ class ImprintCrudRepository {
       if (error instanceof ImprintNotFoundError) {
         throw error;
       }
-      logger.error("Erreur lors de la mise à jour de l'imprint:", error);
+      logger.error("Error updating imprint:", error);
       throw new GeneralInternalServerError();
     }
   }
 
   /**
-   * Supprimer un imprint
-   * @param {string} id - L'ID de l'imprint
-   * @returns {Promise<Object>} L'imprint supprimé
+   * Delete an imprint
+   * @param {string} id - The ID of the imprint
+   * @returns {Promise<Object>} The deleted imprint
    */
   async delete(id) {
     try {
@@ -105,7 +105,7 @@ class ImprintCrudRepository {
         throw new ImprintNotFoundError();
       }
 
-      // Supprimer également les relations avec les institutions si elles existent
+      // delete relations with institutions if they exist
       await imprintInstitutionRepository.deleteByImprintId(id);
 
       return imprint;
@@ -113,34 +113,31 @@ class ImprintCrudRepository {
       if (error instanceof ImprintNotFoundError) {
         throw error;
       }
-      logger.error("Erreur lors de la suppression de l'imprint:", error);
+      logger.error("Error deleting imprint:", error);
       throw new GeneralInternalServerError();
     }
   }
 
   /**
-   * Vérifier si un imprint existe
-   * @param {string} id - L'ID de l'imprint
-   * @returns {Promise<boolean>} True si l'imprint existe
+   * Check if an imprint exists
+   * @param {string} id - The ID of the imprint
+   * @returns {Promise<boolean>} True if the imprint exists
    */
   async exists(id) {
     try {
       const count = await Imprint.countDocuments({ _id: id });
       return count > 0;
     } catch (error) {
-      logger.error(
-        "Erreur lors de la vérification de l'existence de l'imprint:",
-        error
-      );
+      logger.error("Error checking if imprint exists:", error);
       return false;
     }
   }
 
   /**
-   * Récupérer les imprints avec pagination
-   * @param {number} page - Numéro de page
-   * @param {number} limit - Nombre d'éléments par page
-   * @returns {Promise<Object>} Résultat paginé
+   * Get imprints with pagination
+   * @param {number} page - The page number
+   * @param {number} limit - The number of elements per page
+   * @returns {Promise<Object>} Paginated result
    */
   async findWithPagination(page = 1, limit = 10) {
     try {
@@ -160,10 +157,7 @@ class ImprintCrudRepository {
         },
       };
     } catch (error) {
-      logger.error(
-        "Erreur lors de la récupération paginée des imprints:",
-        error
-      );
+      logger.error("Error retrieving paginated imprints:", error);
       throw new GeneralInternalServerError();
     }
   }
