@@ -2201,6 +2201,85 @@ class ImprintRepository {
           logger.info(
             `Updated ${indexField} for programProject ${programProject._id}`
           );
+
+          // 14. Check if this is the first calculation and send preselection email
+          if (isFirstCalculation) {
+            try {
+              // Get the exam to find the user
+              const examWithUser = await Exam.findById(examId).populate({
+                path: "usagerId",
+                populate: {
+                  path: "user_id",
+                  model: "users",
+                },
+              });
+
+              if (
+                examWithUser &&
+                examWithUser.usagerId &&
+                examWithUser.usagerId.user_id &&
+                examWithUser.usagerId.user_id.length > 0
+              ) {
+                const user = examWithUser.usagerId.user_id[0];
+
+                if (user && user.email) {
+                  // Find participant by email and program
+                  const participant =
+                    await require("../models/Participant").findOne({
+                      email: user.email,
+                      programId: programId,
+                    });
+
+                  // Check if participant exists and is APPROVED
+                  if (
+                    participant &&
+                    participant.status ===
+                      require("../utils/enum").ParticipantStatus.APPROVED
+                  ) {
+                    // Get program details for email
+                    const Program = require("../models/Program");
+                    const program = await Program.findById(programId);
+
+                    if (program) {
+                      // Update participant status to PRESELECTED
+                      const ParticipantService = require("../services/ParticipantService");
+                      await ParticipantService.updateParticipantStatus(
+                        participant._id,
+                        require("../utils/enum").ParticipantStatus.PRESELECTED
+                      );
+
+                      // Send preselection email
+                      const emailService = require("../services/emailService");
+                      await emailService.sendPreselectionEmail({
+                        email: participant.email,
+                        participantName:
+                          participant.promoterName || "Participant",
+                        programName: program.name,
+                        programAcronym: program.acronym,
+                        globalIndex: Math.round(globalIndex),
+                        category: resultData.category,
+                        language: "fr", // Default to French, can be enhanced later
+                      });
+
+                      logger.info(
+                        `Preselection email sent to participant ${participant._id} (${participant.email}) for passing the index calculation`
+                      );
+                    }
+                  }
+                }
+              }
+            } catch (emailError) {
+              logger.error(
+                `Error sending preselection email: ${emailError.message}`,
+                {
+                  examId,
+                  programId,
+                  error: emailError,
+                }
+              );
+              // Don't fail the entire process if email fails
+            }
+          }
         }
       }
 

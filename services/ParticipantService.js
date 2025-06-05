@@ -340,7 +340,11 @@ class ParticipantService {
         ParticipantStatus.REJECTED,
         ParticipantStatus.COMPLETED,
       ],
-      [ParticipantStatus.APPROVED]: [ParticipantStatus.COMPLETED],
+      [ParticipantStatus.APPROVED]: [
+        ParticipantStatus.PRESELECTED,
+        ParticipantStatus.COMPLETED,
+      ],
+      [ParticipantStatus.PRESELECTED]: [ParticipantStatus.COMPLETED],
       [ParticipantStatus.REJECTED]: [], // Final status
       [ParticipantStatus.COMPLETED]: [],
     };
@@ -376,6 +380,10 @@ class ParticipantService {
         participant.invitationSentAt = new Date();
       } else if (newStatus === ParticipantStatus.REGISTERED) {
         participant.registeredAt = new Date();
+      } else if (newStatus === ParticipantStatus.APPROVED) {
+        participant.approvedAt = new Date();
+      } else if (newStatus === ParticipantStatus.PRESELECTED) {
+        participant.preselectedAt = new Date();
       } else if (newStatus === ParticipantStatus.COMPLETED) {
         participant.completedAt = new Date();
       }
