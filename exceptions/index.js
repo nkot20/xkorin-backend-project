@@ -8,6 +8,9 @@ const InvalidStatusTransitionError = require("./participant/InvalidStatusTransit
 // Candidater exceptions
 const candidaterExceptions = require("./candidater");
 
+// Jury exceptions
+const juryExceptions = require("./jury");
+
 module.exports = {
   // Participant exceptions
   ParticipantNotFoundError,
@@ -18,4 +21,7 @@ module.exports = {
 
   // Candidater exceptions
   ...candidaterExceptions,
+
+  // Jury exceptions
+  ...juryExceptions,
 };

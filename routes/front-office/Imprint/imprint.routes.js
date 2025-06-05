@@ -27,6 +27,17 @@ router.get(
 router.get("/list", asyncHandler(imprintController.getListImprint));
 
 /**
+ * @route GET /population-imprint
+ * @desc Calculate imprint for a population based on the latest exams
+ * @access Public
+ * @returns {Object} Population imprint data with importance values by variable
+ */
+router.get(
+  "/population-imprint",
+  asyncHandler(imprintController.calculatePopulationImprint)
+);
+
+/**
  * @route GET /remaining-variables/:profilId/:subcategoryId/:examId
  * @desc Get remaining variables for imprints
  * @access Public
@@ -134,6 +145,69 @@ router.get(
 router.get(
   "/evolution/:usagerId",
   asyncHandler(imprintController.getEvolutionForUsager)
+);
+
+/**
+ * @route GET /population-imprint/:imprintId/:examId
+ * @desc Calculate imprint for a specific exam using population importance weights
+ * @access Public
+ * @param {string} imprintId - The ID of the imprint to calculate
+ * @param {string} examId - The ID of the exam
+ * @returns {Object} Calculated imprint value using population importance weights
+ */
+router.get(
+  "/population-imprint/:imprintId/:examId",
+  asyncHandler(imprintController.calculatePopulationImprintForExam)
+);
+
+/**
+ * @route GET /global-population-index/:examId
+ * @desc Calculate the index for the total population
+ * @access Public
+ * @param {string} examId - ID of the exam to evaluate
+ * @returns {Object} Calculated indices for all imprints
+ */
+router.get(
+  "/global-population-index/:examId",
+  asyncHandler(imprintController.calculateGlobalPopulationIndex)
+);
+
+/**
+ * @route GET /program-population-index/:examId/:programId
+ * @desc Calculate the index for a specific program with the provided programId
+ * @access Public
+ * @param {string} examId - ID of the exam to evaluate
+ * @param {string} programId - ID of the program to consider
+ * @returns {Object} Calculated indices for all imprints
+ */
+router.get(
+  "/program-population-index/:examId/:programId",
+  asyncHandler(imprintController.calculateProgramPopulationIndex)
+);
+
+/**
+ * @route GET /program-population-index/:examId
+ * @desc Calculate the index for the program associated with the exam (detected automatically)
+ * @access Public
+ * @param {string} examId - ID of the exam to evaluate
+ * @returns {Object} Calculated indices for all imprints
+ */
+router.get(
+  "/program-population-index/:examId",
+  asyncHandler(imprintController.calculateProgramPopulationIndex)
+);
+
+/**
+ * @route GET /audited-program-population-index/:examId/:programId
+ * @desc Calculate the index for the audited exams in a specific program
+ * @access Public
+ * @param {string} examId - ID of the exam to evaluate
+ * @param {string} programId - ID of the program to consider
+ * @returns {Object} Calculated indices for all imprints
+ */
+router.get(
+  "/audited-program-population-index/:examId/:programId",
+  asyncHandler(imprintController.calculateAuditedProgramPopulationIndex)
 );
 
 /**
