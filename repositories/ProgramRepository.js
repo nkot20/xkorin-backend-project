@@ -891,6 +891,8 @@ class ProgramRepository {
 
       // Build phases array from candidature's phases_status
       const phases = [];
+      let currentPhase = null;
+      let currentStep = null;
 
       if (
         programProject.phases_status &&
@@ -1084,8 +1086,8 @@ class ProgramRepository {
         phases.sort((a, b) => a.order - b.order);
 
         // Find current phase and step
-        const currentPhase = phases.find((p) => p.isCurrentPhase);
-        let currentStep = null;
+        currentPhase = phases.find((p) => p.isCurrentPhase);
+        currentStep = null;
 
         if (currentPhase && currentPhase.steps.length > 0) {
           currentStep = currentPhase.steps.find(
