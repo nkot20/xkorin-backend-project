@@ -1,0 +1,209 @@
+const logger = require("../logger");
+const phaseTransitionService = require("../services/PhaseTransitionService");
+const asyncHandler = require("../middlewares/asyncHandler");
+
+class PhaseTransitionController {
+  /**
+   * Manually trigger transition to preselection phase for a specific project
+   */
+  triggerPreselectionTransition = asyncHandler(async (req, res) => {
+    try {
+      const { programId, projectId } = req.params;
+
+      logger.info(
+        `Manual preselection transition triggered for program ${programId}, project ${projectId}`
+      );
+
+      const result = await phaseTransitionService.transitionToPreselectionPhase(
+        programId,
+        projectId
+      );
+
+      return res.status(200).json({
+        status: true,
+        message: "Phase transition to preselection completed",
+        data: result,
+      });
+    } catch (error) {
+      logger.error(`Error in manual preselection transition: ${error.message}`);
+      return res.status(500).json({
+        status: false,
+        message: "Error during phase transition",
+        error: error.message,
+      });
+    }
+  });
+
+  /**
+   * Manually trigger transition to selection phase for all projects
+   * in a program where preselection phase has ended
+   */
+  triggerSelectionTransition = asyncHandler(async (req, res) => {
+    try {
+      const { programId } = req.params;
+
+      logger.info(
+        `Manual selection transition triggered for program ${programId}`
+      );
+
+      const result = await phaseTransitionService.transitionToSelectionPhase(
+        programId
+      );
+
+      return res.status(200).json({
+        status: true,
+        message: "Phase transition to selection completed",
+        data: result,
+      });
+    } catch (error) {
+      logger.error(`Error in manual selection transition: ${error.message}`);
+      return res.status(500).json({
+        status: false,
+        message: "Error during phase transition",
+        error: error.message,
+      });
+    }
+  });
+
+  /**
+   * Process all automatic transitions for all programs
+   * This route can be called by a cron job
+   */
+  processAllAutomaticTransitions = asyncHandler(async (req, res) => {
+    try {
+      logger.info("Processing all automatic phase transitions");
+
+      const results =
+        await phaseTransitionService.processAllAutomaticTransitions();
+
+      const successCount = results.filter((r) => r.success).length;
+      const totalCount = results.length;
+
+      return res.status(200).json({
+        status: true,
+        message: `Automatic phase transitions processing completed`,
+        data: {
+          summary: {
+            totalPrograms: totalCount,
+            successfulTransitions: successCount,
+            failedTransitions: totalCount - successCount,
+          },
+          details: results,
+        },
+      });
+    } catch (error) {
+      logger.error(
+        `Error in automatic transitions processing: ${error.message}`
+      );
+      return res.status(500).json({
+        status: false,
+        message: "Error during automatic transitions processing",
+        error: error.message,
+      });
+    }
+  });
+
+  /**
+   * Get phase status for a given program
+   */
+  getProgramPhaseStatus = asyncHandler(async (req, res) => {
+    try {
+      const { programId } = req.params;
+
+      // Get program phase information
+      const PhaseProgram = require("../models/PhaseProgram");
+      const ProgramProject = require("../models/ProgramProject");
+
+      const phasePrograms = await PhaseProgram.find({ programId })
+        .populate("phaseId")
+        .sort({ order: 1 });
+
+      const programProjects = await ProgramProject.find({ programId }).populate(
+        "phases_status.phaseId phases_status.steps.stepId"
+      );
+
+      // Analyze current statuses
+      const phaseAnalysis = phasePrograms.map((phaseProgram) => {
+        const now = new Date();
+        const isPhaseActive =
+          phaseProgram.startDate <= now && phaseProgram.endDate >= now;
+        const isPhaseExpired = phaseProgram.endDate < now;
+
+        // Count projects in this phase
+        const projectsInPhase = programProjects.filter((pp) =>
+          pp.phases_status.some(
+            (ps) =>
+              ps.phaseId._id.toString() ===
+                phaseProgram.phaseId._id.toString() &&
+              ps.status === "in_progress"
+          )
+        ).length;
+
+        return {
+          phaseId: phaseProgram.phaseId._id,
+          phaseName: phaseProgram.phaseId.name,
+          startDate: phaseProgram.startDate,
+          endDate: phaseProgram.endDate,
+          status: phaseProgram.status,
+          isActive: isPhaseActive,
+          isExpired: isPhaseExpired,
+          projectsInPhase,
+          canTransition: isPhaseExpired && projectsInPhase > 0,
+        };
+      });
+
+      return res.status(200).json({
+        status: true,
+        message: "Phase status retrieved successfully",
+        data: {
+          programId,
+          totalProjects: programProjects.length,
+          phases: phaseAnalysis,
+        },
+      });
+    } catch (error) {
+      logger.error(`Error getting program phase status: ${error.message}`);
+      return res.status(500).json({
+        status: false,
+        message: "Error retrieving phase status",
+        error: error.message,
+      });
+    }
+  });
+
+  /**
+   * Mark participant as ready for selection (individual status)
+   * Called when participant completes their index calculation during preselection
+   */
+  markParticipantReadyForSelection = asyncHandler(async (req, res) => {
+    try {
+      const { participantId } = req.params;
+
+      logger.info(
+        `Manual request to mark participant ${participantId} as ready for selection`
+      );
+
+      const result =
+        await phaseTransitionService.markParticipantReadyForSelection(
+          participantId
+        );
+
+      return res.status(200).json({
+        status: true,
+        message: result.message,
+        data: result.data,
+      });
+    } catch (error) {
+      logger.error(
+        `Error marking participant ready for selection: ${error.message}`
+      );
+      return res.status(500).json({
+        status: false,
+        message: "Error marking participant ready for selection",
+        error: error.message,
+      });
+    }
+  });
+}
+
+module.exports = new PhaseTransitionController();

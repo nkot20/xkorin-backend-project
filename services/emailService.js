@@ -73,6 +73,13 @@ const sourceJuryInvitation = fs.readFileSync(
 );
 const templateJuryInvitation = Handlebars.compile(sourceJuryInvitation);
 
+// Load preselection template
+const sourcePreselection = fs.readFileSync(
+  "templates/preselection-template.hbs",
+  "utf8"
+);
+const templatePreselection = Handlebars.compile(sourcePreselection);
+
 // Register helpers handlebars for comparaisons
 Handlebars.registerHelper("gte", function (a, b) {
   return a >= b;
@@ -525,6 +532,51 @@ class EmailService {
   };
 
   /**
+   * Send preselection success email to participant
+   * @param {Object} data - Email data
+   */
+  sendPreselectionEmail = async (data) => {
+    try {
+      const emailData = {
+        ...data,
+        currentYear: new Date().getFullYear(),
+        isEnglish: data.language === "en",
+      };
+
+      const emailContent = templatePreselection(emailData);
+      const subject =
+        data.language === "en"
+          ? `🎉 Preselection Success - ${data.programName}`
+          : `🎉 Succès de la Présélection - ${data.programName}`;
+
+      const mailOptions = {
+        from: process.env.MAIL_SOURCE,
+        to: data.email,
+        subject: subject,
+        html: emailContent,
+      };
+
+      return new Promise((resolve, reject) => {
+        this.transporter.sendMail(mailOptions, (error, info) => {
+          if (error) {
+            logger.error("Error while sending preselection email:", error);
+            reject(error);
+          } else {
+            logger.info(
+              `Preselection email sent to ${data.email}:`,
+              info.response
+            );
+            resolve(info);
+          }
+        });
+      });
+    } catch (error) {
+      logger.error("Error in sendPreselectionEmail:", error);
+      throw error;
+    }
+  };
+
+  /**
    * Send jury invitation email
    * @param {Object} data - Email data containing jury invitation details
    * @returns {Promise} - Promise that resolves when email is sent
@@ -586,6 +638,8 @@ class EmailService {
           return await this.sendApprovalEmail(data);
         case "rejection":
           return await this.sendRejectionEmail(data);
+        case "preselection":
+          return await this.sendPreselectionEmail(data);
         default:
           throw new Error(`Unknown template type: ${template}`);
       }

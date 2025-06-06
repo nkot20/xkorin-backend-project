@@ -218,7 +218,7 @@ class CandidaterService {
         companyName: companyName || "", // Use company name from company relation
         status:
           eligibilityPercentage === 100
-            ? ParticipantStatus.APPROVED
+            ? ParticipantStatus.REGISTERED
             : ParticipantStatus.REJECTED,
         registeredAt: new Date(),
         eligibilityPercentage: eligibilityPercentage,
