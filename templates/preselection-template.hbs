@@ -153,10 +153,10 @@
 
             <p>
                 {{#if isEnglish}}
-                We are pleased to inform you that after completing your assessment and calculating your innovation index, 
+                We are pleased to inform you that after completing your assessment and calculating your inclusive confidence index, 
                 you have successfully qualified for the next stage of the program.
                 {{else}}
-                Nous avons le plaisir de vous informer qu'après avoir complété votre évaluation et calculé votre indice d'innovation, 
+                Nous avons le plaisir de vous informer qu'après avoir complété votre évaluation et calculé votre indice inclusif de confiance, 
                 vous êtes qualifié(e) pour la prochaine étape du programme.
                 {{/if}}
             </p>
@@ -170,16 +170,16 @@
             </div>
 
             <div class="index-info">
-                <h3>{{#if isEnglish}}Your Innovation Index{{else}}Votre Indice d'Innovation{{/if}}</h3>
-                {{#if globalIndex}}
+                <h3>{{#if isEnglish}}Your Inclusive Confidence Index{{else}}Votre Indice Inclusif de Confiance{{/if}}</h3>
+                {{#if (gte globalIndex 0)}}
                 <div class="index-score">{{globalIndex}}</div>
                 <p><strong>{{#if isEnglish}}Category{{else}}Catégorie{{/if}}:</strong> {{category}}</p>
                 {{/if}}
                 <p>
                     {{#if isEnglish}}
-                    This index reflects your level of innovation readiness and has qualified you for the next phase.
+                    This index reflects your level of confidence readiness and has qualified you for the next phase.
                     {{else}}
-                    Cet indice reflète votre niveau de préparation à l'innovation et vous qualifie pour la phase suivante.
+                    Cet indice reflète votre niveau de préparation en matière de confiance et vous qualifie pour la phase suivante.
                     {{/if}}
                 </p>
             </div>

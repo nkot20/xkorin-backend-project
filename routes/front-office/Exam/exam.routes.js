@@ -11,9 +11,9 @@ const examController = require("../../../controllers/exam.controller");
 
 const examCreateSchema = Joi.object({
   usagerId: Joi.string().optional(),
-  aim: Joi.string().required(),
+  aim: Joi.string().optional(),
   amount: Joi.number().optional(),
-  programId: Joi.string().optional(),
+  projectId: Joi.string().optional(),
 });
 
 /**

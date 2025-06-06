@@ -63,6 +63,14 @@ const participantSchema = new Schema(
       type: Date,
       default: null,
     },
+    readyForSelection: {
+      type: Boolean,
+      default: false,
+    },
+    readyForSelectionAt: {
+      type: Date,
+      default: null,
+    },
     rejectedAt: {
       type: Date,
       default: null,
