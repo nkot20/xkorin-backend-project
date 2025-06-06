@@ -30,6 +30,7 @@ const ParticipantStatus = Object.freeze({
   INVITED: "invited",
   REGISTERED: "registered",
   APPROVED: "approved",
+  PRESELECTED: "preselected",
   REJECTED: "rejected",
   COMPLETED: "completed",
 });

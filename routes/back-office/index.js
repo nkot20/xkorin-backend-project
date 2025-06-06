@@ -17,6 +17,7 @@ const phaseRouter = require("./Phase");
 const stepRouter = require("./Step");
 const certificateTemplateRoutes = require("./CertificateTemplate");
 const adminRouter = require("./Auth");
+const phaseTransitionRouter = require("./PhaseTransition");
 
 router.use("/imprints", imprintRouter);
 router.use("/imprints-no-program", imprintNoProgramRouter);
@@ -35,5 +36,6 @@ router.use("/phase", phaseRouter);
 router.use("/step", stepRouter);
 router.use("/certificate-templates", certificateTemplateRoutes);
 router.use("/auth", adminRouter);
+router.use("/phase-transition", phaseTransitionRouter);
 
 module.exports = router;
