@@ -372,8 +372,7 @@ class AuthService {
       const tokens = await this.authenticateUserWithKeycloak(email, password);
 
       let responseData = {
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token,
+        ...tokens,
         user: { ...user._doc },
       };
 
