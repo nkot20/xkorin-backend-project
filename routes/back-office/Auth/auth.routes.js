@@ -27,6 +27,18 @@ const signInSchema = Joi.object({
   password: Joi.string().required(),
 });
 
+/**
+ * Validation schema for institution registration
+ */
+const registerInstitutionSchema = Joi.object({
+  username: Joi.string().min(3).max(50).required(),
+  email: Joi.string().email().required(),
+  password: Joi.string().min(8).required(),
+  company: Joi.string().min(2).max(100).required(),
+  agreements: Joi.boolean().required(),
+  subcategory: Joi.string().optional(),
+});
+
 // =====================
 // Routes
 // =====================
@@ -78,6 +90,19 @@ router.delete(
   "/:adminId",
   asyncHandler(async (req, res) => {
     await backofficeController.deleteAdmin(req, res);
+  })
+);
+
+/**
+ * @route POST /api/back-office/auth/register-institution
+ * @desc Register a new institution
+ * @access Private (Admin only)
+ */
+router.post(
+  "/register-institution",
+  validateSchema(registerInstitutionSchema),
+  asyncHandler(async (req, res) => {
+    await backofficeController.registerInstitution(req, res);
   })
 );
 

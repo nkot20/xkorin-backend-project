@@ -311,6 +311,50 @@ class BackofficeController {
   }
 
   /**
+   * Register a new institution through backoffice
+   * @param {Object} req - Express request
+   * @param {Object} res - Express response
+   */
+  async registerInstitution(req, res) {
+    try {
+      const { username, email, password, company, agreements, subcategory } =
+        req.body;
+
+      // Prepare institution registration data
+      const institutionData = {
+        username,
+        email,
+        password,
+        type: "institution",
+        company,
+        agreements,
+        subcategory,
+      };
+
+      // Use existing AuthService signup method
+      const result = await authService.signup(institutionData);
+
+      logger.info(
+        `Institution registered successfully through backoffice: ${email}`,
+        {
+          companyName: company,
+          userId: result.userId,
+          timestamp: new Date(),
+        }
+      );
+
+      res.status(201).json({
+        message: "Institution registered successfully",
+        userId: result.userId,
+        companyName: company,
+        email: email,
+      });
+    } catch (error) {
+      return this.handleError(error, req, res);
+    }
+  }
+
+  /**
    * Centralized error handling
    * @param {Error} error - The error to handle
    * @param {Object} req - Express request
