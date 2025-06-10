@@ -4,6 +4,8 @@ const Phase = require("../models/Phase");
 const Step = require("../models/Step");
 const Participant = require("../models/Participant");
 const { ParticipantStatus } = require("../utils/enum");
+const PreselectedCandidatesNotFoundError = require("../exceptions/preselection/PreselectedCandidatesNotFoundError");
+const PreselectionFetchError = require("../exceptions/preselection/PreselectionFetchError");
 
 class PhaseTransitionService {
   /**
@@ -492,6 +494,87 @@ class PhaseTransitionService {
         `Error marking participant ready for selection: ${error.message}`
       );
       throw error;
+    }
+  }
+
+  /**
+   * Get all preselected candidates for a specific program
+   * @param {String} programId - Program ID
+   * @returns {Promise<Object>} Preselected candidates data
+   */
+  async getPreselectedCandidates(programId) {
+    try {
+      logger.info(`Fetching preselected candidates for program ${programId}`);
+
+      // 1. Get participants with PRESELECTED status
+      const preselectedParticipants = await Participant.find({
+        programId,
+        status: ParticipantStatus.PRESELECTED,
+      })
+        .populate("programId", "name acronym")
+        .select("email tel code promoterName companyName status preselectedAt readyForSelection readyForSelectionAt eligibilityPercentage")
+        .sort({ preselectedAt: -1 });
+
+      // 2. Get additional statistics
+      const totalParticipants = await Participant.countDocuments({ programId });
+      const approvedParticipants = await Participant.countDocuments({
+        programId,
+        status: ParticipantStatus.APPROVED,
+      });
+      const readyForSelectionCount = await Participant.countDocuments({
+        programId,
+        status: ParticipantStatus.PRESELECTED,
+        readyForSelection: true,
+      });
+
+      // 3. Group by selection readiness
+      const readyForSelection = preselectedParticipants.filter(
+        (p) => p.readyForSelection
+      );
+      const notReadyForSelection = preselectedParticipants.filter(
+        (p) => !p.readyForSelection
+      );
+
+      logger.info(
+        `Found ${preselectedParticipants.length} preselected candidates for program ${programId}`
+      );
+
+      // Check if any preselected candidates were found
+      if (preselectedParticipants.length === 0) {
+        throw new PreselectedCandidatesNotFoundError(programId);
+      }
+
+      return {
+        success: true,
+        data: {
+          programId,
+          programInfo: preselectedParticipants[0]?.programId || null,
+          statistics: {
+            totalParticipants,
+            approvedParticipants,
+            preselectedParticipants: preselectedParticipants.length,
+            readyForSelectionCount,
+            preselectionRate: totalParticipants > 0 
+              ? ((preselectedParticipants.length / totalParticipants) * 100).toFixed(2)
+              : 0,
+          },
+          candidates: {
+            all: preselectedParticipants,
+            readyForSelection,
+            notReadyForSelection,
+          },
+        },
+      };
+    } catch (error) {
+      logger.error(
+        `Error fetching preselected candidates: ${error.message}`
+      );
+      
+      if (error instanceof PreselectedCandidatesNotFoundError) {
+        throw error;
+      }
+      
+      throw new PreselectionFetchError(programId, error);
     }
   }
 }

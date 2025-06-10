@@ -1,6 +1,8 @@
 const logger = require("../logger");
 const phaseTransitionService = require("../services/PhaseTransitionService");
 const asyncHandler = require("../middlewares/asyncHandler");
+const PreselectedCandidatesNotFoundError = require("../exceptions/preselection/PreselectedCandidatesNotFoundError");
+const PreselectionFetchError = require("../exceptions/preselection/PreselectionFetchError");
 
 class PhaseTransitionController {
   /**
@@ -200,6 +202,55 @@ class PhaseTransitionController {
       return res.status(500).json({
         status: false,
         message: "Error marking participant ready for selection",
+        error: error.message,
+      });
+    }
+  });
+
+  /**
+   * Get all preselected candidates for a specific program
+   */
+  getPreselectedCandidates = asyncHandler(async (req, res) => {
+    try {
+      const { programId } = req.params;
+
+      logger.info(
+        `Request to get preselected candidates for program ${programId}`
+      );
+
+      const result = await phaseTransitionService.getPreselectedCandidates(
+        programId
+      );
+
+      return res.status(200).json({
+        status: true,
+        message: "Preselected candidates retrieved successfully",
+        data: result.data,
+      });
+    } catch (error) {
+      logger.error(`Error getting preselected candidates: ${error.message}`);
+      
+      if (error instanceof PreselectedCandidatesNotFoundError) {
+        return res.status(404).json({
+          status: false,
+          message: error.message,
+          code: error.code,
+          programId: error.programId,
+        });
+      }
+      
+      if (error instanceof PreselectionFetchError) {
+        return res.status(500).json({
+          status: false,
+          message: error.message,
+          code: error.code,
+          programId: error.programId,
+        });
+      }
+      
+      return res.status(500).json({
+        status: false,
+        message: "Error retrieving preselected candidates",
         error: error.message,
       });
     }
