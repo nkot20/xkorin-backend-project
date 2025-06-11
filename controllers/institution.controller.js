@@ -64,12 +64,12 @@ class InstitutionController {
 
       let institutions;
       if (status) {
-        // Si un statut est spécifié, filtrer par statut
+        // if status is specified, filter by status
         institutions = await InstitutionService.getAllInstitutionsByStatuts(
           status
         );
       } else {
-        // Sinon, récupérer toutes les institutions
+        // if no status is specified, get all institutions
         institutions = await InstitutionService.getAllInstitutions();
       }
 
