@@ -6,6 +6,7 @@ const path = require("path");
 const ParticipantController = require("../../../controllers/participant.controller");
 const validateSchema = require("../../../middlewares/validationSchema");
 const asyncHandler = require("../../../middlewares/asyncHandler");
+const phaseTransitionController = require("../../../controllers/phaseTransition.controller");
 
 // Schema for creating multiple participants
 const participantsBatchCreateSchema = Joi.array()
@@ -65,6 +66,16 @@ router.post(
 router.get(
   "/program/:programId",
   asyncHandler(ParticipantController.getParticipantsByProgram)
+);
+
+/**
+ * @route GET /program/:programId/evolution
+ * @desc Get the evolution of participant count by status for a program
+ * @access Private
+ */
+router.get(
+  "/program/:programId/evolution",
+  asyncHandler(ParticipantController.getParticipantEvolutionByProgram)
 );
 
 /**
@@ -215,6 +226,13 @@ router.post(
   "/:programId/process-by-threshold",
   asyncHandler(ParticipantController.processParticipantsByThreshold)
 );
+
+// Get preselected candidates for a program
+router.get(
+  "/preselected-candidates/:programId",
+  phaseTransitionController.getPreselectedCandidates
+);
+
 
 /**
  * @route GET /:programId/summary
