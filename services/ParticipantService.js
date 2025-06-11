@@ -37,6 +37,7 @@ const ProgramRepository = require("../repositories/ProgramRepository");
 const Institution = require("../models/Institution");
 const participantRepository = require("../repositories/ParticipantRepository");
 const Project = require("../models/Project");
+const programService = require("../services/ProgramService");
 
 const isValidObjectId = (id) => {
   return mongoose.Types.ObjectId.isValid(id);
@@ -2011,6 +2012,383 @@ class ParticipantService {
         throw error;
       }
       throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get participant evolution by period for dashboard charts (by program)
+   * @param {string} programId - Program ID
+   * @param {string} period - Period type ('day', 'week', 'month')
+   * @param {number} periodsCount - Number of periods to go back
+   * @returns {Promise<Object>} - Evolution data formatted for charts
+   */
+  async getParticipantEvolutionByProgram(programId, period = 'month', periodsCount = 12) {
+    try {
+      // Validate program ID
+      if (!isValidObjectId(programId)) {
+        throw new InvalidIdError("programId");
+      }
+
+      // Verify program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // Generate date ranges based on period type
+      const dateRanges = this.generateDateRanges(period, periodsCount);
+      
+      // Get evolution data for each period for this specific program
+      const evolutionData = await Promise.all(
+        dateRanges.map(async (range) => {
+          const participantsByStatus = await this.getParticipantsByStatusInPeriodForProgram(
+            programId, 
+            range.start, 
+            range.end
+          );
+          
+          return {
+            period: range.label,
+            startDate: range.start,
+            endDate: range.end,
+            total: Object.values(participantsByStatus).reduce((sum, count) => sum + count, 0),
+            byStatus: participantsByStatus
+          };
+        })
+      );
+
+      // Calculate summary statistics for this program
+      const totalParticipants = await Participant.countDocuments({
+        programId: mongoose.Types.ObjectId(programId)
+      });
+
+      const statusSummary = await this.getOverallStatusSummaryForProgram(programId);
+
+      return {
+        programId,
+        programName: program.name,
+        programAcronym: program.acronym,
+        period,
+        periodsCount,
+        evolution: evolutionData.reverse(), // Most recent first
+        summary: {
+          totalParticipants,
+          periodsAnalyzed: evolutionData.length,
+          byStatus: statusSummary
+        }
+      };
+
+    } catch (error) {
+      logger.error(`Error getting participant evolution by program: ${error.message}`, { error });
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get participant evolution by period for dashboard charts (by institution)
+   * @param {string} institutionId - Institution ID 
+   * @param {string} period - Period type ('day', 'week', 'month')
+   * @param {number} periodsCount - Number of periods to go back
+   * @returns {Promise<Object>} - Evolution data formatted for charts
+   */
+  async getParticipantEvolutionByPeriod(institutionId, period = 'month', periodsCount = 12) {
+    try {
+      // Validate institution ID
+      if (!isValidObjectId(institutionId)) {
+        throw new InvalidIdError("institutionId");
+      }
+
+      // Get programs for this institution
+      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      if (!programs || programs.length === 0) {
+        return {
+          institutionId,
+          evolution: [],
+          summary: {
+            totalParticipants: 0,
+            periodsAnalyzed: 0,
+            byStatus: {}
+          }
+        };
+      }
+
+      const programIds = programs.map(p => p._id);
+      
+      // Generate date ranges based on period type
+      const dateRanges = this.generateDateRanges(period, periodsCount);
+      
+      // Get evolution data for each period
+      const evolutionData = await Promise.all(
+        dateRanges.map(async (range) => {
+          const participantsByStatus = await this.getParticipantsByStatusInPeriod(
+            programIds, 
+            range.start, 
+            range.end
+          );
+          
+          return {
+            period: range.label,
+            startDate: range.start,
+            endDate: range.end,
+            total: Object.values(participantsByStatus).reduce((sum, count) => sum + count, 0),
+            byStatus: participantsByStatus
+          };
+        })
+      );
+
+      // Calculate summary statistics
+      const totalParticipants = await Participant.countDocuments({
+        programId: { $in: programIds }
+      });
+
+      const statusSummary = await this.getOverallStatusSummary(programIds);
+
+      return {
+        institutionId,
+        period,
+        periodsCount,
+        evolution: evolutionData.reverse(), // Most recent first
+        summary: {
+          totalParticipants,
+          periodsAnalyzed: evolutionData.length,
+          byStatus: statusSummary
+        }
+      };
+
+    } catch (error) {
+      logger.error(`Error getting participant evolution: ${error.message}`, { error });
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Generate date ranges for the specified period
+   * @param {string} period - Period type ('day', 'week', 'month')
+   * @param {number} count - Number of periods
+   * @returns {Array} - Array of date ranges
+   */
+  generateDateRanges(period, count) {
+    const ranges = [];
+    const now = new Date();
+    
+    for (let i = count - 1; i >= 0; i--) {
+      let start, end, label;
+      
+      if (period === 'month') {
+        start = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
+        label = start.toLocaleDateString('fr-FR', { year: 'numeric', month: 'short' });
+      } else if (period === 'week') {
+        const weekStart = new Date(now);
+        weekStart.setDate(now.getDate() - (i * 7) - now.getDay());
+        weekStart.setHours(0, 0, 0, 0);
+        
+        start = weekStart;
+        end = new Date(weekStart);
+        end.setDate(weekStart.getDate() + 6);
+        end.setHours(23, 59, 59);
+        
+        label = `Sem. ${start.getDate()}/${start.getMonth() + 1}`;
+      } else { // day
+        start = new Date(now);
+        start.setDate(now.getDate() - i);
+        start.setHours(0, 0, 0, 0);
+        
+        end = new Date(start);
+        end.setHours(23, 59, 59);
+        
+        label = start.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+      }
+      
+      ranges.push({ start, end, label });
+    }
+    
+    return ranges;
+  }
+
+  /**
+   * Get participants count by status for a specific period (single program)
+   * @param {string} programId - Program ID
+   * @param {Date} startDate - Period start date
+   * @param {Date} endDate - Period end date
+   * @returns {Promise<Object>} - Participants count by status
+   */
+  async getParticipantsByStatusInPeriodForProgram(programId, startDate, endDate) {
+    try {
+      const result = await Participant.aggregate([
+        {
+          $match: {
+            programId: mongoose.Types.ObjectId(programId),
+            createdAt: { $lte: endDate }
+          }
+        },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 }
+          }
+        }
+      ]);
+
+      // Initialize all statuses with 0
+      const statusCounts = {};
+      Object.values(ParticipantStatus).forEach(status => {
+        statusCounts[status] = 0;
+      });
+
+      // Fill with actual counts
+      result.forEach(item => {
+        if (item._id && statusCounts.hasOwnProperty(item._id)) {
+          statusCounts[item._id] = item.count;
+        }
+      });
+
+      return statusCounts;
+    } catch (error) {
+      logger.error(`Error getting participants by status in period for program: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Get participants count by status for a specific period (multiple programs)
+   * @param {Array} programIds - Array of program IDs
+   * @param {Date} startDate - Period start date
+   * @param {Date} endDate - Period end date
+   * @returns {Promise<Object>} - Participants count by status
+   */
+  async getParticipantsByStatusInPeriod(programIds, startDate, endDate) {
+    try {
+      const result = await Participant.aggregate([
+        {
+          $match: {
+            programId: { $in: programIds },
+            createdAt: { $lte: endDate }
+          }
+        },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 }
+          }
+        }
+      ]);
+
+      // Initialize all statuses with 0
+      const statusCounts = {};
+      Object.values(ParticipantStatus).forEach(status => {
+        statusCounts[status] = 0;
+      });
+
+      // Fill with actual counts
+      result.forEach(item => {
+        if (item._id && statusCounts.hasOwnProperty(item._id)) {
+          statusCounts[item._id] = item.count;
+        }
+      });
+
+      return statusCounts;
+    } catch (error) {
+      logger.error(`Error getting participants by status in period: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Get overall status summary for a single program
+   * @param {string} programId - Program ID
+   * @returns {Promise<Object>} - Overall status summary
+   */
+  async getOverallStatusSummaryForProgram(programId) {
+    try {
+      const result = await Participant.aggregate([
+        {
+          $match: {
+            programId: mongoose.Types.ObjectId(programId)
+          }
+        },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+            averageEligibility: { $avg: "$eligibilityPercentage" }
+          }
+        }
+      ]);
+
+      const summary = {};
+      Object.values(ParticipantStatus).forEach(status => {
+        summary[status] = {
+          count: 0,
+          averageEligibility: 0
+        };
+      });
+
+      result.forEach(item => {
+        if (item._id && summary.hasOwnProperty(item._id)) {
+          summary[item._id] = {
+            count: item.count,
+            averageEligibility: Math.round(item.averageEligibility || 0)
+          };
+        }
+      });
+
+      return summary;
+    } catch (error) {
+      logger.error(`Error getting overall status summary for program: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Get overall status summary across all periods (multiple programs)
+   * @param {Array} programIds - Array of program IDs
+   * @returns {Promise<Object>} - Overall status summary
+   */
+  async getOverallStatusSummary(programIds) {
+    try {
+      const result = await Participant.aggregate([
+        {
+          $match: {
+            programId: { $in: programIds }
+          }
+        },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+            averageEligibility: { $avg: "$eligibilityPercentage" }
+          }
+        }
+      ]);
+
+      const summary = {};
+      Object.values(ParticipantStatus).forEach(status => {
+        summary[status] = {
+          count: 0,
+          averageEligibility: 0
+        };
+      });
+
+      result.forEach(item => {
+        if (item._id && summary.hasOwnProperty(item._id)) {
+          summary[item._id] = {
+            count: item.count,
+            averageEligibility: Math.round(item.averageEligibility || 0)
+          };
+        }
+      });
+
+      return summary;
+    } catch (error) {
+      logger.error(`Error getting overall status summary: ${error.message}`);
+      throw error;
     }
   }
 

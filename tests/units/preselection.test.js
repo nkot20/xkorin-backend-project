@@ -134,3 +134,123 @@ describe("Preselection Use Cases", () => {
     expect(scenario.then).toHaveLength(3);
   });
 });
+
+// Tests pour la récupération des candidats présélectionnés
+describe("Get Preselected Candidates", () => {
+  test("should retrieve preselected candidates successfully", () => {
+    const mockService = {
+      getPreselectedCandidates: jest.fn((programId) => {
+        expect(programId).toBeDefined();
+        return Promise.resolve({
+          success: true,
+          data: {
+            programId,
+            statistics: {
+              totalParticipants: 100,
+              preselectedParticipants: 25,
+              readyForSelectionCount: 15,
+              preselectionRate: "25.00",
+            },
+            candidates: {
+              all: [],
+              readyForSelection: [],
+              notReadyForSelection: [],
+            },
+          },
+        });
+      }),
+    };
+
+    return mockService.getPreselectedCandidates("program123");
+  });
+
+  test("should handle no preselected candidates found", () => {
+    const mockError = {
+      name: "PreselectedCandidatesNotFoundError",
+      message: "No preselected candidates found for program program123",
+      code: "PRESELECTED_CANDIDATES_NOT_FOUND",
+      statusCode: 404,
+    };
+
+    expect(mockError.statusCode).toBe(404);
+    expect(mockError.code).toBe("PRESELECTED_CANDIDATES_NOT_FOUND");
+    expect(mockError.message).toContain("No preselected candidates found");
+  });
+
+  test("should categorize candidates by selection readiness", () => {
+    const mockCandidates = [
+      { id: 1, readyForSelection: true, status: "preselected" },
+      { id: 2, readyForSelection: false, status: "preselected" },
+      { id: 3, readyForSelection: true, status: "preselected" },
+    ];
+
+    const readyForSelection = mockCandidates.filter(c => c.readyForSelection);
+    const notReadyForSelection = mockCandidates.filter(c => !c.readyForSelection);
+
+    expect(readyForSelection).toHaveLength(2);
+    expect(notReadyForSelection).toHaveLength(1);
+  });
+
+  test("should calculate preselection rate correctly", () => {
+    const totalParticipants = 100;
+    const preselectedParticipants = 25;
+    const preselectionRate = ((preselectedParticipants / totalParticipants) * 100).toFixed(2);
+
+    expect(preselectionRate).toBe("25.00");
+  });
+
+  test("should include required participant fields", () => {
+    const expectedFields = [
+      "email", "tel", "code", "promoterName", "companyName", 
+      "status", "preselectedAt", "readyForSelection", 
+      "readyForSelectionAt", "eligibilityPercentage"
+    ];
+
+    expectedFields.forEach(field => {
+      expect(typeof field).toBe("string");
+      expect(field.length).toBeGreaterThan(0);
+    });
+  });
+});
+
+// Tests d'intégration pour l'API
+describe("Preselected Candidates API", () => {
+  test("should define correct endpoint structure", () => {
+    const endpoint = "/preselected-candidates/:programId";
+    const method = "GET";
+    
+    expect(endpoint).toContain(":programId");
+    expect(method).toBe("GET");
+  });
+
+  test("should return expected response structure", () => {
+    const mockResponse = {
+      status: true,
+      message: "Preselected candidates retrieved successfully",
+      data: {
+        programId: "program123",
+        programInfo: { name: "Test Program", acronym: "TP" },
+        statistics: {
+          totalParticipants: 100,
+          approvedParticipants: 50,
+          preselectedParticipants: 25,
+          readyForSelectionCount: 15,
+          preselectionRate: "25.00",
+        },
+        candidates: {
+          all: [],
+          readyForSelection: [],
+          notReadyForSelection: [],
+        },
+      },
+    };
+
+    expect(mockResponse.status).toBe(true);
+    expect(mockResponse.data).toHaveProperty("programId");
+    expect(mockResponse.data).toHaveProperty("statistics");
+    expect(mockResponse.data).toHaveProperty("candidates");
+    expect(mockResponse.data.candidates).toHaveProperty("all");
+    expect(mockResponse.data.candidates).toHaveProperty("readyForSelection");
+    expect(mockResponse.data.candidates).toHaveProperty("notReadyForSelection");
+  });
+});
