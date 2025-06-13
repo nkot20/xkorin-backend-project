@@ -205,28 +205,12 @@ class JuryController {
   async acceptInvitation(req, res) {
     try {
       const { token } = req.params;
-      const { password, confirmPassword } = req.body;
 
-      // Validate password if provided
-      if (password && password !== confirmPassword) {
-        return res.status(400).json({
-          success: false,
-          message: "Password do not match",
-        });
-      }
-
-      if (password && password.length < 8) {
-        return res.status(400).json({
-          success: false,
-          message: "Password must be at least 8 characters long",
-        });
-      }
-
-      const updatedJury = await JuryService.acceptInvitation(token, password);
+      const updatedJury = await JuryService.acceptInvitation(token);
 
       res.status(200).json({
         success: true,
-        message: "Invitation accepted successfully",
+        message: "Invitation acceptée avec succès",
         data: updatedJury,
       });
     } catch (error) {

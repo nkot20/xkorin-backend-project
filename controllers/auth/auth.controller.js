@@ -72,6 +72,7 @@ class AuthController {
       logger.error("Error during user signin:", error, {
         timestamp: new Date(),
       });
+
       if (error instanceof CustomError) {
         res.status(error.status).json({
           code: error.code,

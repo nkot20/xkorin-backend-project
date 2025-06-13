@@ -1,10 +1,14 @@
 const JuryRepository = require("../repositories/JuryRepository");
 const UserRepository = require("../repositories/UserRepository");
+const ProgramJuryRepository = require("../repositories/ProgramJuryRepository");
+const KeycloakService = require("./keycloakService");
 const { JuryRoles } = require("../models/Jury");
 const EmailService = require("./emailService");
 const crypto = require("crypto");
+const bcrypt = require("bcrypt");
 const logger = require("../logger");
 const Program = require("../models/Program");
+const Roles = require("../config/role");
 const {
   JuryNotFoundError,
   JuryCreationFailedError,
@@ -14,6 +18,10 @@ const {
 } = require("../exceptions/jury");
 
 class JuryService {
+  constructor() {
+    this.programJuryRepository = new ProgramJuryRepository();
+  }
+
   /**
    * Check if jury should have access based on program dates
    * @param {String} programId - The program ID
@@ -47,22 +55,154 @@ class JuryService {
   }
 
   /**
+   * Generate temporary password for new users
+   * @returns {String} Generated temporary password
+   */
+  generateTempPassword() {
+    const chars = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+    let password = "";
+    for (let i = 0; i < 8; i++) {
+      password += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return password;
+  }
+
+  /**
+   * Calculate expiration date based on program dates
+   * @param {String} programId - The program ID
+   * @returns {Promise<Date>} Calculated expiration date
+   */
+  async calculateExpirationDate(programId) {
+    try {
+      const program = await Program.findById(programId);
+      if (!program) {
+        // Default to 1 year from now if program not found
+        const oneYearFromNow = new Date();
+        oneYearFromNow.setFullYear(oneYearFromNow.getFullYear() + 1);
+        return oneYearFromNow;
+      }
+
+      const now = new Date();
+
+      // If program has an end date and it's in the future, use it as expiration date
+      if (program.endDate) {
+        const programEndDate = new Date(program.endDate);
+        if (programEndDate > now) {
+          return programEndDate;
+        } else {
+          // Program end date is in the past, extend it by 1 year from now
+          logger.warn(
+            `Program ${programId} end date is in the past (${program.endDate}). Using 1 year from now instead.`
+          );
+          const oneYearFromNow = new Date();
+          oneYearFromNow.setFullYear(oneYearFromNow.getFullYear() + 1);
+          return oneYearFromNow;
+        }
+      }
+
+      // If program has a start date, add 1 year to it (but ensure it's not in the past)
+      if (program.startDate) {
+        const expirationDate = new Date(program.startDate);
+        expirationDate.setFullYear(expirationDate.getFullYear() + 1);
+
+        if (expirationDate > now) {
+          return expirationDate;
+        } else {
+          // Calculated date is in the past, use 1 year from now
+          const oneYearFromNow = new Date();
+          oneYearFromNow.setFullYear(oneYearFromNow.getFullYear() + 1);
+          return oneYearFromNow;
+        }
+      }
+
+      // Default to 1 year from now
+      const oneYearFromNow = new Date();
+      oneYearFromNow.setFullYear(oneYearFromNow.getFullYear() + 1);
+      return oneYearFromNow;
+    } catch (error) {
+      logger.error("Error calculating expiration date:", error);
+      // Default fallback
+      const oneYearFromNow = new Date();
+      oneYearFromNow.setFullYear(oneYearFromNow.getFullYear() + 1);
+      return oneYearFromNow;
+    }
+  }
+
+  /**
+   * Validate role uniqueness constraints for a program
+   * @param {String} programId - The program ID
+   * @param {Array} rolesToAssign - Array of roles to assign
+   * @throws {Error} If role uniqueness constraints are violated
+   */
+  async validateRoleUniqueness(programId, rolesToAssign) {
+    try {
+      // Get all active program juries for this program
+      const existingProgramJuries =
+        await this.programJuryRepository.findActiveByProgram(programId);
+
+      // Count existing roles
+      const existingRoles = {
+        [JuryRoles.PRESIDENT]: 0,
+        [JuryRoles.RAPPORTEUR]: 0,
+      };
+
+      existingProgramJuries.forEach((programJury) => {
+        if (programJury.roles.includes(JuryRoles.PRESIDENT)) {
+          existingRoles[JuryRoles.PRESIDENT]++;
+        }
+        if (programJury.roles.includes(JuryRoles.RAPPORTEUR)) {
+          existingRoles[JuryRoles.RAPPORTEUR]++;
+        }
+      });
+
+      // Check if adding new roles would violate uniqueness constraints
+      if (rolesToAssign.includes(JuryRoles.PRESIDENT)) {
+        if (existingRoles[JuryRoles.PRESIDENT] >= 1) {
+          throw new Error(
+            "Ce programme a déjà un PRESIDENT. Un seul PRESIDENT est autorisé par programme."
+          );
+        }
+      }
+
+      if (rolesToAssign.includes(JuryRoles.RAPPORTEUR)) {
+        if (existingRoles[JuryRoles.RAPPORTEUR] >= 1) {
+          throw new Error(
+            "Ce programme a déjà un RAPPORTEUR. Un seul RAPPORTEUR est autorisé par programme."
+          );
+        }
+      }
+
+      logger.info(`Role uniqueness validation passed for program ${programId}`);
+    } catch (error) {
+      logger.error("Error validating role uniqueness:", error);
+      throw error;
+    }
+  }
+
+  /**
    * Add a jury member to a program
    * @param {Object} juryData - The jury data
    * @param {String} currentUserId - ID of the user adding the jury member
    * @returns {Promise<Object>} The created jury member
    */
   async addJuryMember(juryData, currentUserId) {
+    let kcUser = null;
+    let adminAccessToken = null;
+    let newUser = null;
+    let jury = null;
+    let programJury = null;
+
     try {
       const {
         name,
         email,
-        phoneNumber,
-        areaOfExpertise,
-        companyName,
+        mobile_no,
+        areaOfExpertise = "",
+        companyName = "",
         roles = [JuryRoles.EVALUATEUR],
         programId,
         language = "fr",
+        expirationDate, // Optional: if not provided, will be calculated
       } = juryData;
 
       // Validate required fields
@@ -70,7 +210,7 @@ class JuryService {
         throw new Error("Name, email, and program ID are required");
       }
 
-      // Validate roles
+      // Validate roles - ensure at least one role and all roles are valid
       const validRoles = roles.filter((role) =>
         Object.values(JuryRoles).includes(role)
       );
@@ -78,10 +218,13 @@ class JuryService {
         validRoles.push(JuryRoles.EVALUATEUR); // Ensure at least evaluateur
       }
 
-      // Check if phone number is already in use
-      if (phoneNumber) {
+      // Check role uniqueness constraints for PRESIDENT and RAPPORTEUR
+      await this.validateRoleUniqueness(programId, validRoles);
+
+      // Check if phone number is already in use by another user
+      if (mobile_no) {
         const existingUserWithPhone = await UserRepository.findByPhoneNumber(
-          phoneNumber
+          mobile_no
         );
         if (existingUserWithPhone) {
           throw new Error(
@@ -90,92 +233,281 @@ class JuryService {
         }
       }
 
-      // Generate temporary password for new users
-      const generateTempPassword = () => {
-        const chars = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-        let password = "";
-        for (let i = 0; i < 8; i++) {
-          password += chars.charAt(Math.floor(Math.random() * chars.length));
-        }
-        return password;
-      };
-
-      const tempPassword = generateTempPassword();
-
-      // Check if user already exists
+      const tempPassword = this.generateTempPassword();
       let user = await UserRepository.getUserByEmail(email);
       let isNewUser = false;
 
-      // If user doesn't exist, create a new one
+      // Step 1: Handle User creation/retrieval
       if (!user) {
         isNewUser = true;
+
+        // 1.1: Create user in Keycloak first
+        try {
+          adminAccessToken = await KeycloakService.getAdminAccessToken();
+
+          // Check if user already exists in Keycloak
+          try {
+            kcUser = await KeycloakService.findKeycloakUserByEmail(
+              email,
+              adminAccessToken
+            );
+            logger.info(`User already exists in Keycloak: ${email}`);
+          } catch (userNotFoundError) {
+            // User doesn't exist, create it with temporary password
+            await KeycloakService.createUserTemporaryInKeycloak(
+              email,
+              tempPassword,
+              adminAccessToken
+            );
+            kcUser = await KeycloakService.findKeycloakUserByEmail(
+              email,
+              adminAccessToken
+            );
+            logger.info(
+              `New user created in Keycloak with temporary password: ${email}`
+            );
+          }
+        } catch (keycloakError) {
+          logger.error("Keycloak operation failed:", {
+            email,
+            error: keycloakError.message,
+            stack: keycloakError.stack,
+          });
+          throw new Error(
+            `Failed to handle user in Keycloak: ${keycloakError.message}`
+          );
+        }
+
+        // 1.2: Create user in MongoDB
         const userData = {
           name,
-          email,
-          mobile_no: phoneNumber,
+          email: email.toLowerCase(),
+          mobile_no,
+          keycloakId: kcUser.id,
           status: "Active",
-          role: [4], // Default jury role
-          tempPassword: tempPassword, // Store temporary password
-          mustChangePassword: true, // Flag to force password change on first login
+          role: [Roles.JURY], // Jury role ID
+          isValided: false, // Not validated until they accept invitation
+          alreadyLogin: false,
         };
-        user = await UserRepository.createUser(userData);
-      } else if (
-        user.mobile_no &&
-        phoneNumber &&
-        user.mobile_no !== phoneNumber
-      ) {
-        // if user already exists and we try to change his phone number
-        throw new Error("already exists with a different phone number");
+        newUser = await UserRepository.createUser(userData);
+        user = newUser;
+
+        // 1.3: Assign jury role in Keycloak
+        try {
+          await KeycloakService.assignRolesToUser(
+            kcUser.id,
+            ["jury"],
+            adminAccessToken
+          );
+          logger.info(`Jury role assigned in Keycloak for: ${email}`);
+        } catch (roleError) {
+          logger.warn(
+            `Unable to assign jury role in Keycloak for ${email}:`,
+            roleError.message
+          );
+        }
+
+        logger.info(`New user created for jury: ${user._id}`);
+      } else {
+        // Check if user already exists with different phone number
+        if (user.mobile_no && mobile_no && user.mobile_no !== mobile_no) {
+          throw new Error("User already exists with a different phone number");
+        }
+
+        // Update mobile_no if it wasn't set before
+        if (!user.mobile_no && mobile_no) {
+          await UserRepository.updateUserById(user._id, { mobile_no });
+          user.mobile_no = mobile_no;
+        }
       }
 
-      // Check if jury member already exists for this program
-      const existingJury = await JuryRepository.findByUserAndProgram(
-        user._id,
-        programId
-      );
-      if (existingJury) {
+      // Step 2: Handle Jury creation/retrieval
+      jury = await JuryRepository.findByUserId(user._id);
+      if (!jury) {
+        const juryData = {
+          userId: user._id,
+          areaOfExpertise,
+          companyName,
+          isActive: true,
+        };
+        jury = await JuryRepository.create(juryData);
+        logger.info(`New jury created: ${jury._id}`);
+      } else {
+        // Update jury information if needed
+        const updateData = {};
+        if (areaOfExpertise && jury.areaOfExpertise !== areaOfExpertise) {
+          updateData.areaOfExpertise = areaOfExpertise;
+        }
+        if (companyName && jury.companyName !== companyName) {
+          updateData.companyName = companyName;
+        }
+        if (Object.keys(updateData).length > 0) {
+          jury = await JuryRepository.update(jury._id, updateData);
+          logger.info(`Jury updated: ${jury._id}`);
+        }
+      }
+
+      // Step 3: Check if ProgramJury association already exists for this user and program
+      const existingProgramJury =
+        await this.programJuryRepository.findByUserAndProgram(
+          user._id,
+          programId
+        );
+      if (existingProgramJury) {
         throw new JuryAlreadyExistsError();
       }
 
-      // Generate invitation token
-      const invitationToken = crypto.randomBytes(32).toString("hex");
+      // Step 4: Calculate dates
+      const activationDate = new Date();
+      let finalExpirationDate;
 
-      // Create jury member
-      const juryMemberData = {
-        userId: user._id,
+      if (expirationDate) {
+        const providedExpiration = new Date(expirationDate);
+        // Check if provided expiration date is valid (after activation date)
+        if (providedExpiration <= activationDate) {
+          logger.warn(
+            `Provided expiration date ${expirationDate} is in the past. Using calculated date instead.`
+          );
+          finalExpirationDate = await this.calculateExpirationDate(programId);
+        } else {
+          finalExpirationDate = providedExpiration;
+        }
+      } else {
+        finalExpirationDate = await this.calculateExpirationDate(programId);
+      }
+
+      // Step 5: Create ProgramJury association
+      const programJuryData = {
+        juryId: jury._id,
         programId,
         roles: validRoles,
-        areaOfExpertise,
-        companyName,
-        phoneNumber,
-        invitationToken,
-        invitationSent: true,
-        invitationSentAt: new Date(),
-        isNewUser, // Track if this is a new user
-        tempPassword: isNewUser ? tempPassword : null, // Only store temp password for new users
+        expirationDate: finalExpirationDate,
+        activationDate: activationDate,
+        isActive: true,
       };
 
-      const juryMember = await JuryRepository.create(juryMemberData);
+      programJury = await this.programJuryRepository.create(programJuryData);
+      logger.info(`Program jury association created: ${programJury._id}`);
 
-      // Send invitation email with login credentials if new user
+      // Step 6: Send invitation email
+      logger.info(
+        `Sending invitation email to ${
+          user.email
+        }: isNewUser=${isNewUser}, tempPassword=${
+          isNewUser ? tempPassword : null
+        }, hasPassword=${!!tempPassword}`
+      );
+
       await this.sendInvitationEmail(
-        juryMember,
-        user,
-        isNewUser ? tempPassword : null,
+        {
+          programJury,
+          jury,
+          user,
+          isNewUser,
+          tempPassword: isNewUser ? tempPassword : null,
+        },
         language
       );
 
-      logger.info(`Jury member added successfully: ${juryMember._id}`);
-      return juryMember;
+      return {
+        programJury,
+        jury,
+        user,
+        isNewUser,
+        message: "Jury member added successfully and invitation sent",
+      };
     } catch (error) {
       logger.error("Error adding jury member:", error);
+
+      // Handle error by cleaning up partial data
+      await this.handleJuryCreationError(error, {
+        kcUser,
+        adminAccessToken,
+        newUser,
+        jury,
+        programJury,
+        email: juryData.email,
+      });
+
       if (error instanceof JuryAlreadyExistsError) {
         throw error;
       }
-      if (error.message.includes("numéro de téléphone")) {
+      if (error.message.includes("phone number")) {
         throw error;
       }
       throw new JuryCreationFailedError();
+    }
+  }
+
+  /**
+   * Handle jury creation errors with cleanup
+   * @param {Error} error - The error that occurred
+   * @param {Object} resources - Resources to clean up
+   */
+  async handleJuryCreationError(
+    error,
+    { kcUser, adminAccessToken, newUser, jury, programJury, email }
+  ) {
+    logger.error("Error during jury creation, starting cleanup:", {
+      error: error.message,
+      email,
+      hasKeycloakUser: !!kcUser,
+      hasMongoUser: !!newUser,
+      hasJury: !!jury,
+      hasProgramJury: !!programJury,
+      timestamp: new Date(),
+    });
+
+    // Cleanup in reverse order of creation
+    if (programJury && programJury._id) {
+      try {
+        await this.programJuryRepository.delete(programJury._id);
+        logger.info(`ProgramJury ${programJury._id} deleted following error`);
+      } catch (deleteError) {
+        logger.error("Error deleting ProgramJury:", {
+          error: deleteError.message,
+          programJuryId: programJury._id,
+        });
+      }
+    }
+
+    if (jury && jury._id) {
+      try {
+        await JuryRepository.delete(jury._id);
+        logger.info(`Jury ${jury._id} deleted following error`);
+      } catch (deleteError) {
+        logger.error("Error deleting Jury:", {
+          error: deleteError.message,
+          juryId: jury._id,
+        });
+      }
+    }
+
+    if (newUser && newUser._id) {
+      try {
+        await UserRepository.deleteUser(newUser._id);
+        logger.info(`MongoDB user ${newUser._id} deleted following error`);
+      } catch (deleteError) {
+        logger.error("Error deleting MongoDB user:", {
+          error: deleteError.message,
+          userId: newUser._id,
+        });
+      }
+    }
+
+    if (kcUser && kcUser.id && adminAccessToken) {
+      try {
+        await KeycloakService.deleteUserFromKeycloak(
+          kcUser.id,
+          adminAccessToken
+        );
+        logger.info(`Keycloak user ${kcUser.id} deleted following error`);
+      } catch (deleteError) {
+        logger.error("Error deleting Keycloak user:", {
+          error: deleteError.message,
+          keycloakId: kcUser.id,
+        });
+      }
     }
   }
 
@@ -190,11 +522,13 @@ class JuryService {
         throw new Error("Program ID is required");
       }
 
-      const juryMembers = await JuryRepository.findByProgramId(programId);
-      const stats = await JuryRepository.getJuryStats(programId);
+      const programJuries = await this.programJuryRepository.findByProgramId(
+        programId
+      );
+      const stats = await this.programJuryRepository.getStats(programId);
 
       return {
-        juryMembers,
+        juryMembers: programJuries,
         statistics: stats,
       };
     } catch (error) {
@@ -236,15 +570,6 @@ class JuryService {
 
       // Update jury-specific data
       const juryUpdateData = {};
-      if (updateData.roles) {
-        // Validate roles
-        const validRoles = updateData.roles.filter((role) =>
-          Object.values(JuryRoles).includes(role)
-        );
-        if (validRoles.length > 0) {
-          juryUpdateData.roles = validRoles;
-        }
-      }
       if (updateData.areaOfExpertise)
         juryUpdateData.areaOfExpertise = updateData.areaOfExpertise;
       if (updateData.companyName)
@@ -263,6 +588,116 @@ class JuryService {
       if (error instanceof JuryNotFoundError) {
         throw error;
       }
+      throw error;
+    }
+  }
+
+  /**
+   * Update program jury roles with validation
+   * @param {String} programJuryId - The program jury ID
+   * @param {Array} newRoles - Array of new roles
+   * @returns {Promise<Object>} The updated program jury
+   */
+  async updateProgramJuryRoles(programJuryId, newRoles) {
+    try {
+      if (!programJuryId) {
+        throw new Error("Program jury ID is required");
+      }
+
+      // Find the existing program jury
+      const existingProgramJury = await this.programJuryRepository.findById(
+        programJuryId
+      );
+      if (!existingProgramJury) {
+        throw new Error("Program jury not found");
+      }
+
+      // Validate roles
+      const validRoles = newRoles.filter((role) =>
+        Object.values(JuryRoles).includes(role)
+      );
+      if (validRoles.length === 0) {
+        validRoles.push(JuryRoles.EVALUATEUR); // Ensure at least evaluateur
+      }
+
+      // Check role uniqueness constraints (excluding current program jury)
+      await this.validateRoleUniquenessForUpdate(
+        existingProgramJury.programId,
+        validRoles,
+        programJuryId
+      );
+
+      // Update the program jury
+      const updatedProgramJury = await this.programJuryRepository.update(
+        programJuryId,
+        { roles: validRoles }
+      );
+
+      logger.info(`Program jury roles updated successfully: ${programJuryId}`);
+      return updatedProgramJury;
+    } catch (error) {
+      logger.error("Error updating program jury roles:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Validate role uniqueness for update (excluding current program jury)
+   * @param {String} programId - The program ID
+   * @param {Array} rolesToAssign - Array of roles to assign
+   * @param {String} excludeProgramJuryId - Program jury ID to exclude from validation
+   * @throws {Error} If role uniqueness constraints are violated
+   */
+  async validateRoleUniquenessForUpdate(
+    programId,
+    rolesToAssign,
+    excludeProgramJuryId
+  ) {
+    try {
+      // Get all active program juries for this program (excluding current one)
+      const existingProgramJuries =
+        await this.programJuryRepository.findActiveByProgram(programId);
+      const filteredProgramJuries = existingProgramJuries.filter(
+        (pj) => pj._id.toString() !== excludeProgramJuryId.toString()
+      );
+
+      // Count existing roles
+      const existingRoles = {
+        [JuryRoles.PRESIDENT]: 0,
+        [JuryRoles.RAPPORTEUR]: 0,
+      };
+
+      filteredProgramJuries.forEach((programJury) => {
+        if (programJury.roles.includes(JuryRoles.PRESIDENT)) {
+          existingRoles[JuryRoles.PRESIDENT]++;
+        }
+        if (programJury.roles.includes(JuryRoles.RAPPORTEUR)) {
+          existingRoles[JuryRoles.RAPPORTEUR]++;
+        }
+      });
+
+      // Check if adding new roles would violate uniqueness constraints
+      if (rolesToAssign.includes(JuryRoles.PRESIDENT)) {
+        if (existingRoles[JuryRoles.PRESIDENT] >= 1) {
+          throw new Error(
+            "Ce programme a déjà un PRESIDENT. Un seul PRESIDENT est autorisé par programme."
+          );
+        }
+      }
+
+      if (rolesToAssign.includes(JuryRoles.RAPPORTEUR)) {
+        if (existingRoles[JuryRoles.RAPPORTEUR] >= 1) {
+          throw new Error(
+            "Ce programme a déjà un RAPPORTEUR. Un seul RAPPORTEUR est autorisé par programme."
+          );
+        }
+      }
+
+      logger.info(
+        `Role uniqueness validation for update passed for program ${programId}`
+      );
+    } catch (error) {
+      logger.error("Error validating role uniqueness for update:", error);
       throw error;
     }
   }
@@ -299,51 +734,39 @@ class JuryService {
   /**
    * Accept jury invitation
    * @param {String} token - The invitation token
-   * @param {String} password - The new password (optional)
    * @returns {Promise<Object>} The updated jury member
    */
-  async acceptInvitation(token, password = null) {
+  async acceptInvitation(token) {
     try {
       if (!token) {
         throw new Error("Invitation token is required");
       }
 
-      const juryMember = await JuryRepository.findByInvitationToken(token);
-      if (!juryMember) {
+      const programJury =
+        await this.programJuryRepository.findByInvitationToken(token);
+      if (!programJury) {
         throw new JuryInvitationNotFoundError();
       }
 
-      if (juryMember.invitationAccepted) {
+      if (programJury.invitationAccepted) {
         throw new JuryInvitationAlreadyAcceptedError();
       }
 
-      // If this is a new user with a temporary password, update the user account
-      if (juryMember.isNewUser && password) {
-        const userUpdateData = {
-          password: password, // This should be hashed in real implementation
-          mustChangePassword: false,
-          isValided: true,
-          alreadyLogin: false,
-        };
+      // Simply accept the invitation - no password handling here
+      const updatedJury = await this.programJuryRepository.acceptInvitation(
+        programJury._id
+      );
 
-        await UserRepository.updateUser(
-          juryMember.userId._id || juryMember.userId,
-          userUpdateData
-        );
-      }
-
-      const updatedJury = await JuryRepository.acceptInvitation(juryMember._id);
-
-      logger.info(`Jury invitation accepted: ${juryMember._id}`);
+      logger.info(`Jury invitation accepted: ${programJury._id}`);
 
       // Return a clean response object
       const response = {
-        juryId: updatedJury._id,
+        juryId: updatedJury.juryId._id,
         user: {
-          id: updatedJury.userId._id,
-          name: updatedJury.userId.name,
-          email: updatedJury.userId.email,
-          status: updatedJury.userId.status,
+          id: updatedJury.juryId.userId._id,
+          name: updatedJury.juryId.userId.name,
+          email: updatedJury.juryId.userId.email,
+          status: updatedJury.juryId.userId.status,
         },
         program: {
           id: updatedJury.programId._id,
@@ -354,18 +777,24 @@ class JuryService {
           endDate: updatedJury.programId.endDate,
         },
         roles: updatedJury.roles,
-        areaOfExpertise: updatedJury.areaOfExpertise,
-        companyName: updatedJury.companyName,
-        phoneNumber: updatedJury.phoneNumber,
-        isActive: updatedJury.isActive,
+        areaOfExpertise: updatedJury.juryId.areaOfExpertise,
+        companyName: updatedJury.juryId.companyName,
+        isActive: updatedJury.juryId.isActive,
         invitationAccepted: updatedJury.invitationAccepted,
         invitationAcceptedAt: updatedJury.invitationAcceptedAt,
-        loginInfo: juryMember.isNewUser
+        loginInfo: programJury.isNewUser
           ? {
-              email: updatedJury.userId.email,
-              requiresPasswordChange: false,
+              email: updatedJury.juryId.userId.email,
+              message:
+                "Utilisez le mot de passe temporaire reçu par email pour votre première connexion",
+              requiresPasswordChange: true,
             }
-          : null,
+          : {
+              email: updatedJury.juryId.userId.email,
+              message:
+                "Vous pouvez vous connecter avec vos identifiants habituels",
+              requiresPasswordChange: false,
+            },
       };
 
       return response;
@@ -383,56 +812,90 @@ class JuryService {
 
   /**
    * Send invitation email to jury member
-   * @param {Object} juryMember - The jury member
-   * @param {Object} user - The user
-   * @param {String} tempPassword - The temporary password
+   * @param {Object} data - Object containing programJury, jury, user, isNewUser, tempPassword
    * @param {String} language - The language code
    * @returns {Promise<void>}
    */
-  async sendInvitationEmail(juryMember, user, tempPassword, language = "fr") {
+  async sendInvitationEmail(data, language = "fr") {
     try {
-      const program = juryMember.programId;
-      const invitationLink = `${process.env.FRONTEND_URL}/jury/invitation/${juryMember.invitationToken}`;
+      const { programJury, jury, user, isNewUser, tempPassword } = data;
 
-      // Determine primary role for display
-      const roles = juryMember.roles || [];
-      let displayRole = "Evaluateur";
-      if (roles.includes(JuryRoles.PRESIDENT)) {
-        displayRole = "President";
-      } else if (roles.includes(JuryRoles.RAPPORTEUR)) {
-        displayRole = "Rapporteur";
+      logger.info(
+        `sendInvitationEmail called with: userEmail=${
+          user.email
+        }, isNewUser=${isNewUser}, tempPassword=${tempPassword}, hasPassword=${!!tempPassword}`
+      );
+
+      // Get program details
+      const program = await Program.findById(programJury.programId);
+      if (!program) {
+        throw new Error("Program not found");
       }
 
-      // Build role description
+      // Generate invitation token for tracking
+      const invitationToken = crypto.randomBytes(32).toString("hex");
+
+      // Store invitation token in ProgramJury
+      await this.programJuryRepository.update(programJury._id, {
+        invitationToken,
+        invitationSentAt: new Date(),
+        isNewUser,
+        tempPassword: isNewUser ? tempPassword : undefined,
+      });
+
+      // Create invitation link
+      const invitationLink = `${process.env.FRONTEND_URL}/jury/invitation/${invitationToken}`;
+
+      // Determine role display
+      const roles = programJury.roles || [JuryRoles.EVALUATEUR];
+      let displayRole = "Evaluateur";
+      let fullRoleDescription = "Evaluateur";
+
+      // Build role description based on all roles
       const roleDescriptions = [];
-      if (roles.includes(JuryRoles.PRESIDENT))
+      if (roles.includes(JuryRoles.PRESIDENT)) {
         roleDescriptions.push("Président");
-      if (roles.includes(JuryRoles.RAPPORTEUR))
+        displayRole = "Président"; // Primary role for display
+      }
+      if (roles.includes(JuryRoles.RAPPORTEUR)) {
         roleDescriptions.push("Rapporteur");
-      if (roles.includes(JuryRoles.EVALUATEUR))
+        if (displayRole === "Evaluateur") displayRole = "Rapporteur";
+      }
+      if (roles.includes(JuryRoles.EVALUATEUR)) {
         roleDescriptions.push("Evaluateur");
+      }
 
-      const fullRoleDescription = roleDescriptions.join(" et ");
+      fullRoleDescription = roleDescriptions.join(" et ");
 
-      // Pass data directly, not nested in a 'data' object
+      // Build email subject and content based on language
+      const subjects = {
+        fr: `Invitation au Jury - ${program.name}`,
+        en: `Jury Invitation - ${program.name}`,
+      };
+
       const emailData = {
         to: user.email,
-        subject: `Invitation au Jury - ${program.name || "Programme"}`,
+        subject: subjects[language] || subjects.fr,
         template: "jury-invitation",
         userName: user.name,
-        programName: program.name || "Programme",
+        programName: program.name,
         role: displayRole,
         fullRoleDescription,
         invitationLink,
-        companyName: juryMember.companyName || "",
-        areaOfExpertise: juryMember.areaOfExpertise || "",
-        tempPassword,
+        companyName: jury.companyName || "",
+        areaOfExpertise: jury.areaOfExpertise || "",
+        tempPassword: isNewUser ? tempPassword : null,
+        isNewUser,
         language,
+        expirationDate: programJury.expirationDate,
+        loginEmail: user.email,
       };
 
       await EmailService.sendEmail(emailData);
 
-      logger.info(`Invitation email sent to: ${user.email}`);
+      logger.info(
+        `Invitation email sent to: ${user.email} with token: ${invitationToken}`
+      );
     } catch (error) {
       logger.error("Error sending invitation email:", error);
       throw error;
@@ -441,43 +904,52 @@ class JuryService {
 
   /**
    * Resend invitation to jury member
-   * @param {String} juryId - The jury ID
+   * @param {String} programJuryId - The program jury ID (not jury ID)
    * @param {String} language - The language code
-   * @returns {Promise<Object>} The updated jury member
+   * @returns {Promise<Object>} The updated program jury
    */
-  async resendInvitation(juryId, language = "fr") {
+  async resendInvitation(programJuryId, language = "fr") {
     try {
-      if (!juryId) {
-        throw new Error("Jury ID is required");
+      if (!programJuryId) {
+        throw new Error("Program jury ID is required");
       }
 
-      const juryMember = await JuryRepository.findById(juryId);
-      if (!juryMember) {
+      const programJury = await this.programJuryRepository.findById(
+        programJuryId
+      );
+      if (!programJury) {
         throw new JuryNotFoundError();
       }
 
-      if (juryMember.invitationAccepted) {
+      if (programJury.invitationAccepted) {
         throw new JuryInvitationAlreadyAcceptedError();
       }
 
       // Generate new invitation token
       const invitationToken = crypto.randomBytes(32).toString("hex");
 
-      const updatedJury = await JuryRepository.update(juryId, {
-        invitationToken,
-        invitationSentAt: new Date(),
-      });
+      const updatedProgramJury = await this.programJuryRepository.update(
+        programJuryId,
+        {
+          invitationToken,
+          invitationSentAt: new Date(),
+        }
+      );
 
       // Send invitation email
       await this.sendInvitationEmail(
-        updatedJury,
-        updatedJury.userId,
-        null,
+        {
+          programJury: updatedProgramJury,
+          jury: updatedProgramJury.juryId,
+          user: updatedProgramJury.juryId.userId,
+          isNewUser: updatedProgramJury.isNewUser,
+          tempPassword: updatedProgramJury.tempPassword,
+        },
         language
       );
 
-      logger.info(`Invitation resent to jury member: ${juryId}`);
-      return updatedJury;
+      logger.info(`Invitation resent to program jury: ${programJuryId}`);
+      return updatedProgramJury;
     } catch (error) {
       logger.error("Error resending invitation:", error);
       if (
@@ -527,21 +999,10 @@ class JuryService {
         throw new Error("Program ID is required");
       }
 
-      // Check if jury access should still be valid based on program dates
-      const isAccessValid = await this.isJuryAccessValid(programId);
+      // Get active program juries (this method already checks dates)
+      const activeMembers =
+        await this.programJuryRepository.getActiveForProgram(programId);
 
-      if (!isAccessValid) {
-        logger.warn(
-          `Jury access not valid for program ${programId} based on dates`
-        );
-        // Optionally, you could automatically deactivate jury members here
-        // await this.deactivateJuryForProgram(programId);
-        return [];
-      }
-
-      const activeMembers = await JuryRepository.getActiveJuryMembers(
-        programId
-      );
       return activeMembers;
     } catch (error) {
       logger.error("Error getting active jury members:", error);
@@ -565,17 +1026,7 @@ class JuryService {
         throw new Error("Invalid role provided");
       }
 
-      // Check if jury access should still be valid based on program dates
-      const isAccessValid = await this.isJuryAccessValid(programId);
-
-      if (!isAccessValid) {
-        logger.warn(
-          `Jury access not valid for program ${programId} based on dates`
-        );
-        return [];
-      }
-
-      const juryMembers = await JuryRepository.getJuryMembersByRole(
+      const juryMembers = await this.programJuryRepository.getByProgramAndRole(
         programId,
         role
       );
@@ -597,7 +1048,9 @@ class JuryService {
         throw new Error("Program ID is required");
       }
 
-      const result = await JuryRepository.deactivateByProgram(programId);
+      const result = await this.programJuryRepository.deactivateByProgram(
+        programId
+      );
 
       logger.info(`Jury deactivated for program: ${programId}`);
       return result;
@@ -660,26 +1113,31 @@ class JuryService {
         throw new Error("Invitation token is required");
       }
 
-      const juryMember = await JuryRepository.findByInvitationToken(token);
-      if (!juryMember) {
+      const programJury =
+        await this.programJuryRepository.findByInvitationToken(token);
+      if (!programJury) {
         throw new JuryInvitationNotFoundError();
       }
 
-      if (juryMember.invitationAccepted) {
+      if (programJury.invitationAccepted) {
         throw new JuryInvitationAlreadyAcceptedError();
       }
 
       // Return safe invitation details
       return {
-        userName: juryMember.userId.name,
-        userEmail: juryMember.userId.email,
-        programName: juryMember.programId.name,
-        roles: juryMember.roles,
-        companyName: juryMember.companyName,
-        areaOfExpertise: juryMember.areaOfExpertise,
-        invitationSentAt: juryMember.invitationSentAt,
-        isNewUser: juryMember.isNewUser,
-        requiresPasswordSetup: juryMember.isNewUser && juryMember.tempPassword,
+        userName: programJury.juryId.userId.name,
+        userEmail: programJury.juryId.userId.email,
+        programName: programJury.programId.name,
+        programCode: programJury.programId.code,
+        roles: programJury.roles,
+        companyName: programJury.juryId.companyName,
+        areaOfExpertise: programJury.juryId.areaOfExpertise,
+        invitationSentAt: programJury.invitationSentAt,
+        isNewUser: programJury.isNewUser,
+        requiresPasswordSetup:
+          programJury.isNewUser && programJury.tempPassword,
+        expirationDate: programJury.expirationDate,
+        activationDate: programJury.activationDate,
       };
     } catch (error) {
       logger.error("Error getting invitation details:", error);

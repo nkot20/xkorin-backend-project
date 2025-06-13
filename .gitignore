@@ -70,3 +70,6 @@ JURY_MANAGEMENT_DOCUMENTATION.md
 # Documentation files
 *.md
 !README.md  
+
+# Scripts
+scripts/test-program-status.js
