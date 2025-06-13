@@ -8,20 +8,27 @@ const { JuryRoles } = require("../../../models/Jury");
 const addJuryMemberSchema = Joi.object({
   name: Joi.string().min(2).max(100).required(),
   email: Joi.string().email().required(),
-  phoneNumber: Joi.string().allow("", null),
+  mobile_no: Joi.string().allow("", null),
   areaOfExpertise: Joi.string().max(255).allow("", null),
   companyName: Joi.string().max(255).allow("", null),
-  roles: Joi.array().items(Joi.string().valid(...Object.values(JuryRoles))),
+  roles: Joi.array()
+    .items(Joi.string().valid(...Object.values(JuryRoles)))
+    .default([JuryRoles.EVALUATEUR])
+    .min(1),
+  expirationDate: Joi.date().optional(),
 });
 
 const updateJuryMemberSchema = Joi.object({
   name: Joi.string().min(2).max(100),
   email: Joi.string().email(),
-  phoneNumber: Joi.string().allow("", null),
+  mobile_no: Joi.string().allow("", null),
   areaOfExpertise: Joi.string().max(255).allow("", null),
   companyName: Joi.string().max(255).allow("", null),
-  roles: Joi.array().items(Joi.string().valid(...Object.values(JuryRoles))),
+  roles: Joi.array()
+    .items(Joi.string().valid(...Object.values(JuryRoles)))
+    .min(1),
   isActive: Joi.boolean(),
+  expirationDate: Joi.date(),
 }).min(1);
 
 const validateRequest = (schema) => {
@@ -233,18 +240,12 @@ router.get(
 
 /**
  * @route   POST /api/jury/invitation/:token/accept
- * @desc    Accept jury invitation with optional password setup
+ * @desc    Accept jury invitation (no password required)
  * @access  Public
  */
 router.post(
   "/invitation/:token/accept",
   validateParams(invitationTokenSchema),
-  validateRequest(
-    Joi.object({
-      password: Joi.string().min(8).optional(),
-      confirmPassword: Joi.string().valid(Joi.ref("password")).optional(),
-    })
-  ),
   JuryController.acceptInvitation
 );
 
