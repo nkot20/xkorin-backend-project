@@ -210,7 +210,7 @@ class JuryController {
 
       res.status(200).json({
         success: true,
-        message: "Invitation acceptée avec succès",
+        message: "Invitation accepted successfully",
         data: updatedJury,
       });
     } catch (error) {

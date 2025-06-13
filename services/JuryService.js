@@ -16,6 +16,8 @@ const {
   JuryInvitationNotFoundError,
   JuryInvitationAlreadyAcceptedError,
 } = require("../exceptions/jury");
+const JuryPresidentAlreadyExistsError = require("../exceptions/jury/JuryPresidentAlreadyExistsError");
+const JuryRapporteurAlreadyExistsError = require("../exceptions/jury/JuryRapporteurAlreadyExistsError");
 
 class JuryService {
   constructor() {
@@ -158,17 +160,13 @@ class JuryService {
       // Check if adding new roles would violate uniqueness constraints
       if (rolesToAssign.includes(JuryRoles.PRESIDENT)) {
         if (existingRoles[JuryRoles.PRESIDENT] >= 1) {
-          throw new Error(
-            "Ce programme a déjà un PRESIDENT. Un seul PRESIDENT est autorisé par programme."
-          );
+          throw new JuryPresidentAlreadyExistsError();
         }
       }
 
       if (rolesToAssign.includes(JuryRoles.RAPPORTEUR)) {
         if (existingRoles[JuryRoles.RAPPORTEUR] >= 1) {
-          throw new Error(
-            "Ce programme a déjà un RAPPORTEUR. Un seul RAPPORTEUR est autorisé par programme."
-          );
+          throw new JuryRapporteurAlreadyExistsError();
         }
       }
 
@@ -679,17 +677,13 @@ class JuryService {
       // Check if adding new roles would violate uniqueness constraints
       if (rolesToAssign.includes(JuryRoles.PRESIDENT)) {
         if (existingRoles[JuryRoles.PRESIDENT] >= 1) {
-          throw new Error(
-            "Ce programme a déjà un PRESIDENT. Un seul PRESIDENT est autorisé par programme."
-          );
+          throw new JuryPresidentAlreadyExistsError();
         }
       }
 
       if (rolesToAssign.includes(JuryRoles.RAPPORTEUR)) {
         if (existingRoles[JuryRoles.RAPPORTEUR] >= 1) {
-          throw new Error(
-            "Ce programme a déjà un RAPPORTEUR. Un seul RAPPORTEUR est autorisé par programme."
-          );
+          throw new JuryRapporteurAlreadyExistsError();
         }
       }
 

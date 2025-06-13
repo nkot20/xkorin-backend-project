@@ -65,7 +65,7 @@ class ProgramStatusService {
             message: `Program ${program.name} closed automatically`,
           });
           logger.info(
-            `Programme ${program.name} (${program._id}) fermé automatiquement`
+            `Program ${program.name} (${program._id}) closed automatically`
           );
         } catch (error) {
           results.push({

@@ -16,7 +16,7 @@ class ProgramStatusJob {
    */
   start() {
     // Runs daily at 1:00 AM
-    // Format: "0 1 * * *" = minute(0) heure(1) jour(*) mois(*) jour_semaine(*)
+    // Format: "0 1 * * *" = minute(0) hour(1) day(*) month(*) day_of_week(*)
     this.job = cron.schedule(
       "0 1 * * *",
       async () => {
@@ -88,9 +88,9 @@ class ProgramStatusJob {
       // Send a notification in case of multiple failures
       if (totalCount - successCount > 2) {
         logger.error(
-          `Multiples échecs de mise à jour de statuts détectés: ${
+          `Multiple failures of updating the statuses detected: ${
             totalCount - successCount
-          } sur ${totalCount} programmes ont échoué`
+          } on ${totalCount} programs have failed`
         );
         // Here we could add an email notification to the administrators
       }
