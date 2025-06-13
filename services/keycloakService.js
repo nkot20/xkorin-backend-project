@@ -86,6 +86,54 @@ class KeycloakService {
     }
   }
 
+  /**
+   * Create user in Keycloak with temporary password
+   * @param {string} email - User email
+   * @param {string} tempPassword - Temporary password
+   * @param {string} adminAccessToken - Admin access token
+   */
+  async createUserTemporaryInKeycloak(email, tempPassword, adminAccessToken) {
+    try {
+      logger.info(
+        `Creating user with temporary password in Keycloak: ${email}`
+      );
+
+      await axios.post(
+        `${this.baseUrl}/admin/realms/${this.realm}/users`,
+        {
+          username: email.toLowerCase(),
+          email: email.toLowerCase(),
+          enabled: true,
+          emailVerified: true, // Auto-verify email for jury members
+          credentials: [
+            {
+              type: "password",
+              value: tempPassword,
+              temporary: true, // This is the key difference - temporary password
+            },
+          ],
+          requiredActions: ["UPDATE_PASSWORD"], // Force password change on first login
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${adminAccessToken}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      logger.info(
+        `User created successfully in Keycloak with temporary password: ${email}`
+      );
+    } catch (error) {
+      logger.error(
+        `Failed to create user with temporary password in Keycloak: ${email}`,
+        error.response?.data || error.message
+      );
+      throw new KeycloakCreationFailedError();
+    }
+  }
+
   async findKeycloakUserByEmail(email, adminAccessToken) {
     try {
       const getUserResponse = await axios.get(

@@ -2003,6 +2003,24 @@ const ERROR_CATALOG = {
       fr: "Des champs obligatoires sont manquants pour la création du membre du jury",
     },
   },
+
+  JURY_PRESIDENT_ALREADY_EXISTS: {
+    code: "JURY_PRESIDENT_ALREADY_EXISTS",
+    status: 409,
+    messages: {
+      en: "This program already has a PRESIDENT. Only one PRESIDENT is allowed per program.",
+      fr: "Ce programme a déjà un PRESIDENT. Un seul PRESIDENT est autorisé par programme.",
+    },
+  },
+
+  JURY_RAPPORTEUR_ALREADY_EXISTS: {
+    code: "JURY_RAPPORTEUR_ALREADY_EXISTS",
+    status: 409,
+    messages: {
+      en: "This program already has a RAPPORTEUR. Only one RAPPORTEUR is allowed per program.",
+      fr: "Ce programme a déjà un RAPPORTEUR. Un seul RAPPORTEUR est autorisé par programme.",
+    },
+  },
 };
 
 module.exports = { ERROR_CATALOG };
