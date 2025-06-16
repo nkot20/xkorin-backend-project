@@ -3,8 +3,8 @@ const User = require("../models/User");
 const logger = require("../logger");
 
 /**
- * Middleware pour authentifier les utilisateurs avec Keycloak
- * Vérifie uniquement les tokens Keycloak valides
+ * Middleware to authenticate users with Keycloak
+ * Only checks valid Keycloak tokens
  */
 const authenticateKeycloak = async (req, res, next) => {
   try {
