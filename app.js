@@ -15,6 +15,7 @@ const cron = require("node-cron");
 const formData = require("express-form-data");
 const mongoClient = require("./ClientMongo/MongoClientTransaction");
 const indexRouter = require("./routes/");
+const programStatusJob = require("./jobs/programStatusJob");
 const morgan = require("morgan");
 const expressWinston = require("express-winston");
 const session = require("express-session");
