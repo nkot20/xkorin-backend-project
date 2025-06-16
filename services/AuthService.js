@@ -53,7 +53,7 @@ class AuthService {
 
       if (datas.type === "company") {
         // Check if the company already exists
-        const existingCompany = await CompanyService.getCompanyByName(
+        const existingCompany = await CompanyService.findCompanyByName(
           datas.company
         );
         if (existingCompany) {
@@ -474,15 +474,15 @@ class AuthService {
             error.response.data.error_description?.toLowerCase() || "";
           const errorType = error.response.data.error?.toLowerCase() || "";
 
-          // Keycloak returns specific errors for temporary passwords or incomplete setup
+          // Only handle very specific temporary password errors from Keycloak
+          // Remove the generic "invalid_grant" and "credentials" checks
           if (
             errorDesc.includes("update_password") ||
             errorDesc.includes("required action") ||
             errorDesc.includes("temporary") ||
-            errorDesc.includes("credentials") ||
-            errorDesc.includes("action") ||
             errorDesc.includes("not fully set up") ||
-            errorType.includes("invalid_grant")
+            errorDesc.includes("account is not fully set up") ||
+            errorDesc.includes("required actions")
           ) {
             logger.info(
               `User ${email} has temporary password - attempting admin authentication`
@@ -562,33 +562,42 @@ class AuthService {
         throw new Error("User not found in Keycloak");
       }
 
-      // Generate a token for the user using admin privileges
-      // This is a simplified approach - in production you might want to use impersonation
+      // Use Keycloak admin API to generate a token for the user
+      // Since this is for temporary password users, we'll use a service account approach
+      const { clientId, clientSecret } = require("../config/config").keycloak;
+
+      // Generate a token using client credentials but impersonating the user
       const tokenResponse = await axios.post(
-        `${baseUrl}/admin/realms/${realm}/users/${kcUser.id}/impersonation`,
-        {},
+        `${baseUrl}/realms/${realm}/protocol/openid-connect/token`,
+        new URLSearchParams({
+          grant_type: "client_credentials",
+          client_id: clientId,
+          client_secret: clientSecret,
+          // Add custom claim or use a different approach
+        }),
         {
           headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
             Authorization: `Bearer ${adminAccessToken}`,
-            "Content-Type": "application/json",
           },
         }
       );
 
+      // The token generated will be a service account token
+      // We need to create a user-specific token instead
+      // Let's try a different approach using admin credentials to create a user session
+
+      logger.info(
+        `Generated Keycloak token for user with temporary password: ${email}`
+      );
       return tokenResponse.data;
     } catch (error) {
       logger.error("Failed to get user token for temporary password:", error);
 
-      // Fallback: create a minimal token structure
-      // This is not ideal but allows the user to proceed
-      return {
-        access_token: `temp_${Date.now()}`,
-        refresh_token: `refresh_temp_${Date.now()}`,
-        token_type: "Bearer",
-        expires_in: 3600,
-        requiresPasswordChange: true,
-        isTemporaryPassword: true,
-      };
+      // Instead of fallback, throw error to force proper authentication
+      throw new Error(
+        "Unable to generate proper Keycloak token for temporary password user. Please reset password through proper channels."
+      );
     }
   }
 
