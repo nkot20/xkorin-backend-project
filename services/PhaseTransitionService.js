@@ -506,64 +506,246 @@ class PhaseTransitionService {
     try {
       logger.info(`Fetching preselected candidates for program ${programId}`);
 
-      // 1. Get participants with PRESELECTED status
-      const preselectedParticipants = await Participant.find({
-        programId,
-        status: ParticipantStatus.PRESELECTED,
-      })
-        .populate("programId", "name acronym")
-        .select("email tel code promoterName companyName status preselectedAt readyForSelection readyForSelectionAt eligibilityPercentage")
-        .sort({ preselectedAt: -1 });
+      // Import required models
+      const User = require("../models/User");
+      const Usager = require("../models/Usager");
+      const Project = require("../models/Project");
+      const ProgramProject = require("../models/ProgramProject");
+      
+      // Import the participant service to use getParticipantsEligibility
+      const ParticipantService = require("./ParticipantService");
 
-      // 2. Get additional statistics
-      const totalParticipants = await Participant.countDocuments({ programId });
-      const approvedParticipants = await Participant.countDocuments({
+      // 1. Use getParticipantsEligibility to get all participants
+      const eligibilityData = await ParticipantService.getParticipantsEligibility(
         programId,
-        status: ParticipantStatus.APPROVED,
-      });
-      const readyForSelectionCount = await Participant.countDocuments({
-        programId,
-        status: ParticipantStatus.PRESELECTED,
-        readyForSelection: true,
-      });
-
-      // 3. Group by selection readiness
-      const readyForSelection = preselectedParticipants.filter(
-        (p) => p.readyForSelection
+        { page: 1, limit: 1000 } // Get all participants
       );
-      const notReadyForSelection = preselectedParticipants.filter(
-        (p) => !p.readyForSelection
+
+      if (!eligibilityData || !eligibilityData.participants) {
+        throw new PreselectedCandidatesNotFoundError(programId);
+      }
+
+      // 2. Filter participants with "approved" status (these are the preselected ones)
+      const approvedParticipants = eligibilityData.participants.filter(
+        participant => participant.status === "approved"
+      );
+
+      // 3. Check if any approved candidates were found
+      if (approvedParticipants.length === 0) {
+        throw new PreselectedCandidatesNotFoundError(programId);
+      }
+
+      // 4. Optimize by batch querying all emails at once
+      const participantEmails = approvedParticipants.map(p => p.email);
+      
+      // Batch query: Get all users by emails
+      const users = await User.find({ 
+        email: { $in: participantEmails } 
+      }).lean();
+      
+      // Create email -> user mapping
+      const emailToUserMap = new Map();
+      users.forEach(user => {
+        emailToUserMap.set(user.email, user);
+      });
+
+      // Batch query: Get all usagers for found users
+      const userIds = users.map(u => u._id);
+      const usagers = await Usager.find({
+        user_id: { $in: userIds }
+      }).lean();
+
+      // Create user_id -> usager mapping
+      const userIdToUsagerMap = new Map();
+      usagers.forEach(usager => {
+        // Handle both single user_id and array of user_ids
+        if (Array.isArray(usager.user_id)) {
+          usager.user_id.forEach(userId => {
+            userIdToUsagerMap.set(userId.toString(), usager);
+          });
+        } else {
+          userIdToUsagerMap.set(usager.user_id.toString(), usager);
+        }
+      });
+
+      // Batch query: Get all projects for found usagers
+      const usagerIds = usagers.map(u => u._id);
+      const projects = await Project.find({
+        usagerId: { $in: usagerIds }
+      }).lean();
+
+      // Create usagerId -> projects mapping
+      const usagerIdToProjectsMap = new Map();
+      projects.forEach(project => {
+        const usagerId = project.usagerId.toString();
+        if (!usagerIdToProjectsMap.has(usagerId)) {
+          usagerIdToProjectsMap.set(usagerId, []);
+        }
+        usagerIdToProjectsMap.get(usagerId).push(project);
+      });
+
+      // Batch query: Get all program-project relationships
+      const projectIds = projects.map(p => p._id);
+      const programProjects = await ProgramProject.find({
+        programId,
+        projectId: { $in: projectIds }
+      })
+      .populate('projectId', 'title description financingNeeds')
+      .lean();
+
+      // Create projectId -> programProject mapping
+      const projectIdToProgramProjectMap = new Map();
+      programProjects.forEach(pp => {
+        projectIdToProgramProjectMap.set(pp.projectId._id.toString(), pp);
+      });
+
+      // 5. Enrich each participant with project and index information
+      const enrichedParticipants = approvedParticipants.map((participant) => {
+        try {
+          // Step 1: Get user from the map
+          const user = emailToUserMap.get(participant.email);
+          
+          if (!user) {
+            logger.warn(`No user found for email: ${participant.email}`);
+            return {
+              ...participant,
+              project: null,
+              projectIndices: null
+            };
+          }
+
+          // Step 2: Get usager from the map
+          const usager = userIdToUsagerMap.get(user._id.toString());
+
+          if (!usager) {
+            logger.warn(`No usager found for user: ${user._id}`);
+            return {
+              ...participant,
+              project: null,
+              projectIndices: null
+            };
+          }
+
+          // Step 3: Get projects from the map
+          const userProjects = usagerIdToProjectsMap.get(usager._id.toString()) || [];
+
+          if (userProjects.length === 0) {
+            logger.warn(`No projects found for usager: ${usager._id}`);
+            return {
+              ...participant,
+              project: null,
+              projectIndices: null
+            };
+          }
+
+          // Step 4: Find program-project relationship for this program
+          let programProject = null;
+          let selectedProject = null;
+
+          for (const project of userProjects) {
+            const pp = projectIdToProgramProjectMap.get(project._id.toString());
+            if (pp) {
+              programProject = pp;
+              selectedProject = project;
+              break;
+            }
+          }
+
+          if (!programProject) {
+            logger.warn(`No program-project relationships found for usager: ${usager._id} and program: ${programId}`);
+            return {
+              ...participant,
+              project: null,
+              projectIndices: null
+            };
+          }
+
+          // Step 5: Extract index information from the program-project
+          const projectIndices = {
+            initialIndex: programProject.initialIndex ? {
+              examId: programProject.initialIndex.examId,
+              score: programProject.initialIndex.score
+            } : null,
+            auditedIndex: programProject.auditedIndex ? {
+              examId: programProject.auditedIndex.examId,
+              score: programProject.auditedIndex.score
+            } : null,
+            lastIndex: programProject.lastIndex ? {
+              examId: programProject.lastIndex.examId,
+              score: programProject.lastIndex.score
+            } : null,
+            phases_status: programProject.phases_status || []
+          };
+
+          return {
+            ...participant,
+            project: {
+              id: selectedProject._id,
+              title: selectedProject.title,
+              description: selectedProject.description,
+              financingNeeds: selectedProject.financingNeeds,
+              usager: {
+                id: usager._id,
+                function: usager.function
+              }
+            },
+            projectIndices
+          };
+
+        } catch (error) {
+          logger.error(`Error enriching participant ${participant.email}: ${error.message}`);
+          return {
+            ...participant,
+            project: null,
+            projectIndices: null
+          };
+        }
+      });
+
+      // 6. Get additional statistics
+      const totalParticipants = eligibilityData.pagination.totalParticipants;
+      const rejectedParticipants = eligibilityData.participants.filter(
+        p => p.status === "rejected"
+      ).length;
+
+      const readyForSelectionCount = enrichedParticipants.filter(
+        p => p.readyForSelection === true
+      ).length;
+
+      // 7. Group by selection readiness
+      const readyForSelection = enrichedParticipants.filter(
+        p => p.readyForSelection === true
+      );
+      const notReadyForSelection = enrichedParticipants.filter(
+        p => p.readyForSelection !== true
       );
 
       logger.info(
-        `Found ${preselectedParticipants.length} preselected candidates for program ${programId}`
+        `Found ${enrichedParticipants.length} approved participants (preselected candidates) for program ${programId}`
       );
-
-      // Check if any preselected candidates were found
-      if (preselectedParticipants.length === 0) {
-        throw new PreselectedCandidatesNotFoundError(programId);
-      }
 
       return {
         success: true,
         data: {
           programId,
-          programInfo: preselectedParticipants[0]?.programId || null,
+          programInfo: eligibilityData.program || null,
           statistics: {
             totalParticipants,
-            approvedParticipants,
-            preselectedParticipants: preselectedParticipants.length,
+            approvedParticipants: enrichedParticipants.length,
+            rejectedParticipants,
+            preselectedParticipants: enrichedParticipants.length, // Same as approved
             readyForSelectionCount,
             preselectionRate: totalParticipants > 0 
-              ? ((preselectedParticipants.length / totalParticipants) * 100).toFixed(2)
+              ? ((enrichedParticipants.length / totalParticipants) * 100).toFixed(2)
               : 0,
           },
           candidates: {
-            all: preselectedParticipants,
+            all: enrichedParticipants,
             readyForSelection,
             notReadyForSelection,
           },
-        },
+          eligibilityStats: eligibilityData.eligibilityStats
+        }
       };
     } catch (error) {
       logger.error(
