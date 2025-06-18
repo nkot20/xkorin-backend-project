@@ -37,6 +37,40 @@ class PhaseTransitionController {
   });
 
   /**
+   * Transition a project to selection step when it has been preselected
+   */
+  triggerPreselectedToSelectionTransition = asyncHandler(async (req, res) => {
+    try {
+      const { programId, projectId } = req.params;
+
+      logger.info(
+        `Manual transition to selection step triggered for preselected project ${projectId} in program ${programId}`
+      );
+
+      const result = await phaseTransitionService.transitionToSelectionStep(
+        programId,
+        projectId
+      );
+
+      return res.status(200).json({
+        status: true,
+        message:
+          "Transition to selection step completed - project is now preselected",
+        data: result,
+      });
+    } catch (error) {
+      logger.error(
+        `Error in preselected to selection transition: ${error.message}`
+      );
+      return res.status(500).json({
+        status: false,
+        message: "Error during transition to selection step",
+        error: error.message,
+      });
+    }
+  });
+
+  /**
    * Manually trigger transition to selection phase for all projects
    * in a program where preselection phase has ended
    */
@@ -229,7 +263,7 @@ class PhaseTransitionController {
       });
     } catch (error) {
       logger.error(`Error getting preselected candidates: ${error.message}`);
-      
+
       if (error instanceof PreselectedCandidatesNotFoundError) {
         return res.status(404).json({
           status: false,
@@ -238,7 +272,7 @@ class PhaseTransitionController {
           programId: error.programId,
         });
       }
-      
+
       if (error instanceof PreselectionFetchError) {
         return res.status(500).json({
           status: false,
@@ -247,7 +281,7 @@ class PhaseTransitionController {
           programId: error.programId,
         });
       }
-      
+
       return res.status(500).json({
         status: false,
         message: "Error retrieving preselected candidates",

@@ -2206,13 +2206,13 @@ class ImprintRepository {
             `Updated ${indexField} for programProject ${programProject._id}`
           );
 
-          // 14. Check if this is the first calculation and send preselection email
+          // 14. Check if this is the first calculation and handle project-level transitions
           if (isFirstCalculation) {
             logger.info(
-              `First calculation detected for exam ${examId}, checking for preselection email...`
+              `First calculation detected for exam ${examId}, handling project-level transitions...`
             );
             try {
-              // Get the exam to find the user
+              // Get the exam to find the user for email notification
               const examWithUser = await Exam.findById(examId).populate({
                 path: "usagerId",
                 populate: {
@@ -2225,6 +2225,38 @@ class ImprintRepository {
                 `Exam with user data: ${examWithUser ? "found" : "not found"}`
               );
 
+              // Handle project-level phase transition: mark project as preselected and ready for selection
+              try {
+                const phaseTransitionService = require("../services/PhaseTransitionService");
+                const transitionResult =
+                  await phaseTransitionService.transitionToSelectionStep(
+                    programId,
+                    exam.projectId
+                  );
+
+                if (transitionResult.success) {
+                  logger.info(
+                    `Project successfully preselected for project ${exam.projectId}: ${transitionResult.data.previousStep} -> ${transitionResult.data.currentStep}`
+                  );
+                } else {
+                  logger.warn(
+                    `Project preselection transition failed for project ${exam.projectId}: ${transitionResult.message}`
+                  );
+                }
+              } catch (phaseError) {
+                logger.error(
+                  `Error during project preselection transition: ${phaseError.message}`,
+                  {
+                    examId,
+                    projectId: exam.projectId,
+                    programId,
+                    error: phaseError,
+                  }
+                );
+                // Don't fail the entire process if phase transition fails
+              }
+
+              // Send notification email to project owner if user data is available
               if (
                 examWithUser &&
                 examWithUser.usagerId &&
@@ -2235,7 +2267,7 @@ class ImprintRepository {
                 logger.info(`User found: ${user ? user.email : "no email"}`);
 
                 if (user && user.email) {
-                  // Find participant by email and program
+                  // Find participant for email purposes (but don't update their status)
                   const participant =
                     await require("../models/Participant").findOne({
                       email: user.email,
@@ -2243,47 +2275,22 @@ class ImprintRepository {
                     });
 
                   logger.info(
-                    `Participant found: ${
+                    `Participant found for email notification: ${
                       participant
                         ? `${participant._id} (${participant.status})`
                         : "not found"
                     }`
                   );
 
-                  // Check if participant exists and is APPROVED or PRESELECTED
-                  // We send email on first index calculation regardless of current status
-                  if (
-                    participant &&
-                    (participant.status ===
-                      require("../utils/enum").ParticipantStatus.APPROVED ||
-                      participant.status ===
-                        require("../utils/enum").ParticipantStatus.PRESELECTED)
-                  ) {
-                    logger.info(
-                      `Participant ${participant._id} status is ${participant.status}, proceeding with preselection email for first calculation...`
-                    );
-
+                  // Send preselection notification regardless of participant status
+                  // (since this is project-level completion, not participant-level)
+                  if (participant) {
                     // Get program details for email
                     const Program = require("../models/Program");
                     const program = await Program.findById(programId);
 
                     if (program) {
-                      // Only update status to PRESELECTED if currently APPROVED
-                      if (
-                        participant.status ===
-                        require("../utils/enum").ParticipantStatus.APPROVED
-                      ) {
-                        const ParticipantService = require("../services/ParticipantService");
-                        await ParticipantService.updateParticipantStatus(
-                          participant._id,
-                          require("../utils/enum").ParticipantStatus.PRESELECTED
-                        );
-                        logger.info(
-                          `Updated participant ${participant._id} status from APPROVED to PRESELECTED`
-                        );
-                      }
-
-                      // Send preselection email for first index calculation
+                      // Send project preselection completion email
                       const emailService = require("../services/emailService");
                       await emailService.sendPreselectionEmail({
                         email: participant.email,
@@ -2297,63 +2304,8 @@ class ImprintRepository {
                       });
 
                       logger.info(
-                        `Preselection email sent to participant ${participant._id} (${participant.email}) for first index calculation`
+                        `Project preselection notification email sent to participant ${participant._id} (${participant.email}) - project ${exam.projectId} is now preselected and ready for selection`
                       );
-
-                      // Transition de phase automatique : Candidature -> Pre-selected
-                      try {
-                        const phaseTransitionService = require("../services/PhaseTransitionService");
-                        const transitionResult =
-                          await phaseTransitionService.transitionToPreselectionPhase(
-                            programId,
-                            exam.projectId
-                          );
-
-                        if (transitionResult.success) {
-                          logger.info(
-                            `Phase transition successful for project ${exam.projectId}: ${transitionResult.data.previousPhase} -> ${transitionResult.data.currentPhase}`
-                          );
-                        } else {
-                          logger.warn(
-                            `Phase transition failed for project ${exam.projectId}: ${transitionResult.message}`
-                          );
-                        }
-
-                        // Mark participant as ready for selection (individual status)
-                        // This happens when they complete their index calculation
-                        try {
-                          const readyResult =
-                            await phaseTransitionService.markParticipantReadyForSelection(
-                              participant._id
-                            );
-
-                          if (readyResult.success) {
-                            logger.info(
-                              `Participant ${participant._id} marked as ready for selection after index completion`
-                            );
-                          }
-                        } catch (readyError) {
-                          logger.error(
-                            `Error marking participant ready for selection: ${readyError.message}`,
-                            {
-                              participantId: participant._id,
-                              error: readyError,
-                            }
-                          );
-                          // Don't fail the entire process if this fails
-                        }
-                      } catch (phaseError) {
-                        logger.error(
-                          `Error during phase transition: ${phaseError.message}`,
-                          {
-                            examId,
-                            projectId: exam.projectId,
-                            programId,
-                            error: phaseError,
-                          }
-                        );
-                        // Don't fail the entire process if phase transition fails
-                      }
                     } else {
                       logger.warn(
                         `Program not found for programId: ${programId}`
@@ -2361,11 +2313,7 @@ class ImprintRepository {
                     }
                   } else {
                     logger.warn(
-                      `Participant not found or not APPROVED. Participant: ${
-                        participant
-                          ? `${participant._id} (status: ${participant.status})`
-                          : "null"
-                      }`
+                      `No participant found for email notification - project owner: ${user.email}`
                     );
                   }
                 } else {
@@ -2380,10 +2328,11 @@ class ImprintRepository {
               }
             } catch (emailError) {
               logger.error(
-                `Error sending preselection email: ${emailError.message}`,
+                `Error sending project completion notification: ${emailError.message}`,
                 {
                   examId,
                   programId,
+                  projectId: exam.projectId,
                   error: emailError,
                 }
               );
@@ -2391,7 +2340,7 @@ class ImprintRepository {
             }
           } else {
             logger.info(
-              `Not first calculation for exam ${examId}, skipping preselection email. ForceInitialSave: ${forceInitialSave}`
+              `No first calculation for exam ${examId}, skipping project-level transitions. ForceInitialSave: ${forceInitialSave}`
             );
           }
         }

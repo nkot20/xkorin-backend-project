@@ -138,6 +138,136 @@ class PhaseTransitionService {
   }
 
   /**
+   * Transition a project to selection step when it has been preselected (index calculated)
+   * This means the project has successfully completed the preselection process
+   * @param {String} programId - Program ID
+   * @param {String} projectId - Project ID
+   * @returns {Promise<Object>} Transition result
+   */
+  async transitionToSelectionStep(programId, projectId) {
+    try {
+      logger.info(
+        `Transitioning to selection step for preselected project ${projectId} in program ${programId}`
+      );
+
+      // 1. Find the ProgramProject
+      const programProject = await ProgramProject.findOne({
+        programId,
+        projectId,
+      }).populate("phases_status.phaseId phases_status.steps.stepId");
+
+      if (!programProject) {
+        throw new Error(
+          `ProgramProject not found for program ${programId} and project ${projectId}`
+        );
+      }
+
+      // 2. Find the "Identification of the Beneficiaries" phase which contains the steps
+      const identificationPhase = await Phase.findOne({
+        name: { $regex: /identification.*beneficiaries/i },
+      });
+
+      if (!identificationPhase) {
+        logger.warn(`Identification of the Beneficiaries phase not found`);
+        return { success: false, message: "Identification phase not found" };
+      }
+
+      // 3. Find the steps within this phase
+      const preselectedStep = await Step.findOne({
+        phaseId: identificationPhase._id,
+        name: { $regex: /pre.?selected/i },
+      });
+
+      const selectedStep = await Step.findOne({
+        phaseId: identificationPhase._id,
+        name: { $regex: /^selected$/i },
+      });
+
+      if (!preselectedStep || !selectedStep) {
+        logger.warn(
+          `Required steps not found - Pre-selected: ${!!preselectedStep}, Selected: ${!!selectedStep}`
+        );
+        return { success: false, message: "Required steps not found" };
+      }
+
+      // 4. Find the phase status for the identification phase
+      let identificationPhaseStatus = programProject.phases_status.find(
+        (phase) =>
+          phase.phaseId._id.toString() === identificationPhase._id.toString()
+      );
+
+      if (!identificationPhaseStatus) {
+        logger.warn(
+          `No identification phase status found for project ${projectId} - project may not be in preselection phase`
+        );
+        return {
+          success: false,
+          message: "Project not in preselection phase",
+        };
+      }
+
+      // 5. Find step statuses
+      let preselectedStepStatus = identificationPhaseStatus.steps.find(
+        (step) =>
+          step.stepId._id?.toString() === preselectedStep._id.toString() ||
+          step.stepId.toString() === preselectedStep._id.toString()
+      );
+
+      let selectedStepStatus = identificationPhaseStatus.steps.find(
+        (step) =>
+          step.stepId._id?.toString() === selectedStep._id.toString() ||
+          step.stepId.toString() === selectedStep._id.toString()
+      );
+
+      // 6. Mark preselected step as completed (project is now preselected)
+      if (preselectedStepStatus) {
+        preselectedStepStatus.status = "completed";
+      } else {
+        identificationPhaseStatus.steps.push({
+          stepId: preselectedStep._id,
+          status: "completed",
+        });
+      }
+
+      // 7. Mark selected step as in progress (project ready for selection)
+      if (selectedStepStatus) {
+        selectedStepStatus.status = "in_progress";
+      } else {
+        identificationPhaseStatus.steps.push({
+          stepId: selectedStep._id,
+          status: "in_progress",
+        });
+      }
+
+      // 8. Phase remains in_progress
+      identificationPhaseStatus.status = "in_progress";
+
+      // 9. Save changes
+      await programProject.save();
+
+      logger.info(
+        `Successfully transitioned project ${projectId} to selection step (project is now preselected)`
+      );
+
+      return {
+        success: true,
+        message:
+          "Transition to selection step completed - project is now preselected",
+        data: {
+          projectId,
+          programId,
+          previousStep: preselectedStep.name,
+          currentStep: selectedStep.name,
+          status: "preselected_ready_for_selection",
+        },
+      };
+    } catch (error) {
+      logger.error(`Error transitioning to selection step: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
    * Automatically transition all projects from "Pre-selected" to "Selected"
    * based on program phase end dates
    * @param {String} programId - Program ID
@@ -511,15 +641,16 @@ class PhaseTransitionService {
       const Usager = require("../models/Usager");
       const Project = require("../models/Project");
       const ProgramProject = require("../models/ProgramProject");
-      
+
       // Import the participant service to use getParticipantsEligibility
       const ParticipantService = require("./ParticipantService");
 
       // 1. Use getParticipantsEligibility to get all participants
-      const eligibilityData = await ParticipantService.getParticipantsEligibility(
-        programId,
-        { page: 1, limit: 1000 } // Get all participants
-      );
+      const eligibilityData =
+        await ParticipantService.getParticipantsEligibility(
+          programId,
+          { page: 1, limit: 1000 } // Get all participants
+        );
 
       if (!eligibilityData || !eligibilityData.participants) {
         throw new PreselectedCandidatesNotFoundError(programId);
@@ -527,7 +658,7 @@ class PhaseTransitionService {
 
       // 2. Filter participants with "approved" status (these are the preselected ones)
       const approvedParticipants = eligibilityData.participants.filter(
-        participant => participant.status === "approved"
+        (participant) => participant.status === "approved"
       );
 
       // 3. Check if any approved candidates were found
@@ -536,31 +667,31 @@ class PhaseTransitionService {
       }
 
       // 4. Optimize by batch querying all emails at once
-      const participantEmails = approvedParticipants.map(p => p.email);
-      
+      const participantEmails = approvedParticipants.map((p) => p.email);
+
       // Batch query: Get all users by emails
-      const users = await User.find({ 
-        email: { $in: participantEmails } 
+      const users = await User.find({
+        email: { $in: participantEmails },
       }).lean();
-      
+
       // Create email -> user mapping
       const emailToUserMap = new Map();
-      users.forEach(user => {
+      users.forEach((user) => {
         emailToUserMap.set(user.email, user);
       });
 
       // Batch query: Get all usagers for found users
-      const userIds = users.map(u => u._id);
+      const userIds = users.map((u) => u._id);
       const usagers = await Usager.find({
-        user_id: { $in: userIds }
+        user_id: { $in: userIds },
       }).lean();
 
       // Create user_id -> usager mapping
       const userIdToUsagerMap = new Map();
-      usagers.forEach(usager => {
+      usagers.forEach((usager) => {
         // Handle both single user_id and array of user_ids
         if (Array.isArray(usager.user_id)) {
-          usager.user_id.forEach(userId => {
+          usager.user_id.forEach((userId) => {
             userIdToUsagerMap.set(userId.toString(), usager);
           });
         } else {
@@ -569,14 +700,14 @@ class PhaseTransitionService {
       });
 
       // Batch query: Get all projects for found usagers
-      const usagerIds = usagers.map(u => u._id);
+      const usagerIds = usagers.map((u) => u._id);
       const projects = await Project.find({
-        usagerId: { $in: usagerIds }
+        usagerId: { $in: usagerIds },
       }).lean();
 
       // Create usagerId -> projects mapping
       const usagerIdToProjectsMap = new Map();
-      projects.forEach(project => {
+      projects.forEach((project) => {
         const usagerId = project.usagerId.toString();
         if (!usagerIdToProjectsMap.has(usagerId)) {
           usagerIdToProjectsMap.set(usagerId, []);
@@ -585,17 +716,17 @@ class PhaseTransitionService {
       });
 
       // Batch query: Get all program-project relationships
-      const projectIds = projects.map(p => p._id);
+      const projectIds = projects.map((p) => p._id);
       const programProjects = await ProgramProject.find({
         programId,
-        projectId: { $in: projectIds }
+        projectId: { $in: projectIds },
       })
-      .populate('projectId', 'title description financingNeeds')
-      .lean();
+        .populate("projectId", "title description financingNeeds")
+        .lean();
 
       // Create projectId -> programProject mapping
       const projectIdToProgramProjectMap = new Map();
-      programProjects.forEach(pp => {
+      programProjects.forEach((pp) => {
         projectIdToProgramProjectMap.set(pp.projectId._id.toString(), pp);
       });
 
@@ -604,13 +735,13 @@ class PhaseTransitionService {
         try {
           // Step 1: Get user from the map
           const user = emailToUserMap.get(participant.email);
-          
+
           if (!user) {
             logger.warn(`No user found for email: ${participant.email}`);
             return {
               ...participant,
               project: null,
-              projectIndices: null
+              projectIndices: null,
             };
           }
 
@@ -622,19 +753,20 @@ class PhaseTransitionService {
             return {
               ...participant,
               project: null,
-              projectIndices: null
+              projectIndices: null,
             };
           }
 
           // Step 3: Get projects from the map
-          const userProjects = usagerIdToProjectsMap.get(usager._id.toString()) || [];
+          const userProjects =
+            usagerIdToProjectsMap.get(usager._id.toString()) || [];
 
           if (userProjects.length === 0) {
             logger.warn(`No projects found for usager: ${usager._id}`);
             return {
               ...participant,
               project: null,
-              projectIndices: null
+              projectIndices: null,
             };
           }
 
@@ -652,29 +784,37 @@ class PhaseTransitionService {
           }
 
           if (!programProject) {
-            logger.warn(`No program-project relationships found for usager: ${usager._id} and program: ${programId}`);
+            logger.warn(
+              `No program-project relationships found for usager: ${usager._id} and program: ${programId}`
+            );
             return {
               ...participant,
               project: null,
-              projectIndices: null
+              projectIndices: null,
             };
           }
 
           // Step 5: Extract index information from the program-project
           const projectIndices = {
-            initialIndex: programProject.initialIndex ? {
-              examId: programProject.initialIndex.examId,
-              score: programProject.initialIndex.score
-            } : null,
-            auditedIndex: programProject.auditedIndex ? {
-              examId: programProject.auditedIndex.examId,
-              score: programProject.auditedIndex.score
-            } : null,
-            lastIndex: programProject.lastIndex ? {
-              examId: programProject.lastIndex.examId,
-              score: programProject.lastIndex.score
-            } : null,
-            phases_status: programProject.phases_status || []
+            initialIndex: programProject.initialIndex
+              ? {
+                  examId: programProject.initialIndex.examId,
+                  score: programProject.initialIndex.score,
+                }
+              : null,
+            auditedIndex: programProject.auditedIndex
+              ? {
+                  examId: programProject.auditedIndex.examId,
+                  score: programProject.auditedIndex.score,
+                }
+              : null,
+            lastIndex: programProject.lastIndex
+              ? {
+                  examId: programProject.lastIndex.examId,
+                  score: programProject.lastIndex.score,
+                }
+              : null,
+            phases_status: programProject.phases_status || [],
           };
 
           return {
@@ -686,18 +826,19 @@ class PhaseTransitionService {
               financingNeeds: selectedProject.financingNeeds,
               usager: {
                 id: usager._id,
-                function: usager.function
-              }
+                function: usager.function,
+              },
             },
-            projectIndices
+            projectIndices,
           };
-
         } catch (error) {
-          logger.error(`Error enriching participant ${participant.email}: ${error.message}`);
+          logger.error(
+            `Error enriching participant ${participant.email}: ${error.message}`
+          );
           return {
             ...participant,
             project: null,
-            projectIndices: null
+            projectIndices: null,
           };
         }
       });
@@ -705,19 +846,19 @@ class PhaseTransitionService {
       // 6. Get additional statistics
       const totalParticipants = eligibilityData.pagination.totalParticipants;
       const rejectedParticipants = eligibilityData.participants.filter(
-        p => p.status === "rejected"
+        (p) => p.status === "rejected"
       ).length;
 
       const readyForSelectionCount = enrichedParticipants.filter(
-        p => p.readyForSelection === true
+        (p) => p.readyForSelection === true
       ).length;
 
       // 7. Group by selection readiness
       const readyForSelection = enrichedParticipants.filter(
-        p => p.readyForSelection === true
+        (p) => p.readyForSelection === true
       );
       const notReadyForSelection = enrichedParticipants.filter(
-        p => p.readyForSelection !== true
+        (p) => p.readyForSelection !== true
       );
 
       logger.info(
@@ -735,27 +876,29 @@ class PhaseTransitionService {
             rejectedParticipants,
             preselectedParticipants: enrichedParticipants.length, // Same as approved
             readyForSelectionCount,
-            preselectionRate: totalParticipants > 0 
-              ? ((enrichedParticipants.length / totalParticipants) * 100).toFixed(2)
-              : 0,
+            preselectionRate:
+              totalParticipants > 0
+                ? (
+                    (enrichedParticipants.length / totalParticipants) *
+                    100
+                  ).toFixed(2)
+                : 0,
           },
           candidates: {
             all: enrichedParticipants,
             readyForSelection,
             notReadyForSelection,
           },
-          eligibilityStats: eligibilityData.eligibilityStats
-        }
+          eligibilityStats: eligibilityData.eligibilityStats,
+        },
       };
     } catch (error) {
-      logger.error(
-        `Error fetching preselected candidates: ${error.message}`
-      );
-      
+      logger.error(`Error fetching preselected candidates: ${error.message}`);
+
       if (error instanceof PreselectedCandidatesNotFoundError) {
         throw error;
       }
-      
+
       throw new PreselectionFetchError(programId, error);
     }
   }

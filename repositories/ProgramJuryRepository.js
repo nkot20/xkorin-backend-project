@@ -324,16 +324,16 @@ class ProgramJuryRepository {
             rapporteurs: {
               $sum: {
                 $cond: {
-                  if: { $in: [JuryRoles.RAPPORTEUR, "$roles"] },
+                  if: { $in: [JuryRoles.REPORTER, "$roles"] },
                   then: 1,
                   else: 0,
                 },
               },
             },
-            evaluateurs: {
+            EVALUATORs: {
               $sum: {
                 $cond: {
-                  if: { $in: [JuryRoles.EVALUATEUR, "$roles"] },
+                  if: { $in: [JuryRoles.EVALUATOR, "$roles"] },
                   then: 1,
                   else: 0,
                 },
@@ -373,7 +373,7 @@ class ProgramJuryRepository {
             totalMembers: 0,
             presidents: 0,
             rapporteurs: 0,
-            evaluateurs: 0,
+            EVALUATORs: 0,
             validAccess: 0,
             expiredAccess: 0,
           };

@@ -13,7 +13,7 @@ const addJuryMemberSchema = Joi.object({
   companyName: Joi.string().max(255).allow("", null),
   roles: Joi.array()
     .items(Joi.string().valid(...Object.values(JuryRoles)))
-    .default([JuryRoles.EVALUATEUR])
+    .default([JuryRoles.EVALUATOR])
     .min(1),
   expirationDate: Joi.date().optional(),
 });
@@ -310,6 +310,37 @@ router.get(
       });
     }
   }
+);
+
+/**
+ * @route   GET /api/programs/:programId/jury/projects-for-selection
+ * @desc    Get all projects in selection step for jury evaluation
+ * @access  Private (Jury Members)
+ */
+router.get(
+  "/programs/:programId/jury/projects-for-selection",
+  validateParams(programIdSchema),
+  JuryController.getProjectsForSelection
+);
+
+/**
+ * @route   GET /api/programs/:programId/jury/project/:projectId/detail
+ * @desc    Get detailed information about a specific project for jury evaluation
+ * @access  Private (Jury Members)
+ */
+router.get(
+  "/programs/:programId/jury/project/:projectId/detail",
+  validateParams(
+    Joi.object({
+      programId: Joi.string()
+        .regex(/^[0-9a-fA-F]{24}$/)
+        .required(),
+      projectId: Joi.string()
+        .regex(/^[0-9a-fA-F]{24}$/)
+        .required(),
+    })
+  ),
+  JuryController.getProjectDetailForSelection
 );
 
 module.exports = router;
