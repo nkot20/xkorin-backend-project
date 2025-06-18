@@ -1343,6 +1343,42 @@ class JuryService {
       throw error;
     }
   }
+
+  /**
+   * Get assessment criteria options
+   * @param {String} language - Language code (fr/en)
+   * @returns {Promise<Array>} Assessment criteria options
+   */
+  async getAssessmentCriteriaOptions(language = "fr") {
+    try {
+      const Option = require("../models/Option");
+      const { OptionType } = require("../utils/enum");
+
+      const useEnglish = language && language.toLowerCase().includes("en");
+
+      const assessmentOptions = await Option.find({
+        type: OptionType.ASSESSMENT_CRITERIA,
+      }).lean();
+
+      const formattedOptions = assessmentOptions.map((option) => ({
+        id: option._id,
+        value: option.value,
+        label: useEnglish ? option.en : option.fr,
+        isImportant: option.isItImportant,
+        position: option.position,
+        type: option.type,
+      }));
+
+      return {
+        success: true,
+        data: formattedOptions,
+        totalCount: formattedOptions.length,
+      };
+    } catch (error) {
+      logger.error("Error getting assessment criteria options:", error);
+      throw error;
+    }
+  }
 }
 
 module.exports = new JuryService();

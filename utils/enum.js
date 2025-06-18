@@ -53,6 +53,7 @@ const ProgramStatus = Object.freeze({
 const OptionType = Object.freeze({
   ASSESSMENT: "Assessment",
   IMPORTANCE: "Importance",
+  ASSESSMENT_CRITERIA: "AssessmentCriteria",
 });
 
 const OptionPosition = Object.freeze({
