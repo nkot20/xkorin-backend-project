@@ -146,15 +146,15 @@ class JuryService {
       // Count existing roles
       const existingRoles = {
         [JuryRoles.PRESIDENT]: 0,
-        [JuryRoles.REPORTOR]: 0,
+        [JuryRoles.REPORTER]: 0,
       };
 
       existingProgramJuries.forEach((programJury) => {
         if (programJury.roles.includes(JuryRoles.PRESIDENT)) {
           existingRoles[JuryRoles.PRESIDENT]++;
         }
-        if (programJury.roles.includes(JuryRoles.REPORTOR)) {
-          existingRoles[JuryRoles.REPORTOR]++;
+        if (programJury.roles.includes(JuryRoles.REPORTER)) {
+          existingRoles[JuryRoles.REPORTER]++;
         }
       });
 
@@ -165,8 +165,8 @@ class JuryService {
         }
       }
 
-      if (rolesToAssign.includes(JuryRoles.REPORTOR)) {
-        if (existingRoles[JuryRoles.REPORTOR] >= 1) {
+      if (rolesToAssign.includes(JuryRoles.REPORTER)) {
+        if (existingRoles[JuryRoles.REPORTER] >= 1) {
           throw new JuryRapporteurAlreadyExistsError();
         }
       }
@@ -302,7 +302,7 @@ class JuryService {
         validRoles.push(JuryRoles.EVALUATOR); // Ensure at least EVALUATOR
       }
 
-      // Check role uniqueness constraints for PRESIDENT and REPORTOR
+      // Check role uniqueness constraints for PRESIDENT and REPORTER
       await this.validateRoleUniqueness(programId, validRoles);
 
       // Check if phone number is already in use by another user

@@ -2340,7 +2340,7 @@ class ImprintRepository {
             }
           } else {
             logger.info(
-              `Not first calculation for exam ${examId}, skipping project-level transitions. ForceInitialSave: ${forceInitialSave}`
+              `No first calculation for exam ${examId}, skipping project-level transitions. ForceInitialSave: ${forceInitialSave}`
             );
           }
         }

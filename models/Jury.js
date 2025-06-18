@@ -5,7 +5,7 @@ const { Schema } = mongoose;
 const JuryRoles = {
   EVALUATOR: "EVALUATOR",
   PRESIDENT: "PRESIDENT",
-  REPORTOR: "REPORTOR",
+  REPORTER: "REPORTER",
 };
 
 const jurySchema = new Schema(

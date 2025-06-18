@@ -92,15 +92,15 @@ programJurySchema.virtual("isPresident").get(function () {
 
 // Virtual to check if user is rapporteur
 programJurySchema.virtual("isRapporteur").get(function () {
-  return this.roles && this.roles.includes(JuryRoles.REPORTOR);
+  return this.roles && this.roles.includes(JuryRoles.REPORTER);
 });
 
 // Virtual to get primary role (highest priority)
 programJurySchema.virtual("primaryRole").get(function () {
   if (this.roles && this.roles.includes(JuryRoles.PRESIDENT)) {
     return JuryRoles.PRESIDENT;
-  } else if (this.roles && this.roles.includes(JuryRoles.REPORTOR)) {
-    return JuryRoles.REPORTOR;
+  } else if (this.roles && this.roles.includes(JuryRoles.REPORTER)) {
+    return JuryRoles.REPORTER;
   }
   return JuryRoles.EVALUATOR;
 });

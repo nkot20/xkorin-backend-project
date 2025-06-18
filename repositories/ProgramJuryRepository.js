@@ -324,7 +324,7 @@ class ProgramJuryRepository {
             rapporteurs: {
               $sum: {
                 $cond: {
-                  if: { $in: [JuryRoles.REPORTOR, "$roles"] },
+                  if: { $in: [JuryRoles.REPORTER, "$roles"] },
                   then: 1,
                   else: 0,
                 },
