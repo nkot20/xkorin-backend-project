@@ -91,6 +91,32 @@ const UsagerSchema = new Schema(
           }
         }
       },
+      localization: {
+        name: {
+          type: String,
+          required: false,
+        },
+        coordinates: {
+          type: {
+            type: String,
+            default: 'Point',
+            enum: ['Point']
+          },
+          coordinates: {
+            type: [Number],
+            required: false,
+            validate: {
+              validator: function(coords) {
+                if (!coords || coords.length === 0) return true; // Allow empty for optional field
+                return coords.length === 2 && 
+                       coords[0] >= -180 && coords[0] <= 180 &&  // longitude
+                       coords[1] >= -90 && coords[1] <= 90;      // latitude
+              },
+              message: props => `${props.value} n'est pas un tableau de coordonnées valide [longitude, latitude]`
+            }
+          }
+        }
+      },
       function: {
         type: String
       },
@@ -129,6 +155,9 @@ UsagerSchema.pre("save", function (next) {
 
 // Index for location coordinates - only if location exists
 UsagerSchema.index({ location: "2dsphere" });
+
+// Index for localization coordinates
+UsagerSchema.index({ "localization.coordinates": '2dsphere' });
 
 // Index for localization coordinates
 UsagerSchema.index({ "localization.coordinates": '2dsphere' });

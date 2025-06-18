@@ -1,19 +1,3 @@
-<<<<<<< HEAD
-const userRepository = require("../repositories/UserRepository");
-const KeycloakService = require("./keycloakService");
-const UserNotFoundError = require("../exceptions/UserNotFoundError");
-const ServerInternalError = require("../exceptions/ServerInternalError");
-const ValidationError = require("../exceptions/ValidationError"); // Custom error for invalid data
-const InvalidLocationError = require("../exceptions/usager/InvalidLocationError");
-const UserRepository = require("../repositories/UserRepository");
-const UsagerRepository = require("../repositories/UsagerRepository");
-const EmployeeRepository = require("../repositories/EmployeeRepository");
-const InstitutionRepository = require("../repositories/InstitutionRepository");
-const UserNotEmployeeError = require("../exceptions/UserNotEmployeeError");
-const AccessDeniedAdminRequiredError = require("../exceptions/AccessDeniedAdminRequiredError");
-const InstitutionNotFoundForEmployeeError = require("../exceptions/InstitutionNotFoundForEmployeeError");
-const logger = require("../logger");
-=======
 const userRepository = require('../repositories/UserRepository');
 const KeycloakService = require('./keycloakService');
 const UserNotFoundError = require('../exceptions/UserNotFoundError');
@@ -23,7 +7,6 @@ const InvalidLocalizationError = require('../exceptions/usager/InvalidLocalizati
 const UserRepository = require('../repositories/UserRepository');
 const UsagerRepository = require('../repositories/UsagerRepository');
 const logger = require('../logger');
->>>>>>> d7f6a14 (XKOR-291_Fix_update_user_and_user_me_with_localization)
 
 class UserService {
   async updateUser(keycloakId, updates) {
@@ -173,44 +156,16 @@ class UserService {
       if (!user) {
         throw new UserNotFoundError();
       }
-<<<<<<< HEAD
-
-      // Validate location data if provided
-      if (updates.location) {
-        this.validateLocation(updates.location);
-=======
   
       // Validate localization data if provided
       if (updates.localization) {
         this.validateLocalization(updates.localization);
->>>>>>> d7f6a14 (XKOR-291_Fix_update_user_and_user_me_with_localization)
       }
 
       // Filter updates for user and usager
       const allowedFields = {
-<<<<<<< HEAD
-        user: [
-          "email",
-          "name",
-          "status",
-          "avatar",
-          "role",
-          "isValided",
-          "alreadyLogin",
-        ],
-        usager: [
-          "matrimonial_status",
-          "level_of_education",
-          "mobile_no",
-          "birthdate",
-          "gender",
-          "location",
-          "function",
-        ],
-=======
         user: ['email', 'name', 'status', 'avatar', 'role', 'isValided', 'alreadyLogin'],
         usager: ['matrimonial_status', 'level_of_education', 'mobile_no', 'birthdate', 'gender', 'localization', 'function']
->>>>>>> d7f6a14 (XKOR-291_Fix_update_user_and_user_me_with_localization)
       };
 
       const filteredUpdates = {
@@ -269,8 +224,6 @@ class UserService {
       }
     }
   }
-<<<<<<< HEAD
-=======
 
   // Helper method to validate localization data
   validateLocalization(localization) {
@@ -314,7 +267,6 @@ class UserService {
   }
   
   
->>>>>>> d7f6a14 (XKOR-291_Fix_update_user_and_user_me_with_localization)
 
   // Helper method to validate location data
   validateLocation(location) {
