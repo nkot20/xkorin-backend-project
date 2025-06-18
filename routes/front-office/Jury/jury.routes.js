@@ -151,6 +151,16 @@ router.get(
 );
 
 /**
+ * @route   GET /api/jury/assessment-criteria-options
+ * @desc    Get all assessment criteria options
+ * @access  Private (Jury Members)
+ */
+router.get(
+  "/assessment-criteria-options",
+  JuryController.getAssessmentCriteriaOptions
+);
+
+/**
  * @route   GET /api/jury/:juryId
  * @desc    Get a jury member by ID
  * @access  Private (Institution Coordinator, Jury Member)
