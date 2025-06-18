@@ -8,6 +8,7 @@ const crypto = require("crypto");
 const bcrypt = require("bcrypt");
 const logger = require("../logger");
 const Program = require("../models/Program");
+const Usager = require("../models/Usager");
 const Roles = require("../config/role");
 const {
   JuryNotFoundError,
@@ -145,15 +146,15 @@ class JuryService {
       // Count existing roles
       const existingRoles = {
         [JuryRoles.PRESIDENT]: 0,
-        [JuryRoles.RAPPORTEUR]: 0,
+        [JuryRoles.REPORTOR]: 0,
       };
 
       existingProgramJuries.forEach((programJury) => {
         if (programJury.roles.includes(JuryRoles.PRESIDENT)) {
           existingRoles[JuryRoles.PRESIDENT]++;
         }
-        if (programJury.roles.includes(JuryRoles.RAPPORTEUR)) {
-          existingRoles[JuryRoles.RAPPORTEUR]++;
+        if (programJury.roles.includes(JuryRoles.REPORTOR)) {
+          existingRoles[JuryRoles.REPORTOR]++;
         }
       });
 
@@ -164,8 +165,8 @@ class JuryService {
         }
       }
 
-      if (rolesToAssign.includes(JuryRoles.RAPPORTEUR)) {
-        if (existingRoles[JuryRoles.RAPPORTEUR] >= 1) {
+      if (rolesToAssign.includes(JuryRoles.REPORTOR)) {
+        if (existingRoles[JuryRoles.REPORTOR] >= 1) {
           throw new JuryRapporteurAlreadyExistsError();
         }
       }
@@ -173,6 +174,91 @@ class JuryService {
       logger.info(`Role uniqueness validation passed for program ${programId}`);
     } catch (error) {
       logger.error("Error validating role uniqueness:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Accept jury invitation
+   * @param {String} token - The invitation token
+   * @returns {Promise<Object>} The updated jury member
+   */
+  async acceptInvitation(token) {
+    try {
+      if (!token) {
+        throw new Error("Invitation token is required");
+      }
+
+      const programJury =
+        await this.programJuryRepository.findByInvitationToken(token);
+      if (!programJury) {
+        throw new JuryInvitationNotFoundError();
+      }
+
+      if (programJury.invitationAccepted) {
+        throw new JuryInvitationAlreadyAcceptedError();
+      }
+
+      // Update user validation status
+      await UserRepository.updateUser(programJury.juryId.userId._id, {
+        isValided: true,
+      });
+
+      // Accept the invitation
+      const updatedJury = await this.programJuryRepository.acceptInvitation(
+        programJury._id
+      );
+
+      logger.info(`Jury invitation accepted: ${programJury._id}`);
+      logger.info(`User validated: ${programJury.juryId.userId._id}`);
+
+      // Return a clean response object
+      const response = {
+        juryId: updatedJury.juryId._id,
+        user: {
+          id: updatedJury.juryId.userId._id,
+          name: updatedJury.juryId.userId.name,
+          email: updatedJury.juryId.userId.email,
+          status: updatedJury.juryId.userId.status,
+          isValided: true, // Reflect the updated status
+        },
+        program: {
+          id: updatedJury.programId._id,
+          name: updatedJury.programId.name,
+          code: updatedJury.programId.code,
+          status: updatedJury.programId.status,
+          startDate: updatedJury.programId.startDate,
+          endDate: updatedJury.programId.endDate,
+        },
+        roles: updatedJury.roles,
+        areaOfExpertise: updatedJury.juryId.areaOfExpertise,
+        companyName: updatedJury.juryId.companyName,
+        isActive: updatedJury.juryId.isActive,
+        invitationAccepted: updatedJury.invitationAccepted,
+        invitationAcceptedAt: updatedJury.invitationAcceptedAt,
+        loginInfo: programJury.isNewUser
+          ? {
+              email: updatedJury.juryId.userId.email,
+              message:
+                "Use the temporary password received by email for your first login",
+              requiresPasswordChange: true,
+            }
+          : {
+              email: updatedJury.juryId.userId.email,
+              message: "You can login with your usual credentials",
+              requiresPasswordChange: false,
+            },
+      };
+
+      return response;
+    } catch (error) {
+      logger.error("Error accepting invitation:", error);
+      if (
+        error instanceof JuryInvitationNotFoundError ||
+        error instanceof JuryInvitationAlreadyAcceptedError
+      ) {
+        throw error;
+      }
       throw error;
     }
   }
@@ -197,7 +283,7 @@ class JuryService {
         mobile_no,
         areaOfExpertise = "",
         companyName = "",
-        roles = [JuryRoles.EVALUATEUR],
+        roles = [JuryRoles.EVALUATOR],
         programId,
         language = "fr",
         expirationDate, // Optional: if not provided, will be calculated
@@ -213,10 +299,10 @@ class JuryService {
         Object.values(JuryRoles).includes(role)
       );
       if (validRoles.length === 0) {
-        validRoles.push(JuryRoles.EVALUATEUR); // Ensure at least evaluateur
+        validRoles.push(JuryRoles.EVALUATOR); // Ensure at least EVALUATOR
       }
 
-      // Check role uniqueness constraints for PRESIDENT and RAPPORTEUR
+      // Check role uniqueness constraints for PRESIDENT and REPORTOR
       await this.validateRoleUniqueness(programId, validRoles);
 
       // Check if phone number is already in use by another user
@@ -314,7 +400,7 @@ class JuryService {
 
         // Update mobile_no if it wasn't set before
         if (!user.mobile_no && mobile_no) {
-          await UserRepository.updateUserById(user._id, { mobile_no });
+          await UserRepository.updateUser(user._id, { mobile_no });
           user.mobile_no = mobile_no;
         }
       }
@@ -510,637 +596,750 @@ class JuryService {
   }
 
   /**
-   * Get all jury members for a program
-   * @param {String} programId - The program ID
-   * @returns {Promise<Object>} Object containing jury members and statistics
+   * Get all projects in selection step for a program (for jury evaluation)
+   * @param {String} programId - Program ID
+   * @param {String} language - Language code (fr/en)
+   * @returns {Promise<Object>} Projects ready for jury selection
    */
-  async getJuryMembersByProgram(programId) {
+  async getProjectsForSelection(programId, language = "fr") {
     try {
-      if (!programId) {
-        throw new Error("Program ID is required");
+      logger.info(`Getting projects for selection in program: ${programId}`);
+
+      // Determine language to use for activity sector
+      const useEnglish = language && language.toLowerCase().includes("en");
+      const langKey = useEnglish ? "en" : "fr";
+
+      // 1. Validate program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new Error(`Program not found: ${programId}`);
       }
 
-      const programJuries = await this.programJuryRepository.findByProgramId(
-        programId
+      // 2. Find the "Identification of the Beneficiaries" phase and selection step
+      const Phase = require("../models/Phase");
+      const Step = require("../models/Step");
+
+      const identificationPhase = await Phase.findOne({
+        name: { $regex: /identification.*beneficiaries/i },
+      });
+
+      if (!identificationPhase) {
+        throw new Error("Identification phase not found");
+      }
+
+      const selectedStep = await Step.findOne({
+        phaseId: identificationPhase._id,
+        name: { $regex: /^selected$/i },
+      });
+
+      if (!selectedStep) {
+        throw new Error("Selection step not found");
+      }
+
+      // 3. Find all ProgramProjects in selection step for this program
+      const ProgramProject = require("../models/ProgramProject");
+      const programProjects = await ProgramProject.find({
+        programId: programId,
+        phases_status: {
+          $elemMatch: {
+            phaseId: identificationPhase._id,
+            status: "in_progress",
+            steps: {
+              $elemMatch: {
+                stepId: selectedStep._id,
+                status: "in_progress",
+              },
+            },
+          },
+        },
+      }).populate([
+        {
+          path: "projectId",
+          populate: {
+            path: "usagerId",
+            model: "usager",
+            populate: {
+              path: "user_id",
+              model: "users",
+              select: "name email mobile_no",
+            },
+          },
+        },
+      ]);
+
+      logger.info(`Found ${programProjects.length} projects in selection step`);
+
+      // 4. Enrich projects with detailed information
+      const enrichedProjects = await Promise.all(
+        programProjects.map(async (programProject) => {
+          try {
+            const project = programProject.projectId;
+
+            if (!project) {
+              logger.warn(
+                `Project not found for ProgramProject ${programProject._id}`
+              );
+              return null;
+            }
+
+            // Get participant information
+            const Participant = require("../models/Participant");
+            let participant = null;
+            let promoterInfo = null;
+
+            if (
+              project.usagerId &&
+              project.usagerId.user_id &&
+              project.usagerId.user_id.length > 0
+            ) {
+              const user = project.usagerId.user_id[0];
+              participant = await Participant.findOne({
+                email: user.email,
+                programId: programId,
+              });
+
+              promoterInfo = {
+                name: user.name,
+                email: user.email,
+                mobile: user.mobile_no,
+                function: project.usagerId.function || "",
+              };
+            }
+
+            // Get activity sector information
+            const ActivitySector = require("../models/ActivitySector");
+            let activitySector = null;
+            if (project.activitySector) {
+              activitySector = await ActivitySector.findById(
+                project.activitySector
+              );
+            }
+
+            // Extract indices and evaluation history
+            const indices = {
+              initial: programProject.initialIndex
+                ? {
+                    examId: programProject.initialIndex.examId,
+                    score:
+                      Math.round(programProject.initialIndex.score * 100) / 100,
+                    calculatedAt: programProject.createdAt,
+                  }
+                : null,
+              audited: programProject.auditedIndex
+                ? {
+                    examId: programProject.auditedIndex.examId,
+                    score:
+                      Math.round(programProject.auditedIndex.score * 100) / 100,
+                  }
+                : null,
+              last: programProject.lastIndex
+                ? {
+                    examId: programProject.lastIndex.examId,
+                    score:
+                      Math.round(programProject.lastIndex.score * 100) / 100,
+                  }
+                : null,
+              improvements: [],
+            };
+
+            // Calculate improvement if both initial and last exist
+            if (indices.initial && indices.last) {
+              const improvement = indices.last.score - indices.initial.score;
+              indices.improvements.push({
+                type: "initial_to_last",
+                improvement: Math.round(improvement * 100) / 100,
+                percentage:
+                  indices.initial.score > 0
+                    ? Math.round(
+                        (improvement / indices.initial.score) * 10000
+                      ) / 100
+                    : 0,
+              });
+            }
+
+            // Get current phase status
+            const currentPhaseStatus = programProject.phases_status.find(
+              (phase) =>
+                phase.phaseId.toString() === identificationPhase._id.toString()
+            );
+
+            const currentStepStatus = currentPhaseStatus?.steps.find(
+              (step) => step.stepId.toString() === selectedStep._id.toString()
+            );
+
+            return {
+              programProjectId: programProject._id,
+              project: {
+                id: project._id,
+                title: project.title,
+                description: project.description,
+                financingNeeds: project.financingNeeds,
+                location: project.location,
+                marketAvailability: project.marketAvailability,
+                hasBusinessPlan: project.hasBusinessPlan,
+                createdAt: project.createdAt,
+                activitySector: activitySector
+                  ? {
+                      id: activitySector._id,
+                      name: useEnglish
+                        ? activitySector.ACTIVITY_SECTOR?.Title?.en ||
+                          "Unspecified sector"
+                        : activitySector.ACTIVITY_SECTOR?.Title?.fr ||
+                          "Secteur non spécifié",
+                      activities:
+                        activitySector.ACTIVITY_SECTOR?.ACTIVITY?.map(
+                          (activity) => ({
+                            NAF: activity.NAF,
+                            name: useEnglish
+                              ? activity.activity?.en || ""
+                              : activity.activity?.fr || "",
+                          })
+                        ) || [],
+                    }
+                  : null,
+              },
+              promoter: promoterInfo,
+              participant: participant
+                ? {
+                    id: participant._id,
+                    status: participant.status,
+                    registeredAt: participant.registeredAt,
+                    preselectedAt: participant.preselectedAt,
+                    eligibilityPercentage: participant.eligibilityPercentage,
+                  }
+                : null,
+              indices: indices,
+              selectionStatus: {
+                stepId: selectedStep._id,
+                stepName: selectedStep.name,
+                status: currentStepStatus?.status || "unknown",
+                enteredSelectionAt:
+                  currentStepStatus?.createdAt || programProject.updatedAt,
+              },
+              evaluationReadiness: {
+                hasInitialIndex: !!indices.initial,
+                hasLastIndex: !!indices.last,
+                isReadyForEvaluation: !!(indices.initial || indices.last),
+                confidenceScore:
+                  indices.last?.score || indices.initial?.score || 0,
+              },
+            };
+          } catch (error) {
+            logger.error(
+              `Error enriching project ${programProject._id}:`,
+              error
+            );
+            return null;
+          }
+        })
       );
-      const stats = await this.programJuryRepository.getStats(programId);
+
+      // Filter out null results and sort by confidence score (descending)
+      const validProjects = enrichedProjects
+        .filter((project) => project !== null)
+        .sort(
+          (a, b) =>
+            b.evaluationReadiness.confidenceScore -
+            a.evaluationReadiness.confidenceScore
+        );
+
+      // Calculate statistics
+      const statistics = {
+        totalProjects: validProjects.length,
+        averageConfidenceScore:
+          validProjects.length > 0
+            ? Math.round(
+                (validProjects.reduce(
+                  (sum, p) => sum + p.evaluationReadiness.confidenceScore,
+                  0
+                ) /
+                  validProjects.length) *
+                  100
+              ) / 100
+            : 0,
+        projectsWithInitialIndex: validProjects.filter((p) => p.indices.initial)
+          .length,
+        projectsWithLastIndex: validProjects.filter((p) => p.indices.last)
+          .length,
+        projectsWithImprovement: validProjects.filter(
+          (p) => p.indices.improvements.length > 0
+        ).length,
+        readyForEvaluation: validProjects.filter(
+          (p) => p.evaluationReadiness.isReadyForEvaluation
+        ).length,
+        activitySectors: [
+          ...new Set(
+            validProjects
+              .map((p) => p.project.activitySector?.name)
+              .filter(Boolean)
+          ),
+        ],
+      };
 
       return {
-        juryMembers: programJuries,
-        statistics: stats,
-      };
-    } catch (error) {
-      logger.error("Error getting jury members:", error);
-      throw error;
-    }
-  }
-
-  /**
-   * Update a jury member
-   * @param {String} juryId - The jury ID
-   * @param {Object} updateData - The update data
-   * @returns {Promise<Object>} The updated jury member
-   */
-  async updateJuryMember(juryId, updateData) {
-    try {
-      if (!juryId) {
-        throw new Error("Jury ID is required");
-      }
-
-      const existingJury = await JuryRepository.findById(juryId);
-      if (!existingJury) {
-        throw new JuryNotFoundError();
-      }
-
-      // Update user data if provided
-      if (updateData.name || updateData.email || updateData.phoneNumber) {
-        const userUpdateData = {};
-        if (updateData.name) userUpdateData.name = updateData.name;
-        if (updateData.email) userUpdateData.email = updateData.email;
-        if (updateData.phoneNumber)
-          userUpdateData.mobile_no = updateData.phoneNumber;
-
-        await UserRepository.updateUserById(
-          existingJury.userId._id || existingJury.userId,
-          userUpdateData
-        );
-      }
-
-      // Update jury-specific data
-      const juryUpdateData = {};
-      if (updateData.areaOfExpertise)
-        juryUpdateData.areaOfExpertise = updateData.areaOfExpertise;
-      if (updateData.companyName)
-        juryUpdateData.companyName = updateData.companyName;
-      if (updateData.phoneNumber)
-        juryUpdateData.phoneNumber = updateData.phoneNumber;
-      if (updateData.isActive !== undefined)
-        juryUpdateData.isActive = updateData.isActive;
-
-      const updatedJury = await JuryRepository.update(juryId, juryUpdateData);
-
-      logger.info(`Jury member updated successfully: ${juryId}`);
-      return updatedJury;
-    } catch (error) {
-      logger.error("Error updating jury member:", error);
-      if (error instanceof JuryNotFoundError) {
-        throw error;
-      }
-      throw error;
-    }
-  }
-
-  /**
-   * Update program jury roles with validation
-   * @param {String} programJuryId - The program jury ID
-   * @param {Array} newRoles - Array of new roles
-   * @returns {Promise<Object>} The updated program jury
-   */
-  async updateProgramJuryRoles(programJuryId, newRoles) {
-    try {
-      if (!programJuryId) {
-        throw new Error("Program jury ID is required");
-      }
-
-      // Find the existing program jury
-      const existingProgramJury = await this.programJuryRepository.findById(
-        programJuryId
-      );
-      if (!existingProgramJury) {
-        throw new Error("Program jury not found");
-      }
-
-      // Validate roles
-      const validRoles = newRoles.filter((role) =>
-        Object.values(JuryRoles).includes(role)
-      );
-      if (validRoles.length === 0) {
-        validRoles.push(JuryRoles.EVALUATEUR); // Ensure at least evaluateur
-      }
-
-      // Check role uniqueness constraints (excluding current program jury)
-      await this.validateRoleUniquenessForUpdate(
-        existingProgramJury.programId,
-        validRoles,
-        programJuryId
-      );
-
-      // Update the program jury
-      const updatedProgramJury = await this.programJuryRepository.update(
-        programJuryId,
-        { roles: validRoles }
-      );
-
-      logger.info(`Program jury roles updated successfully: ${programJuryId}`);
-      return updatedProgramJury;
-    } catch (error) {
-      logger.error("Error updating program jury roles:", error);
-      throw error;
-    }
-  }
-
-  /**
-   * Validate role uniqueness for update (excluding current program jury)
-   * @param {String} programId - The program ID
-   * @param {Array} rolesToAssign - Array of roles to assign
-   * @param {String} excludeProgramJuryId - Program jury ID to exclude from validation
-   * @throws {Error} If role uniqueness constraints are violated
-   */
-  async validateRoleUniquenessForUpdate(
-    programId,
-    rolesToAssign,
-    excludeProgramJuryId
-  ) {
-    try {
-      // Get all active program juries for this program (excluding current one)
-      const existingProgramJuries =
-        await this.programJuryRepository.findActiveByProgram(programId);
-      const filteredProgramJuries = existingProgramJuries.filter(
-        (pj) => pj._id.toString() !== excludeProgramJuryId.toString()
-      );
-
-      // Count existing roles
-      const existingRoles = {
-        [JuryRoles.PRESIDENT]: 0,
-        [JuryRoles.RAPPORTEUR]: 0,
-      };
-
-      filteredProgramJuries.forEach((programJury) => {
-        if (programJury.roles.includes(JuryRoles.PRESIDENT)) {
-          existingRoles[JuryRoles.PRESIDENT]++;
-        }
-        if (programJury.roles.includes(JuryRoles.RAPPORTEUR)) {
-          existingRoles[JuryRoles.RAPPORTEUR]++;
-        }
-      });
-
-      // Check if adding new roles would violate uniqueness constraints
-      if (rolesToAssign.includes(JuryRoles.PRESIDENT)) {
-        if (existingRoles[JuryRoles.PRESIDENT] >= 1) {
-          throw new JuryPresidentAlreadyExistsError();
-        }
-      }
-
-      if (rolesToAssign.includes(JuryRoles.RAPPORTEUR)) {
-        if (existingRoles[JuryRoles.RAPPORTEUR] >= 1) {
-          throw new JuryRapporteurAlreadyExistsError();
-        }
-      }
-
-      logger.info(
-        `Role uniqueness validation for update passed for program ${programId}`
-      );
-    } catch (error) {
-      logger.error("Error validating role uniqueness for update:", error);
-      throw error;
-    }
-  }
-
-  /**
-   * Remove a jury member
-   * @param {String} juryId - The jury ID
-   * @returns {Promise<Object>} The deletion result
-   */
-  async removeJuryMember(juryId) {
-    try {
-      if (!juryId) {
-        throw new Error("Jury ID is required");
-      }
-
-      const existingJury = await JuryRepository.findById(juryId);
-      if (!existingJury) {
-        throw new JuryNotFoundError();
-      }
-
-      const result = await JuryRepository.delete(juryId);
-
-      logger.info(`Jury member removed successfully: ${juryId}`);
-      return result;
-    } catch (error) {
-      logger.error("Error removing jury member:", error);
-      if (error instanceof JuryNotFoundError) {
-        throw error;
-      }
-      throw error;
-    }
-  }
-
-  /**
-   * Accept jury invitation
-   * @param {String} token - The invitation token
-   * @returns {Promise<Object>} The updated jury member
-   */
-  async acceptInvitation(token) {
-    try {
-      if (!token) {
-        throw new Error("Invitation token is required");
-      }
-
-      const programJury =
-        await this.programJuryRepository.findByInvitationToken(token);
-      if (!programJury) {
-        throw new JuryInvitationNotFoundError();
-      }
-
-      if (programJury.invitationAccepted) {
-        throw new JuryInvitationAlreadyAcceptedError();
-      }
-
-      // Simply accept the invitation - no password handling here
-      const updatedJury = await this.programJuryRepository.acceptInvitation(
-        programJury._id
-      );
-
-      logger.info(`Jury invitation accepted: ${programJury._id}`);
-
-      // Return a clean response object
-      const response = {
-        juryId: updatedJury.juryId._id,
-        user: {
-          id: updatedJury.juryId.userId._id,
-          name: updatedJury.juryId.userId.name,
-          email: updatedJury.juryId.userId.email,
-          status: updatedJury.juryId.userId.status,
-        },
+        success: true,
         program: {
-          id: updatedJury.programId._id,
-          name: updatedJury.programId.name,
-          code: updatedJury.programId.code,
-          status: updatedJury.programId.status,
-          startDate: updatedJury.programId.startDate,
-          endDate: updatedJury.programId.endDate,
+          id: program._id,
+          name: program.name,
+          acronym: program.acronym,
+          description: program.description,
         },
-        roles: updatedJury.roles,
-        areaOfExpertise: updatedJury.juryId.areaOfExpertise,
-        companyName: updatedJury.juryId.companyName,
-        isActive: updatedJury.juryId.isActive,
-        invitationAccepted: updatedJury.invitationAccepted,
-        invitationAcceptedAt: updatedJury.invitationAcceptedAt,
-        loginInfo: programJury.isNewUser
-          ? {
-              email: updatedJury.juryId.userId.email,
-              message:
-                "Utilisez le mot de passe temporaire reçu par email pour votre première connexion",
-              requiresPasswordChange: true,
-            }
-          : {
-              email: updatedJury.juryId.userId.email,
-              message:
-                "Vous pouvez vous connecter avec vos identifiants habituels",
-              requiresPasswordChange: false,
-            },
+        selectionPhase: {
+          phaseId: identificationPhase._id,
+          phaseName: identificationPhase.name,
+          stepId: selectedStep._id,
+          stepName: selectedStep.name,
+        },
+        projects: validProjects,
+        statistics: statistics,
+        generatedAt: new Date(),
       };
-
-      return response;
     } catch (error) {
-      logger.error("Error accepting invitation:", error);
-      if (
-        error instanceof JuryInvitationNotFoundError ||
-        error instanceof JuryInvitationAlreadyAcceptedError
-      ) {
-        throw error;
-      }
+      logger.error("Error getting projects for selection:", error);
       throw error;
     }
   }
 
   /**
-   * Send invitation email to jury member
-   * @param {Object} data - Object containing programJury, jury, user, isNewUser, tempPassword
-   * @param {String} language - The language code
-   * @returns {Promise<void>}
+   * Calculate individual dimension score for a project
+   * @param {String} dimensionId - The dimension (variable) ID
+   * @param {String} examId - The exam ID
+   * @returns {Promise<Number>} Dimension score
    */
-  async sendInvitationEmail(data, language = "fr") {
+  async calculateDimensionScore(dimensionId, examId) {
     try {
-      const { programJury, jury, user, isNewUser, tempPassword } = data;
+      const Answer = require("../models/Answer");
+      const Question = require("../models/Question");
+      const Option = require("../models/Option");
 
-      logger.info(
-        `sendInvitationEmail called with: userEmail=${
-          user.email
-        }, isNewUser=${isNewUser}, tempPassword=${tempPassword}, hasPassword=${!!tempPassword}`
-      );
+      // Get all questions for this dimension
+      const dimensionQuestions = await Question.find({
+        variableId: dimensionId,
+        weighting: true,
+      }).lean();
 
-      // Get program details
-      const program = await Program.findById(programJury.programId);
-      if (!program) {
-        throw new Error("Program not found");
+      if (dimensionQuestions.length === 0) {
+        return 0;
       }
 
-      // Generate invitation token for tracking
-      const invitationToken = crypto.randomBytes(32).toString("hex");
+      const questionIds = dimensionQuestions.map((q) => q._id);
 
-      // Store invitation token in ProgramJury
-      await this.programJuryRepository.update(programJury._id, {
-        invitationToken,
-        invitationSentAt: new Date(),
-        isNewUser,
-        tempPassword: isNewUser ? tempPassword : undefined,
+      // Get answers for this exam and these questions
+      const answers = await Answer.find({
+        examId: examId,
+        questionId: { $in: questionIds },
+      }).lean();
+
+      if (answers.length === 0) {
+        return 0;
+      }
+
+      // Get important options for these answers
+      const optionIds = answers
+        .map((answer) => answer.optionId)
+        .filter(Boolean);
+      const importantOptions = await Option.find({
+        _id: { $in: optionIds },
+        isItImportant: true,
+      }).lean();
+
+      const importantOptionIds = new Set(
+        importantOptions.map((option) => option._id.toString())
+      );
+
+      // Filter important answers
+      const importantAnswers = answers.filter(
+        (answer) =>
+          answer.optionId && importantOptionIds.has(answer.optionId.toString())
+      );
+
+      if (importantAnswers.length === 0) {
+        return 0;
+      }
+
+      // Calculate dimension score
+      const optionMap = new Map(
+        importantOptions.map((option) => [option._id.toString(), option])
+      );
+
+      let totalScore = 0;
+      let totalAnswers = 0;
+
+      for (const answer of importantAnswers) {
+        const option = optionMap.get(answer.optionId.toString());
+        if (option) {
+          totalScore += option.value;
+          totalAnswers++;
+        }
+      }
+
+      return totalAnswers > 0 ? totalScore / totalAnswers : 0;
+    } catch (error) {
+      logger.error(`Error calculating dimension score: ${error.message}`);
+      return 0;
+    }
+  }
+
+  /**
+   * Get detailed information about a specific project for jury evaluation
+   * @param {String} programId - Program ID
+   * @param {String} projectId - Project ID
+   * @param {String} language - Language code (fr/en)
+   * @returns {Promise<Object>} Detailed project information for jury
+   */
+  async getProjectDetailForSelection(programId, projectId, language = "fr") {
+    try {
+      logger.info(
+        `Getting project detail for jury: project ${projectId} in program ${programId}`
+      );
+
+      // Determine language to use for activity sector
+      const useEnglish = language && language.toLowerCase().includes("en");
+
+      // 1. Validate program exists and get its linked imprints
+      const program = await Program.findById(programId).populate("imprintIds");
+      if (!program) {
+        throw new Error(`Program not found: ${programId}`);
+      }
+
+      // 2. Find the ProgramProject relationship
+      const ProgramProject = require("../models/ProgramProject");
+      const programProject = await ProgramProject.findOne({
+        programId: programId,
+        projectId: projectId,
+      }).populate([
+        {
+          path: "projectId",
+          populate: [
+            {
+              path: "activitySector",
+              model: "ActivitySector",
+            },
+            {
+              path: "usagerId",
+              model: "usager",
+              populate: {
+                path: "user_id",
+                model: "users",
+                select:
+                  "email mobile_no gender status isValided country_code user_address",
+              },
+            },
+          ],
+        },
+      ]);
+
+      if (!programProject) {
+        throw new Error(`Project not found in this program: ${projectId}`);
+      }
+
+      const project = programProject.projectId;
+      if (!project) {
+        throw new Error(`Project details not found: ${projectId}`);
+      }
+
+      // 3. Find the current phase and step information
+      const Phase = require("../models/Phase");
+      const Step = require("../models/Step");
+
+      const identificationPhase = await Phase.findOne({
+        name: { $regex: /identification.*beneficiaries/i },
       });
 
-      // Create invitation link
-      const invitationLink = `${process.env.FRONTEND_URL}/jury/invitation/${invitationToken}`;
+      const selectedStep = await Step.findOne({
+        phaseId: identificationPhase._id,
+        name: { $regex: /^selected$/i },
+      });
 
-      // Determine role display
-      const roles = programJury.roles || [JuryRoles.EVALUATEUR];
-      let displayRole = "Evaluateur";
-      let fullRoleDescription = "Evaluateur";
-
-      // Build role description based on all roles
-      const roleDescriptions = [];
-      if (roles.includes(JuryRoles.PRESIDENT)) {
-        roleDescriptions.push("Président");
-        displayRole = "Président"; // Primary role for display
-      }
-      if (roles.includes(JuryRoles.RAPPORTEUR)) {
-        roleDescriptions.push("Rapporteur");
-        if (displayRole === "Evaluateur") displayRole = "Rapporteur";
-      }
-      if (roles.includes(JuryRoles.EVALUATEUR)) {
-        roleDescriptions.push("Evaluateur");
-      }
-
-      fullRoleDescription = roleDescriptions.join(" et ");
-
-      // Build email subject and content based on language
-      const subjects = {
-        fr: `Invitation au Jury - ${program.name}`,
-        en: `Jury Invitation - ${program.name}`,
-      };
-
-      const emailData = {
-        to: user.email,
-        subject: subjects[language] || subjects.fr,
-        template: "jury-invitation",
-        userName: user.name,
-        programName: program.name,
-        role: displayRole,
-        fullRoleDescription,
-        invitationLink,
-        companyName: jury.companyName || "",
-        areaOfExpertise: jury.areaOfExpertise || "",
-        tempPassword: isNewUser ? tempPassword : null,
-        isNewUser,
-        language,
-        expirationDate: programJury.expirationDate,
-        loginEmail: user.email,
-      };
-
-      await EmailService.sendEmail(emailData);
-
-      logger.info(
-        `Invitation email sent to: ${user.email} with token: ${invitationToken}`
+      // 4. Verify project is in selection step
+      const isInSelectionStep = programProject.phases_status?.some(
+        (phase) =>
+          phase.phaseId.toString() === identificationPhase._id.toString() &&
+          phase.status === "in_progress" &&
+          phase.steps?.some(
+            (step) =>
+              step.stepId.toString() === selectedStep._id.toString() &&
+              step.status === "in_progress"
+          )
       );
-    } catch (error) {
-      logger.error("Error sending invitation email:", error);
-      throw error;
-    }
-  }
 
-  /**
-   * Resend invitation to jury member
-   * @param {String} programJuryId - The program jury ID (not jury ID)
-   * @param {String} language - The language code
-   * @returns {Promise<Object>} The updated program jury
-   */
-  async resendInvitation(programJuryId, language = "fr") {
-    try {
-      if (!programJuryId) {
-        throw new Error("Program jury ID is required");
+      if (!isInSelectionStep) {
+        throw new Error(`Project is not in selection step`);
       }
 
-      const programJury = await this.programJuryRepository.findById(
-        programJuryId
-      );
-      if (!programJury) {
-        throw new JuryNotFoundError();
-      }
+      // 5. Get detailed user and usager information (except name)
+      let userInfo = null;
+      let usagerInfo = null;
+      let participantInfo = null;
 
-      if (programJury.invitationAccepted) {
-        throw new JuryInvitationAlreadyAcceptedError();
-      }
+      if (project.usagerId) {
+        // Usager information
+        usagerInfo = {
+          id: project.usagerId._id,
+          matrimonialStatus: project.usagerId.matrimonial_status,
+          levelOfEducation: project.usagerId.level_of_education,
+          mobile: project.usagerId.mobile_no,
+          birthdate: project.usagerId.birthdate,
+          gender: project.usagerId.gender,
+          function: project.usagerId.function,
+          createdDate: project.usagerId.created_date,
+          updatedDate: project.usagerId.updated_date,
+        };
 
-      // Generate new invitation token
-      const invitationToken = crypto.randomBytes(32).toString("hex");
+        // User information (except name)
+        if (project.usagerId.user_id && project.usagerId.user_id.length > 0) {
+          const user = project.usagerId.user_id[0];
+          userInfo = {
+            id: user._id,
+            email: user.email,
+            mobile: user.mobile_no,
+            countryCode: user.country_code,
+            gender: user.gender,
+            address: user.user_address,
+            status: user.status,
+            isValided: user.isValided,
+          };
 
-      const updatedProgramJury = await this.programJuryRepository.update(
-        programJuryId,
-        {
-          invitationToken,
-          invitationSentAt: new Date(),
+          // Get participant information
+          const Participant = require("../models/Participant");
+          const participant = await Participant.findOne({
+            email: user.email,
+            programId: programId,
+          }).select("status registeredAt preselectedAt eligibilityPercentage");
+
+          if (participant) {
+            participantInfo = {
+              id: participant._id,
+              status: participant.status,
+              registeredAt: participant.registeredAt,
+              preselectedAt: participant.preselectedAt,
+              eligibilityPercentage: participant.eligibilityPercentage,
+            };
+          }
         }
-      );
+      }
 
-      // Send invitation email
-      await this.sendInvitationEmail(
-        {
-          programJury: updatedProgramJury,
-          jury: updatedProgramJury.juryId,
-          user: updatedProgramJury.juryId.userId,
-          isNewUser: updatedProgramJury.isNewUser,
-          tempPassword: updatedProgramJury.tempPassword,
-        },
-        language
-      );
+      // 6. Get detailed evaluation data with imprints and dimensions (OPTIMIZED)
+      let detailedEvaluation = null;
 
-      logger.info(`Invitation resent to program jury: ${programJuryId}`);
-      return updatedProgramJury;
-    } catch (error) {
-      logger.error("Error resending invitation:", error);
       if (
-        error instanceof JuryNotFoundError ||
-        error instanceof JuryInvitationAlreadyAcceptedError
+        programProject.initialIndex &&
+        program.imprintIds &&
+        program.imprintIds.length > 0
       ) {
-        throw error;
-      }
-      throw error;
-    }
-  }
+        try {
+          // Only process imprints linked to this program
+          const Variable = require("../models/Variable");
+          const dimensionsData = [];
 
-  /**
-   * Get jury member by ID
-   * @param {String} juryId - The jury ID
-   * @returns {Promise<Object>} The jury member
-   */
-  async getJuryMemberById(juryId) {
-    try {
-      if (!juryId) {
-        throw new Error("Jury ID is required");
-      }
+          // Process only the program's linked imprints
+          for (const imprint of program.imprintIds) {
+            // Get dimensions (variables without parent) for this specific imprint
+            const dimensions = await Variable.find({
+              imprintId: imprint._id,
+              parent: { $exists: false },
+            }).select("name definition");
 
-      const juryMember = await JuryRepository.findById(juryId);
-      if (!juryMember) {
-        throw new JuryNotFoundError();
-      }
+            // Calculate individual dimension scores
+            const dimensionScores = [];
 
-      return juryMember;
-    } catch (error) {
-      logger.error("Error getting jury member:", error);
-      if (error instanceof JuryNotFoundError) {
-        throw error;
-      }
-      throw error;
-    }
-  }
+            for (const dimension of dimensions) {
+              try {
+                const dimensionScore = await this.calculateDimensionScore(
+                  dimension._id,
+                  programProject.initialIndex.examId
+                );
 
-  /**
-   * Get active jury members for a program with date validation
-   * @param {String} programId - The program ID
-   * @returns {Promise<Array>} Array of active jury members
-   */
-  async getActiveJuryMembers(programId) {
-    try {
-      if (!programId) {
-        throw new Error("Program ID is required");
-      }
+                dimensionScores.push({
+                  id: dimension._id,
+                  name: dimension.name,
+                  definition: dimension.definition,
+                  score: dimensionScore,
+                });
+              } catch (dimError) {
+                logger.warn(
+                  `Could not calculate dimension score for ${dimension._id}: ${dimError.message}`
+                );
+                dimensionScores.push({
+                  id: dimension._id,
+                  name: dimension.name,
+                  definition: dimension.definition,
+                  score: 0,
+                });
+              }
+            }
 
-      // Get active program juries (this method already checks dates)
-      const activeMembers =
-        await this.programJuryRepository.getActiveForProgram(programId);
+            // Calculate imprint score as average of its dimensions
+            const imprintScore =
+              dimensionScores.length > 0
+                ? dimensionScores.reduce((sum, dim) => sum + dim.score, 0) /
+                  dimensionScores.length
+                : 0;
 
-      return activeMembers;
-    } catch (error) {
-      logger.error("Error getting active jury members:", error);
-      throw error;
-    }
-  }
+            dimensionsData.push({
+              imprintId: imprint._id,
+              imprintName: imprint.name,
+              imprintScore: imprintScore,
+              dimensions: dimensionScores,
+            });
+          }
 
-  /**
-   * Get jury members by role with date validation
-   * @param {String} programId - The program ID
-   * @param {String} role - The role to filter by
-   * @returns {Promise<Array>} Array of jury members with specified role
-   */
-  async getJuryMembersByRole(programId, role) {
-    try {
-      if (!programId || !role) {
-        throw new Error("Program ID and role are required");
-      }
+          // Calculate global score as average of all imprint scores
+          const globalScore =
+            dimensionsData.length > 0
+              ? dimensionsData.reduce((sum, imp) => sum + imp.imprintScore, 0) /
+                dimensionsData.length
+              : programProject.initialIndex.score;
 
-      if (!Object.values(JuryRoles).includes(role)) {
-        throw new Error("Invalid role provided");
-      }
-
-      const juryMembers = await this.programJuryRepository.getByProgramAndRole(
-        programId,
-        role
-      );
-      return juryMembers;
-    } catch (error) {
-      logger.error("Error getting jury members by role:", error);
-      throw error;
-    }
-  }
-
-  /**
-   * Deactivate all jury members for a program
-   * @param {String} programId - The program ID
-   * @returns {Promise<Object>} The update result
-   */
-  async deactivateJuryForProgram(programId) {
-    try {
-      if (!programId) {
-        throw new Error("Program ID is required");
+          detailedEvaluation = {
+            examId: programProject.initialIndex.examId,
+            globalScore: globalScore,
+            imprints: dimensionsData,
+            calculatedAt: programProject.createdAt,
+          };
+        } catch (evalError) {
+          logger.warn(
+            `Could not get detailed evaluation for project ${projectId}: ${evalError.message}`
+          );
+          detailedEvaluation = {
+            examId: programProject.initialIndex.examId,
+            globalScore: programProject.initialIndex.score,
+            imprints: [],
+            calculatedAt: programProject.createdAt,
+          };
+        }
       }
 
-      const result = await this.programJuryRepository.deactivateByProgram(
-        programId
-      );
+      // 7. Extract indices and evaluation history
+      const indices = {
+        initial: programProject.initialIndex
+          ? {
+              examId: programProject.initialIndex.examId,
+              score: programProject.initialIndex.score,
+              calculatedAt: programProject.createdAt,
+            }
+          : null,
+        audited: programProject.auditedIndex
+          ? {
+              examId: programProject.auditedIndex.examId,
+              score: programProject.auditedIndex.score,
+            }
+          : null,
+        last: programProject.lastIndex
+          ? {
+              examId: programProject.lastIndex.examId,
+              score: programProject.lastIndex.score,
+            }
+          : null,
+        improvements: [],
+      };
 
-      logger.info(`Jury deactivated for program: ${programId}`);
-      return result;
-    } catch (error) {
-      logger.error("Error deactivating jury:", error);
-      throw error;
-    }
-  }
-
-  /**
-   * Auto-deactivate jury members for expired programs
-   * @param {String} programId - The program ID (optional, if not provided, checks all programs)
-   * @returns {Promise<Object>} The deactivation result
-   */
-  async autoDeactivateExpiredJury(programId = null) {
-    try {
-      let programs;
-
-      if (programId) {
-        const program = await Program.findById(programId);
-        programs = program ? [program] : [];
-      } else {
-        // Get all programs that have ended
-        const now = new Date();
-        programs = await Program.find({
-          endDate: { $lt: now },
-          status: { $ne: "Closed" },
+      // Calculate improvements
+      if (indices.initial && indices.last) {
+        const improvement = indices.last.score - indices.initial.score;
+        indices.improvements.push({
+          type: "initial_to_last",
+          improvement: improvement,
+          percentage:
+            indices.initial.score > 0
+              ? (improvement / indices.initial.score) * 100
+              : 0,
         });
       }
 
-      let totalDeactivated = 0;
+      // 8. Get current phase/step status
+      const currentPhaseStatus = programProject.phases_status.find(
+        (phase) =>
+          phase.phaseId.toString() === identificationPhase._id.toString()
+      );
 
-      for (const program of programs) {
-        const result = await JuryRepository.deactivateByProgram(program._id);
-        totalDeactivated += result.modifiedCount || 0;
+      const currentStepStatus = currentPhaseStatus?.steps.find(
+        (step) => step.stepId.toString() === selectedStep._id.toString()
+      );
 
-        logger.info(
-          `Auto-deactivated jury for expired program: ${program._id}`
-        );
-      }
+      // 9. Get audit trail if available
+      const auditTrail =
+        programProject.audits?.map((audit) => ({
+          examId: audit.examId,
+          score: audit.score,
+          auditedAt: audit.createdAt,
+        })) || [];
+
+      // 10. Build comprehensive project detail
+      const projectDetail = {
+        programProjectId: programProject._id,
+        program: {
+          id: program._id,
+          name: program.name,
+          acronym: program.acronym,
+          description: program.description,
+        },
+        project: {
+          id: project._id,
+          title: project.title,
+          description: project.description,
+          financingNeeds: project.financingNeeds,
+          location: project.location,
+          marketAvailability: project.marketAvailability,
+          hasBusinessPlan: project.hasBusinessPlan,
+          createdAt: project.createdAt,
+          updatedAt: project.updatedAt,
+          activitySector: project.activitySector
+            ? {
+                id: project.activitySector._id,
+                name: useEnglish
+                  ? project.activitySector.ACTIVITY_SECTOR?.Title?.en ||
+                    "Unspecified sector"
+                  : project.activitySector.ACTIVITY_SECTOR?.Title?.fr ||
+                    "Secteur non spécifié",
+                activities:
+                  project.activitySector.ACTIVITY_SECTOR?.ACTIVITY?.map(
+                    (activity) => ({
+                      NAF: activity.NAF,
+                      name: useEnglish
+                        ? activity.activity?.en || ""
+                        : activity.activity?.fr || "",
+                    })
+                  ) || [],
+              }
+            : null,
+        },
+        user: userInfo,
+        usager: usagerInfo,
+        evaluation: {
+          indices: indices,
+          detailedEvaluation: detailedEvaluation,
+          auditTrail: auditTrail,
+          confidenceScore: indices.last?.score || indices.initial?.score || 0,
+          hasBeenAudited: !!programProject.auditedIndex,
+          totalEvaluations:
+            auditTrail.length +
+            (indices.initial ? 1 : 0) +
+            (indices.last ? 1 : 0),
+        },
+        selectionStatus: {
+          phaseId: identificationPhase._id,
+          phaseName: identificationPhase.name,
+          stepId: selectedStep._id,
+          stepName: selectedStep.name,
+          status: currentStepStatus?.status || "unknown",
+          enteredSelectionAt:
+            currentStepStatus?.createdAt || programProject.updatedAt,
+        },
+        participantStatus: participantInfo,
+        metadata: {
+          submissionDate: programProject.createdAt,
+          lastUpdateDate: programProject.updatedAt,
+          dataGeneratedAt: new Date(),
+        },
+      };
 
       return {
-        programsProcessed: programs.length,
-        juryMembersDeactivated: totalDeactivated,
+        success: true,
+        data: projectDetail,
       };
     } catch (error) {
-      logger.error("Error auto-deactivating expired jury:", error);
-      throw error;
-    }
-  }
-
-  /**
-   * Get invitation details by token
-   * @param {String} token - The invitation token
-   * @returns {Promise<Object>} The invitation details
-   */
-  async getInvitationDetails(token) {
-    try {
-      if (!token) {
-        throw new Error("Invitation token is required");
-      }
-
-      const programJury =
-        await this.programJuryRepository.findByInvitationToken(token);
-      if (!programJury) {
-        throw new JuryInvitationNotFoundError();
-      }
-
-      if (programJury.invitationAccepted) {
-        throw new JuryInvitationAlreadyAcceptedError();
-      }
-
-      // Return safe invitation details
-      return {
-        userName: programJury.juryId.userId.name,
-        userEmail: programJury.juryId.userId.email,
-        programName: programJury.programId.name,
-        programCode: programJury.programId.code,
-        roles: programJury.roles,
-        companyName: programJury.juryId.companyName,
-        areaOfExpertise: programJury.juryId.areaOfExpertise,
-        invitationSentAt: programJury.invitationSentAt,
-        isNewUser: programJury.isNewUser,
-        requiresPasswordSetup:
-          programJury.isNewUser && programJury.tempPassword,
-        expirationDate: programJury.expirationDate,
-        activationDate: programJury.activationDate,
-      };
-    } catch (error) {
-      logger.error("Error getting invitation details:", error);
-      if (
-        error instanceof JuryInvitationNotFoundError ||
-        error instanceof JuryInvitationAlreadyAcceptedError
-      ) {
-        throw error;
-      }
+      logger.error("Error getting project detail for selection:", error);
       throw error;
     }
   }

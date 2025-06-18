@@ -3,9 +3,9 @@ const { Schema } = mongoose;
 
 // Jury roles enum
 const JuryRoles = {
-  EVALUATEUR: "EVALUATEUR", // Base role for everyone
+  EVALUATOR: "EVALUATOR",
   PRESIDENT: "PRESIDENT",
-  RAPPORTEUR: "RAPPORTEUR",
+  REPORTOR: "REPORTOR",
 };
 
 const jurySchema = new Schema(

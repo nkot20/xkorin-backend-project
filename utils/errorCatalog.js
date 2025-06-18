@@ -2013,12 +2013,12 @@ const ERROR_CATALOG = {
     },
   },
 
-  JURY_RAPPORTEUR_ALREADY_EXISTS: {
-    code: "JURY_RAPPORTEUR_ALREADY_EXISTS",
+  JURY_REPORTOR_ALREADY_EXISTS: {
+    code: "JURY_REPORTOR_ALREADY_EXISTS",
     status: 409,
     messages: {
-      en: "This program already has a RAPPORTEUR. Only one RAPPORTEUR is allowed per program.",
-      fr: "Ce programme a déjà un RAPPORTEUR. Un seul RAPPORTEUR est autorisé par programme.",
+      en: "This program already has a REPORTOR. Only one REPORTOR is allowed per program.",
+      fr: "Ce programme a déjà un REPORTOR. Un seul REPORTOR est autorisé par programme.",
     },
   },
 };

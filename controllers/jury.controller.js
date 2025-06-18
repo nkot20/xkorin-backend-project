@@ -340,6 +340,86 @@ class JuryController {
       });
     }
   }
+
+  /**
+   * Get projects for selection evaluation by jury
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProjectsForSelection(req, res) {
+    try {
+      const { programId } = req.params;
+      const language = req.lang || req.headers["accept-language"] || "fr";
+
+      logger.info(
+        `Jury requesting projects for selection in program: ${programId}`
+      );
+
+      const result = await JuryService.getProjectsForSelection(
+        programId,
+        language
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Projects for selection retrieved successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error("Error in getProjectsForSelection controller:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Error retrieving projects for selection",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get detailed information about a specific project for jury evaluation
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProjectDetailForSelection(req, res) {
+    try {
+      const { programId, projectId } = req.params;
+      const language = req.lang || req.headers["accept-language"] || "fr";
+
+      logger.info(
+        `Jury requesting project detail: project ${projectId} in program ${programId}`
+      );
+
+      const result = await JuryService.getProjectDetailForSelection(
+        programId,
+        projectId,
+        language
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Project detail retrieved successfully",
+        data: result.data,
+      });
+    } catch (error) {
+      logger.error("Error in getProjectDetailForSelection controller:", error);
+
+      if (
+        error.message.includes("not found") ||
+        error.message.includes("not in selection")
+      ) {
+        return res.status(404).json({
+          success: false,
+          message: error.message,
+        });
+      }
+
+      return res.status(500).json({
+        success: false,
+        message: "Error retrieving project detail",
+        error: error.message,
+      });
+    }
+  }
 }
 
 module.exports = new JuryController();
