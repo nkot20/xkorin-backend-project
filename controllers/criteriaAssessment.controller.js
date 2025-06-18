@@ -18,10 +18,12 @@ class CriteriaAssessmentController {
     try {
       const { programId } = req.params;
       const userId = req.user?.id;
+      const lang = req.lang || "fr";
 
       const result = await CriteriaAssessmentService.getCriteriaByProgram(
         programId,
-        userId
+        userId,
+        lang
       );
 
       return res.status(200).json({
@@ -49,7 +51,7 @@ class CriteriaAssessmentController {
   }
 
   /**
-   * Get criteria assessment by ID
+   * Get specific criteria assessment by ID
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
    */
@@ -57,10 +59,12 @@ class CriteriaAssessmentController {
     try {
       const { criteriaId } = req.params;
       const userId = req.user?.id;
+      const lang = req.lang || "fr";
 
       const criteria = await CriteriaAssessmentService.getCriteriaById(
         criteriaId,
-        userId
+        userId,
+        lang
       );
 
       return res.status(200).json({
@@ -283,10 +287,12 @@ class CriteriaAssessmentController {
     try {
       const { programId } = req.params;
       const userId = req.user?.id;
+      const lang = req.lang || "fr";
 
       const stats = await CriteriaAssessmentService.getCriteriaStats(
         programId,
-        userId
+        userId,
+        lang
       );
 
       return res.status(200).json({

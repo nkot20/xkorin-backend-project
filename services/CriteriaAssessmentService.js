@@ -74,9 +74,10 @@ class CriteriaAssessmentService {
    * Get all criteria assessments for a program
    * @param {String} programId - Program ID
    * @param {String} userId - User ID (for permission check)
+   * @param {String} lang - Language code (fr/en)
    * @returns {Promise<Array>} Array of criteria assessments
    */
-  async getCriteriaByProgram(programId, userId) {
+  async getCriteriaByProgram(programId, userId, lang = "fr") {
     try {
       // Verify program exists
       const program = await this.programRepository.findById(programId);
@@ -87,12 +88,39 @@ class CriteriaAssessmentService {
       // Get criteria (no permission check needed for reading)
       const criteria = await this.criteriaRepository.findByProgramId(programId);
 
+      // Transform options to display only the language-specific label
+      const transformedCriteria = criteria.map((criterion) => {
+        const criterionObj = criterion.toObject
+          ? criterion.toObject()
+          : criterion;
+
+        if (
+          criterionObj.optionId &&
+          criterionObj.optionId.en &&
+          criterionObj.optionId.fr
+        ) {
+          const optionLabel =
+            criterionObj.optionId[lang] || criterionObj.optionId.fr;
+
+          criterionObj.optionId = {
+            ...criterionObj.optionId,
+            label: optionLabel,
+          };
+
+          // Remove en/fr fields to clean up the response
+          delete criterionObj.optionId.en;
+          delete criterionObj.optionId.fr;
+        }
+
+        return criterionObj;
+      });
+
       logger.info(
-        `Retrieved ${criteria.length} criteria for program ${programId}`
+        `Retrieved ${transformedCriteria.length} criteria for program ${programId} in language ${lang}`
       );
       return {
-        criteria,
-        count: criteria.length,
+        criteria: transformedCriteria,
+        count: transformedCriteria.length,
         program: {
           id: program._id,
           name: program.name,
@@ -109,17 +137,39 @@ class CriteriaAssessmentService {
    * Get criteria assessment by ID
    * @param {String} criteriaId - Criteria assessment ID
    * @param {String} userId - User ID (for permission check)
+   * @param {String} lang - Language code (fr/en)
    * @returns {Promise<Object>} Criteria assessment
    */
-  async getCriteriaById(criteriaId, userId) {
+  async getCriteriaById(criteriaId, userId, lang = "fr") {
     try {
       const criteria = await this.criteriaRepository.findById(criteriaId);
       if (!criteria) {
         throw new CriteriaNotFoundError();
       }
 
-      logger.info(`Retrieved criteria ${criteriaId}`);
-      return criteria;
+      // Transform option to display only the language-specific label
+      const criteriaObj = criteria.toObject ? criteria.toObject() : criteria;
+
+      if (
+        criteriaObj.optionId &&
+        criteriaObj.optionId.en &&
+        criteriaObj.optionId.fr
+      ) {
+        const optionLabel =
+          criteriaObj.optionId[lang] || criteriaObj.optionId.fr;
+
+        criteriaObj.optionId = {
+          ...criteriaObj.optionId,
+          label: optionLabel,
+        };
+
+        // Remove en/fr fields to clean up the response
+        delete criteriaObj.optionId.en;
+        delete criteriaObj.optionId.fr;
+      }
+
+      logger.info(`Retrieved criteria ${criteriaId} in language ${lang}`);
+      return criteriaObj;
     } catch (error) {
       logger.error("Error getting criteria by ID:", error);
       throw error;
@@ -363,9 +413,10 @@ class CriteriaAssessmentService {
    * Get criteria statistics for a program
    * @param {String} programId - Program ID
    * @param {String} userId - User ID
+   * @param {String} lang - Language code (fr/en)
    * @returns {Promise<Object>} Criteria statistics
    */
-  async getCriteriaStats(programId, userId) {
+  async getCriteriaStats(programId, userId, lang = "fr") {
     try {
       // Verify program exists
       const program = await this.programRepository.findById(programId);
@@ -380,7 +431,17 @@ class CriteriaAssessmentService {
 
       // Group by option type or category if available
       const statsByOption = criteria.reduce((acc, criteria) => {
-        const optionName = criteria.optionId?.name || "Unknown";
+        let optionName = "Unknown";
+
+        if (criteria.optionId) {
+          // Use the label based on language
+          optionName =
+            criteria.optionId[lang] ||
+            criteria.optionId.fr ||
+            criteria.optionId.name ||
+            "Unknown";
+        }
+
         acc[optionName] = (acc[optionName] || 0) + 1;
         return acc;
       }, {});
