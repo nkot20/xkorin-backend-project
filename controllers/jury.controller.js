@@ -376,6 +376,35 @@ class JuryController {
   }
 
   /**
+   * Get assessment criteria options
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getAssessmentCriteriaOptions(req, res) {
+    try {
+      const language = req.lang || req.headers["accept-language"] || "fr";
+
+      logger.info("Jury requesting assessment criteria options");
+
+      const result = await JuryService.getAssessmentCriteriaOptions(language);
+
+      return res.status(200).json({
+        success: true,
+        message: "Assessment criteria options retrieved successfully",
+        data: result.data,
+        totalCount: result.totalCount,
+      });
+    } catch (error) {
+      logger.error("Error in getAssessmentCriteriaOptions controller:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Error retrieving assessment criteria options",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
    * Get detailed information about a specific project for jury evaluation
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
