@@ -42,14 +42,14 @@ router.get(
 
       res.status(200).json({
         success: true,
-        message: "Détails de l'invitation récupérés avec succès",
+        message: "Invitation details retrieved successfully",
         data: invitationDetails,
       });
     } catch (error) {
       console.error("Error getting invitation details:", error);
       res.status(404).json({
         success: false,
-        message: "Invitation non trouvée ou expirée",
+        message: "Invitation not found or expired",
         error:
           process.env.NODE_ENV === "development" ? error.message : undefined,
       });
