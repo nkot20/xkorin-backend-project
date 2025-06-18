@@ -10,6 +10,12 @@ router.post(
   phaseTransitionController.triggerPreselectionTransition
 );
 
+// Transition a project to selection step when it has been preselected
+router.post(
+  "/preselected-to-selection/:programId/:projectId",
+  phaseTransitionController.triggerPreselectedToSelectionTransition
+);
+
 router.post(
   "/selection/:programId",
   phaseTransitionController.triggerSelectionTransition
