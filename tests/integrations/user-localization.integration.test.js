@@ -6,7 +6,7 @@ const Usager = require('../../models/Usager');
 const Company = require('../../models/Company');
 const UsagerCompany = require('../../models/UsagerCompany');
 
-describe('User Location Integration Tests', () => {
+describe('User Localization Integration Tests', () => {
   let testUser, testUsager, testCompany, testUsagerCompany;
 
   beforeAll(async () => {
@@ -70,7 +70,7 @@ describe('User Location Integration Tests', () => {
     it('devrait mettre à jour avec succès la localisation de l\'utilisateur', async () => {
       const updateData = {
         function: 'Senior Developer',
-        location: {
+        localization: {
           name: 'Paris, France',
           coordinates: {
             type: 'Point',
@@ -90,14 +90,14 @@ describe('User Location Integration Tests', () => {
       // Vérifier que les données ont été sauvegardées en base
       const updatedUsager = await Usager.findById(testUsager._id);
       expect(updatedUsager.function).toBe('Senior Developer');
-      expect(updatedUsager.location.name).toBe('Paris, France');
-      expect(updatedUsager.location.coordinates.coordinates).toEqual([2.3522, 48.8566]);
-      expect(updatedUsager.location.coordinates.type).toBe('Point');
+      expect(updatedUsager.localization.name).toBe('Paris, France');
+      expect(updatedUsager.localization.coordinates.coordinates).toEqual([2.3522, 48.8566]);
+      expect(updatedUsager.localization.coordinates.type).toBe('Point');
     });
 
     it('devrait rejeter une mise à jour avec coordonnées invalides - longitude', async () => {
       const updateData = {
-        location: {
+        localization: {
           name: 'Invalid Location',
           coordinates: {
             type: 'Point',
@@ -116,7 +116,7 @@ describe('User Location Integration Tests', () => {
 
     it('devrait rejeter une mise à jour avec coordonnées invalides - latitude', async () => {
       const updateData = {
-        location: {
+        localization: {
           name: 'Invalid Location',
           coordinates: {
             type: 'Point',
@@ -135,7 +135,7 @@ describe('User Location Integration Tests', () => {
 
     it('devrait accepter une localisation avec seulement le nom', async () => {
       const updateData = {
-        location: {
+        localization: {
           name: 'Lyon, France'
           // Pas de coordonnées
         }
@@ -147,8 +147,8 @@ describe('User Location Integration Tests', () => {
         .expect(200);
 
       const updatedUsager = await Usager.findById(testUsager._id);
-      expect(updatedUsager.location.name).toBe('Lyon, France');
-      expect(updatedUsager.location.coordinates).toBeUndefined();
+      expect(updatedUsager.localization.name).toBe('Lyon, France');
+      expect(updatedUsager.localization.coordinates).toBeUndefined();
     });
 
     it('devrait mettre à jour plusieurs champs en même temps', async () => {
@@ -157,7 +157,7 @@ describe('User Location Integration Tests', () => {
         matrimonial_status: 'Married',
         mobile_no: '+33123456789',
         gender: 'Male',
-        location: {
+        localization: {
           name: 'Marseille, France',
           coordinates: {
             type: 'Point',
@@ -176,8 +176,8 @@ describe('User Location Integration Tests', () => {
       expect(updatedUsager.matrimonial_status).toBe('Married');
       expect(updatedUsager.mobile_no).toBe('+33123456789');
       expect(updatedUsager.gender).toBe('Male');
-      expect(updatedUsager.location.name).toBe('Marseille, France');
-      expect(updatedUsager.location.coordinates.coordinates).toEqual([5.3698, 43.2965]);
+      expect(updatedUsager.localization.name).toBe('Marseille, France');
+      expect(updatedUsager.localization.coordinates.coordinates).toEqual([5.3698, 43.2965]);
     });
 
     it('devrait rejeter une requête sans données', async () => {
@@ -194,7 +194,7 @@ describe('User Location Integration Tests', () => {
     it('devrait retourner les informations complètes de l\'utilisateur avec localisation', async () => {
       // Mettre à jour l'usager avec une localisation
       await Usager.findByIdAndUpdate(testUsager._id, {
-        location: {
+        localization: {
           name: 'Toulouse, France',
           coordinates: {
             type: 'Point',
@@ -212,8 +212,8 @@ describe('User Location Integration Tests', () => {
       expect(response.body.company).toBeDefined();
 
       expect(response.body.user._id).toBe(testUser._id.toString());
-      expect(response.body.usager.location.name).toBe('Toulouse, France');
-      expect(response.body.usager.location.coordinates.coordinates).toEqual([1.4442, 43.6047]);
+      expect(response.body.usager.localization.name).toBe('Toulouse, France');
+      expect(response.body.usager.localization.coordinates.coordinates).toEqual([1.4442, 43.6047]);
       expect(response.body.company.name).toBe('Test Company');
     });
 
@@ -254,7 +254,7 @@ describe('User Location Integration Tests', () => {
     validCoordinates.forEach(({ name, coords }) => {
       it(`should accept valid coordinates: ${name}`, async () => {
         const updateData = {
-          location: {
+          localization: {
             name,
             coordinates: {
               type: 'Point',
@@ -269,7 +269,7 @@ describe('User Location Integration Tests', () => {
           .expect(200);
 
         const updatedUsager = await Usager.findById(testUsager._id);
-        expect(updatedUsager.location.coordinates.coordinates).toEqual(coords);
+        expect(updatedUsager.localization.coordinates.coordinates).toEqual(coords);
       });
     });
 
@@ -286,7 +286,7 @@ describe('User Location Integration Tests', () => {
     invalidCoordinates.forEach(({ name, coords }) => {
       it(`should reject invalid coordinates: ${name}`, async () => {
         const updateData = {
-          location: {
+          localization: {
             name,
             coordinates: {
               type: 'Point',

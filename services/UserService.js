@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 const userRepository = require("../repositories/UserRepository");
 const KeycloakService = require("./keycloakService");
 const UserNotFoundError = require("../exceptions/UserNotFoundError");
@@ -12,6 +13,17 @@ const UserNotEmployeeError = require("../exceptions/UserNotEmployeeError");
 const AccessDeniedAdminRequiredError = require("../exceptions/AccessDeniedAdminRequiredError");
 const InstitutionNotFoundForEmployeeError = require("../exceptions/InstitutionNotFoundForEmployeeError");
 const logger = require("../logger");
+=======
+const userRepository = require('../repositories/UserRepository');
+const KeycloakService = require('./keycloakService');
+const UserNotFoundError = require('../exceptions/UserNotFoundError');
+const ServerInternalError = require('../exceptions/ServerInternalError');
+const ValidationError = require('../exceptions/ValidationError'); // Custom error for invalid data
+const InvalidLocalizationError = require('../exceptions/usager/InvalidLocalizationError');
+const UserRepository = require('../repositories/UserRepository');
+const UsagerRepository = require('../repositories/UsagerRepository');
+const logger = require('../logger');
+>>>>>>> d7f6a14 (XKOR-291_Fix_update_user_and_user_me_with_localization)
 
 class UserService {
   async updateUser(keycloakId, updates) {
@@ -161,14 +173,22 @@ class UserService {
       if (!user) {
         throw new UserNotFoundError();
       }
+<<<<<<< HEAD
 
       // Validate location data if provided
       if (updates.location) {
         this.validateLocation(updates.location);
+=======
+  
+      // Validate localization data if provided
+      if (updates.localization) {
+        this.validateLocalization(updates.localization);
+>>>>>>> d7f6a14 (XKOR-291_Fix_update_user_and_user_me_with_localization)
       }
 
       // Filter updates for user and usager
       const allowedFields = {
+<<<<<<< HEAD
         user: [
           "email",
           "name",
@@ -187,6 +207,10 @@ class UserService {
           "location",
           "function",
         ],
+=======
+        user: ['email', 'name', 'status', 'avatar', 'role', 'isValided', 'alreadyLogin'],
+        usager: ['matrimonial_status', 'level_of_education', 'mobile_no', 'birthdate', 'gender', 'localization', 'function']
+>>>>>>> d7f6a14 (XKOR-291_Fix_update_user_and_user_me_with_localization)
       };
 
       const filteredUpdates = {
@@ -245,6 +269,52 @@ class UserService {
       }
     }
   }
+<<<<<<< HEAD
+=======
+
+  // Helper method to validate localization data
+  validateLocalization(localization) {
+    try {
+      // If localization is provided, validate its structure
+      if (localization && typeof localization === 'object') {
+        // If coordinates are provided, validate them
+        if (localization.coordinates && localization.coordinates.coordinates) {
+          const coords = localization.coordinates.coordinates;
+          
+          if (!Array.isArray(coords) || coords.length !== 2) {
+            throw new InvalidLocalizationError('Les coordonnées doivent être un tableau de 2 éléments [longitude, latitude]');
+          }
+          
+          const [longitude, latitude] = coords;
+          
+          if (typeof longitude !== 'number' || typeof latitude !== 'number') {
+            throw new InvalidLocalizationError('La longitude et la latitude doivent être des nombres');
+          }
+          
+          if (longitude < -180 || longitude > 180) {
+            throw new InvalidLocalizationError('La longitude doit être comprise entre -180 et 180');
+          }
+          
+          if (latitude < -90 || latitude > 90) {
+            throw new InvalidLocalizationError('La latitude doit être comprise entre -90 et 90');
+          }
+        }
+        
+        // Validate name if provided
+        if (localization.name && typeof localization.name !== 'string') {
+          throw new InvalidLocalizationError('Le nom de la localisation doit être une chaîne de caractères');
+        }
+      }
+    } catch (error) {
+      if (error instanceof InvalidLocalizationError) {
+        throw error;
+      }
+      throw new InvalidLocalizationError('Format de localisation invalide');
+    }
+  }
+  
+  
+>>>>>>> d7f6a14 (XKOR-291_Fix_update_user_and_user_me_with_localization)
 
   // Helper method to validate location data
   validateLocation(location) {

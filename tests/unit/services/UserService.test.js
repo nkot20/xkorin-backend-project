@@ -1,5 +1,5 @@
 const UserService = require('../../../services/UserService');
-const InvalidLocationError = require('../../../exceptions/usager/InvalidLocationError');
+const InvalidLocalizationError = require('../../../exceptions/usager/InvalidLocalizationError');
 const UserNotFoundError = require('../../../exceptions/UserNotFoundError');
 const UserRepository = require('../../../repositories/UserRepository');
 const UsagerRepository = require('../../../repositories/UsagerRepository');
@@ -14,9 +14,9 @@ describe('UserService', () => {
     jest.clearAllMocks();
   });
 
-  describe('validateLocation', () => {
+  describe('validateLocalization', () => {
     it('should validate valid coordinates', () => {
-      const validLocation = {
+      const validLocalization = {
         name: 'Paris',
         coordinates: {
           type: 'Point',
@@ -25,12 +25,12 @@ describe('UserService', () => {
       };
 
       expect(() => {
-        UserService.validateLocation(validLocation);
+        UserService.validateLocalization(validLocalization);
       }).not.toThrow();
     });
 
     it('should reject coordinates with invalid longitude', () => {
-      const invalidLocation = {
+      const invalidLocalization = {
         coordinates: {
           type: 'Point',
           coordinates: [200, 48.8566] // longitude > 180
@@ -38,12 +38,12 @@ describe('UserService', () => {
       };
 
       expect(() => {
-        UserService.validateLocation(invalidLocation);
-      }).toThrow(InvalidLocationError);
+        UserService.validateLocalization(invalidLocalization);
+      }).toThrow(InvalidLocalizationError);
     });
 
     it('should reject coordinates with invalid latitude', () => {
-      const invalidLocation = {
+      const invalidLocalization = {
         coordinates: {
           type: 'Point',
           coordinates: [2.3522, 100] // latitude > 90
@@ -51,12 +51,12 @@ describe('UserService', () => {
       };
 
       expect(() => {
-        UserService.validateLocation(invalidLocation);
-      }).toThrow(InvalidLocationError);
+        UserService.validateLocalization(invalidLocalization);
+      }).toThrow(InvalidLocalizationError);
     });
 
     it('should reject coordinates with an incorrect number of elements', () => {
-      const invalidLocation = {
+      const invalidLocalization = {
         coordinates: {
           type: 'Point',
           coordinates: [2.3522] // only 1 element
@@ -64,12 +64,12 @@ describe('UserService', () => {
       };
 
       expect(() => {
-        UserService.validateLocation(invalidLocation);
-      }).toThrow(InvalidLocationError);
+        UserService.validateLocalization(invalidLocalization);
+      }).toThrow(InvalidLocalizationError);
     });
 
     it('should reject non-numeric coordinates', () => {
-      const invalidLocation = {
+      const invalidLocalization = {
         coordinates: {
           type: 'Point',
           coordinates: ['2.3522', 48.8566] // string instead of number
@@ -77,22 +77,22 @@ describe('UserService', () => {
       };
 
       expect(() => {
-        UserService.validateLocation(invalidLocation);
-      }).toThrow(InvalidLocationError);
+        UserService.validateLocalization(invalidLocalization);
+      }).toThrow(InvalidLocalizationError);
     });
 
-    it('should accept a location without coordinates', () => {
-      const locationWithoutCoords = {
+    it('should accept a localization without coordinates', () => {
+      const localizationWithoutCoords = {
         name: 'Paris'
       };
 
       expect(() => {
-        UserService.validateLocation(locationWithoutCoords);
+        UserService.validateLocalization(localizationWithoutCoords);
       }).not.toThrow();
     });
 
-    it('should reject a location name that is not a string', () => {
-      const invalidLocation = {
+    it('should reject a localization name that is not a string', () => {
+      const invalidLocalization = {
         name: 123, // number instead of string
         coordinates: {
           type: 'Point',
@@ -101,8 +101,8 @@ describe('UserService', () => {
       };
 
       expect(() => {
-        UserService.validateLocation(invalidLocation);
-      }).toThrow(InvalidLocationError);
+        UserService.validateLocalization(invalidLocalization);
+      }).toThrow(InvalidLocalizationError);
     });
   });
 
@@ -125,10 +125,10 @@ describe('UserService', () => {
       UsagerRepository.updateUsager = jest.fn().mockResolvedValue(mockUsager);
     });
 
-    it('should update an usager with valid location', async () => {
+    it('should update an usager with valid localization', async () => {
       const updates = {
         function: 'Senior Developer',
-        location: {
+        localization: {
           name: 'Lyon',
           coordinates: {
             type: 'Point',
@@ -146,7 +146,7 @@ describe('UserService', () => {
         mockUsager._id,
         expect.objectContaining({
           function: 'Senior Developer',
-          location: updates.location
+          localization: updates.localization
         })
       );
     });
@@ -154,7 +154,7 @@ describe('UserService', () => {
     it('devrait lever une erreur avec une localisation invalide', async () => {
       const updates = {
         function: 'Senior Developer',
-        location: {
+        localization: {
           coordinates: {
             type: 'Point',
             coordinates: [200, 48.8566] // longitude invalide
@@ -164,10 +164,10 @@ describe('UserService', () => {
 
       await expect(
         UserService.updateUserAndUsager('keycloak123', updates, 'user123')
-      ).rejects.toThrow(InvalidLocationError);
+      ).rejects.toThrow(InvalidLocalizationError);
     });
 
-    it('should update with standard fields without location', async () => {
+    it('should update with standard fields without localization', async () => {
       const updates = {
         function: 'Senior Developer',
         matrimonial_status: 'Married',
