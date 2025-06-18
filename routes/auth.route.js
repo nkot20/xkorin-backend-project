@@ -1,24 +1,24 @@
-const express = require('express');
-const passport = require('passport');
-const jwt = require('jsonwebtoken');
-const Joi = require('joi');
-const dotenv = require('dotenv').config();
-const authMiddleware = require('../middlewares/authenticate.middleware');
-const validateSchema = require('../middlewares/validationSchema');
-const asyncHandler = require('../middlewares/asyncHandler');
+const express = require("express");
+const passport = require("passport");
+const jwt = require("jsonwebtoken");
+const Joi = require("joi");
+const dotenv = require("dotenv").config();
+const authMiddleware = require("../middlewares/authenticate.middleware");
+const validateSchema = require("../middlewares/validationSchema");
+const asyncHandler = require("../middlewares/asyncHandler");
 
-const User = require('../models/User');
-const ROLE = require('../config/role');
+const User = require("../models/User");
+const ROLE = require("../config/role");
 
-const companyRepository = require('../repositories/CompanyRepository');
-const personRepository = require('../repositories/PersonRepository');
+const companyRepository = require("../repositories/CompanyRepository");
+const personRepository = require("../repositories/PersonRepository");
 
-const institutionService = require('../services/InstitutionService');
-const authService = require('../services/AuthService');
+const institutionService = require("../services/InstitutionService");
+const authService = require("../services/AuthService");
 
-const authController = require('../controllers/auth/auth.controller');
+const authController = require("../controllers/auth/auth.controller");
 
-const logger = require('../logger');
+const logger = require("../logger");
 
 // =====================
 // Router Configuration
@@ -46,7 +46,7 @@ const signupSchema = Joi.object({
   username: Joi.string().min(3).max(30).required(),
   email: Joi.string().email().required(),
   password: Joi.string().min(6).required(),
-  type: Joi.string().valid('company', 'institution').required(),
+  type: Joi.string().valid("company", "institution").required(),
   company: Joi.string().optional(),
   agreements: Joi.boolean().optional().default(false),
   profil: Joi.string().optional(),
@@ -83,21 +83,19 @@ const resetPasswordSchema = Joi.object({
   email: Joi.string().email().required(),
   oldPassword: Joi.string().required(),
   newPassword: Joi.string().min(6).required(),
- 
 });
 
 const confirmPasswordSchema = Joi.object({
   token: Joi.string().required(),
   newPassword: Joi.string().min(6).required(),
- 
 });
 /**
  * Validation schema for forgot password request
  */
 const forgotPasswordSchema = Joi.object({
   email: Joi.string().email().required().messages({
-    'string.email': 'Email must be a valid email address.',
-    'any.required': 'Email is required.',
+    "string.email": "Email must be a valid email address.",
+    "any.required": "Email is required.",
   }),
 });
 
@@ -106,6 +104,15 @@ const forgotPasswordSchema = Joi.object({
  */
 const validateEmailSchema = Joi.object({
   token: Joi.string().required(),
+});
+
+/**
+ * Validation schema for change temporary password
+ */
+const changeTemporaryPasswordSchema = Joi.object({
+  email: Joi.string().email().required(),
+  temporaryPassword: Joi.string().required(),
+  newPassword: Joi.string().min(6).required(),
 });
 
 // =====================
@@ -119,7 +126,7 @@ const validateEmailSchema = Joi.object({
  */
 const generateAccessToken = (user) => {
   const payload = { sub: user._id };
-  return jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '1h' });
+  return jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "1h" });
 };
 
 /**
@@ -129,7 +136,7 @@ const generateAccessToken = (user) => {
  */
 const generateRefreshToken = (user) => {
   const payload = { sub: user._id };
-  return jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '7d' });
+  return jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "7d" });
 };
 
 /**
@@ -140,7 +147,7 @@ const generateRefreshToken = (user) => {
  */
 const hasRole = (roles, role) => {
   if (!Array.isArray(roles)) {
-    throw new Error('First argument must be an array.');
+    throw new Error("First argument must be an array.");
   }
   return roles.includes(role);
 };
@@ -155,7 +162,7 @@ const hasRole = (roles, role) => {
  * @access Public
  */
 router.post(
-  '/signin',
+  "/signin",
   validateSchema(loginSchema),
   asyncHandler(async (req, res) => {
     await authController.signin(req, res);
@@ -168,7 +175,7 @@ router.post(
  * @access Public
  */
 router.post(
-  '/signup',
+  "/signup",
   validateSchema(signupSchema),
   asyncHandler(async (req, res) => {
     await authController.signup(req, res);
@@ -181,7 +188,7 @@ router.post(
  * @access Public
  */
 router.post(
-  '/sign-up',
+  "/sign-up",
   validateSchema(registerSchema),
   asyncHandler(async (req, res) => {
     const person = await authService.register(req.body);
@@ -189,7 +196,7 @@ router.post(
       user_email: person.email,
       timestamp,
     });
-    res.json({ message: 'Registration successful' });
+    res.json({ message: "Registration successful" });
   })
 );
 
@@ -199,8 +206,8 @@ router.post(
  * @access Private
  */
 router.get(
-  '/me',
-  passport.authenticate('jwt', { session: false }),
+  "/me",
+  passport.authenticate("jwt", { session: false }),
   (req, res) => {
     res.json(req.user);
   }
@@ -212,8 +219,8 @@ router.get(
  * @access Private
  */
 router.get(
-  '/meTest',
-  
+  "/meTest",
+
   (req, res) => {
     res.json(req.user);
   }
@@ -225,8 +232,10 @@ router.get(
  * @access Private
  */
 
-
-router.post('/sign-in-with-token', asyncHandler(authController.signInWithToken));
+router.post(
+  "/sign-in-with-token",
+  asyncHandler(authController.signInWithToken)
+);
 
 /**
  * @route POST /token/refresh
@@ -234,7 +243,10 @@ router.post('/sign-in-with-token', asyncHandler(authController.signInWithToken))
  * @access Public
  */
 
-router.post('/token/refresh',  asyncHandler(authController.refreshToken.bind(authController)));
+router.post(
+  "/token/refresh",
+  asyncHandler(authController.refreshToken.bind(authController))
+);
 
 /**
  * @route POST /forgot-password
@@ -246,17 +258,21 @@ router.post('/token/refresh',  asyncHandler(authController.refreshToken.bind(aut
 //   validateSchema(forgotPasswordSchema),
 //   authController.forgotPassword
 // );
-router.post('/forgot-password', validateSchema(forgotPasswordSchema), authController.forgotPassword);
+router.post(
+  "/forgot-password",
+  validateSchema(forgotPasswordSchema),
+  authController.forgotPassword
+);
 
 // Route pour confirmer la réinitialisation de mot de passe
-router.post('/confirm-password-reset', authController.confirmPasswordReset);
+router.post("/confirm-password-reset", authController.confirmPasswordReset);
 /**
  * @route POST /forgot-password
  * @desc Initiate forgot password process
  * @access Public
  */
 router.post(
-  '/confirm-password-reset',
+  "/confirm-password-reset",
   validateSchema(confirmPasswordSchema),
   authController.confirmPasswordReset
 );
@@ -266,10 +282,7 @@ router.post(
  * @desc Logout the user
  * @access Public
  */
-router.post(
-  '/logout',
-  authController.logout
-);
+router.post("/logout", authController.logout);
 
 /**
  * @route POST /reset-password
@@ -277,7 +290,7 @@ router.post(
  * @access Public
  */
 router.post(
-  '/reset-password',
+  "/reset-password",
   validateSchema(resetPasswordSchema),
   authController.resetPassword
 );
@@ -287,12 +300,90 @@ router.post(
  * @desc Confirm email using a token
  * @access Public
  */
-router.post(
-  '/confirm-email',
-  authController.isTokenValid
-);
+router.post("/confirm-email", authController.isTokenValid);
 
-router.post('/resend-confirmation', authController.resendConfirmationEmail);
+router.post("/resend-confirmation", authController.resendConfirmationEmail);
+
+/**
+ * @route POST /change-temporary-password
+ * @desc Change temporary password and get valid tokens
+ * @access Public
+ */
+router.post(
+  "/change-temporary-password",
+  validateSchema(changeTemporaryPasswordSchema),
+  asyncHandler(async (req, res) => {
+    try {
+      const { email, temporaryPassword, newPassword } = req.body;
+
+      // First, authenticate with temporary password to verify it's correct
+      const tokens = await authService.authenticateUserWithKeycloak(
+        email,
+        temporaryPassword
+      );
+
+      if (!tokens.isTemporaryPassword) {
+        return res.status(400).json({
+          success: false,
+          message: "This user does not have a temporary password",
+        });
+      }
+
+      // Get the user from database
+      const user = await User.findOne({ email: email.toLowerCase() });
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: "User not found",
+        });
+      }
+
+      // Update password in Keycloak
+      const KeycloakService = require("../services/keycloakService");
+      const adminAccessToken = await KeycloakService.getAdminAccessToken();
+      await KeycloakService.updatePassword(
+        user.keycloakId,
+        newPassword,
+        adminAccessToken
+      );
+
+      // Now authenticate with new password to get valid tokens
+      const newTokens = await authService.authenticateUserWithKeycloak(
+        email,
+        newPassword
+      );
+
+      // Clear validation token since password is now permanent
+      await User.findByIdAndUpdate(user._id, {
+        $unset: {
+          validationToken: 1,
+          validationExpirationToken: 1,
+        },
+      });
+
+      res.status(200).json({
+        success: true,
+        message: "Password changed successfully",
+        access_token: newTokens.access_token,
+        refresh_token: newTokens.refresh_token,
+        token_type: newTokens.token_type,
+        expires_in: newTokens.expires_in,
+        user: {
+          id: user._id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+        },
+      });
+    } catch (error) {
+      logger.error("Error changing temporary password:", error);
+      res.status(500).json({
+        success: false,
+        message: "Internal server error",
+      });
+    }
+  })
+);
 
 // =====================
 // Export Router

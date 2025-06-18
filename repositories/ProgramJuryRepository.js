@@ -74,21 +74,28 @@ class ProgramJuryRepository {
    */
   async findByUserAndProgram(userId, programId) {
     try {
-      return await ProgramJury.findOne({ programId })
+      // First, find the jury by userId
+      const Jury = require("../models/Jury").Jury;
+      const jury = await Jury.findOne({ userId }).lean();
+
+      if (!jury) {
+        return null;
+      }
+
+      // Then find the ProgramJury by juryId and programId
+      return await ProgramJury.findOne({
+        juryId: jury._id,
+        programId: programId,
+      })
         .populate({
           path: "juryId",
-          match: { userId: userId },
           populate: {
             path: "userId",
             select: "name email mobile_no status",
           },
         })
         .populate("programId", "name code startDate endDate status")
-        .lean()
-        .then((result) => {
-          // If jury doesn't match the user, return null
-          return result && result.juryId ? result : null;
-        });
+        .lean();
     } catch (error) {
       logger.error("Error finding program jury by user and program:", error);
       throw error;
@@ -317,16 +324,16 @@ class ProgramJuryRepository {
             rapporteurs: {
               $sum: {
                 $cond: {
-                  if: { $in: [JuryRoles.RAPPORTEUR, "$roles"] },
+                  if: { $in: [JuryRoles.REPORTER, "$roles"] },
                   then: 1,
                   else: 0,
                 },
               },
             },
-            evaluateurs: {
+            EVALUATORs: {
               $sum: {
                 $cond: {
-                  if: { $in: [JuryRoles.EVALUATEUR, "$roles"] },
+                  if: { $in: [JuryRoles.EVALUATOR, "$roles"] },
                   then: 1,
                   else: 0,
                 },
@@ -366,7 +373,7 @@ class ProgramJuryRepository {
             totalMembers: 0,
             presidents: 0,
             rapporteurs: 0,
-            evaluateurs: 0,
+            EVALUATORs: 0,
             validAccess: 0,
             expiredAccess: 0,
           };

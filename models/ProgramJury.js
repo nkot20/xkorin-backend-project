@@ -92,17 +92,17 @@ programJurySchema.virtual("isPresident").get(function () {
 
 // Virtual to check if user is rapporteur
 programJurySchema.virtual("isRapporteur").get(function () {
-  return this.roles && this.roles.includes(JuryRoles.RAPPORTEUR);
+  return this.roles && this.roles.includes(JuryRoles.REPORTER);
 });
 
 // Virtual to get primary role (highest priority)
 programJurySchema.virtual("primaryRole").get(function () {
   if (this.roles && this.roles.includes(JuryRoles.PRESIDENT)) {
     return JuryRoles.PRESIDENT;
-  } else if (this.roles && this.roles.includes(JuryRoles.RAPPORTEUR)) {
-    return JuryRoles.RAPPORTEUR;
+  } else if (this.roles && this.roles.includes(JuryRoles.REPORTER)) {
+    return JuryRoles.REPORTER;
   }
-  return JuryRoles.EVALUATEUR;
+  return JuryRoles.EVALUATOR;
 });
 
 // Compound index to prevent duplicate jury-program entries
@@ -185,12 +185,12 @@ programJurySchema.methods.acceptInvitation = function () {
   return this.save();
 };
 
-// Ensure everyone has at least EVALUATEUR role
+// Ensure everyone has at least EVALUATOR role
 programJurySchema.pre("save", function (next) {
   if (!this.roles || this.roles.length === 0) {
-    this.roles = [JuryRoles.EVALUATEUR];
-  } else if (!this.roles.includes(JuryRoles.EVALUATEUR)) {
-    this.roles.push(JuryRoles.EVALUATEUR);
+    this.roles = [JuryRoles.EVALUATOR];
+  } else if (!this.roles.includes(JuryRoles.EVALUATOR)) {
+    this.roles.push(JuryRoles.EVALUATOR);
   }
 
   // Check that the expiration date is after the activation date
