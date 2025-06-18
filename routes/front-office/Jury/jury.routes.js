@@ -161,6 +161,17 @@ router.get(
 );
 
 /**
+ * @route   GET /api/jury/:juryId/programs
+ * @desc    Get all programs for a specific jury member
+ * @access  Private (Jury Member)
+ */
+router.get(
+  "/:juryId/programs",
+  validateParams(juryIdSchema),
+  JuryController.getProgramsForJury
+);
+
+/**
  * @route   GET /api/jury/:juryId
  * @desc    Get a jury member by ID
  * @access  Private (Institution Coordinator, Jury Member)
@@ -214,49 +225,6 @@ router.post(
   "/programs/:programId/jury/deactivate",
   validateParams(programIdSchema),
   JuryController.deactivateJuryForProgram
-);
-
-/**
- * @route   GET /api/jury/invitation/:token
- * @desc    Get jury invitation details by token
- * @access  Public
- */
-router.get(
-  "/invitation/:token",
-  validateParams(invitationTokenSchema),
-  async (req, res) => {
-    try {
-      const { token } = req.params;
-      const JuryService = require("../../../services/JuryService");
-
-      const invitationDetails = await JuryService.getInvitationDetails(token);
-
-      res.status(200).json({
-        success: true,
-        message: "Détails de l'invitation récupérés avec succès",
-        data: invitationDetails,
-      });
-    } catch (error) {
-      console.error("Error getting invitation details:", error);
-      res.status(404).json({
-        success: false,
-        message: "Invitation non trouvée ou expirée",
-        error:
-          process.env.NODE_ENV === "development" ? error.message : undefined,
-      });
-    }
-  }
-);
-
-/**
- * @route   POST /api/jury/invitation/:token/accept
- * @desc    Accept jury invitation (no password required)
- * @access  Public
- */
-router.post(
-  "/invitation/:token/accept",
-  validateParams(invitationTokenSchema),
-  JuryController.acceptInvitation
 );
 
 /**

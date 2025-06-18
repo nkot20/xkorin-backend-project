@@ -127,25 +127,24 @@ class ProgramJuryRepository {
   }
 
   /**
-   * Find all program juries for a jury
+   * Find all program juries by jury ID
    * @param {String} juryId - The jury ID
-   * @returns {Promise<Array>} Array of program juries
+   * @returns {Promise<Array>} List of program juries with populated program details
    */
   async findByJuryId(juryId) {
     try {
       return await ProgramJury.find({ juryId })
+        .populate("programId")
         .populate({
           path: "juryId",
           populate: {
             path: "userId",
-            select: "name email mobile_no status",
+            select: "name email",
           },
         })
-        .populate("programId", "name code startDate endDate status")
-        .sort({ createdAt: -1 })
-        .lean();
+        .sort({ createdAt: -1 });
     } catch (error) {
-      logger.error("Error finding program juries by jury:", error);
+      logger.error("Error finding program juries by jury ID:", error);
       throw error;
     }
   }

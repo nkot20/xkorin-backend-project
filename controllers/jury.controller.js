@@ -449,6 +449,43 @@ class JuryController {
       });
     }
   }
+
+  /**
+   * Get programs for a specific jury member
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProgramsForJury(req, res) {
+    try {
+      const { juryId } = req.params;
+
+      const programs = await JuryService.getProgramsForJury(juryId);
+
+      res.status(200).json({
+        success: true,
+        message: "Programs retrieved successfully",
+        data: programs,
+        count: programs.length,
+      });
+    } catch (error) {
+      logger.error("Error in getProgramsForJury controller:", error);
+
+      if (error instanceof JuryNotFoundError) {
+        return res.status(404).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.headers["accept-language"] || "en"),
+        });
+      }
+
+      res.status(500).json({
+        success: false,
+        message: "Internal server error",
+        error:
+          process.env.NODE_ENV === "development" ? error.message : undefined,
+      });
+    }
+  }
 }
 
 module.exports = new JuryController();

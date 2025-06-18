@@ -1379,6 +1379,66 @@ class JuryService {
       throw error;
     }
   }
+
+  /**
+   * Get programs for a specific jury member
+   * @param {String} juryId - The jury member ID
+   * @returns {Promise<Array>} List of programs with jury details
+   */
+  async getProgramsForJury(juryId) {
+    try {
+      if (!juryId) {
+        throw new Error("Jury ID is required");
+      }
+
+      // Find all program-jury relationships for this jury
+      const programJuries = await this.programJuryRepository.findByJuryId(
+        juryId
+      );
+
+      if (!programJuries || programJuries.length === 0) {
+        return [];
+      }
+
+      // Format the response with program details and jury status
+      const programs = programJuries.map((programJury) => ({
+        program: {
+          id: programJury.programId._id,
+          name: programJury.programId.name,
+          code: programJury.programId.code,
+          status: programJury.programId.status,
+          startDate: programJury.programId.startDate,
+          endDate: programJury.programId.endDate,
+          description: programJury.programId.description,
+          amount: programJury.programId.amount,
+          numberOfParticipants: programJury.programId.numberOfParticipants,
+        },
+        juryDetails: {
+          roles: programJury.roles,
+          primaryRole: programJury.primaryRole,
+          isActive: programJury.isActive,
+          isAccessValid: programJury.isAccessValid,
+          isExpired: programJury.isExpired,
+          activationDate: programJury.activationDate,
+          expirationDate: programJury.expirationDate,
+          invitationAccepted: programJury.invitationAccepted,
+          invitationAcceptedAt: programJury.invitationAcceptedAt,
+          invitationSentAt: programJury.invitationSentAt,
+        },
+        institution: programJury.programId.institutionId
+          ? {
+              id: programJury.programId.institutionId,
+            }
+          : null,
+      }));
+
+      logger.info(`Retrieved ${programs.length} programs for jury ${juryId}`);
+      return programs;
+    } catch (error) {
+      logger.error("Error getting programs for jury:", error);
+      throw error;
+    }
+  }
 }
 
 module.exports = new JuryService();
