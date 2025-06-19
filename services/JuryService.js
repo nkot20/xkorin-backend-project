@@ -524,6 +524,158 @@ class JuryService {
   }
 
   /**
+   * Send invitation email to jury member
+   * @param {Object} data - Object containing programJury, jury, user, isNewUser, tempPassword
+   * @param {String} language - The language code
+   * @returns {Promise<void>}
+   */
+  async sendInvitationEmail(data, language = "fr") {
+    try {
+      const { programJury, jury, user, isNewUser, tempPassword } = data;
+
+      logger.info(
+        `sendInvitationEmail called with: userEmail=${
+          user.email
+        }, isNewUser=${isNewUser}, tempPassword=${tempPassword}, hasPassword=${!!tempPassword}`
+      );
+
+      // Get program details
+      const program = await Program.findById(programJury.programId);
+      if (!program) {
+        throw new Error("Program not found");
+      }
+
+      // Generate invitation token for tracking
+      const invitationToken = crypto.randomBytes(32).toString("hex");
+
+      // Store invitation token in ProgramJury
+      await this.programJuryRepository.update(programJury._id, {
+        invitationToken,
+        invitationSentAt: new Date(),
+        isNewUser,
+        tempPassword: isNewUser ? tempPassword : undefined,
+      });
+
+      // Create invitation link
+      const invitationLink = `${process.env.FRONTEND_URL}/jury/invitation/${invitationToken}`;
+
+      // Determine role display
+      const roles = programJury.roles || [JuryRoles.EVALUATOR];
+      let displayRole = "Evaluator";
+      let fullRoleDescription = "Evaluator";
+
+      // Build role description based on all roles
+      const roleDescriptions = [];
+      if (roles.includes(JuryRoles.PRESIDENT)) {
+        roleDescriptions.push("President");
+        displayRole = "President"; // Primary role for display
+      }
+      if (roles.includes(JuryRoles.REPORTER)) {
+        roleDescriptions.push("Reporter");
+        if (displayRole === "Evaluator") displayRole = "Reporter";
+      }
+      if (roles.includes(JuryRoles.EVALUATOR)) {
+        roleDescriptions.push("Evaluator");
+      }
+
+      fullRoleDescription = roleDescriptions.join(" et ");
+
+      // Build email subject and content based on language
+      const subjects = {
+        fr: `Invitation au Jury - ${program.name}`,
+        en: `Jury Invitation - ${program.name}`,
+      };
+
+      const emailData = {
+        to: user.email,
+        subject: subjects[language] || subjects.fr,
+        template: "jury-invitation",
+        userName: user.name,
+        programName: program.name,
+        role: displayRole,
+        fullRoleDescription,
+        invitationLink,
+        companyName: jury.companyName || "",
+        areaOfExpertise: jury.areaOfExpertise || "",
+        tempPassword: isNewUser ? tempPassword : null,
+        isNewUser,
+        language,
+        expirationDate: programJury.expirationDate,
+        loginEmail: user.email,
+      };
+
+      await EmailService.sendEmail(emailData);
+
+      logger.info(
+        `Invitation email sent to: ${user.email} with token: ${invitationToken}`
+      );
+    } catch (error) {
+      logger.error("Error sending invitation email:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Resend invitation to jury member
+   * @param {String} programJuryId - The program jury ID (not jury ID)
+   * @param {String} language - The language code
+   * @returns {Promise<Object>} The updated program jury
+   */
+  async resendInvitation(programJuryId, language = "fr") {
+    try {
+      if (!programJuryId) {
+        throw new Error("Program jury ID is required");
+      }
+
+      const programJury = await this.programJuryRepository.findById(
+        programJuryId
+      );
+      if (!programJury) {
+        throw new JuryNotFoundError();
+      }
+
+      if (programJury.invitationAccepted) {
+        throw new JuryInvitationAlreadyAcceptedError();
+      }
+
+      // Generate new invitation token
+      const invitationToken = crypto.randomBytes(32).toString("hex");
+
+      const updatedProgramJury = await this.programJuryRepository.update(
+        programJuryId,
+        {
+          invitationToken,
+          invitationSentAt: new Date(),
+        }
+      );
+
+      // Send invitation email
+      await this.sendInvitationEmail(
+        {
+          programJury: updatedProgramJury,
+          jury: updatedProgramJury.juryId,
+          user: updatedProgramJury.juryId.userId,
+          isNewUser: updatedProgramJury.isNewUser,
+          tempPassword: updatedProgramJury.tempPassword,
+        },
+        language
+      );
+
+      logger.info(`Invitation resent to program jury: ${programJuryId}`);
+      return updatedProgramJury;
+    } catch (error) {
+      logger.error("Error resending invitation:", error);
+      if (
+        error instanceof JuryNotFoundError ||
+        error instanceof JuryInvitationAlreadyAcceptedError
+      ) {
+        throw error;
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Handle jury creation errors with cleanup
    * @param {Error} error - The error that occurred
    * @param {Object} resources - Resources to clean up
@@ -1340,6 +1492,102 @@ class JuryService {
       };
     } catch (error) {
       logger.error("Error getting project detail for selection:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get assessment criteria options
+   * @param {String} language - Language code (fr/en)
+   * @returns {Promise<Array>} Assessment criteria options
+   */
+  async getAssessmentCriteriaOptions(language = "fr") {
+    try {
+      const Option = require("../models/Option");
+      const { OptionType } = require("../utils/enum");
+
+      const useEnglish = language && language.toLowerCase().includes("en");
+
+      const assessmentOptions = await Option.find({
+        type: OptionType.ASSESSMENT_CRITERIA,
+      }).lean();
+
+      const formattedOptions = assessmentOptions.map((option) => ({
+        id: option._id,
+        value: option.value,
+        label: useEnglish ? option.en : option.fr,
+        isImportant: option.isItImportant,
+        position: option.position,
+        type: option.type,
+      }));
+
+      return {
+        success: true,
+        data: formattedOptions,
+        totalCount: formattedOptions.length,
+      };
+    } catch (error) {
+      logger.error("Error getting assessment criteria options:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get programs for a specific jury member
+   * @param {String} juryId - The jury member ID
+   * @returns {Promise<Array>} List of programs with jury details
+   */
+  async getProgramsForJury(juryId) {
+    try {
+      if (!juryId) {
+        throw new Error("Jury ID is required");
+      }
+
+      // Find all program-jury relationships for this jury
+      const programJuries = await this.programJuryRepository.findByJuryId(
+        juryId
+      );
+
+      if (!programJuries || programJuries.length === 0) {
+        return [];
+      }
+
+      // Format the response with program details and jury status
+      const programs = programJuries.map((programJury) => ({
+        program: {
+          id: programJury.programId._id,
+          name: programJury.programId.name,
+          code: programJury.programId.code,
+          status: programJury.programId.status,
+          startDate: programJury.programId.startDate,
+          endDate: programJury.programId.endDate,
+          description: programJury.programId.description,
+          amount: programJury.programId.amount,
+          numberOfParticipants: programJury.programId.numberOfParticipants,
+        },
+        juryDetails: {
+          roles: programJury.roles,
+          primaryRole: programJury.primaryRole,
+          isActive: programJury.isActive,
+          isAccessValid: programJury.isAccessValid,
+          isExpired: programJury.isExpired,
+          activationDate: programJury.activationDate,
+          expirationDate: programJury.expirationDate,
+          invitationAccepted: programJury.invitationAccepted,
+          invitationAcceptedAt: programJury.invitationAcceptedAt,
+          invitationSentAt: programJury.invitationSentAt,
+        },
+        institution: programJury.programId.institutionId
+          ? {
+              id: programJury.programId.institutionId,
+            }
+          : null,
+      }));
+
+      logger.info(`Retrieved ${programs.length} programs for jury ${juryId}`);
+      return programs;
+    } catch (error) {
+      logger.error("Error getting programs for jury:", error);
       throw error;
     }
   }

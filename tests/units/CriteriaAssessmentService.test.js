@@ -16,7 +16,7 @@ const JuryPermissions = require("../../middlewares/juryPermissions");
 jest.mock("../../repositories/CriteriaAssessmentRepository");
 jest.mock("../../repositories/OptionRepository");
 jest.mock("../../repositories/ProgramRepository");
-jest.mock("../../middleware/juryPermissions");
+jest.mock("../../middlewares/juryPermissions");
 jest.mock("../../logger");
 
 describe("CriteriaAssessmentService", () => {
@@ -81,7 +81,8 @@ describe("CriteriaAssessmentService", () => {
       // Act
       const result = await CriteriaAssessmentService.getCriteriaByProgram(
         mockProgramId,
-        mockUserId
+        mockUserId,
+        "fr"
       );
 
       // Assert
@@ -108,9 +109,96 @@ describe("CriteriaAssessmentService", () => {
       await expect(
         CriteriaAssessmentService.getCriteriaByProgram(
           mockProgramId,
-          mockUserId
+          mockUserId,
+          "fr"
         )
       ).rejects.toThrow(ProgramNotFoundError);
+    });
+
+    it("should successfully retrieve criteria with English labels when lang is 'en'", async () => {
+      // Arrange
+      const criteriaWithOptions = [
+        {
+          ...mockCriteria,
+          optionId: {
+            _id: mockOptionId,
+            value: 5,
+            en: "Technical Skills",
+            fr: "Compétences techniques",
+            type: "ASSESSMENT_CRITERIA",
+            position: "TOP",
+          },
+          toObject: () => ({
+            ...mockCriteria,
+            optionId: {
+              _id: mockOptionId,
+              value: 5,
+              en: "Technical Skills",
+              fr: "Compétences techniques",
+              type: "ASSESSMENT_CRITERIA",
+              position: "TOP",
+            },
+          }),
+        },
+      ];
+
+      mockProgramRepo.findById.mockResolvedValue(mockProgram);
+      mockCriteriaRepo.findByProgramId.mockResolvedValue(criteriaWithOptions);
+
+      // Act
+      const result = await CriteriaAssessmentService.getCriteriaByProgram(
+        mockProgramId,
+        mockUserId,
+        "en"
+      );
+
+      // Assert
+      expect(result.criteria[0].optionId.label).toBe("Technical Skills");
+      expect(result.criteria[0].optionId.en).toBeUndefined();
+      expect(result.criteria[0].optionId.fr).toBeUndefined();
+    });
+
+    it("should successfully retrieve criteria with French labels when lang is 'fr'", async () => {
+      // Arrange
+      const criteriaWithOptions = [
+        {
+          ...mockCriteria,
+          optionId: {
+            _id: mockOptionId,
+            value: 5,
+            en: "Technical Skills",
+            fr: "Compétences techniques",
+            type: "ASSESSMENT_CRITERIA",
+            position: "TOP",
+          },
+          toObject: () => ({
+            ...mockCriteria,
+            optionId: {
+              _id: mockOptionId,
+              value: 5,
+              en: "Technical Skills",
+              fr: "Compétences techniques",
+              type: "ASSESSMENT_CRITERIA",
+              position: "TOP",
+            },
+          }),
+        },
+      ];
+
+      mockProgramRepo.findById.mockResolvedValue(mockProgram);
+      mockCriteriaRepo.findByProgramId.mockResolvedValue(criteriaWithOptions);
+
+      // Act
+      const result = await CriteriaAssessmentService.getCriteriaByProgram(
+        mockProgramId,
+        mockUserId,
+        "fr"
+      );
+
+      // Assert
+      expect(result.criteria[0].optionId.label).toBe("Compétences techniques");
+      expect(result.criteria[0].optionId.en).toBeUndefined();
+      expect(result.criteria[0].optionId.fr).toBeUndefined();
     });
   });
 
@@ -400,9 +488,30 @@ describe("CriteriaAssessmentService", () => {
     it("should successfully retrieve criteria statistics", async () => {
       // Arrange
       const criteriaList = [
-        { ...mockCriteria, optionId: { name: "Technical Skills" } },
-        { ...mockCriteria, optionId: { name: "Technical Skills" } },
-        { ...mockCriteria, optionId: { name: "Communication" } },
+        {
+          ...mockCriteria,
+          optionId: {
+            name: "Technical Skills",
+            fr: "Compétences techniques",
+            en: "Technical Skills",
+          },
+        },
+        {
+          ...mockCriteria,
+          optionId: {
+            name: "Technical Skills",
+            fr: "Compétences techniques",
+            en: "Technical Skills",
+          },
+        },
+        {
+          ...mockCriteria,
+          optionId: {
+            name: "Communication",
+            fr: "Communication",
+            en: "Communication",
+          },
+        },
       ];
 
       mockProgramRepo.findById.mockResolvedValue(mockProgram);
@@ -412,14 +521,15 @@ describe("CriteriaAssessmentService", () => {
       // Act
       const result = await CriteriaAssessmentService.getCriteriaStats(
         mockProgramId,
-        mockUserId
+        mockUserId,
+        "fr"
       );
 
       // Assert
       expect(result).toEqual({
         totalCriteria: 3,
         criteriaByOption: {
-          "Technical Skills": 2,
+          "Compétences techniques": 2,
           Communication: 1,
         },
         program: {
