@@ -24,7 +24,7 @@ const UsagerSchema = new Schema({
       gender: {
         type: String,
       },
-      localization: {
+      location: {
         name: {
           type: String,
           required: false,
@@ -45,7 +45,7 @@ const UsagerSchema = new Schema({
                        coords[0] >= -180 && coords[0] <= 180 &&  // longitude
                        coords[1] >= -90 && coords[1] <= 90;      // latitude
               },
-              message: props => `${props.value} n'est pas un tableau de coordonnées valide [longitude, latitude]`
+              message: props => `${props.value} is not a valid coordinate array [longitude, latitude]`
             }
           }
         }
@@ -64,8 +64,8 @@ const UsagerSchema = new Schema({
 }, { timestamps: true });
 
 
-// Index for localization coordinates
-UsagerSchema.index({ "localization.coordinates": '2dsphere' });
+// Index for location coordinates
+UsagerSchema.index({ "location.coordinates": '2dsphere' });
 
 UsagerSchema.plugin(aggregatePaginate);
 
