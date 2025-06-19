@@ -1,5 +1,6 @@
 const Participant = require("../models/Participant");
 const Program = require("../models/Program");
+const PhaseProgram = require("../models/PhaseProgram");
 const { v4: uuidv4 } = require("uuid");
 const logger = require("../logger");
 const emailService = require("./emailService");
@@ -39,6 +40,7 @@ const participantRepository = require("../repositories/ParticipantRepository");
 const Project = require("../models/Project");
 const programService = require("../services/ProgramService");
 
+// Fonction helper pour valider les ObjectId
 const isValidObjectId = (id) => {
   return mongoose.Types.ObjectId.isValid(id);
 };
@@ -1406,8 +1408,7 @@ class ParticipantService {
       const programIds = programs.map((program) => program._id);
 
       // Get all program phases for these programs
-      const phasePrograms = await mongoose
-        .model("PhaseProgram")
+      const phasePrograms = await PhaseProgram
         .find({
           programId: { $in: programIds },
         })
@@ -1495,12 +1496,12 @@ class ParticipantService {
   async getParticipantEvolutionByProgramAndPhase(programId, phaseId) {
     try {
       // IDs validation
-      if (!isValidObjectId(programId)) {
+      if (!mongoose.Types.ObjectId.isValid(programId)) {
         logger.error(`Invalid program ID format: ${programId}`);
         throw new InvalidIdError("programId");
       }
 
-      if (!isValidObjectId(phaseId)) {
+      if (!mongoose.Types.ObjectId.isValid(phaseId)) {
         logger.error(`Invalid phase ID format: ${phaseId}`);
         throw new InvalidIdError("phaseId");
       }
@@ -1517,7 +1518,7 @@ class ParticipantService {
       }
 
       // Get program-phases for this program and phase
-      const phaseProgram = await mongoose.model("PhaseProgram").findOne({
+      const phaseProgram = await PhaseProgram.findOne({
         programId,
         phaseId,
       });

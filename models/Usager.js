@@ -24,6 +24,32 @@ const UsagerSchema = new Schema({
       gender: {
         type: String,
       },
+      location: {
+        name: {
+          type: String,
+          required: false,
+        },
+        coordinates: {
+          type: {
+            type: String,
+            default: 'Point',
+            enum: ['Point']
+          },
+          coordinates: {
+            type: [Number],
+            required: false,
+            validate: {
+              validator: function(coords) {
+                if (!coords || coords.length === 0) return true; // Allow empty for optional field
+                return coords.length === 2 && 
+                       coords[0] >= -180 && coords[0] <= 180 &&  // longitude
+                       coords[1] >= -90 && coords[1] <= 90;      // latitude
+              },
+              message: props => `${props.value} is not a valid coordinate array [longitude, latitude]`
+            }
+          }
+        }
+      },
       function: {
         type: String
       },
@@ -37,6 +63,9 @@ const UsagerSchema = new Schema({
       },
 }, { timestamps: true });
 
+
+// Index for location coordinates
+UsagerSchema.index({ "location.coordinates": '2dsphere' });
 
 UsagerSchema.plugin(aggregatePaginate);
 
