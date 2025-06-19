@@ -69,7 +69,7 @@ const updateUserAndUsagerSchema = Joi.object({
   alreadyLogin: Joi.boolean().optional(),
   
   // Usager fields
-  matrimonial_status: Joi.string().valid('Single', 'Married', 'Others').optional(),
+  matrimonial_status: Joi.string().valid('Single', 'Married', 'Other').optional(),
   level_of_education: Joi.string().valid(
     'Self-taugh', 
     '1st School Living Certificate', 
@@ -88,8 +88,8 @@ const updateUserAndUsagerSchema = Joi.object({
   gender: Joi.string().optional(),
   function: Joi.string().optional(),
   
-  // Localization field with geospatial validation
-  localization: Joi.object({
+  // Location field with geospatial validation
+  location: Joi.object({
     name: Joi.string().min(1).max(100).optional(),
     coordinates: Joi.object({
       type: Joi.string().valid('Point').default('Point'),
@@ -100,24 +100,24 @@ const updateUserAndUsagerSchema = Joi.object({
           const [longitude, latitude] = value;
           
           if (longitude < -180 || longitude > 180) {
-            return helpers.error('localization.longitude.range');
+            return helpers.error('location.longitude.range');
           }
           
           if (latitude < -90 || latitude > 90) {
-            return helpers.error('localization.latitude.range');
+            return helpers.error('location.latitude.range');
           }
           
           return value;
         })
         .messages({
-          'localization.longitude.range': 'La longitude doit être comprise entre -180 et 180',
-          'localization.latitude.range': 'La latitude doit être comprise entre -90 et 90',
-          'array.length': 'Les coordonnées doivent contenir exactement 2 éléments [longitude, latitude]'
+          'location.longitude.range': 'Longitude must be between -180 and 180',
+          'location.latitude.range': 'Latitude must be between -90 and 90',
+          'array.length': 'Coordinates must contain exactly 2 elements [longitude, latitude]'
         })
         .optional()
     }).optional()
   }).optional()
-}).min(1); // Au moins un champ doit être fourni
+}).min(1); // At least one field must be provided
 
 /**
  * @route PUT /update/:userId

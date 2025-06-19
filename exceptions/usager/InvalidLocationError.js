@@ -1,9 +1,9 @@
 const CustomError = require('../CustomError');
 
-class InvalidLocalizationError extends CustomError {
+class InvalidLocationError extends CustomError {
   constructor(details = null) {
     super();
-    this.code = 'INVALID_LOCALIZATION';
+    this.code = 'INVALID_LOCATION';
     this.status = 400;
     this.details = details;
   }
@@ -11,8 +11,8 @@ class InvalidLocalizationError extends CustomError {
   getMessage(lang = 'en') {
     const messages = {
       en: this.details 
-        ? `Invalid localization data: ${this.details}` 
-        : 'Invalid localization coordinates. Please provide valid longitude (-180 to 180) and latitude (-90 to 90) values.',
+        ? `Invalid location data: ${this.details}` 
+        : 'Invalid location coordinates. Please provide valid longitude (-180 to 180) and latitude (-90 to 90) values.',
       fr: this.details 
         ? `Données de localisation invalides: ${this.details}` 
         : 'Coordonnées de localisation invalides. Veuillez fournir des valeurs de longitude (-180 à 180) et de latitude (-90 à 90) valides.'
@@ -21,4 +21,4 @@ class InvalidLocalizationError extends CustomError {
   }
 }
 
-module.exports = InvalidLocalizationError;
+module.exports = InvalidLocationError;
