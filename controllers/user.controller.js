@@ -300,11 +300,11 @@ class UserController {
 
       if (!req.file) {
         return res.status(400).json({
-          message: "Aucun fichier logo fourni.",
+          message: "no file logo provided.",
         });
       }
 
-      // Construire le chemin relatif du logo
+      // Build relative path for logo
       const logoPath = `/logos/${req.file.filename}`;
 
       const result = await userService.updateInstitutionProfile(userId, {
@@ -314,7 +314,7 @@ class UserController {
       });
 
       return res.status(200).json({
-        message: "Logo d'institution uploadé avec succès",
+        message: "Institution logo uploaded successfully",
         data: {
           institution: result,
           logoPath: logoPath,
@@ -347,7 +347,7 @@ class UserController {
       });
 
       return res.status(200).json({
-        message: "Logo d'institution supprimé avec succès",
+        message: "Institution logo removed successfully",
         data: result,
       });
     } catch (error) {
@@ -374,11 +374,11 @@ class UserController {
 
       if (!req.file) {
         return res.status(400).json({
-          message: "Aucun fichier signature fourni.",
+          message: "no file signature provided.",
         });
       }
 
-      // Construire le chemin relatif de la signature
+      // Build relative path for signature
       const signaturePath = `/signatures/${req.file.filename}`;
 
       const result = await userService.updateInstitutionProfile(userId, {
@@ -388,7 +388,7 @@ class UserController {
       });
 
       return res.status(200).json({
-        message: "Signature d'institution uploadée avec succès",
+        message: "Institution signature uploaded successfully",
         data: {
           institution: result,
           signaturePath: signaturePath,

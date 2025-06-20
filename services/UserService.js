@@ -335,30 +335,30 @@ class UserService {
 
       const filteredUpdates = this.filterAllowedFields(updates, allowedFields);
 
-      // Gestion spéciale pour les actions du logo et signature
+      // Special management for logo and signature actions
       if (updates.logoAction) {
         if (updates.logoAction === "remove") {
-          // Supprimer le logo
+          // Remove logo
           filteredUpdates.customization = {
             ...filteredUpdates.customization,
             logo: "",
           };
         }
-        // Pour 'change', le nouveau logo sera dans updates.customization.logo
+        // For 'change', the new logo will be in updates.customization.logo
       }
 
       if (updates.signatureAction) {
         if (updates.signatureAction === "remove") {
-          // Supprimer la signature
+          // Remove signature
           filteredUpdates.customization = {
             ...filteredUpdates.customization,
             signature: "",
           };
         }
-        // Pour 'change', la nouvelle signature sera dans updates.customization.signature
+        // For 'change', the new signature will be in updates.customization.signature
       }
 
-      // S'assurer que customization est bien structuré
+      // Ensure customization is well structured
       if (filteredUpdates.customization) {
         const currentCustomization = institution.customization || {};
         filteredUpdates.customization = {

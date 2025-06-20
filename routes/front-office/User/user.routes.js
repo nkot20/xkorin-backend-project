@@ -11,20 +11,20 @@ const validateSchema = require("../../../middlewares/validationSchema");
 const userController = require("../../../controllers/user.controller");
 const asyncHandler = require("../../../middlewares/asyncHandler");
 
-// Configuration Multer pour l'upload de logos et signatures d'institution
+// Configuration Multer for institution logo and signature uploads
 const institutionStorage = multer.diskStorage({
   destination: function (req, file, cb) {
-    // Destination selon le type de fichier
+    // Destination according to file type
     if (file.fieldname === "logo") {
       cb(null, "public/logos/");
     } else if (file.fieldname === "signature") {
       cb(null, "public/signatures/");
     } else {
-      cb(new Error("Champ de fichier non autorisé!"), false);
+      cb(new Error("Unauthorized file field!"), false);
     }
   },
   filename: function (req, file, cb) {
-    // Générer un nom unique pour le fichier
+    // Generate unique filename for file
     const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
     const prefix =
       file.fieldname === "logo"
@@ -35,11 +35,11 @@ const institutionStorage = multer.diskStorage({
 });
 
 const institutionFileFilter = (req, file, cb) => {
-  // Accepter seulement les images
+  // Accept only image files
   if (file.mimetype.startsWith("image/")) {
     cb(null, true);
   } else {
-    cb(new Error("Seuls les fichiers image sont autorisés!"), false);
+    cb(new Error("Only image files are allowed!"), false);
   }
 };
 
@@ -47,7 +47,7 @@ const institutionUpload = multer({
   storage: institutionStorage,
   fileFilter: institutionFileFilter,
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5MB limit
+    fileSize: 5 * 1024 * 1024, // 5MB limit for institution logo and signature
   },
 });
 
