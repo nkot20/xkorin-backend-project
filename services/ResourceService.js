@@ -273,6 +273,112 @@ class ResourceService {
   }
 
   /**
+   * Get resource ratios (allowed/estimated and allowed/audited) for a program
+   * @param {string} programId - ID of the program
+   * @returns {Promise<Object>} Resource ratios and summary data
+   */
+  async getProgramResourceRatios(programId) {
+    try {
+      // Validate programId
+      if (!ResourceRepository.isValidObjectId(programId)) {
+        logger.error(`Invalid program ID format: ${programId}`);
+        throw new InvalidIdError();
+      }
+
+      logger.info(
+        `Getting resource ratios for program: ${programId}`
+      );
+
+      // Get all program projects for this program
+      const programProjects = await ResourceRepository.findProgramProjectsByProgramId(programId);
+      
+      if (programProjects.length === 0) {
+        logger.warn(`No program projects found for program: ${programId}`);
+        return {
+          programId,
+          totalProgramProjects: 0,
+          resourcesFound: 0,
+          allowedToEstimatedRatio: 0,
+          allowedToAuditedRatio: 0,
+          totalAllowed: 0,
+          totalEstimated: 0,
+          totalAudited: 0,
+          programProjects: []
+        };
+      }
+
+      // Extract program project IDs
+      const programProjectIds = programProjects.map(pp => pp._id);
+
+      // Get all resources for these program projects
+      const resources = await ResourceRepository.findResourcesByProgramProjectIds(programProjectIds);
+
+      // Calculate totals across all program projects
+      let totalAllowed = 0;
+      let totalEstimated = 0;
+      let totalAudited = 0;
+      const projectsWithResources = [];
+
+      // Process each resource document
+      resources.forEach(resource => {
+        let projectAllowed = 0;
+        let projectEstimated = 0;
+        let projectAudited = 0;
+
+        resource.variables.forEach(variable => {
+          if (variable.financial_needs) {
+            const allowed = variable.financial_needs.allowed || 0;
+            const estimated = variable.financial_needs.estimated || 0;
+            const audited = variable.financial_needs.audited || 0;
+
+            projectAllowed += allowed;
+            projectEstimated += estimated;
+            projectAudited += audited;
+
+            totalAllowed += allowed;
+            totalEstimated += estimated;
+            totalAudited += audited;
+          }
+        });
+
+        // Add project summary
+        projectsWithResources.push({
+          programProjectId: resource.programProjectId,
+          allowedAmount: projectAllowed,
+          estimatedAmount: projectEstimated,
+          auditedAmount: projectAudited,
+          allowedToEstimatedRatio: projectEstimated > 0 ? projectAllowed / projectEstimated : 0,
+          allowedToAuditedRatio: projectAudited > 0 ? projectAllowed / projectAudited : 0,
+          variableCount: resource.variables.length
+        });
+      });
+
+      // Calculate overall ratios
+      const allowedToEstimatedRatio = totalEstimated > 0 ? totalAllowed / totalEstimated : 0;
+      const allowedToAuditedRatio = totalAudited > 0 ? totalAllowed / totalAudited : 0;
+
+      return {
+        programId,
+        totalProgramProjects: programProjects.length,
+        resourcesFound: resources.length,
+        allowedToEstimatedRatio,
+        allowedToAuditedRatio,
+        totalAllowed,
+        totalEstimated,
+        totalAudited,
+        programProjects: projectsWithResources
+      };
+
+    } catch (error) {
+      logger.error(`Error in getProgramResourceRatios: ${error.stack}`);
+      if (error instanceof CustomError || error instanceof InvalidIdError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
    * Submit resource needs for a program project
    * @param {Object} payload - Resource submission payload
    * @returns {Promise<Object>} Created or updated resource
@@ -489,6 +595,315 @@ class ResourceService {
       return resourceDoc;
     } catch (error) {
       logger.error(`Error deleting resource needs: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Get resource ratios evolution over the last 12 months for a specific program and global average
+   * @param {string} programId - ID of the program to analyze
+   * @returns {Promise<Object>} Monthly evolution data with program-specific and global average ratios
+   */
+  async getResourceRatiosEvolution(programId) {
+    try {
+      // Validate programId
+      if (!ResourceRepository.isValidObjectId(programId)) {
+        logger.error(`Invalid program ID format: ${programId}`);
+        throw new InvalidIdError();
+      }
+
+      logger.info(
+        `Getting resource ratios evolution for program: ${programId}`
+      );
+
+      // Get current date and generate 12 months back
+      const today = new Date();
+      const monthsData = [];
+
+      // Generate date ranges for the last 12 months
+      const dateRanges = [];
+      for (let i = 0; i < 12; i++) {
+        const startDate = new Date(today);
+        startDate.setMonth(today.getMonth() - i);
+        startDate.setDate(1);
+        startDate.setHours(0, 0, 0, 0);
+
+        const endDate = new Date(startDate);
+        endDate.setMonth(startDate.getMonth() + 1);
+        endDate.setDate(0);
+        endDate.setHours(23, 59, 59, 999);
+
+        const monthLabel = startDate.toLocaleString("fr-FR", { 
+          month: "short", 
+          year: "numeric" 
+        });
+
+        dateRanges.unshift({
+          start: startDate,
+          end: endDate,
+          label: monthLabel
+        });
+      }
+
+      // Process each month
+      for (const range of dateRanges) {
+        // Get program-specific ratios for this month
+        const programRatios = await this.getProgramResourceRatiosForPeriod(
+          programId, 
+          range.start, 
+          range.end
+        );
+
+        // Get global average ratios for this month
+        const globalRatios = await this.getGlobalResourceRatiosForPeriod(
+          range.start, 
+          range.end
+        );
+
+        monthsData.push({
+          month: range.label,
+          period: {
+            start: range.start,
+            end: range.end
+          },
+          programRatios: {
+            allowedToEstimatedRatio: programRatios.allowedToEstimatedRatio || 0,
+            allowedToAuditedRatio: programRatios.allowedToAuditedRatio || 0,
+            totalAllowed: programRatios.totalAllowed || 0,
+            totalEstimated: programRatios.totalEstimated || 0,
+            totalAudited: programRatios.totalAudited || 0,
+            resourcesFound: programRatios.resourcesFound || 0
+          },
+          globalAverageRatios: {
+            allowedToEstimatedRatio: globalRatios.allowedToEstimatedRatio || 0,
+            allowedToAuditedRatio: globalRatios.allowedToAuditedRatio || 0,
+            totalAllowed: globalRatios.totalAllowed || 0,
+            totalEstimated: globalRatios.totalEstimated || 0,
+            totalAudited: globalRatios.totalAudited || 0,
+            resourcesFound: globalRatios.resourcesFound || 0,
+            programsAnalyzed: globalRatios.programsAnalyzed || 0
+          }
+        });
+      }
+
+      // Calculate summary statistics
+      const currentProgramRatios = await this.getProgramResourceRatios(programId);
+      const currentGlobalRatios = await this.getGlobalResourceRatios();
+
+      return {
+        programId,
+        evolution: monthsData,
+        summary: {
+          currentProgram: currentProgramRatios,
+          currentGlobal: currentGlobalRatios,
+          periodsAnalyzed: monthsData.length
+        }
+      };
+
+    } catch (error) {
+      logger.error(`Error in getResourceRatiosEvolution: ${error.stack}`);
+      if (error instanceof CustomError || error instanceof InvalidIdError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get resource ratios for a specific program within a time period
+   * @param {string} programId - ID of the program
+   * @param {Date} startDate - Start date of the period
+   * @param {Date} endDate - End date of the period
+   * @returns {Promise<Object>} Resource ratios for the period
+   */
+  async getProgramResourceRatiosForPeriod(programId, startDate, endDate) {
+    try {
+      // Get program projects created in this period
+      const programProjects = await ResourceRepository.findProgramProjectsByProgramIdAndPeriod(
+        programId, 
+        startDate, 
+        endDate
+      );
+
+      if (programProjects.length === 0) {
+        return {
+          allowedToEstimatedRatio: 0,
+          allowedToAuditedRatio: 0,
+          totalAllowed: 0,
+          totalEstimated: 0,
+          totalAudited: 0,
+          resourcesFound: 0
+        };
+      }
+
+      const programProjectIds = programProjects.map(pp => pp._id);
+
+      // Get resources for these program projects
+      const resources = await ResourceRepository.findResourcesByProgramProjectIds(programProjectIds);
+
+      // Calculate totals
+      let totalAllowed = 0;
+      let totalEstimated = 0;
+      let totalAudited = 0;
+
+      resources.forEach(resource => {
+        resource.variables.forEach(variable => {
+          if (variable.financial_needs) {
+            totalAllowed += variable.financial_needs.allowed || 0;
+            totalEstimated += variable.financial_needs.estimated || 0;
+            totalAudited += variable.financial_needs.audited || 0;
+          }
+        });
+      });
+
+      // Calculate ratios
+      const allowedToEstimatedRatio = totalEstimated > 0 ? totalAllowed / totalEstimated : 0;
+      const allowedToAuditedRatio = totalAudited > 0 ? totalAllowed / totalAudited : 0;
+
+      return {
+        allowedToEstimatedRatio,
+        allowedToAuditedRatio,
+        totalAllowed,
+        totalEstimated,
+        totalAudited,
+        resourcesFound: resources.length
+      };
+
+    } catch (error) {
+      logger.error(`Error in getProgramResourceRatiosForPeriod: ${error.stack}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Get global average resource ratios across all programs within a time period
+   * @param {Date} startDate - Start date of the period
+   * @param {Date} endDate - End date of the period
+   * @returns {Promise<Object>} Global average resource ratios for the period
+   */
+  async getGlobalResourceRatiosForPeriod(startDate, endDate) {
+    try {
+      // Get all program projects created in this period
+      const allProgramProjects = await ResourceRepository.findAllProgramProjectsByPeriod(
+        startDate, 
+        endDate
+      );
+
+      if (allProgramProjects.length === 0) {
+        return {
+          allowedToEstimatedRatio: 0,
+          allowedToAuditedRatio: 0,
+          totalAllowed: 0,
+          totalEstimated: 0,
+          totalAudited: 0,
+          resourcesFound: 0,
+          programsAnalyzed: 0
+        };
+      }
+
+      const programProjectIds = allProgramProjects.map(pp => pp._id);
+
+      // Get resources for these program projects
+      const resources = await ResourceRepository.findResourcesByProgramProjectIds(programProjectIds);
+
+      // Calculate totals across all programs
+      let totalAllowed = 0;
+      let totalEstimated = 0;
+      let totalAudited = 0;
+
+      resources.forEach(resource => {
+        resource.variables.forEach(variable => {
+          if (variable.financial_needs) {
+            totalAllowed += variable.financial_needs.allowed || 0;
+            totalEstimated += variable.financial_needs.estimated || 0;
+            totalAudited += variable.financial_needs.audited || 0;
+          }
+        });
+      });
+
+      // Calculate ratios
+      const allowedToEstimatedRatio = totalEstimated > 0 ? totalAllowed / totalEstimated : 0;
+      const allowedToAuditedRatio = totalAudited > 0 ? totalAllowed / totalAudited : 0;
+
+      // Get unique programs count
+      const uniqueProgramIds = [...new Set(allProgramProjects.map(pp => pp.programId.toString()))];
+
+      return {
+        allowedToEstimatedRatio,
+        allowedToAuditedRatio,
+        totalAllowed,
+        totalEstimated,
+        totalAudited,
+        resourcesFound: resources.length,
+        programsAnalyzed: uniqueProgramIds.length
+      };
+
+    } catch (error) {
+      logger.error(`Error in getGlobalResourceRatiosForPeriod: ${error.stack}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Get current global resource ratios across all programs
+   * @returns {Promise<Object>} Current global resource ratios
+   */
+  async getGlobalResourceRatios() {
+    try {
+      // Get all program projects
+      const allProgramProjects = await ResourceRepository.findAllProgramProjects();
+
+      if (allProgramProjects.length === 0) {
+        return {
+          allowedToEstimatedRatio: 0,
+          allowedToAuditedRatio: 0,
+          totalAllowed: 0,
+          totalEstimated: 0,
+          totalAudited: 0,
+          resourcesFound: 0,
+          programsAnalyzed: 0
+        };
+      }
+
+      const programProjectIds = allProgramProjects.map(pp => pp._id);
+
+      // Get resources for these program projects
+      const resources = await ResourceRepository.findResourcesByProgramProjectIds(programProjectIds);
+
+      // Calculate totals
+      let totalAllowed = 0;
+      let totalEstimated = 0;
+      let totalAudited = 0;
+
+      resources.forEach(resource => {
+        resource.variables.forEach(variable => {
+          if (variable.financial_needs) {
+            totalAllowed += variable.financial_needs.allowed || 0;
+            totalEstimated += variable.financial_needs.estimated || 0;
+            totalAudited += variable.financial_needs.audited || 0;
+          }
+        });
+      });
+
+      // Calculate ratios
+      const allowedToEstimatedRatio = totalEstimated > 0 ? totalAllowed / totalEstimated : 0;
+      const allowedToAuditedRatio = totalAudited > 0 ? totalAllowed / totalAudited : 0;
+
+      // Get unique programs count
+      const uniqueProgramIds = [...new Set(allProgramProjects.map(pp => pp.programId.toString()))];
+
+      return {
+        allowedToEstimatedRatio,
+        allowedToAuditedRatio,
+        totalAllowed,
+        totalEstimated,
+        totalAudited,
+        resourcesFound: resources.length,
+        programsAnalyzed: uniqueProgramIds.length
+      };
+
+    } catch (error) {
+      logger.error(`Error in getGlobalResourceRatios: ${error.stack}`);
       throw error;
     }
   }
