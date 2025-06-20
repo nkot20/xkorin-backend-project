@@ -1,13 +1,16 @@
-const mongoose = require('mongoose');
-const crypto = require('crypto');
+const mongoose = require("mongoose");
+const crypto = require("crypto");
 
 const { Schema } = mongoose;
-const aggregatePaginate = require('mongoose-aggregate-paginate-v2');
-const { InstitutionStatus, InstitutionType } = require('../utils/enum');
+const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
+const { InstitutionStatus, InstitutionType } = require("../utils/enum");
 
 const institutionSchema = new mongoose.Schema(
   {
-    subCategoryId: { type: mongoose.Schema.Types.ObjectId, ref: "subcategories" },
+    subCategoryId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "subcategories",
+    },
     name: {
       type: String,
       required: true,
@@ -30,8 +33,11 @@ const institutionSchema = new mongoose.Schema(
     },
     address: {
       rue: { type: String },
+      rue2: { type: String }, // Address Line 2
       city: { type: String },
+      state: { type: String },
       country: { type: String },
+      postcode: { type: String },
     },
     customization: {
       logo: {
@@ -55,11 +61,10 @@ const institutionSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-
 // Function to generate a random alphanumeric string of a given length
 function generateRandomString(length) {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  let result = '';
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  let result = "";
 
   for (let i = 0; i < length; i++) {
     const randomIndex = Math.floor(Math.random() * chars.length);
@@ -68,16 +73,20 @@ function generateRandomString(length) {
   return result;
 }
 
-institutionSchema.pre('save', async function (next) {
+institutionSchema.pre("save", async function (next) {
   if (!this.business_code) {
     let uniqueCode = generateRandomString(10);
-    const count = await this.constructor.countDocuments({ business_code: uniqueCode });
+    const count = await this.constructor.countDocuments({
+      business_code: uniqueCode,
+    });
     if (count === 0) {
       this.business_code = uniqueCode;
     } else {
       while (true) {
         uniqueCode = generateRandomString(10);
-        const newCount = await this.constructor.countDocuments({ business_code: uniqueCode });
+        const newCount = await this.constructor.countDocuments({
+          business_code: uniqueCode,
+        });
         if (newCount === 0) {
           this.business_code = uniqueCode;
           break;
@@ -88,6 +97,5 @@ institutionSchema.pre('save', async function (next) {
   next();
 });
 
-
 institutionSchema.plugin(aggregatePaginate);
-module.exports = institution = mongoose.model('institution', institutionSchema);
+module.exports = institution = mongoose.model("institution", institutionSchema);
