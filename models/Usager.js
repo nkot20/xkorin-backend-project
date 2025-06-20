@@ -8,7 +8,7 @@ const UsagerSchema = new Schema(
     user_id: [{ type: Schema.Types.ObjectId, ref: "users" }],
     matrimonial_status: {
       type: String,
-      enum: ["Single", "Married", "Others"],
+      enum: ["Single", "Married", "Other"],
     },
     level_of_education: {
       type: String,
@@ -89,7 +89,7 @@ UsagerSchema.pre("save", function (next) {
     (!this.location.coordinates || this.location.coordinates.length === 0)
   ) {
     const error = new Error(
-      "Si le type de localisation est fourni, les coordonnées doivent également être fournies"
+      "if location.type is provided, location.coordinates must be provided"
     );
     return next(error);
   }
