@@ -40,10 +40,19 @@ class OptionService {
         };
       });
 
+      // Filter out AssessmentCriteria options
+      const filteredResponse = response.filter(
+        (option) => option.type !== "AssessmentCriteria"
+      );
+
       // Group options by importance instead of by type
       const groupedOptions = {
-        optionsImportant: response.filter((option) => option.isItImportant),
-        optionsNotImportant: response.filter((option) => !option.isItImportant),
+        optionsImportant: filteredResponse.filter(
+          (option) => option.isItImportant
+        ),
+        optionsNotImportant: filteredResponse.filter(
+          (option) => !option.isItImportant
+        ),
       };
 
       return groupedOptions;
