@@ -2021,6 +2021,34 @@ const ERROR_CATALOG = {
       fr: "Ce programme a déjà un RAPPORTEUR. Un seul RAPPORTEUR est autorisé par programme.",
     },
   },
+
+  // User/Employee Management Errors
+  USER_NOT_EMPLOYEE: {
+    code: "USER_NOT_EMPLOYEE",
+    status: 400,
+    messages: {
+      en: "User is not an employee",
+      fr: "L'utilisateur n'est pas un employé",
+    },
+  },
+
+  ACCESS_DENIED_ADMIN_REQUIRED: {
+    code: "ACCESS_DENIED_ADMIN_REQUIRED",
+    status: 403,
+    messages: {
+      en: "Access denied: Admin privileges required",
+      fr: "Accès refusé : Privilèges d'administrateur requis",
+    },
+  },
+
+  INSTITUTION_NOT_FOUND_FOR_EMPLOYEE: {
+    code: "INSTITUTION_NOT_FOUND_FOR_EMPLOYEE",
+    status: 404,
+    messages: {
+      en: "Institution not found for employee",
+      fr: "Institution non trouvée pour l'employé",
+    },
+  },
 };
 
 module.exports = { ERROR_CATALOG };
