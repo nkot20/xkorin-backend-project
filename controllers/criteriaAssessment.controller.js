@@ -119,8 +119,7 @@ class CriteriaAssessmentController {
       if (
         error instanceof UnauthorizedError ||
         error instanceof ProgramNotFoundError ||
-        error instanceof InvalidOptionError ||
-        error instanceof CriteriaAlreadyExistsError
+        error instanceof InvalidOptionError
       ) {
         return res.status(error.statusCode).json({
           success: false,
@@ -165,8 +164,7 @@ class CriteriaAssessmentController {
       if (
         error instanceof UnauthorizedError ||
         error instanceof CriteriaNotFoundError ||
-        error instanceof InvalidOptionError ||
-        error instanceof CriteriaAlreadyExistsError
+        error instanceof InvalidOptionError
       ) {
         return res.status(error.statusCode).json({
           success: false,
