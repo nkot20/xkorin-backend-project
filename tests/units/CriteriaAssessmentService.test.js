@@ -281,21 +281,27 @@ describe("CriteriaAssessmentService", () => {
       ).rejects.toThrow(InvalidOptionError);
     });
 
-    it("should throw CriteriaAlreadyExistsError when criteria already exists", async () => {
+    it("should successfully create criteria even when another criteria with same option exists", async () => {
       // Arrange
       mockJuryPermissions.isJuryPresident.mockResolvedValue(true);
       mockProgramRepo.findById.mockResolvedValue(mockProgram);
       mockOptionRepo.findById.mockResolvedValue(mockOption);
-      mockCriteriaRepo.existsByProgramAndOption.mockResolvedValue(true);
+      mockCriteriaRepo.create.mockResolvedValue(mockCriteria);
 
-      // Act & Assert
-      await expect(
-        CriteriaAssessmentService.createCriteria(
-          mockProgramId,
-          criteriaData,
-          mockUserId
-        )
-      ).rejects.toThrow(CriteriaAlreadyExistsError);
+      // Act
+      const result = await CriteriaAssessmentService.createCriteria(
+        mockProgramId,
+        criteriaData,
+        mockUserId
+      );
+
+      // Assert
+      expect(result).toEqual(mockCriteria);
+      expect(mockCriteriaRepo.create).toHaveBeenCalledWith({
+        programId: mockProgramId,
+        optionId: criteriaData.optionId,
+        description: criteriaData.description,
+      });
     });
   });
 

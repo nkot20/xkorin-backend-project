@@ -29,6 +29,6 @@ const CriteriaAssessmentSchema = new Schema(
 
 // Create indexes for performance
 CriteriaAssessmentSchema.index({ programId: 1 });
-CriteriaAssessmentSchema.index({ programId: 1, optionId: 1 }, { unique: true });
+CriteriaAssessmentSchema.index({ programId: 1, optionId: 1 });
 
 module.exports = mongoose.model("CriteriaAssessment", CriteriaAssessmentSchema);
