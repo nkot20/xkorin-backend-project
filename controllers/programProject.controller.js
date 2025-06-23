@@ -564,7 +564,7 @@ class ProgramProjectController {
   }
 
   /**
-   * Retrieves business sector statistics for a program 
+   * Retrieves business sector statistics for a program
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
    */
@@ -576,27 +576,31 @@ class ProgramProjectController {
         return res.status(400).json({
           success: false,
           code: "MISSING_PROGRAM_ID",
-          message: "Program ID is required"
+          message: "Program ID is required",
         });
       }
 
-      const sectorStats = await ProgramProjectService.getProgramActivitySectorsStats(programId);
+      const sectorStats =
+        await ProgramProjectService.getProgramActivitySectorsStats(programId);
       return res.status(200).json(sectorStats);
     } catch (error) {
-      logger.error("Error in getProgramActivitySectorsStats controller:", error.message);
-      
+      logger.error(
+        "Error in getProgramActivitySectorsStats controller:",
+        error.message
+      );
+
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang)
+          message: error.getMessage(req.lang),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang)
+          message: internalError.getMessage(req.lang),
         });
       }
     }

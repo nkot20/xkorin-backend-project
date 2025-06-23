@@ -679,81 +679,99 @@ class ProgramProjectService {
    */
   async getUserProjectsWithIndices(usagerId) {
     try {
-      // Get all exams for the user
+      // Validate usagerId format
+      if (!usagerId || !this.isValidObjectId(usagerId)) {
+        logger.warn(`Invalid usager ID format: ${usagerId}`);
+        throw new UsagerNotFoundError();
+      }
+
+      // Get projects that actually belong to the user
+      const userProjects = await ProjectService.getProjectsByUsagerId(usagerId);
+      if (!userProjects || userProjects.length === 0) {
+        logger.info(`No projects found for user ${usagerId}`);
+        return [];
+      }
+
+      // Get project IDs for which we'll look for exams
+      const projectIds = userProjects.map((project) => project._id.toString());
+
+      // Get all exams for the user's projects
       const exams = await ExamRepository.findByUsagerId(usagerId);
       if (!exams || exams.length === 0) {
-        return [];
+        // Return projects without exam data
+        return userProjects.map((project) => ({
+          _id: project._id,
+          date: project.createdAt,
+          title: project.title,
+          description: project.description,
+          score: 0,
+          category: this.determineCategory(0),
+          status: "todo",
+          exam: null,
+        }));
       }
 
-      // Filter exams without projectId
-      const examsWithProject = exams.filter((exam) => exam.projectId);
-      if (examsWithProject.length === 0) {
-        logger.warn(`No exams with projectId found for user ${usagerId}`);
-        return [];
-      }
-
-      // Retrieve all projects in a single query
-      const projectIds = [
-        ...new Set(examsWithProject.map((exam) => exam.projectId.toString())),
-      ];
-      const projects = await Promise.all(
-        projectIds.map((id) => ProjectService.getProjectById(id))
+      // Filter exams that belong to the user's projects
+      const relevantExams = exams.filter(
+        (exam) =>
+          exam.projectId && projectIds.includes(exam.projectId.toString())
       );
 
-      // Create a map of projects for quick access
-      const projectsMap = {};
-      projects.forEach((project) => {
-        if (project) {
-          projectsMap[project._id.toString()] = project;
+      // Create a map of project to exam for quick access
+      const projectExamMap = {};
+      relevantExams.forEach((exam) => {
+        const projectId = exam.projectId.toString();
+        // Keep the most recent exam for each project
+        if (
+          !projectExamMap[projectId] ||
+          new Date(exam.createdAt) >
+            new Date(projectExamMap[projectId].createdAt)
+        ) {
+          projectExamMap[projectId] = exam;
         }
       });
 
-      // Process each exam
-      const examsWithDetails = await Promise.all(
-        examsWithProject.map(async (exam) => {
-          const examId = exam._id.toString();
-          const projectId = exam.projectId.toString();
-          const project = projectsMap[projectId];
+      // Process each user project
+      const projectsWithDetails = userProjects.map((project) => {
+        const projectId = project._id.toString();
+        const exam = projectExamMap[projectId];
 
-          if (!project) {
-            logger.warn(`Project not found for exam ${examId}`);
-            return null;
-          }
+        const score = exam ? exam.score || 0 : 0;
+        const category = this.determineCategory(score);
 
-          const score = exam.score || 0;
+        return {
+          _id: project._id,
+          date: exam ? exam.createdAt : project.createdAt,
+          title: project.title,
+          description: project.description,
+          score: score,
+          category,
+          status: exam ? exam.status : "todo",
+          exam: exam
+            ? {
+                _id: exam._id,
+                createdAt: exam.createdAt,
+                updatedAt: exam.updatedAt,
+                status: exam.status,
+                completionRate: exam.completionRate || 0,
+                lastQuestionAnswered: exam.lastQuestionAnswered,
+                totalQuestions: exam.totalQuestions,
+                type: exam.type || "standard",
+                programId: exam.programId,
+                projectId: exam.projectId,
+                usagerId: exam.usagerId,
+                audited: exam.audited,
+              }
+            : null,
+        };
+      });
 
-          const category = this.determineCategory(score);
-
-          return {
-            _id: project._id,
-            date: exam.createdAt,
-            title: project.title,
-            description: project.description,
-            score: score,
-            category,
-            status: exam.status,
-            exam: {
-              _id: exam._id,
-              createdAt: exam.createdAt,
-              updatedAt: exam.updatedAt,
-              status: exam.status,
-              completionRate: exam.completionRate || 0,
-              lastQuestionAnswered: exam.lastQuestionAnswered,
-              totalQuestions: exam.totalQuestions,
-              type: exam.type || "standard",
-              programId: exam.programId,
-              projectId: exam.projectId,
-              usagerId: exam.usagerId,
-              audited: exam.audited,
-            },
-          };
-        })
-      );
-
-      // Filter out null results (projects not found)
-      return examsWithDetails.filter((item) => item !== null);
+      return projectsWithDetails;
     } catch (error) {
       logger.error(`Error in getUserProjectsWithIndices: ${error.message}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
       return [];
     }
   }
@@ -902,24 +920,25 @@ class ProgramProjectService {
   async getProgramActivitySectorsStats(programId) {
     try {
       // Retrieve all ProgramProjects for this program
-      const programProjects = await ProgramProject.find({ programId })
-        .populate({
-          path: 'projectId',
-          select: 'activitySector',
+      const programProjects = await ProgramProject.find({ programId }).populate(
+        {
+          path: "projectId",
+          select: "activitySector",
           // Avoid compiling the Project template directly
           populate: {
-            path: 'activitySector',
-            model: 'ActivitySector',
-            select: 'ACTIVITY_SECTOR'
-          }
-        });
+            path: "activitySector",
+            model: "ActivitySector",
+            select: "ACTIVITY_SECTOR",
+          },
+        }
+      );
 
       // If no project found for this program
       if (!programProjects || programProjects.length === 0) {
         return {
           success: false,
-          message: 'No projects found for this program',
-          sectors: []
+          message: "No projects found for this program",
+          sectors: [],
         };
       }
 
@@ -928,16 +947,19 @@ class ProgramProjectService {
       let totalProjects = 0;
 
       // Count the occurrences of each sector
-      programProjects.forEach(programProject => {
-        if (programProject.projectId && programProject.projectId.activitySector) {
+      programProjects.forEach((programProject) => {
+        if (
+          programProject.projectId &&
+          programProject.projectId.activitySector
+        ) {
           const sector = programProject.projectId.activitySector;
           const sectorId = sector._id.toString();
-          
+
           if (!sectors[sectorId]) {
             sectors[sectorId] = {
               _id: sectorId,
               title: sector.ACTIVITY_SECTOR.Title,
-              count: 0
+              count: 0,
             };
           }
           sectors[sectorId].count++;
@@ -946,20 +968,22 @@ class ProgramProjectService {
       });
 
       // Calculate percentages
-      const sectorStats = Object.values(sectors).map(sector => ({
+      const sectorStats = Object.values(sectors).map((sector) => ({
         _id: sector._id,
         title: sector.title,
         count: sector.count,
-        percentage: (sector.count / totalProjects) * 100
+        percentage: (sector.count / totalProjects) * 100,
       }));
 
       return {
         success: true,
         totalProjects,
-        sectors: sectorStats
+        sectors: sectorStats,
       };
     } catch (error) {
-      logger.error(`Error retrieving business sector statistics: ${error.message}`);
+      logger.error(
+        `Error retrieving business sector statistics: ${error.message}`
+      );
       throw error;
     }
   }

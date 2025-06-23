@@ -202,15 +202,7 @@ class CriteriaAssessmentService {
         throw new InvalidOptionError();
       }
 
-      // Check if criteria already exists for this program and option
-      const existingCriteria =
-        await this.criteriaRepository.existsByProgramAndOption(
-          programId,
-          criteriaData.optionId
-        );
-      if (existingCriteria) {
-        throw new CriteriaAlreadyExistsError();
-      }
+      // Note: Removed check for existing criteria to allow multiple criteria with the same option
 
       // Create criteria
       const newCriteriaData = {
@@ -265,15 +257,7 @@ class CriteriaAssessmentService {
           throw new InvalidOptionError();
         }
 
-        // Check if criteria already exists for this program and new option
-        const existingWithNewOption =
-          await this.criteriaRepository.existsByProgramAndOption(
-            existingCriteria.programId,
-            updateData.optionId
-          );
-        if (existingWithNewOption) {
-          throw new CriteriaAlreadyExistsError();
-        }
+        // Note: Removed check for existing criteria to allow multiple criteria with the same option
       }
 
       // Update criteria
@@ -359,19 +343,7 @@ class CriteriaAssessmentService {
             continue;
           }
 
-          // Check if criteria already exists
-          const existingCriteria =
-            await this.criteriaRepository.existsByProgramAndOption(
-              programId,
-              criteriaData.optionId
-            );
-          if (existingCriteria) {
-            errors.push({
-              optionId: criteriaData.optionId,
-              error: "Criteria already exists for this option",
-            });
-            continue;
-          }
+          // Note: Removed check for existing criteria to allow multiple criteria with the same option
 
           // Create criteria
           const newCriteriaData = {
