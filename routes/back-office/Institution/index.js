@@ -1,9 +1,9 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const institutionRouter = require('./institution.routes');
+const institutionRouter = require("./institution.routes");
+const authenticateKeycloak = require("../../../middlewares/keycloakAuth.middleware");
 
-router.use('/', institutionRouter);
+router.use(authenticateKeycloak);
+router.use("/", institutionRouter);
 
-
-
-module.exports = router
+module.exports = router;

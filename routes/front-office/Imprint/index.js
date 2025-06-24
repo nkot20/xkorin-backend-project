@@ -1,9 +1,9 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const imprintRouter = require('./imprint.routes');
+const imprintRouter = require("./imprint.routes");
+const authenticateKeycloak = require("../../../middlewares/keycloakAuth.middleware");
 
-router.use('/', imprintRouter);
+router.use(authenticateKeycloak);
+router.use("/", imprintRouter);
 
-
-
-module.exports = router
+module.exports = router;

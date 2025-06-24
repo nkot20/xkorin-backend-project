@@ -1,20 +1,20 @@
-const Joi = require('joi');
-const express = require('express');
+const Joi = require("joi");
+const express = require("express");
 const router = express.Router();
-const asyncHandler = require('../../../middlewares/asyncHandler');
-const institutionService = require('../../../services/InstitutionService');
+const asyncHandler = require("../../../middlewares/asyncHandler");
+const institutionService = require("../../../services/InstitutionService");
 const logger = require("../../../logger");
-const institutionController = require('../../../controllers/institution.controller');
+const institutionController = require("../../../controllers/institution.controller");
+const authenticateKeycloak = require("../../../middlewares/keycloakAuth.middleware");
+
+router.use(authenticateKeycloak);
 
 /**
  * @route GET /
  * @desc Get all active institutions
  * @access Public
  */
-router.get(
-    '/',
-    asyncHandler(institutionController.getAllActiveInstitutions)
-);
+router.get("/", asyncHandler(institutionController.getAllActiveInstitutions));
 
 /**
  * @route GET /type/:type
@@ -22,8 +22,8 @@ router.get(
  * @access Public
  */
 router.get(
-    '/type/:type',
-    asyncHandler(institutionController.getInstitutionsByType)
+  "/type/:type",
+  asyncHandler(institutionController.getInstitutionsByType)
 );
 
 /**
@@ -32,8 +32,8 @@ router.get(
  * @access Public
  */
 router.patch(
-    '/update-first-login/:institutionId/user/:userId',
-    asyncHandler(institutionController.updateAfterFirstLogin)
+  "/update-first-login/:institutionId/user/:userId",
+  asyncHandler(institutionController.updateAfterFirstLogin)
 );
 
 module.exports = router;
