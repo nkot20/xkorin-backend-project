@@ -314,6 +314,66 @@ class ResourceRepository {
       throw error;
     }
   }
+
+  /**
+   * Find program projects by program ID and time period
+   * @param {string} programId - ID of the program
+   * @param {Date} startDate - Start date of the period
+   * @param {Date} endDate - End date of the period
+   * @returns {Promise<Array>} Array of program projects
+   */
+  async findProgramProjectsByProgramIdAndPeriod(programId, startDate, endDate) {
+    try {
+      const programProjects = await ProgramProject.find({
+        programId,
+        createdAt: {
+          $gte: startDate,
+          $lte: endDate
+        }
+      });
+
+      return programProjects;
+    } catch (error) {
+      logger.error(`Error in ResourceRepository.findProgramProjectsByProgramIdAndPeriod: ${error.stack}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Find all program projects within a time period
+   * @param {Date} startDate - Start date of the period
+   * @param {Date} endDate - End date of the period
+   * @returns {Promise<Array>} Array of all program projects
+   */
+  async findAllProgramProjectsByPeriod(startDate, endDate) {
+    try {
+      const programProjects = await ProgramProject.find({
+        createdAt: {
+          $gte: startDate,
+          $lte: endDate
+        }
+      });
+
+      return programProjects;
+    } catch (error) {
+      logger.error(`Error in ResourceRepository.findAllProgramProjectsByPeriod: ${error.stack}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Find all program projects
+   * @returns {Promise<Array>} Array of all program projects
+   */
+  async findAllProgramProjects() {
+    try {
+      const programProjects = await ProgramProject.find({});
+      return programProjects;
+    } catch (error) {
+      logger.error(`Error in ResourceRepository.findAllProgramProjects: ${error.stack}`);
+      throw error;
+    }
+  }
 }
 
 module.exports = new ResourceRepository(); 
