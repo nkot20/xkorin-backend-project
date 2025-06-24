@@ -86,7 +86,7 @@ const UsagerSchema = new Schema(
                        coords[0] >= -180 && coords[0] <= 180 &&  // longitude
                        coords[1] >= -90 && coords[1] <= 90;      // latitude
               },
-              message: props => `${props.value} n'est pas un tableau de coordonnées valide [longitude, latitude]`
+              message: props => `${props.value} is not a valid coordinate array [longitude, latitude]`
             }
           }
         }
