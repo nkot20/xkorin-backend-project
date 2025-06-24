@@ -610,6 +610,107 @@ class ParticipantService {
   }
 
   /**
+   * Get participant count evolution for a program
+   * @param {string} programId - Program ID
+   * @param {number} daysInterval - Number of days to compare (default: 1 day)
+   * @returns {Promise<Object>} Evolution data
+   */
+  async getParticipantCountEvolutionByProgram(programId, daysInterval = 1) {
+    try {
+      logger.info(
+        `Getting participant count evolution for program ID: ${programId}`
+      );
+
+      // Validate program ID
+      if (!isValidObjectId(programId)) {
+        throw new InvalidIdError("programId");
+      }
+
+      // Verify program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // Get current date and previous date
+      const currentDate = new Date();
+      const previousDate = new Date();
+      previousDate.setDate(previousDate.getDate() - daysInterval);
+
+      // Format dates to start/end of days
+      const today = new Date(currentDate.setHours(23, 59, 59, 999));
+      const startOfToday = new Date(currentDate);
+      startOfToday.setHours(0, 0, 0, 0);
+
+      const previousDay = new Date(previousDate.setHours(23, 59, 59, 999));
+      const startOfPreviousDay = new Date(previousDate);
+      startOfPreviousDay.setHours(0, 0, 0, 0);
+
+      // Count all participants until today
+      const currentTotalCount = await Participant.countDocuments({
+        programId: mongoose.Types.ObjectId(programId),
+        createdAt: { $lte: today },
+      });
+
+      // Count all participants until previous day
+      const previousTotalCount = await Participant.countDocuments({
+        programId: mongoose.Types.ObjectId(programId),
+        createdAt: { $lte: previousDay },
+      });
+
+      // Count participants added today
+      const todayCount = await Participant.countDocuments({
+        programId: mongoose.Types.ObjectId(programId),
+        createdAt: { $gte: startOfToday, $lte: today },
+      });
+
+      // Count participants added on previous day
+      const previousDayCount = await Participant.countDocuments({
+        programId: mongoose.Types.ObjectId(programId),
+        createdAt: { $gte: startOfPreviousDay, $lte: previousDay },
+      });
+
+      // Calculate difference and percentage change
+      const difference = todayCount - previousDayCount;
+      let percentageChange = 0;
+
+      if (previousDayCount > 0) {
+        percentageChange =
+          ((todayCount - previousDayCount) / previousDayCount) * 100;
+      } else if (todayCount > 0) {
+        percentageChange = 100; // If previous day had 0, and today has some, that's 100% increase
+      }
+
+      // Determine trend
+      let trend = "stable";
+      if (percentageChange > 0) {
+        trend = "increasing";
+      } else if (percentageChange < 0) {
+        trend = "decreasing";
+      }
+
+      return {
+        programId,
+        programName: program.name,
+        programAcronym: program.acronym,
+        currentTotalCount,
+        previousTotalCount,
+        todayCount,
+        previousDayCount,
+        difference,
+        percentageChange: parseFloat(percentageChange.toFixed(2)),
+        trend,
+      };
+    } catch (error) {
+      logger.error(`Error in getParticipantCountEvolutionByProgram: ${error.stack}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
    * Get participant count evolution for an institution
    * @param {string} institutionId - Institution ID
    * @param {number} daysInterval - Number of days to compare (default: 1 day)
