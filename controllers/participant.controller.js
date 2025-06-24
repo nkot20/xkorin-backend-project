@@ -314,18 +314,85 @@ class ParticipantController {
 
   /**
    * @route GET /program/:programId/participants/evolution
-   * @desc Get the evolution of participant count for a program
+   * @desc Get the evolution of participant count by status for a program (last 12 months)
    * @access Private
    */
-  async getParticipantCountEvolution(req, res) {
+  async getParticipantEvolutionByProgram(req, res) {
     try {
       const { programId } = req.params;
-      const { period = "day", days = 1 } = req.query;
+      const { period = "month", periods = 12 } = req.query;
 
       if (!programId) {
         return res.status(400).json({
           success: false,
           message: "Program ID is required",
+        });
+      }
+
+      // Convert periods to number
+      const periodsCount = parseInt(periods, 10);
+
+      // Validate parameters
+      if (isNaN(periodsCount) || periodsCount < 1 || periodsCount > 24) {
+        return res.status(400).json({
+          success: false,
+          message: "Periods parameter must be a number between 1 and 24",
+        });
+      }
+
+      if (!["day", "week", "month"].includes(period)) {
+        return res.status(400).json({
+          success: false,
+          message: "Period must be 'day', 'week', or 'month'",
+        });
+      }
+
+      const evolutionData =
+        await ParticipantService.getParticipantEvolutionByProgram(
+          programId,
+          period,
+          periodsCount
+        );
+
+      return res.status(200).json({
+        success: true,
+        data: evolutionData,
+        message: `Retrieved ${period}ly participant evolution for program ID: ${programId}`,
+      });
+    } catch (error) {
+      logger.error(`Error in getParticipantEvolutionByProgram: ${error.stack}`);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang),
+        });
+      }
+    }
+  }
+
+  /**
+   * @route GET /institution/:institutionId/participants/evolution
+   * @desc Get the evolution of participant count for an institution
+   * @access Private
+   */
+  async getParticipantCountEvolution(req, res) {
+    try {
+      const { institutionId } = req.params;
+      const { period = "day", days = 1 } = req.query;
+
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          message: "Institution ID is required",
         });
       }
 
@@ -348,15 +415,16 @@ class ParticipantController {
       }
 
       const evolutionData =
-        await ParticipantService.getParticipantCountEvolutionByProgram(
-          programId,
+        await ParticipantService.getParticipantEvolutionByPeriod(
+          institutionId,
+          period,
           daysInterval
         );
 
       return res.status(200).json({
         success: true,
         data: evolutionData,
-        message: `Retrieved ${period}ly participant evolution for program ID: ${programId}`,
+        message: `Retrieved ${period}ly participant evolution for institution ID: ${institutionId}`,
       });
     } catch (error) {
       logger.error(`Error in getParticipantCountEvolution: ${error.stack}`);
