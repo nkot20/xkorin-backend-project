@@ -1,12 +1,17 @@
-const userRepository = require('../repositories/UserRepository');
-const KeycloakService = require('./keycloakService');
-const UserNotFoundError = require('../exceptions/UserNotFoundError');
-const ServerInternalError = require('../exceptions/ServerInternalError');
-const ValidationError = require('../exceptions/ValidationError'); // Custom error for invalid data
-const InvalidLocationError = require('../exceptions/usager/InvalidLocationError');
-const UserRepository = require('../repositories/UserRepository');
-const UsagerRepository = require('../repositories/UsagerRepository');
-const logger = require('../logger');
+const userRepository = require("../repositories/UserRepository");
+const KeycloakService = require("./keycloakService");
+const UserNotFoundError = require("../exceptions/UserNotFoundError");
+const ServerInternalError = require("../exceptions/ServerInternalError");
+const ValidationError = require("../exceptions/ValidationError"); // Custom error for invalid data
+const InvalidLocationError = require("../exceptions/usager/InvalidLocationError");
+const UserRepository = require("../repositories/UserRepository");
+const UsagerRepository = require("../repositories/UsagerRepository");
+const EmployeeRepository = require("../repositories/EmployeeRepository");
+const InstitutionRepository = require("../repositories/InstitutionRepository");
+const UserNotEmployeeError = require("../exceptions/UserNotEmployeeError");
+const AccessDeniedAdminRequiredError = require("../exceptions/AccessDeniedAdminRequiredError");
+const InstitutionNotFoundForEmployeeError = require("../exceptions/InstitutionNotFoundForEmployeeError");
+const logger = require("../logger");
 
 class UserService {
   async updateUser(keycloakId, updates) {
@@ -156,7 +161,7 @@ class UserService {
       if (!user) {
         throw new UserNotFoundError();
       }
-  
+
       // Validate location data if provided
       if (updates.location) {
         this.validateLocation(updates.location);
@@ -164,8 +169,24 @@ class UserService {
 
       // Filter updates for user and usager
       const allowedFields = {
-        user: ['email', 'name', 'status', 'avatar', 'role', 'isValided', 'alreadyLogin'],
-        usager: ['matrimonial_status', 'level_of_education', 'mobile_no', 'birthdate', 'gender', 'location', 'function']
+        user: [
+          "email",
+          "name",
+          "status",
+          "avatar",
+          "role",
+          "isValided",
+          "alreadyLogin",
+        ],
+        usager: [
+          "matrimonial_status",
+          "level_of_education",
+          "mobile_no",
+          "birthdate",
+          "gender",
+          "location",
+          "function",
+        ],
       };
 
       const filteredUpdates = {
@@ -224,49 +245,6 @@ class UserService {
       }
     }
   }
-
-  // Helper method to validate location data
-  validateLocation(location) {
-    try {
-      // If location is provided, validate its structure
-      if (location && typeof location === 'object') {
-        // If coordinates are provided, validate them
-        if (location.coordinates && location.coordinates.coordinates) {
-          const coords = location.coordinates.coordinates;
-          
-          if (!Array.isArray(coords) || coords.length !== 2) {
-            throw new InvalidLocationError('The coordinates must be an array of 2 elements [longitude, latitude]');
-          }
-          
-          const [longitude, latitude] = coords;
-          
-          if (typeof longitude !== 'number' || typeof latitude !== 'number') {
-            throw new InvalidLocationError('Longitude and latitude must be numbers');
-          }
-          
-          if (longitude < -180 || longitude > 180) {
-            throw new InvalidLocationError('Longitude must be between -180 and 180');
-          }
-          
-          if (latitude < -90 || latitude > 90) {
-            throw new InvalidLocationError('Latitude must be between -180 and 180');
-          }
-        }
-        
-        // Validate name if provided
-        if (location.name && typeof location.name !== 'string') {
-          throw new InvalidLocationError('The location name must be a string');
-        }
-      }
-    } catch (error) {
-      if (error instanceof InvalidLocationError) {
-        throw error;
-      }
-      throw new InvalidLocationError('Invalid location format');
-    }
-  }
-  
-  
 
   // Helper method to validate location data
   validateLocation(location) {
