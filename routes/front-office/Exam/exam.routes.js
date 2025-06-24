@@ -8,7 +8,9 @@ const authMiddleware = require("../../../middlewares/authenticate.middleware");
 const validateSchema = require("../../../middlewares/validationSchema");
 const asyncHandler = require("../../../middlewares/asyncHandler");
 const examController = require("../../../controllers/exam.controller");
+const authenticateKeycloak = require("../../../middlewares/keycloakAuth.middleware");
 
+router.use(authenticateKeycloak);
 const examCreateSchema = Joi.object({
   usagerId: Joi.string().optional(),
   projectId: Joi.string().optional(),
