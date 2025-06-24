@@ -26,16 +26,6 @@ const resourceController = require("../../../controllers/resource.controller");
 router.post("/", resourceController.submitResourceNeeds);
 
 /**
- * @route GET /resources/program/:programId/ratios
- * @desc Get allowed/estimated and allowed/audited ratios for all program projects in a program
- * @access Private
- */
-router.get(
-  "/program/:programId/ratios",
-  resourceController.getProgramResourceRatios
-);
-
-/**
  * @route GET /resources/program-project/:programProjectId
  * @desc Get all resource needs for a program project
  * @access Private
@@ -73,16 +63,6 @@ router.put(
 router.delete(
   "/program-project/:programProjectId/variable/:variableId",
   resourceController.deleteResourceNeedsByVariable
-);
-
-/**
- * @route GET /resources/program/:programId/ratios/evolution
- * @desc Get resource ratios evolution over the last 12 months for a program vs global average (for dashboard)
- * @access Private
- */
-router.get(
-  "/program/:programId/ratios/evolution",
-  resourceController.getResourceRatiosEvolution
 );
 
 module.exports = router;
