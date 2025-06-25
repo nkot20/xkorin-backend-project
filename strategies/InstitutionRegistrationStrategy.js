@@ -1,17 +1,18 @@
-const User = require('../models/User');
-const UserRepository = require('../repositories/UserRepository');
-const institutionService = require('../services/InstitutionService');
-const { generateAccessToken } = require('../utils/jwtUtil');
-const Helper = require('../common/Helper');
-const Role = require('../config/role');
-const path = require('path');
-const emailService = require('../services/emailService');
-const { confirmAccountLink } = require('../config/config');
-const { InstitutionStatus } = require('../utils/enum');
+const institutionService = require("../services/InstitutionService");
+const { InstitutionStatus } = require("../utils/enum");
+const InstitutionRepository = require("../repositories/InstitutionRepository");
+const InstitutionAlreadyExistsError = require("../exceptions/Institution/InstitutionAlreadyExistsError");
 
 class InstitutionRegistrationStrategy {
-  async register(datas,userId) {
-   
+  async register(datas, userId) {
+    // Check if an institution with this name already exists
+    const existingInstitution = await InstitutionRepository.findByName(
+      datas.company
+    );
+    if (existingInstitution) {
+      throw new InstitutionAlreadyExistsError();
+    }
+
     const institution = await institutionService.createInstitution({
       name: datas.company,
       status: InstitutionStatus.ACTIVE,
@@ -19,14 +20,7 @@ class InstitutionRegistrationStrategy {
       subcategory_id: datas.subcategory,
     });
 
-    const imagePath = path.join(__dirname, '../public/logos/xkorin.PNG');
-    const base64String = await Helper.imageToBase64(imagePath);
-    await emailService.sendMailForValidateEmail({
-      name: datas.name,
-      email: datas.email,
-      // validLink: user.validLink,
-      logoXkorin: base64String,
-    });
+    // Note: Email is sent by AuthService.sendValidationEmail() after this
 
     return institution;
   }
