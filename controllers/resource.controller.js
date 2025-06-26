@@ -134,6 +134,48 @@ class ResourceController {
     }
   }
 
+  
+  /**
+   * Get resource ratios (allowed/estimated and allowed/audited) for a program
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProgramResourceRatios(req, res) {
+    try {
+      const { programId } = req.params;
+
+      logger.info(
+        `Retrieving resource ratios for program: ${programId}`
+      );
+
+      const ratiosData = await ResourceService.getProgramResourceRatios(programId);
+
+      return res.status(200).json({
+        success: true,
+        data: ratiosData,
+        message: "Resource ratios retrieved successfully",
+      });
+    } catch (error) {
+      logger.error(`Error in getProgramResourceRatios: ${error.stack}`);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr"),
+        });
+      }
+    }
+  }
+
+
   /**
    * Submit resource needs
    * @param {Object} req - Express request object
@@ -308,6 +350,47 @@ class ResourceController {
         success: false,
         message: error.message,
       });
+    }
+  }
+
+  
+  /**
+   * Get resource ratios evolution over the last 12 months for a program vs global average
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getResourceRatiosEvolution(req, res) {
+    try {
+      const { programId } = req.params;
+
+      logger.info(
+        `Retrieving resource ratios evolution for program: ${programId}`
+      );
+
+      const evolutionData = await ResourceService.getResourceRatiosEvolution(programId);
+
+      return res.status(200).json({
+        success: true,
+        data: evolutionData,
+        message: "Resource ratios evolution retrieved successfully",
+      });
+    } catch (error) {
+      logger.error(`Error in getResourceRatiosEvolution: ${error.stack}`);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr"),
+        });
+      }
     }
   }
 }

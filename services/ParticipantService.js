@@ -136,6 +136,135 @@ class ParticipantService {
     }
   }
 
+  
+  /**
+   * Get participant count evolution for a program over the last 12 months by status
+   * @param {string} programId - Program ID
+   * @returns {Promise<Object>} Evolution data formatted for charts
+   */
+  async getParticipantCountEvolutionByProgram(programId) {
+    try {
+      logger.info(
+        `Getting participant count evolution by status for program ID: ${programId}`
+      );
+
+      // Validate program ID
+      if (!isValidObjectId(programId)) {
+        throw new InvalidIdError("programId");
+      }
+
+      // Verify program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // Generate the last 12 months
+      const months = [];
+      const currentDate = new Date();
+      
+      for (let i = 11; i >= 0; i--) {
+        const date = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
+        const endDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - i + 1, 0, 23, 59, 59, 999);
+        
+        months.push({
+          label: date.toLocaleDateString('fr-FR', { year: 'numeric', month: 'long' }),
+          startDate: date,
+          endDate: endDate,
+          month: date.getMonth() + 1,
+          year: date.getFullYear()
+        });
+      }
+
+      // Get all participants for this program
+      const participants = await Participant.find({
+        programId: mongoose.Types.ObjectId(programId)
+      }).lean();
+
+      // Initialize result structure
+      const evolutionData = months.map(month => {
+        const monthData = {
+          period: month.label,
+          month: month.month,
+          year: month.year,
+          total: 0,
+          byStatus: {}
+        };
+
+        // Initialize all statuses with 0
+        Object.values(ParticipantStatus).forEach(status => {
+          monthData.byStatus[status] = 0;
+        });
+
+        return monthData;
+      });
+
+      // Count participants by month and status
+      participants.forEach(participant => {
+        const createdDate = new Date(participant.createdAt);
+        
+        // Find the month this participant belongs to
+        const monthIndex = months.findIndex(month => 
+          createdDate <= month.endDate
+        );
+
+        if (monthIndex !== -1) {
+          // Count participant for all months from creation month to end
+          for (let i = monthIndex; i < months.length; i++) {
+            evolutionData[i].byStatus[participant.status] = 
+              (evolutionData[i].byStatus[participant.status] || 0) + 1;
+            evolutionData[i].total++;
+          }
+        }
+      });
+
+      // Get current statistics for summary
+      const currentTotal = await Participant.countDocuments({
+        programId: mongoose.Types.ObjectId(programId)
+      });
+
+      const statusSummary = await Participant.aggregate([
+        { $match: { programId: mongoose.Types.ObjectId(programId) } },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 }
+          }
+        }
+      ]);
+
+      const currentByStatus = {};
+      Object.values(ParticipantStatus).forEach(status => {
+        currentByStatus[status] = 0;
+      });
+
+      statusSummary.forEach(item => {
+        if (item._id && currentByStatus.hasOwnProperty(item._id)) {
+          currentByStatus[item._id] = item.count;
+        }
+      });
+
+      return {
+        programId,
+        programName: program.name,
+        programAcronym: program.acronym,
+        period: "12 derniers mois",
+        evolution: evolutionData,
+        summary: {
+          currentTotal,
+          currentByStatus,
+          availableStatuses: Object.values(ParticipantStatus)
+        }
+      };
+    } catch (error) {
+      logger.error(`Error in getParticipantCountEvolutionByProgram: ${error.stack}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
   /**
    * Creates multiple participants from an array of participant data
    * @param {Array<Object>} participantsDataArray - Array of participant data objects
