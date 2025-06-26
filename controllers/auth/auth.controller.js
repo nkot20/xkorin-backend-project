@@ -29,6 +29,7 @@ class AuthController {
       agreements,
       profil,
       subcategory,
+      gender,
     } = req.body;
     try {
       const result = await authService.signup({
@@ -40,6 +41,7 @@ class AuthController {
         agreements,
         profil,
         subcategory,
+        gender,
       });
 
       res

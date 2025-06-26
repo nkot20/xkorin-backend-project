@@ -50,6 +50,7 @@ const signupSchema = Joi.object({
   agreements: Joi.boolean().optional().default(false),
   profil: Joi.string().optional(),
   subcategory: Joi.string().optional(),
+  gender: Joi.string().valid("male", "female").required(),
 });
 
 /**
@@ -64,6 +65,7 @@ const registerSchema = Joi.object({
   type: Joi.string().required(),
   subcategory: Joi.string().required(),
   agreements: Joi.boolean().required(),
+  gender: Joi.string().valid("male", "female").required(),
 });
 
 /**
