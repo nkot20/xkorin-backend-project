@@ -109,12 +109,12 @@ router.post(
 );
 
 /**
- * @route GET /institution/:institutionId/participants/evolution
- * @desc Get the evolution of participant count for an institution
+ * @route GET /program/:programId/participants/evolution
+ * @desc Get the evolution of participant count for a program
  * @access Private
  */
 router.get(
-  "/institution/:institutionId/participants/evolution",
+  "/program/:programId/participants/evolution",
   asyncHandler(ParticipantController.getParticipantCountEvolution)
 );
 
