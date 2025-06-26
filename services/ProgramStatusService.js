@@ -20,8 +20,8 @@ class ProgramStatusService {
       // Find all programs that should be opened
       const programsToOpen = await this.findProgramsToOpen();
 
-      // Find all programs that should be closed
-      const programsToClose = await this.findProgramsToClose();
+      // Find all programs that should be finished
+      const programsToFinish = await this.findProgramsToFinish();
 
       const results = [];
 
@@ -37,7 +37,7 @@ class ProgramStatusService {
             message: `Program ${program.name} opened automatically`,
           });
           logger.info(
-            `Programme ${program.name} (${program._id}) ouvert automatiquement`
+            `Program ${program.name} (${program._id}) opened automatically`
           );
         } catch (error) {
           results.push({
@@ -53,30 +53,30 @@ class ProgramStatusService {
         }
       }
 
-      // Close the eligible programs
-      for (const program of programsToClose) {
+      // Finish the eligible programs
+      for (const program of programsToFinish) {
         try {
-          await this.closeProgram(program._id);
+          await this.finishProgram(program._id);
           results.push({
             programId: program._id,
             programName: program.name,
-            action: "CLOSED",
+            action: "FINISHED",
             success: true,
-            message: `Program ${program.name} closed automatically`,
+            message: `Program ${program.name} finished automatically`,
           });
           logger.info(
-            `Program ${program.name} (${program._id}) closed automatically`
+            `Program ${program.name} (${program._id}) finished automatically`
           );
         } catch (error) {
           results.push({
             programId: program._id,
             programName: program.name,
-            action: "CLOSE_FAILED",
+            action: "FINISH_FAILED",
             success: false,
             error: error.message,
           });
           logger.error(
-            `Error during the closing of the program ${program.name}: ${error.message}`
+            `Error during the finishing of the program ${program.name}: ${error.message}`
           );
         }
       }
@@ -103,9 +103,9 @@ class ProgramStatusService {
   async findProgramsToOpen() {
     const now = new Date();
 
-    // Find all closed programs whose startDate is equal or before now
+    // Find all NOT_OPEN programs whose startDate is equal or before now
     const programs = await Program.find({
-      status: ProgramStatus.CLOSED,
+      status: ProgramStatus.NOT_OPEN,
       startDate: { $lte: now },
       archived: { $ne: true }, // Exclude archived programs
     });
@@ -115,20 +115,20 @@ class ProgramStatusService {
   }
 
   /**
-   * Find all programs that should be closed
-   * @returns {Promise<Array>} List of programs to close
+   * Find all programs that should be finished
+   * @returns {Promise<Array>} List of programs to finish
    */
-  async findProgramsToClose() {
+  async findProgramsToFinish() {
     const now = new Date();
 
-    // Find all open programs whose endDate is exceeded
+    // Find all programs that should be finished (OPEN or IN_PROGRESS with endDate exceeded)
     const programs = await Program.find({
-      status: ProgramStatus.OPEN,
+      status: { $in: [ProgramStatus.OPEN, ProgramStatus.IN_PROGRESS] },
       endDate: { $lt: now },
       archived: { $ne: true }, // Exclude archived programs
     });
 
-    logger.info(`${programs.length} programs found for closing`);
+    logger.info(`${programs.length} programs found for finishing`);
     return programs;
   }
 
@@ -155,15 +155,15 @@ class ProgramStatusService {
   }
 
   /**
-   * Close a specific program
+   * Finish a specific program
    * @param {string} programId - ID of the program
    * @returns {Promise<Object>} Result of the operation
    */
-  async closeProgram(programId) {
+  async finishProgram(programId) {
     const result = await Program.findByIdAndUpdate(
       programId,
       {
-        status: ProgramStatus.CLOSED,
+        status: ProgramStatus.FINISHED,
         updatedAt: new Date(),
       },
       { new: true }
@@ -192,7 +192,7 @@ class ProgramStatusService {
 
     // Check if the program should be opened
     if (
-      program.status === ProgramStatus.CLOSED &&
+      program.status === ProgramStatus.NOT_OPEN &&
       program.startDate &&
       program.startDate <= now
     ) {
@@ -200,14 +200,15 @@ class ProgramStatusService {
       reason = `Program should be opened because startDate (${program.startDate}) is reached`;
     }
 
-    // Check if the program should be closed
+    // Check if the program should be finished
     if (
-      program.status === ProgramStatus.OPEN &&
+      (program.status === ProgramStatus.OPEN ||
+        program.status === ProgramStatus.IN_PROGRESS) &&
       program.endDate &&
       program.endDate < now
     ) {
-      recommendedStatus = ProgramStatus.CLOSED;
-      reason = `Program should be closed because endDate (${program.endDate}) is exceeded`;
+      recommendedStatus = ProgramStatus.FINISHED;
+      reason = `Program should be finished because endDate (${program.endDate}) is exceeded`;
     }
 
     return {

@@ -742,6 +742,15 @@ const ERROR_CATALOG = {
     },
   },
 
+  INVALID_PROGRAM_DATES: {
+    code: "INVALID_PROGRAM_DATES",
+    status: 400,
+    messages: {
+      en: "End date cannot be earlier than start date.",
+      fr: "La date de fin ne peut pas être antérieure à la date de début.",
+    },
+  },
+
   COMPANY_NOT_FOUND: {
     code: "COMPANY_NOT_FOUND",
     status: 404,
@@ -1573,6 +1582,15 @@ const ERROR_CATALOG = {
     messages: {
       en: "You have already applied to this program",
       fr: "Vous avez déjà postulé à ce programme",
+    },
+  },
+
+  CANDIDATER_MAX_PARTICIPANTS_REACHED: {
+    code: "CANDIDATER_MAX_PARTICIPANTS_REACHED",
+    status: 400,
+    messages: {
+      en: "Maximum number of participants reached for this program",
+      fr: "Nombre maximum de participants atteint pour ce programme",
     },
   },
 

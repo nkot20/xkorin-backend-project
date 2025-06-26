@@ -4,6 +4,7 @@ const CandidaterUnauthorizedProjectError = require("./CandidaterUnauthorizedProj
 const CandidaterCriteriaNotMetError = require("./CandidaterCriteriaNotMetError");
 const CandidaterAlreadyAppliedError = require("./CandidaterAlreadyAppliedError");
 const CandidaterCreationFailedError = require("./CandidaterCreationFailedError");
+const CandidaterMaxParticipantsReachedError = require("./CandidaterMaxParticipantsReachedError");
 const CandidaterSuccessResponse = require("./CandidaterSuccessResponse");
 
 module.exports = {
@@ -13,5 +14,6 @@ module.exports = {
   CandidaterCriteriaNotMetError,
   CandidaterAlreadyAppliedError,
   CandidaterCreationFailedError,
+  CandidaterMaxParticipantsReachedError,
   CandidaterSuccessResponse,
 };
