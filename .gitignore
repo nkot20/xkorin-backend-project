@@ -56,7 +56,7 @@ testem.log
 # System Files
 .DS_Store
 
-.env
+# .env
 
 # Log system
 error.log
