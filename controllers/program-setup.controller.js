@@ -2,6 +2,7 @@ const programSetupService = require("../services/ProgramSetupService");
 const logger = require("../logger");
 const CustomError = require("../exceptions/CustomError");
 const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
+const InvalidProgramDatesError = require("../exceptions/programs/InvalidProgramDatesError");
 
 /**
  * Controller for program setup
@@ -56,6 +57,16 @@ class ProgramSetupController {
       });
     } catch (error) {
       logger.error(`Error creating general information: ${error.message}`);
+
+      // Handle InvalidProgramDatesError specifically
+      if (error instanceof InvalidProgramDatesError) {
+        return res.status(400).json({
+          status: false,
+          message: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
 
       // Handle ImprintNotFoundError specifically
       if (error instanceof ImprintNotFoundError) {
@@ -262,6 +273,16 @@ class ProgramSetupController {
       });
     } catch (error) {
       logger.error(`Error during complete program setup: ${error.message}`);
+
+      // Handle InvalidProgramDatesError specifically
+      if (error instanceof InvalidProgramDatesError) {
+        return res.status(400).json({
+          status: false,
+          message: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
 
       // Handle ImprintNotFoundError specifically
       if (error instanceof ImprintNotFoundError) {

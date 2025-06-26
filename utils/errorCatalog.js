@@ -742,6 +742,15 @@ const ERROR_CATALOG = {
     },
   },
 
+  INVALID_PROGRAM_DATES: {
+    code: "INVALID_PROGRAM_DATES",
+    status: 400,
+    messages: {
+      en: "End date cannot be earlier than start date.",
+      fr: "La date de fin ne peut pas être antérieure à la date de début.",
+    },
+  },
+
   COMPANY_NOT_FOUND: {
     code: "COMPANY_NOT_FOUND",
     status: 404,
@@ -1575,6 +1584,7 @@ const ERROR_CATALOG = {
       fr: "Vous avez déjà postulé à ce programme",
     },
   },
+
 
   CANDIDATER_CREATION_FAILED: {
     code: "CANDIDATER_CREATION_FAILED",
