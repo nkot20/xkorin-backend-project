@@ -1585,14 +1585,6 @@ const ERROR_CATALOG = {
     },
   },
 
-  CANDIDATER_MAX_PARTICIPANTS_REACHED: {
-    code: "CANDIDATER_MAX_PARTICIPANTS_REACHED",
-    status: 400,
-    messages: {
-      en: "Maximum number of participants reached for this program",
-      fr: "Nombre maximum de participants atteint pour ce programme",
-    },
-  },
 
   CANDIDATER_CREATION_FAILED: {
     code: "CANDIDATER_CREATION_FAILED",

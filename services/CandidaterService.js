@@ -8,7 +8,6 @@ const {
   CandidaterCriteriaNotMetError,
   CandidaterAlreadyAppliedError,
   CandidaterCreationFailedError,
-  CandidaterMaxParticipantsReachedError,
 } = require("../exceptions/candidater");
 const { UserNotFoundError } = require("../exceptions/UserNotFoundError");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
@@ -45,22 +44,6 @@ class CandidaterService {
           `Program is not open: ${programId}, status: ${program.status}`
         );
         throw new CandidaterProgramClosedError();
-      }
-
-      // 1.1. Check if maximum number of participants has been reached
-      if (program.numberOfParticipants > 0) {
-        const currentParticipantsCount =
-          await candidaterRepository.countParticipants({
-            programId,
-            status: { $in: ["registered", "approved", "preselected"] },
-          });
-
-        if (currentParticipantsCount >= program.numberOfParticipants) {
-          logger.info(
-            `Program has reached maximum participants: ${programId}, max: ${program.numberOfParticipants}, current: ${currentParticipantsCount}`
-          );
-          throw new CandidaterMaxParticipantsReachedError();
-        }
       }
 
       // 2. Get user information
@@ -298,7 +281,6 @@ class CandidaterService {
         error instanceof CandidaterUnauthorizedProjectError ||
         error instanceof CandidaterCriteriaNotMetError ||
         error instanceof CandidaterAlreadyAppliedError ||
-        error instanceof CandidaterMaxParticipantsReachedError ||
         error instanceof UserNotFoundError ||
         error instanceof ProjectNotFoundError ||
         error instanceof ProgramNotFoundError
