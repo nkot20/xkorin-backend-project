@@ -389,14 +389,12 @@ class AuthService {
         user.role.includes(Roles.INSTITUTION_ADMIN) ||
         user.role.includes(Roles.INSTITUTION_EMPLOYEE)
       ) {
-        const institution = await InstitutionRepository.findByAdminId(user._id);
-        if (institution) {
-          responseData.user.institutionId = institution._id;
-        }
-
         const employee = await EmployeeRepository.getEmployeeByUserId(user._id);
         if (employee) {
           responseData.user.employeeId = employee._id;
+          // Ensure institutionId is populated (could be ObjectId or populated object)
+          responseData.user.institutionId =
+            employee.institutionId._id || employee.institutionId;
         }
       } else if (
         user.role.includes(Roles.COMPANY_ADMIN) ||
