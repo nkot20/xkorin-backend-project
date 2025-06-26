@@ -334,7 +334,7 @@ class ParticipantController {
       return res.status(200).json({
         success: true,
         data: evolutionData,
-        message: `Récupération de l'évolution mensuelle des participants par statut pour le programme ID: ${programId}`,
+        message: `Retrieved ${period}ly participant evolution for institution ID: ${institutionId}`,
       });
     } catch (error) {
       logger.error(`Error in getParticipantCountEvolution: ${error.stack}`);
