@@ -7,7 +7,7 @@ class InstitutionRepository {
     try {
       const institution = await Institution.findOne({ name: payload.name });
       if (institution) {
-        throw new Error("Institution is already exists");
+        throw new Error("Institution already exists");
       }
       const newInstitution = new Institution(payload);
       return await newInstitution.save();
