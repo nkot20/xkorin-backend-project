@@ -36,7 +36,6 @@ const timestamp = new Date();
 const loginSchema = Joi.object({
   email: Joi.string().email().required(),
   password: Joi.string().required(),
-  rememberMe: Joi.boolean().optional().default(false),
 });
 
 /**
@@ -51,6 +50,7 @@ const signupSchema = Joi.object({
   agreements: Joi.boolean().optional().default(false),
   profil: Joi.string().optional(),
   subcategory: Joi.string().optional(),
+  gender: Joi.string().valid("male", "female").required(),
 });
 
 /**
@@ -65,6 +65,7 @@ const registerSchema = Joi.object({
   type: Joi.string().required(),
   subcategory: Joi.string().required(),
   agreements: Joi.boolean().required(),
+  gender: Joi.string().valid("male", "female").required(),
 });
 
 /**

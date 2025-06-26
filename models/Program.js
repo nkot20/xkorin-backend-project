@@ -26,7 +26,7 @@ const programSchema = Schema(
       type: String,
       enum: Object.values(ProgramStatus),
       required: true,
-      default: ProgramStatus.CLOSED,
+      default: ProgramStatus.NOT_OPEN,
     },
     aim: {
       type: String,
@@ -107,6 +107,28 @@ function generateRandomString(length) {
 }
 
 programSchema.pre("save", async function (next) {
+  // Validate dates
+  if (this.startDate && this.endDate) {
+    if (this.endDate < this.startDate) {
+      const InvalidProgramDatesError = require("../exceptions/programs/InvalidProgramDatesError");
+      return next(new InvalidProgramDatesError());
+    }
+  }
+
+  // Auto-set status based on start date if creating a new program
+  if (this.isNew && this.startDate) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0); // Reset time to beginning of day
+
+    const startDate = new Date(this.startDate);
+    startDate.setHours(0, 0, 0, 0);
+
+    if (startDate.getTime() === today.getTime()) {
+      this.status = ProgramStatus.OPEN;
+    }
+  }
+
+  // Generate unique code if not provided
   if (!this.code) {
     let uniqueCode = generateRandomString(10);
     const count = await this.constructor.countDocuments({ code: uniqueCode });

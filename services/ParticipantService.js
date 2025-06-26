@@ -1537,11 +1537,9 @@ class ParticipantService {
       const programIds = programs.map((program) => program._id);
 
       // Get all program phases for these programs
-      const phasePrograms = await PhaseProgram
-        .find({
-          programId: { $in: programIds },
-        })
-        .populate("phaseId");
+      const phasePrograms = await PhaseProgram.find({
+        programId: { $in: programIds },
+      }).populate("phaseId");
 
       // Group results by phase
       const resultsByPhase = {};
@@ -2020,6 +2018,10 @@ class ParticipantService {
         throw new ProgramNotFoundError();
       }
 
+      // Update program status to IN_PROGRESS when processing participants
+      program.status = "In progress";
+      await program.save();
+
       // Get all participants for this program who are still registered (not yet processed)
       const participants = await Participant.find({
         programId,
@@ -2152,7 +2154,11 @@ class ParticipantService {
    * @param {number} periodsCount - Number of periods to go back
    * @returns {Promise<Object>} - Evolution data formatted for charts
    */
-  async getParticipantEvolutionByProgram(programId, period = 'month', periodsCount = 12) {
+  async getParticipantEvolutionByProgram(
+    programId,
+    period = "month",
+    periodsCount = 12
+  ) {
     try {
       // Validate program ID
       if (!isValidObjectId(programId)) {
@@ -2167,32 +2173,38 @@ class ParticipantService {
 
       // Generate date ranges based on period type
       const dateRanges = this.generateDateRanges(period, periodsCount);
-      
+
       // Get evolution data for each period for this specific program
       const evolutionData = await Promise.all(
         dateRanges.map(async (range) => {
-          const participantsByStatus = await this.getParticipantsByStatusInPeriodForProgram(
-            programId, 
-            range.start, 
-            range.end
-          );
-          
+          const participantsByStatus =
+            await this.getParticipantsByStatusInPeriodForProgram(
+              programId,
+              range.start,
+              range.end
+            );
+
           return {
             period: range.label,
             startDate: range.start,
             endDate: range.end,
-            total: Object.values(participantsByStatus).reduce((sum, count) => sum + count, 0),
-            byStatus: participantsByStatus
+            total: Object.values(participantsByStatus).reduce(
+              (sum, count) => sum + count,
+              0
+            ),
+            byStatus: participantsByStatus,
           };
         })
       );
 
       // Calculate summary statistics for this program
       const totalParticipants = await Participant.countDocuments({
-        programId: mongoose.Types.ObjectId(programId)
+        programId: mongoose.Types.ObjectId(programId),
       });
 
-      const statusSummary = await this.getOverallStatusSummaryForProgram(programId);
+      const statusSummary = await this.getOverallStatusSummaryForProgram(
+        programId
+      );
 
       return {
         programId,
@@ -2204,12 +2216,14 @@ class ParticipantService {
         summary: {
           totalParticipants,
           periodsAnalyzed: evolutionData.length,
-          byStatus: statusSummary
-        }
+          byStatus: statusSummary,
+        },
       };
-
     } catch (error) {
-      logger.error(`Error getting participant evolution by program: ${error.message}`, { error });
+      logger.error(
+        `Error getting participant evolution by program: ${error.message}`,
+        { error }
+      );
       if (error instanceof CustomError) {
         throw error;
       }
@@ -2219,12 +2233,16 @@ class ParticipantService {
 
   /**
    * Get participant evolution by period for dashboard charts (by institution)
-   * @param {string} institutionId - Institution ID 
+   * @param {string} institutionId - Institution ID
    * @param {string} period - Period type ('day', 'week', 'month')
    * @param {number} periodsCount - Number of periods to go back
    * @returns {Promise<Object>} - Evolution data formatted for charts
    */
-  async getParticipantEvolutionByPeriod(institutionId, period = 'month', periodsCount = 12) {
+  async getParticipantEvolutionByPeriod(
+    institutionId,
+    period = "month",
+    periodsCount = 12
+  ) {
     try {
       // Validate institution ID
       if (!isValidObjectId(institutionId)) {
@@ -2232,7 +2250,10 @@ class ParticipantService {
       }
 
       // Get programs for this institution
-      const programs = await programService.listProgramsByInstitutionWithoutPagination(institutionId);
+      const programs =
+        await programService.listProgramsByInstitutionWithoutPagination(
+          institutionId
+        );
       if (!programs || programs.length === 0) {
         return {
           institutionId,
@@ -2240,38 +2261,42 @@ class ParticipantService {
           summary: {
             totalParticipants: 0,
             periodsAnalyzed: 0,
-            byStatus: {}
-          }
+            byStatus: {},
+          },
         };
       }
 
-      const programIds = programs.map(p => p._id);
-      
+      const programIds = programs.map((p) => p._id);
+
       // Generate date ranges based on period type
       const dateRanges = this.generateDateRanges(period, periodsCount);
-      
+
       // Get evolution data for each period
       const evolutionData = await Promise.all(
         dateRanges.map(async (range) => {
-          const participantsByStatus = await this.getParticipantsByStatusInPeriod(
-            programIds, 
-            range.start, 
-            range.end
-          );
-          
+          const participantsByStatus =
+            await this.getParticipantsByStatusInPeriod(
+              programIds,
+              range.start,
+              range.end
+            );
+
           return {
             period: range.label,
             startDate: range.start,
             endDate: range.end,
-            total: Object.values(participantsByStatus).reduce((sum, count) => sum + count, 0),
-            byStatus: participantsByStatus
+            total: Object.values(participantsByStatus).reduce(
+              (sum, count) => sum + count,
+              0
+            ),
+            byStatus: participantsByStatus,
           };
         })
       );
 
       // Calculate summary statistics
       const totalParticipants = await Participant.countDocuments({
-        programId: { $in: programIds }
+        programId: { $in: programIds },
       });
 
       const statusSummary = await this.getOverallStatusSummary(programIds);
@@ -2284,12 +2309,13 @@ class ParticipantService {
         summary: {
           totalParticipants,
           periodsAnalyzed: evolutionData.length,
-          byStatus: statusSummary
-        }
+          byStatus: statusSummary,
+        },
       };
-
     } catch (error) {
-      logger.error(`Error getting participant evolution: ${error.message}`, { error });
+      logger.error(`Error getting participant evolution: ${error.message}`, {
+        error,
+      });
       if (error instanceof CustomError) {
         throw error;
       }
@@ -2306,39 +2332,53 @@ class ParticipantService {
   generateDateRanges(period, count) {
     const ranges = [];
     const now = new Date();
-    
+
     for (let i = count - 1; i >= 0; i--) {
       let start, end, label;
-      
-      if (period === 'month') {
+
+      if (period === "month") {
         start = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
-        label = start.toLocaleDateString('fr-FR', { year: 'numeric', month: 'short' });
-      } else if (period === 'week') {
+        end = new Date(
+          now.getFullYear(),
+          now.getMonth() - i + 1,
+          0,
+          23,
+          59,
+          59
+        );
+        label = start.toLocaleDateString("fr-FR", {
+          year: "numeric",
+          month: "short",
+        });
+      } else if (period === "week") {
         const weekStart = new Date(now);
-        weekStart.setDate(now.getDate() - (i * 7) - now.getDay());
+        weekStart.setDate(now.getDate() - i * 7 - now.getDay());
         weekStart.setHours(0, 0, 0, 0);
-        
+
         start = weekStart;
         end = new Date(weekStart);
         end.setDate(weekStart.getDate() + 6);
         end.setHours(23, 59, 59);
-        
+
         label = `Sem. ${start.getDate()}/${start.getMonth() + 1}`;
-      } else { // day
+      } else {
+        // day
         start = new Date(now);
         start.setDate(now.getDate() - i);
         start.setHours(0, 0, 0, 0);
-        
+
         end = new Date(start);
         end.setHours(23, 59, 59);
-        
-        label = start.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+
+        label = start.toLocaleDateString("fr-FR", {
+          day: "2-digit",
+          month: "2-digit",
+        });
       }
-      
+
       ranges.push({ start, end, label });
     }
-    
+
     return ranges;
   }
 
@@ -2349,31 +2389,35 @@ class ParticipantService {
    * @param {Date} endDate - Period end date
    * @returns {Promise<Object>} - Participants count by status
    */
-  async getParticipantsByStatusInPeriodForProgram(programId, startDate, endDate) {
+  async getParticipantsByStatusInPeriodForProgram(
+    programId,
+    startDate,
+    endDate
+  ) {
     try {
       const result = await Participant.aggregate([
         {
           $match: {
             programId: mongoose.Types.ObjectId(programId),
-            createdAt: { $lte: endDate }
-          }
+            createdAt: { $lte: endDate },
+          },
         },
         {
           $group: {
             _id: "$status",
-            count: { $sum: 1 }
-          }
-        }
+            count: { $sum: 1 },
+          },
+        },
       ]);
 
       // Initialize all statuses with 0
       const statusCounts = {};
-      Object.values(ParticipantStatus).forEach(status => {
+      Object.values(ParticipantStatus).forEach((status) => {
         statusCounts[status] = 0;
       });
 
       // Fill with actual counts
-      result.forEach(item => {
+      result.forEach((item) => {
         if (item._id && statusCounts.hasOwnProperty(item._id)) {
           statusCounts[item._id] = item.count;
         }
@@ -2381,7 +2425,9 @@ class ParticipantService {
 
       return statusCounts;
     } catch (error) {
-      logger.error(`Error getting participants by status in period for program: ${error.message}`);
+      logger.error(
+        `Error getting participants by status in period for program: ${error.message}`
+      );
       throw error;
     }
   }
@@ -2399,25 +2445,25 @@ class ParticipantService {
         {
           $match: {
             programId: { $in: programIds },
-            createdAt: { $lte: endDate }
-          }
+            createdAt: { $lte: endDate },
+          },
         },
         {
           $group: {
             _id: "$status",
-            count: { $sum: 1 }
-          }
-        }
+            count: { $sum: 1 },
+          },
+        },
       ]);
 
       // Initialize all statuses with 0
       const statusCounts = {};
-      Object.values(ParticipantStatus).forEach(status => {
+      Object.values(ParticipantStatus).forEach((status) => {
         statusCounts[status] = 0;
       });
 
       // Fill with actual counts
-      result.forEach(item => {
+      result.forEach((item) => {
         if (item._id && statusCounts.hasOwnProperty(item._id)) {
           statusCounts[item._id] = item.count;
         }
@@ -2425,7 +2471,9 @@ class ParticipantService {
 
       return statusCounts;
     } catch (error) {
-      logger.error(`Error getting participants by status in period: ${error.message}`);
+      logger.error(
+        `Error getting participants by status in period: ${error.message}`
+      );
       throw error;
     }
   }
@@ -2440,38 +2488,40 @@ class ParticipantService {
       const result = await Participant.aggregate([
         {
           $match: {
-            programId: mongoose.Types.ObjectId(programId)
-          }
+            programId: mongoose.Types.ObjectId(programId),
+          },
         },
         {
           $group: {
             _id: "$status",
             count: { $sum: 1 },
-            averageEligibility: { $avg: "$eligibilityPercentage" }
-          }
-        }
+            averageEligibility: { $avg: "$eligibilityPercentage" },
+          },
+        },
       ]);
 
       const summary = {};
-      Object.values(ParticipantStatus).forEach(status => {
+      Object.values(ParticipantStatus).forEach((status) => {
         summary[status] = {
           count: 0,
-          averageEligibility: 0
+          averageEligibility: 0,
         };
       });
 
-      result.forEach(item => {
+      result.forEach((item) => {
         if (item._id && summary.hasOwnProperty(item._id)) {
           summary[item._id] = {
             count: item.count,
-            averageEligibility: Math.round(item.averageEligibility || 0)
+            averageEligibility: Math.round(item.averageEligibility || 0),
           };
         }
       });
 
       return summary;
     } catch (error) {
-      logger.error(`Error getting overall status summary for program: ${error.message}`);
+      logger.error(
+        `Error getting overall status summary for program: ${error.message}`
+      );
       throw error;
     }
   }
@@ -2486,31 +2536,31 @@ class ParticipantService {
       const result = await Participant.aggregate([
         {
           $match: {
-            programId: { $in: programIds }
-          }
+            programId: { $in: programIds },
+          },
         },
         {
           $group: {
             _id: "$status",
             count: { $sum: 1 },
-            averageEligibility: { $avg: "$eligibilityPercentage" }
-          }
-        }
+            averageEligibility: { $avg: "$eligibilityPercentage" },
+          },
+        },
       ]);
 
       const summary = {};
-      Object.values(ParticipantStatus).forEach(status => {
+      Object.values(ParticipantStatus).forEach((status) => {
         summary[status] = {
           count: 0,
-          averageEligibility: 0
+          averageEligibility: 0,
         };
       });
 
-      result.forEach(item => {
+      result.forEach((item) => {
         if (item._id && summary.hasOwnProperty(item._id)) {
           summary[item._id] = {
             count: item.count,
-            averageEligibility: Math.round(item.averageEligibility || 0)
+            averageEligibility: Math.round(item.averageEligibility || 0),
           };
         }
       });

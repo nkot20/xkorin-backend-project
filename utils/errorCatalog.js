@@ -418,6 +418,15 @@ const ERROR_CATALOG = {
     },
   },
 
+  INSTITUTION_ALREADY_EXISTS: {
+    code: "INSTITUTION_ALREADY_EXISTS",
+    status: 409,
+    messages: {
+      en: "An institution with this name already exists.",
+      fr: "Une institution avec ce nom existe déjà.",
+    },
+  },
+
   PERSON_NOT_FOUND: {
     code: "PERSON_NOT_FOUND",
     status: 404,
@@ -733,12 +742,30 @@ const ERROR_CATALOG = {
     },
   },
 
+  INVALID_PROGRAM_DATES: {
+    code: "INVALID_PROGRAM_DATES",
+    status: 400,
+    messages: {
+      en: "End date cannot be earlier than start date.",
+      fr: "La date de fin ne peut pas être antérieure à la date de début.",
+    },
+  },
+
   COMPANY_NOT_FOUND: {
     code: "COMPANY_NOT_FOUND",
     status: 404,
     messages: {
       en: "Company not found.",
       fr: "Entreprise introuvable.",
+    },
+  },
+
+  COMPANY_ALREADY_EXISTS: {
+    code: "COMPANY_ALREADY_EXISTS",
+    status: 409,
+    messages: {
+      en: "A company with this name already exists.",
+      fr: "Une entreprise avec ce nom existe déjà.",
     },
   },
 
@@ -1557,6 +1584,7 @@ const ERROR_CATALOG = {
       fr: "Vous avez déjà postulé à ce programme",
     },
   },
+
 
   CANDIDATER_CREATION_FAILED: {
     code: "CANDIDATER_CREATION_FAILED",

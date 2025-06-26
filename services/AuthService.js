@@ -29,6 +29,8 @@ const EmployeeRepository = require("../repositories/EmployeeRepository");
 const InvalidGrantError = require("../exceptions/InvalidGrantError");
 const CustomError = require("../exceptions/CustomError");
 const JuryRepository = require("../repositories/JuryRepository");
+const CompanyAlreadyExistsError = require("../exceptions/Company/CompanyAlreadyExistsError");
+const InstitutionAlreadyExistsError = require("../exceptions/Institution/InstitutionAlreadyExistsError");
 
 class AuthService {
   async updatePasswordInKeycloak(user, newPassword) {
@@ -57,35 +59,33 @@ class AuthService {
           datas.company
         );
         if (existingCompany) {
-          entityId = existingCompany._id;
-          entityExists = true;
-        } else {
-          // Create the company using the factory
-          const registrationStrategy =
-            RegistrationFactory.getRegistrationStrategy(datas.type);
-          const result = await registrationStrategy.register(datas, ownerId);
-          entityId = result._id;
+          throw new CompanyAlreadyExistsError();
         }
+
+        // Create the company using the factory
+        const registrationStrategy =
+          RegistrationFactory.getRegistrationStrategy(datas.type);
+        const result = await registrationStrategy.register(datas, ownerId);
+        entityId = result._id;
       } else if (datas.type === "institution") {
         // Check if the institution already exists
         const existingInstitution = await InstitutionRepository.findByName(
           datas.company
         );
         if (existingInstitution) {
-          entityId = existingInstitution._id;
-          entityExists = true;
-        } else {
-          // Create the institution using the factory
-          const registrationStrategy =
-            RegistrationFactory.getRegistrationStrategy(datas.type);
-          const result = await registrationStrategy.register(datas, ownerId);
-          entityId = result._id;
+          throw new InstitutionAlreadyExistsError();
         }
+
+        // Create the institution using the factory
+        const registrationStrategy =
+          RegistrationFactory.getRegistrationStrategy(datas.type);
+        const result = await registrationStrategy.register(datas, ownerId);
+        entityId = result._id;
       } else {
         throw new AuthInvalidRegistrationTypeError();
       }
 
-      return { entityId, entityExists };
+      return { entityId };
     } catch (error) {
       if (error.code && error.status) throw error; // Re-throw known errors
       logger.error("An error occurred during registration:", error);
@@ -102,7 +102,7 @@ class AuthService {
     try {
       this.validateSignupData(userData);
 
-      const { username, email, password, type, profil } = userData;
+      const { username, email, password, type, profil, gender } = userData;
       await this.checkExistingUser(email);
 
       // 1. First, create the user in Keycloak
@@ -114,7 +114,7 @@ class AuthService {
       );
 
       // 2. Create the user in MongoDB
-      newUser = await this.createMongoUser(username, email, kcUser.id);
+      newUser = await this.createMongoUser(username, email, kcUser.id, gender);
 
       // 3. If it's not an institution, create a "Usager"
       let ownerId = newUser._id; // By default, for institutions, use the user ID
@@ -124,7 +124,7 @@ class AuthService {
       }
 
       // 4. Call register, passing the ownerId (user._id or usager._id)
-      const { entityId, entityExists } = await this.register(userData, ownerId);
+      const { entityId } = await this.register(userData, ownerId);
 
       // 5. Assign Keycloak roles and handle specific logic
       if (type === "company") {
@@ -132,7 +132,6 @@ class AuthService {
           newUser,
           kcUser.id,
           adminAccessToken,
-          entityExists,
           entityId,
           ownerId // Here, it's the Usager's ID
         );
@@ -141,7 +140,6 @@ class AuthService {
           newUser,
           kcUser.id,
           adminAccessToken,
-          entityExists,
           entityId
         );
       }
@@ -159,9 +157,15 @@ class AuthService {
         newUser,
         newUsager,
       });
-      throw error instanceof AuthUserExistsError
-        ? error
-        : new GeneralInternalServerError();
+      // Re-throw specific known errors
+      if (
+        error instanceof AuthUserExistsError ||
+        error instanceof CompanyAlreadyExistsError ||
+        error instanceof InstitutionAlreadyExistsError
+      ) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
     }
   }
 
@@ -243,7 +247,7 @@ class AuthService {
     return kcUser;
   }
 
-  async createMongoUser(username, email, keycloakId) {
+  async createMongoUser(username, email, keycloakId, gender) {
     return UserRepository.createUser({
       name: username,
       email: email.toLowerCase(),
@@ -254,6 +258,7 @@ class AuthService {
       avatar: "",
       isValided: false,
       alreadyLogin: false,
+      gender: gender,
     });
   }
 
@@ -268,16 +273,17 @@ class AuthService {
     newUser,
     kcUserId,
     adminAccessToken,
-    entityExists,
     entityId,
     ownerId // is usagerID
   ) {
-    const newRole = entityExists ? Roles.COMPANY_EMPLOYEE : Roles.COMPANY_ADMIN;
+    // Since we now block company creation if it already exists,
+    // new companies always get admin role and promoter status
+    const newRole = Roles.COMPANY_ADMIN;
 
     newUser.role = [newRole];
     await UserRepository.updateUser(newUser._id, newUser);
 
-    const kcRole = entityExists ? "company_employee" : "company_admin";
+    const kcRole = "company_admin";
 
     await KeycloakService.assignRolesToUser(
       kcUserId,
@@ -285,7 +291,7 @@ class AuthService {
       adminAccessToken
     );
 
-    const isPromoter = !entityExists;
+    const isPromoter = true; // Always true for new companies
     await UsagerCompanyRepository.createOrUpdateUsagerCompany(
       ownerId,
       entityId,
@@ -296,21 +302,15 @@ class AuthService {
   /**
    * Assigns the role for an Institution user.
    */
-  async assignInstitutionRole(
-    newUser,
-    kcUserId,
-    adminAccessToken,
-    entityExists,
-    entityId
-  ) {
-    const newRole = entityExists
-      ? Roles.INSTITUTION_EMPLOYEE
-      : Roles.INSTITUTION_ADMIN;
+  async assignInstitutionRole(newUser, kcUserId, adminAccessToken, entityId) {
+    // Since we now block institution creation if it already exists,
+    // new institutions always get admin role
+    const newRole = Roles.INSTITUTION_ADMIN;
 
     newUser.role = [newRole];
     await UserRepository.updateUser(newUser._id, newUser);
 
-    const kcRole = entityExists ? "institution_employee" : "institution_admin";
+    const kcRole = "institution_admin";
 
     await KeycloakService.assignRolesToUser(
       kcUserId,
@@ -342,11 +342,13 @@ class AuthService {
   async sendValidationEmail(username, email, token) {
     const imagePath = path.join(__dirname, "../public/logos/xkorin.PNG");
     const base64String = await Helper.imageToBase64(imagePath);
+
     emailService.sendMailForValidateEmail({
       name: username,
       email,
       validLink: `${process.env.CONFIRM_ACCOUNT_LINK}/${token}`,
       logoXkorin: base64String,
+      currentYear: new Date().getFullYear(),
     });
   }
 
@@ -387,14 +389,12 @@ class AuthService {
         user.role.includes(Roles.INSTITUTION_ADMIN) ||
         user.role.includes(Roles.INSTITUTION_EMPLOYEE)
       ) {
-        const institution = await InstitutionRepository.findByAdminId(user._id);
-        if (institution) {
-          responseData.user.institutionId = institution._id;
-        }
-
         const employee = await EmployeeRepository.getEmployeeByUserId(user._id);
         if (employee) {
           responseData.user.employeeId = employee._id;
+          // Ensure institutionId is populated (could be ObjectId or populated object)
+          responseData.user.institutionId =
+            employee.institutionId._id || employee.institutionId;
         }
       } else if (
         user.role.includes(Roles.COMPANY_ADMIN) ||
@@ -676,6 +676,7 @@ class AuthService {
         email: user.email,
         validLink,
         logoXkorin: base64String,
+        currentYear: new Date().getFullYear(),
       });
     } catch (error) {
       logger.error("Error during resendConfirmation", error);
@@ -835,6 +836,7 @@ class AuthService {
         email: user.email,
         resetLink,
         logoXkorin: base64Logo,
+        currentYear: new Date().getFullYear(),
       });
 
       logger.info(`Password reset requested for user: ${email}`);
