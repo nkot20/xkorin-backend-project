@@ -69,6 +69,15 @@ class CandidaterRepository {
   }
 
   /**
+   * Count participants matching criteria
+   * @param {Object} query - Query object
+   * @returns {Promise<number>} - Count of participants
+   */
+  async countParticipants(query) {
+    return await Participant.countDocuments(query);
+  }
+
+  /**
    * Get program phases
    * @param {string} programId - Program ID
    * @returns {Promise<Array>} - List of program phases

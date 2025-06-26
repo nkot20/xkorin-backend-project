@@ -46,8 +46,11 @@ const Marginal_Category = [
 ];
 
 const ProgramStatus = Object.freeze({
+  NOT_OPEN: "Not open",
   OPEN: "Open",
-  CLOSED: "Not open",
+  IN_PROGRESS: "In progress",
+  CLOSED: "Closed",
+  FINISHED: "Finished",
 });
 
 const OptionType = Object.freeze({

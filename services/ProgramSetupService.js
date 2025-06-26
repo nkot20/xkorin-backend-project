@@ -27,6 +27,7 @@ const StepPhaseMismatchError = require("../exceptions/programs/StepPhaseMismatch
 const PhaseAlreadyExistsError = require("../exceptions/programs/PhaseAlreadyExistsError");
 const InstitutionNotFoundError = require("../exceptions/Institution/InstitutionNotFoundError");
 const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
+const InvalidProgramDatesError = require("../exceptions/programs/InvalidProgramDatesError");
 const institutionService = require("./InstitutionService");
 
 /**
@@ -111,7 +112,8 @@ class ProgramSetupService {
       // Rethrow specific errors
       if (
         error instanceof InstitutionNotFoundError ||
-        error instanceof ImprintNotFoundError
+        error instanceof ImprintNotFoundError ||
+        error instanceof InvalidProgramDatesError
       ) {
         throw error;
       }
@@ -408,6 +410,7 @@ class ProgramSetupService {
       if (
         error instanceof InstitutionNotFoundError ||
         error instanceof ImprintNotFoundError ||
+        error instanceof InvalidProgramDatesError ||
         error instanceof ProgramNotFoundError ||
         error instanceof StandardFieldNotFoundError ||
         error instanceof OptionNotFoundError

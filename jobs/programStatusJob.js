@@ -70,8 +70,8 @@ class ProgramStatusJob {
       const openedCount = results.filter(
         (r) => r.action === "OPENED" && r.success
       ).length;
-      const closedCount = results.filter(
-        (r) => r.action === "CLOSED" && r.success
+      const finishedCount = results.filter(
+        (r) => r.action === "FINISHED" && r.success
       ).length;
 
       const duration = new Date() - startTime;
@@ -81,7 +81,7 @@ class ProgramStatusJob {
         successfulUpdates: successCount,
         failedUpdates: totalCount - successCount,
         programsOpened: openedCount,
-        programsClosed: closedCount,
+        programsFinished: finishedCount,
         duration: `${duration}ms`,
       });
 
