@@ -22,10 +22,13 @@ const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundErro
 const MissingRequiredFieldError = require("../exceptions/participant/MissingRequiredFieldError");
 
 // Importation of the new error classes
-const InvalidIdError =
-  require("../exceptions/participant/InvalidIdError").default;
+const InvalidIdError = require("../exceptions/participant/InvalidIdError");
 const ProgramServiceUnavailableError = require("../exceptions/participant/ProgramServiceUnavailableError");
 const ParticipantsFetchError = require("../exceptions/participant/ParticipantsFetchError");
+const ParticipantEvolutionFetchFailedError = require("../exceptions/participant/ParticipantEvolutionFetchFailedError");
+const ParticipantEvolutionCalculationError = require("../exceptions/participant/ParticipantEvolutionCalculationError");
+const ParticipantEvolutionDataCorruptedError = require("../exceptions/participant/ParticipantEvolutionDataCorruptedError");
+const ParticipantStatusProcessingError = require("../exceptions/participant/ParticipantStatusProcessingError");
 
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
 const UserNotAffiliatedError = require("../exceptions/exam/UserNotAffiliatedError");
@@ -160,78 +163,129 @@ class ParticipantService {
       }
 
       // Generate the last 12 months
-      const months = [];
-      const currentDate = new Date();
+      let months = [];
+      let currentDate = new Date();
       
-      for (let i = 11; i >= 0; i--) {
-        const date = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
-        const endDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - i + 1, 0, 23, 59, 59, 999);
-        
-        months.push({
-          label: date.toLocaleDateString('fr-FR', { year: 'numeric', month: 'long' }),
-          startDate: date,
-          endDate: endDate,
-          month: date.getMonth() + 1,
-          year: date.getFullYear()
-        });
+      try {
+        for (let i = 11; i >= 0; i--) {
+          const date = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
+          const endDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - i + 1, 0, 23, 59, 59, 999);
+          
+          months.push({
+            label: date.toLocaleDateString('fr-FR', { year: 'numeric', month: 'long' }),
+            startDate: date,
+            endDate: endDate,
+            month: date.getMonth() + 1,
+            year: date.getFullYear()
+          });
+        }
+      } catch (dateError) {
+        logger.error(`Error generating date ranges: ${dateError.message}`);
+        throw new ParticipantEvolutionCalculationError();
       }
 
       // Get all participants for this program
-      const participants = await Participant.find({
-        programId: mongoose.Types.ObjectId(programId)
-      }).lean();
+      let participants;
+      try {
+        participants = await Participant.find({
+          programId: new mongoose.Types.ObjectId(programId)
+        }).lean();
+      } catch (fetchError) {
+        logger.error(`Error fetching participants: ${fetchError.message}`);
+        throw new ParticipantEvolutionFetchFailedError();
+      }
+
+      // Validate participants data
+      if (!Array.isArray(participants)) {
+        throw new ParticipantEvolutionDataCorruptedError();
+      }
 
       // Initialize result structure
-      const evolutionData = months.map(month => {
-        const monthData = {
-          period: month.label,
-          month: month.month,
-          year: month.year,
-          total: 0,
-          byStatus: {}
-        };
+      let evolutionData;
+      try {
+        evolutionData = months.map(month => {
+          const monthData = {
+            period: month.label,
+            month: month.month,
+            year: month.year,
+            total: 0,
+            byStatus: {}
+          };
 
-        // Initialize all statuses with 0
-        Object.values(ParticipantStatus).forEach(status => {
-          monthData.byStatus[status] = 0;
+          // Initialize all statuses with 0
+          Object.values(ParticipantStatus).forEach(status => {
+            monthData.byStatus[status] = 0;
+          });
+
+          return monthData;
         });
-
-        return monthData;
-      });
+      } catch (initError) {
+        logger.error(`Error initializing evolution data: ${initError.message}`);
+        throw new ParticipantEvolutionCalculationError();
+      }
 
       // Count participants by month and status
-      participants.forEach(participant => {
-        const createdDate = new Date(participant.createdAt);
-        
-        // Find the month this participant belongs to
-        const monthIndex = months.findIndex(month => 
-          createdDate <= month.endDate
-        );
-
-        if (monthIndex !== -1) {
-          // Count participant for all months from creation month to end
-          for (let i = monthIndex; i < months.length; i++) {
-            evolutionData[i].byStatus[participant.status] = 
-              (evolutionData[i].byStatus[participant.status] || 0) + 1;
-            evolutionData[i].total++;
+      try {
+        participants.forEach(participant => {
+          if (!participant.createdAt || !participant.status) {
+            logger.warn(`Participant with incomplete data: ${participant._id}`);
+            return;
           }
+
+          const createdDate = new Date(participant.createdAt);
+          
+          // Find the month this participant belongs to
+          const monthIndex = months.findIndex(month => 
+            createdDate <= month.endDate
+          );
+
+          if (monthIndex !== -1) {
+            // Count participant for all months from creation month to end
+            for (let i = monthIndex; i < months.length; i++) {
+              if (!evolutionData[i] || !evolutionData[i].byStatus) {
+                throw new ParticipantEvolutionDataCorruptedError();
+              }
+              
+              // Validate status exists in enum
+              if (!Object.values(ParticipantStatus).includes(participant.status)) {
+                logger.warn(`Invalid participant status: ${participant.status} for participant ${participant._id}`);
+                throw new ParticipantStatusProcessingError();
+              }
+
+              evolutionData[i].byStatus[participant.status] = 
+                (evolutionData[i].byStatus[participant.status] || 0) + 1;
+              evolutionData[i].total++;
+            }
+          }
+        });
+      } catch (processingError) {
+        if (processingError instanceof CustomError) {
+          throw processingError;
         }
-      });
+        logger.error(`Error processing participants data: ${processingError.message}`);
+        throw new ParticipantEvolutionCalculationError();
+      }
 
       // Get current statistics for summary
-      const currentTotal = await Participant.countDocuments({
-        programId: mongoose.Types.ObjectId(programId)
-      });
+      let currentTotal, statusSummary;
+      try {
+        currentTotal = await Participant.countDocuments({
+          programId: new mongoose.Types.ObjectId(programId)
+        });
 
-      const statusSummary = await Participant.aggregate([
-        { $match: { programId: mongoose.Types.ObjectId(programId) } },
-        {
-          $group: {
-            _id: "$status",
-            count: { $sum: 1 }
+        statusSummary = await Participant.aggregate([
+          { $match: { programId: new mongoose.Types.ObjectId(programId) } },
+          {
+            $group: {
+              _id: "$status",
+              count: { $sum: 1 }
+            }
           }
-        }
-      ]);
+        ]);
+      } catch (summaryError) {
+        logger.error(`Error fetching summary data: ${summaryError.message}`);
+        throw new ParticipantEvolutionFetchFailedError();
+      }
 
       const currentByStatus = {};
       Object.values(ParticipantStatus).forEach(status => {
@@ -246,8 +300,8 @@ class ParticipantService {
 
       return {
         programId,
-        programName: program.name,
-        programAcronym: program.acronym,
+        programName: program.name || "Programme sans nom",
+        programAcronym: program.acronym || "N/A",
         period: "12 derniers mois",
         evolution: evolutionData,
         summary: {
@@ -261,7 +315,7 @@ class ParticipantService {
       if (error instanceof CustomError) {
         throw error;
       }
-      throw new GeneralInternalServerError();
+      throw new ParticipantEvolutionFetchFailedError();
     }
   }
 
@@ -319,7 +373,7 @@ class ParticipantService {
 
     // Validation of the format of ObjectId
     if (!mongoose.Types.ObjectId.isValid(data.programId)) {
-      throw new InvalidProgramIdError(data.programId);
+      throw new InvalidIdError("programId");
     }
 
     // Verification the existence of the program
