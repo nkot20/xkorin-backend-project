@@ -4,6 +4,10 @@ const ParticipantCreationFailedError = require("./participant/ParticipantCreatio
 const ParticipantAlreadyExistsError = require("./participant/ParticipantAlreadyExistsError");
 const InvalidCSVFormatError = require("./participant/InvalidCSVFormatError");
 const InvalidStatusTransitionError = require("./participant/InvalidStatusTransitionError");
+const ParticipantEvolutionFetchFailedError = require("./participant/ParticipantEvolutionFetchFailedError");
+const ParticipantEvolutionCalculationError = require("./participant/ParticipantEvolutionCalculationError");
+const ParticipantEvolutionDataCorruptedError = require("./participant/ParticipantEvolutionDataCorruptedError");
+const ParticipantStatusProcessingError = require("./participant/ParticipantStatusProcessingError");
 
 // Candidater exceptions
 const candidaterExceptions = require("./candidater");
@@ -18,6 +22,10 @@ module.exports = {
   ParticipantAlreadyExistsError,
   InvalidCSVFormatError,
   InvalidStatusTransitionError,
+  ParticipantEvolutionFetchFailedError,
+  ParticipantEvolutionCalculationError,
+  ParticipantEvolutionDataCorruptedError,
+  ParticipantStatusProcessingError,
 
   // Candidater exceptions
   ...candidaterExceptions,
