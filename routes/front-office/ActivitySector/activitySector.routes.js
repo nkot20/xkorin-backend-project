@@ -14,6 +14,17 @@ router.get(
 );
 
 /**
+ * @route GET /program/:programId
+ * @desc Get activity sectors by program with participant count
+ * @access Public
+ * @param {string} programId - Program ID
+ */
+router.get(
+  "/program/:programId",
+  asyncHandler(activitySectorController.getActivitySectorsByProgram)
+);
+
+/**
  * @route GET /:id
  * @desc Get activity sector by ID
  * @access Public

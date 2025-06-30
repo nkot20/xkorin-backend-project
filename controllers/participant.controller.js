@@ -13,6 +13,10 @@ const {
 } = require("../exceptions");
 const config = require("../config/config");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
+const ParticipantEvolutionFetchFailedError = require("../exceptions/participant/ParticipantEvolutionFetchFailedError");
+const ParticipantEvolutionCalculationError = require("../exceptions/participant/ParticipantEvolutionCalculationError");
+const ParticipantEvolutionDataCorruptedError = require("../exceptions/participant/ParticipantEvolutionDataCorruptedError");
+const ParticipantStatusProcessingError = require("../exceptions/participant/ParticipantStatusProcessingError");
 const mongoose = require("mongoose");
 
 class ParticipantController {
@@ -334,7 +338,7 @@ class ParticipantController {
       return res.status(200).json({
         success: true,
         data: evolutionData,
-        message: `Retrieved ${period}ly participant evolution for institution ID: ${institutionId}`,
+        message: `Retrieved participant evolution data for program ID: ${programId}`,
       });
     } catch (error) {
       logger.error(`Error in getParticipantCountEvolution: ${error.stack}`);
