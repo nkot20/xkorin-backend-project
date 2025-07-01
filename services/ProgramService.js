@@ -1190,7 +1190,7 @@ class ProgramService {
 
             // Check if the phase has a valid status
             if (
-              ["pending", "in_progress", "completed", "failed"].includes(
+              ["pending", "in progress", "completed", "failed"].includes(
                 phaseStatus.status
               )
             ) {
@@ -1203,7 +1203,7 @@ class ProgramService {
                   participants: 0,
                   statuses: {
                     pending: 0,
-                    in_progress: 0,
+                    "in progress": 0,
                     completed: 0,
                     failed: 0,
                   },
@@ -1227,7 +1227,7 @@ class ProgramService {
 
                   // Check if the step has a valid status
                   if (
-                    ["pending", "in_progress", "completed", "failed"].includes(
+                    ["pending", "in progress", "completed", "failed"].includes(
                       stepStatus.status
                     )
                   ) {
@@ -1235,15 +1235,17 @@ class ProgramService {
                     if (!stepStats[stepId]) {
                       stepStats[stepId] = {
                         stepId: stepId,
-                        stepName: stepInfo ? stepInfo.name : "Étape inconnue",
+                        stepName: stepInfo
+                          ? stepInfo.name
+                          : "Step without name",
                         phaseId: stepInfo ? stepInfo.phaseId : phaseId,
                         phaseName: phaseInfo
                           ? phaseInfo.name
-                          : "Phase inconnue",
+                          : "Phase without name",
                         participants: 0,
                         statuses: {
                           pending: 0,
-                          in_progress: 0,
+                          "in progress": 0,
                           completed: 0,
                           failed: 0,
                         },

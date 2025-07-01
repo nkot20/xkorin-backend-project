@@ -795,11 +795,11 @@ class JuryService {
         phases_status: {
           $elemMatch: {
             phaseId: identificationPhase._id,
-            status: "in_progress",
+            status: "in progress",
             steps: {
               $elemMatch: {
                 stepId: selectedStep._id,
-                status: "in_progress",
+                status: "in progress",
               },
             },
           },
@@ -1207,11 +1207,11 @@ class JuryService {
       const isInSelectionStep = programProject.phases_status?.some(
         (phase) =>
           phase.phaseId.toString() === identificationPhase._id.toString() &&
-          phase.status === "in_progress" &&
+          phase.status === "in progress" &&
           phase.steps?.some(
             (step) =>
               step.stepId.toString() === selectedStep._id.toString() &&
-              step.status === "in_progress"
+              step.status === "in progress"
           )
       );
 
@@ -1593,10 +1593,10 @@ class JuryService {
   }
 
   /**
-   * Get all jury members for a specific program
+   * Get all jury member for a specific program
    * @param {String} programId - The program ID
-   * @param {Boolean} activeOnly - Whether to return only active jury members
-   * @returns {Promise<Array>} List of jury members with their details
+   * @param {Boolean} activeOnly - Whether to return only active jury member
+   * @returns {Promise<Array>} List of jury member with their details
    */
   async getJuryMembersByProgram(programId, activeOnly = true) {
     try {
@@ -1605,7 +1605,7 @@ class JuryService {
       }
 
       logger.info(
-        `Getting jury members for program: ${programId}, activeOnly: ${activeOnly}`
+        `Getting jury member for program: ${programId}, activeOnly: ${activeOnly}`
       );
 
       // Find all program-jury relationships for this program
@@ -1614,7 +1614,7 @@ class JuryService {
         : await this.programJuryRepository.findByProgram(programId);
 
       if (!programJuries || programJuries.length === 0) {
-        logger.info(`No jury members found for program ${programId}`);
+        logger.info(`No jury member found for program ${programId}`);
         return [];
       }
 
@@ -1686,11 +1686,11 @@ class JuryService {
       });
 
       logger.info(
-        `Retrieved ${sortedJuryMembers.length} jury members for program ${programId}`
+        `Retrieved ${sortedJuryMembers.length} jury member for program ${programId}`
       );
       return sortedJuryMembers;
     } catch (error) {
-      logger.error("Error getting jury members by program:", error);
+      logger.error("Error getting jury member by program:", error);
       throw error;
     }
   }

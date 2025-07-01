@@ -102,7 +102,7 @@ router.get(
  * @returns {Object} Object containing:
  *  - user: {totalProjects, statusDistribution} for the specific user
  *  - global: {totalProjects, statusDistribution} for all projects
- * Each statusDistribution contains count and percentage for each status (completed, in_progress, audited)
+ * Each statusDistribution contains count and percentage for each status (completed, in progress, audited)
  */
 router.get(
   "/project-stats/:usagerId",

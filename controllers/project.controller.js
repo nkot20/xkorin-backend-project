@@ -113,9 +113,9 @@ async function calculateProjectEvaluation(
     evaluationData.examId = latestExam._id;
     evaluationData.examDate = latestExam.createdAt;
 
-    // For in_progress or completed exams, also calculate imprint indices
+    // For in progress or completed exams, also calculate imprint indices
     if (
-      latestExam.status === "in_progress" ||
+      latestExam.status === "in progress" ||
       latestExam.status === "completed"
     ) {
       try {
@@ -279,7 +279,7 @@ async function calculateProjectEvaluation(
         );
       }
     } else {
-      // Handle other statuses (not in_progress or completed)
+      // Handle other statuses (not in progress or completed)
       // Return basic information with appropriate message
       const messages = {
         fr: `L'examen est en état "${latestExam.status}". Aucun résultat disponible pour le moment.`,

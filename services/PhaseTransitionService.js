@@ -70,7 +70,7 @@ class PhaseTransitionService {
         // Create new phase status
         identificationPhaseStatus = {
           phaseId: identificationPhase._id,
-          status: "in_progress",
+          status: "in progress",
           steps: [],
         };
         programProject.phases_status.push(identificationPhaseStatus);
@@ -101,16 +101,16 @@ class PhaseTransitionService {
 
       // 7. Mark preselected step as in progress
       if (preselectedStepStatus) {
-        preselectedStepStatus.status = "in_progress";
+        preselectedStepStatus.status = "in progress";
       } else {
         identificationPhaseStatus.steps.push({
           stepId: preselectedStep._id,
-          status: "in_progress",
+          status: "in progress",
         });
       }
 
-      // 8. Update phase status to in_progress
-      identificationPhaseStatus.status = "in_progress";
+      // 8. Update phase status to in progress
+      identificationPhaseStatus.status = "in progress";
 
       // 9. Save changes
       await programProject.save();
@@ -231,16 +231,16 @@ class PhaseTransitionService {
 
       // 7. Mark selected step as in progress (project ready for selection)
       if (selectedStepStatus) {
-        selectedStepStatus.status = "in_progress";
+        selectedStepStatus.status = "in progress";
       } else {
         identificationPhaseStatus.steps.push({
           stepId: selectedStep._id,
-          status: "in_progress",
+          status: "in progress",
         });
       }
 
-      // 8. Phase remains in_progress
-      identificationPhaseStatus.status = "in_progress";
+      // 8. Phase remains in progress
+      identificationPhaseStatus.status = "in progress";
 
       // 9. Save changes
       await programProject.save();
@@ -332,7 +332,7 @@ class PhaseTransitionService {
       const programProjects = await ProgramProject.find({
         programId,
         "phases_status.phaseId": identificationPhaseProgram.phaseId._id,
-        "phases_status.status": "in_progress",
+        "phases_status.status": "in progress",
       });
 
       logger.info(
@@ -422,11 +422,11 @@ class PhaseTransitionService {
       );
 
       if (toStepStatus) {
-        toStepStatus.status = "in_progress";
+        toStepStatus.status = "in progress";
       } else {
         phaseStatus.steps.push({
           stepId: toStepId,
-          status: "in_progress",
+          status: "in progress",
         });
       }
 
@@ -471,7 +471,7 @@ class PhaseTransitionService {
       if (fromPhaseStatus) {
         fromPhaseStatus.status = fromStatus;
         fromPhaseStatus.steps.forEach((step) => {
-          if (step.status === "in_progress") {
+          if (step.status === "in progress") {
             step.status = "completed";
           }
         });
@@ -490,7 +490,7 @@ class PhaseTransitionService {
           status: toStatus,
           steps: toPhaseSteps.map((step) => ({
             stepId: step._id,
-            status: "in_progress",
+            status: "in progress",
           })),
         };
         programProject.phases_status.push(toPhaseStatus);

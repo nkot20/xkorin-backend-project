@@ -342,12 +342,8 @@ class AuthService {
   async sendValidationEmail(username, email, token) {
     try {
       const imagePath = path.join(__dirname, "../public/logos/xkorin.PNG");
-      logger.info(`🔍 Tentative de chargement du logo depuis: ${imagePath}`);
 
       const base64String = await Helper.imageToBase64(imagePath);
-      logger.info(
-        `✅ Logo converti en base64, taille: ${base64String.length} caractères`
-      );
 
       const emailData = {
         name: username,
@@ -357,16 +353,10 @@ class AuthService {
         currentYear: new Date().getFullYear(),
       };
 
-      logger.info(`📧 Envoi de l'email de validation avec logo pour: ${email}`);
       emailService.sendMailForValidateEmail(emailData);
     } catch (error) {
-      logger.error(
-        `❌ Erreur lors de l'envoi de l'email de validation:`,
-        error
-      );
+      logger.error(`Error when sending validation email:`, error);
 
-      // Fallback: envoyer l'email sans logo
-      logger.info(`🔄 Envoi de l'email sans logo comme fallback`);
       emailService.sendMailForValidateEmail({
         name: username,
         email,
@@ -684,14 +674,8 @@ class AuthService {
 
       try {
         const imagePath = path.join(__dirname, "../public/logos/xkorin.PNG");
-        logger.info(
-          `🔍 [ResendConfirmation] Tentative de chargement du logo depuis: ${imagePath}`
-        );
 
         const base64String = await Helper.imageToBase64(imagePath);
-        logger.info(
-          `✅ [ResendConfirmation] Logo converti en base64, taille: ${base64String.length} caractères`
-        );
 
         // Generate a new validation token
         const newToken = await KeycloakService.getUserAccessTokenById(
@@ -711,13 +695,7 @@ class AuthService {
           logoXkorin: base64String,
           currentYear: new Date().getFullYear(),
         });
-
-        logger.info(
-          `📧 [ResendConfirmation] Email de reconfirmation envoyé avec logo pour: ${user.email}`
-        );
       } catch (logoError) {
-        logger.error(`❌ [ResendConfirmation] Erreur avec le logo:`, logoError);
-
         // Generate a new validation token
         const newToken = await KeycloakService.getUserAccessTokenById(
           user.keycloakId
@@ -891,15 +869,9 @@ class AuthService {
       // 5. Send a personalized email
       try {
         const imagePath = path.join(__dirname, "../public/logos/xkorin.PNG");
-        logger.info(
-          `🔍 [PasswordReset] Tentative de chargement du logo depuis: ${imagePath}`
-        );
 
         const base64Logo = await require("../common/Helper").imageToBase64(
           imagePath
-        );
-        logger.info(
-          `✅ [PasswordReset] Logo converti en base64, taille: ${base64Logo.length} caractères`
         );
 
         await emailService.sendMailForgotPassword({
@@ -909,12 +881,8 @@ class AuthService {
           logoXkorin: base64Logo,
           currentYear: new Date().getFullYear(),
         });
-
-        logger.info(
-          `📧 [PasswordReset] Email de reset de mot de passe envoyé avec logo pour: ${user.email}`
-        );
       } catch (logoError) {
-        logger.error(`❌ [PasswordReset] Erreur avec le logo:`, logoError);
+        logger.error(`❌ [PasswordReset] Error with logo:`, logoError);
 
         // Send email without logo as fallback
         await emailService.sendMailForgotPassword({

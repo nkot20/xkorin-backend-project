@@ -197,13 +197,13 @@ class CandidaterService {
 
         return {
           phaseId: phase.phaseId._id,
-          status: isTargetPhase ? "in_progress" : "pending", // Target phase is in progress, other phases are pending
+          status: isTargetPhase ? "in progress" : "pending", // Target phase is in progress, other phases are pending
           steps: phase.steps.map((step) => {
             const isTargetStep =
               step.stepId._id.toString() === "67ee5e43c7ae04ebe100a02d"; // Step candidature
             return {
               stepId: step.stepId._id,
-              status: isTargetPhase && isTargetStep ? "in_progress" : "pending", // Target step is in progress, other steps are pending
+              status: isTargetPhase && isTargetStep ? "in progress" : "pending", // Target step is in progress, other steps are pending
             };
           }),
         };

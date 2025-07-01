@@ -27,7 +27,7 @@ const StepStatusSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "in_progress", "completed", "failed"],
+      enum: ["pending", "in progress", "completed", "failed"],
       default: "pending",
     },
   },
@@ -47,7 +47,7 @@ const PhaseStatusSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "in_progress", "completed", "failed"],
+      enum: ["pending", "in progress", "completed", "failed"],
       default: "pending",
     },
     steps: {

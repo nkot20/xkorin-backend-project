@@ -171,7 +171,7 @@ class PhaseTransitionController {
             (ps) =>
               ps.phaseId._id.toString() ===
                 phaseProgram.phaseId._id.toString() &&
-              ps.status === "in_progress"
+              ps.status === "in progress"
           )
         ).length;
 

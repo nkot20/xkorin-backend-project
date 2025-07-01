@@ -354,7 +354,7 @@ class ExamRepository {
           totalProjects: 0,
           statusDistribution: [
             { status: "completed", count: 0, percentage: 0 },
-            { status: "in_progress", count: 0, percentage: 0 },
+            { status: "in progress", count: 0, percentage: 0 },
             { status: "todo", count: 0, percentage: 0 },
             { status: "audited", count: 0, percentage: 0 },
           ],
@@ -417,7 +417,7 @@ class ExamRepository {
             percentage: completedPercentage,
           },
           {
-            status: "in_progress",
+            status: "in progress",
             count: inProgressCount,
             percentage: inProgressPercentage,
           },
@@ -455,7 +455,7 @@ class ExamRepository {
           totalProjects: 0,
           statusDistribution: [
             { status: "completed", count: 0, percentage: 0 },
-            { status: "in_progress", count: 0, percentage: 0 },
+            { status: "in progress", count: 0, percentage: 0 },
             { status: "todo", count: 0, percentage: 0 },
             { status: "audited", count: 0, percentage: 0 },
           ],
@@ -514,7 +514,7 @@ class ExamRepository {
             percentage: completedPercentage,
           },
           {
-            status: "in_progress",
+            status: "in progress",
             count: inProgressCount,
             percentage: inProgressPercentage,
           },

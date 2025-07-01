@@ -6,7 +6,7 @@ const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
 
 const ExamStatus = {
   TODO: "todo",
-  IN_PROGRESS: "in_progress",
+  IN_PROGRESS: "in progress",
   COMPLETED: "completed",
 };
 
