@@ -177,10 +177,42 @@ class ProgramJuryRepository {
         activationDate: { $lte: now },
         expirationDate: { $gte: now },
       })
-        .select("roles juryId programId")
+        .populate({
+          path: "juryId",
+          populate: {
+            path: "userId",
+            select: "name email mobile_no status isValided",
+          },
+        })
+        .populate("programId", "name code startDate endDate status")
+        .sort({ createdAt: -1 })
         .lean();
     } catch (error) {
       logger.error("Error finding active program juries:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Find all program juries for a program (with populate)
+   * @param {String} programId - The program ID
+   * @returns {Promise<Array>} Array of all program juries
+   */
+  async findByProgram(programId) {
+    try {
+      return await ProgramJury.find({ programId })
+        .populate({
+          path: "juryId",
+          populate: {
+            path: "userId",
+            select: "name email mobile_no status isValided",
+          },
+        })
+        .populate("programId", "name code startDate endDate status")
+        .sort({ createdAt: -1 })
+        .lean();
+    } catch (error) {
+      logger.error("Error finding program juries by program:", error);
       throw error;
     }
   }

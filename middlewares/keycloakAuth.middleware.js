@@ -38,7 +38,33 @@ const authenticateKeycloak = async (req, res, next) => {
     // Validate token with Keycloak
     let introspectResult;
     try {
+      // Decode JWT to see what it claims vs what Keycloak says
+      const tokenParts = token.split(".");
+      if (tokenParts.length === 3) {
+        const payload = JSON.parse(
+          Buffer.from(tokenParts[1], "base64").toString()
+        );
+        const currentTime = Math.floor(Date.now() / 1000);
+        const timeUntilExpiry = payload.exp - currentTime;
+
+        logger.info(`Token validation debug:`, {
+          jwtExp: payload.exp,
+          currentTime: currentTime,
+          timeUntilExpiry: timeUntilExpiry,
+          jwtSaysValid: timeUntilExpiry > 0,
+          tokenIssuer: payload.iss,
+          tokenSubject: payload.sub,
+        });
+      }
+
       introspectResult = await KeycloakService.introspectToken(token);
+
+      logger.info(`Keycloak introspection result:`, {
+        active: introspectResult.active,
+        exp: introspectResult.exp,
+        iat: introspectResult.iat,
+        currentTimestamp: Math.floor(Date.now() / 1000),
+      });
     } catch (keycloakError) {
       logger.error("Keycloak token introspection failed:", keycloakError);
       return res.status(401).json({
@@ -48,6 +74,9 @@ const authenticateKeycloak = async (req, res, next) => {
     }
 
     if (!introspectResult.active) {
+      logger.warn(
+        `Token marked as inactive by Keycloak. Reason might be token lifetime configuration.`
+      );
       return res.status(401).json({
         success: false,
         message: "Invalid or expired token",

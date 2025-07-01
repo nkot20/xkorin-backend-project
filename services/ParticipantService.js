@@ -139,7 +139,6 @@ class ParticipantService {
     }
   }
 
-  
   /**
    * Get participant count evolution for a program over the last 12 months by status
    * @param {string} programId - Program ID
@@ -165,18 +164,33 @@ class ParticipantService {
       // Generate the last 12 months
       let months = [];
       let currentDate = new Date();
-      
+
       try {
         for (let i = 11; i >= 0; i--) {
-          const date = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
-          const endDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - i + 1, 0, 23, 59, 59, 999);
-          
+          const date = new Date(
+            currentDate.getFullYear(),
+            currentDate.getMonth() - i,
+            1
+          );
+          const endDate = new Date(
+            currentDate.getFullYear(),
+            currentDate.getMonth() - i + 1,
+            0,
+            23,
+            59,
+            59,
+            999
+          );
+
           months.push({
-            label: date.toLocaleDateString('fr-FR', { year: 'numeric', month: 'long' }),
+            label: date.toLocaleDateString("fr-FR", {
+              year: "numeric",
+              month: "long",
+            }),
             startDate: date,
             endDate: endDate,
             month: date.getMonth() + 1,
-            year: date.getFullYear()
+            year: date.getFullYear(),
           });
         }
       } catch (dateError) {
@@ -188,7 +202,7 @@ class ParticipantService {
       let participants;
       try {
         participants = await Participant.find({
-          programId: new mongoose.Types.ObjectId(programId)
+          programId: new mongoose.Types.ObjectId(programId),
         }).lean();
       } catch (fetchError) {
         logger.error(`Error fetching participants: ${fetchError.message}`);
@@ -203,17 +217,17 @@ class ParticipantService {
       // Initialize result structure
       let evolutionData;
       try {
-        evolutionData = months.map(month => {
+        evolutionData = months.map((month) => {
           const monthData = {
             period: month.label,
             month: month.month,
             year: month.year,
             total: 0,
-            byStatus: {}
+            byStatus: {},
           };
 
           // Initialize all statuses with 0
-          Object.values(ParticipantStatus).forEach(status => {
+          Object.values(ParticipantStatus).forEach((status) => {
             monthData.byStatus[status] = 0;
           });
 
@@ -226,17 +240,17 @@ class ParticipantService {
 
       // Count participants by month and status
       try {
-        participants.forEach(participant => {
+        participants.forEach((participant) => {
           if (!participant.createdAt || !participant.status) {
             logger.warn(`Participant with incomplete data: ${participant._id}`);
             return;
           }
 
           const createdDate = new Date(participant.createdAt);
-          
+
           // Find the month this participant belongs to
-          const monthIndex = months.findIndex(month => 
-            createdDate <= month.endDate
+          const monthIndex = months.findIndex(
+            (month) => createdDate <= month.endDate
           );
 
           if (monthIndex !== -1) {
@@ -245,14 +259,18 @@ class ParticipantService {
               if (!evolutionData[i] || !evolutionData[i].byStatus) {
                 throw new ParticipantEvolutionDataCorruptedError();
               }
-              
+
               // Validate status exists in enum
-              if (!Object.values(ParticipantStatus).includes(participant.status)) {
-                logger.warn(`Invalid participant status: ${participant.status} for participant ${participant._id}`);
+              if (
+                !Object.values(ParticipantStatus).includes(participant.status)
+              ) {
+                logger.warn(
+                  `Invalid participant status: ${participant.status} for participant ${participant._id}`
+                );
                 throw new ParticipantStatusProcessingError();
               }
 
-              evolutionData[i].byStatus[participant.status] = 
+              evolutionData[i].byStatus[participant.status] =
                 (evolutionData[i].byStatus[participant.status] || 0) + 1;
               evolutionData[i].total++;
             }
@@ -262,7 +280,9 @@ class ParticipantService {
         if (processingError instanceof CustomError) {
           throw processingError;
         }
-        logger.error(`Error processing participants data: ${processingError.message}`);
+        logger.error(
+          `Error processing participants data: ${processingError.message}`
+        );
         throw new ParticipantEvolutionCalculationError();
       }
 
@@ -270,7 +290,7 @@ class ParticipantService {
       let currentTotal, statusSummary;
       try {
         currentTotal = await Participant.countDocuments({
-          programId: new mongoose.Types.ObjectId(programId)
+          programId: new mongoose.Types.ObjectId(programId),
         });
 
         statusSummary = await Participant.aggregate([
@@ -278,9 +298,9 @@ class ParticipantService {
           {
             $group: {
               _id: "$status",
-              count: { $sum: 1 }
-            }
-          }
+              count: { $sum: 1 },
+            },
+          },
         ]);
       } catch (summaryError) {
         logger.error(`Error fetching summary data: ${summaryError.message}`);
@@ -288,11 +308,11 @@ class ParticipantService {
       }
 
       const currentByStatus = {};
-      Object.values(ParticipantStatus).forEach(status => {
+      Object.values(ParticipantStatus).forEach((status) => {
         currentByStatus[status] = 0;
       });
 
-      statusSummary.forEach(item => {
+      statusSummary.forEach((item) => {
         if (item._id && currentByStatus.hasOwnProperty(item._id)) {
           currentByStatus[item._id] = item.count;
         }
@@ -307,11 +327,13 @@ class ParticipantService {
         summary: {
           currentTotal,
           currentByStatus,
-          availableStatuses: Object.values(ParticipantStatus)
-        }
+          availableStatuses: Object.values(ParticipantStatus),
+        },
       };
     } catch (error) {
-      logger.error(`Error in getParticipantCountEvolutionByProgram: ${error.stack}`);
+      logger.error(
+        `Error in getParticipantCountEvolutionByProgram: ${error.stack}`
+      );
       if (error instanceof CustomError) {
         throw error;
       }
@@ -1362,11 +1384,11 @@ class ParticipantService {
         // Check that the project has at least one active phase
         phases_status: {
           $elemMatch: {
-            status: "in_progress",
+            status: "in progress",
             // Check that the phase has at least one active step
             steps: {
               $elemMatch: {
-                status: "in_progress",
+                status: "in progress",
               },
             },
           },
@@ -1471,10 +1493,10 @@ class ParticipantService {
         createdAt: { $lte: lastDayCurrentMonth },
         phases_status: {
           $elemMatch: {
-            status: "in_progress",
+            status: "in progress",
             steps: {
               $elemMatch: {
-                status: "in_progress",
+                status: "in progress",
               },
             },
           },
@@ -1492,10 +1514,10 @@ class ParticipantService {
         createdAt: { $lte: lastDayPreviousMonth },
         phases_status: {
           $elemMatch: {
-            status: "in_progress",
+            status: "in progress",
             steps: {
               $elemMatch: {
-                status: "in_progress",
+                status: "in progress",
               },
             },
           },
