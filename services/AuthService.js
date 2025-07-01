@@ -340,16 +340,31 @@ class AuthService {
   }
 
   async sendValidationEmail(username, email, token) {
-    const imagePath = path.join(__dirname, "../public/logos/xkorin.PNG");
-    const base64String = await Helper.imageToBase64(imagePath);
+    try {
+      const imagePath = path.join(__dirname, "../public/logos/xkorin.PNG");
 
-    emailService.sendMailForValidateEmail({
-      name: username,
-      email,
-      validLink: `${process.env.CONFIRM_ACCOUNT_LINK}/${token}`,
-      logoXkorin: base64String,
-      currentYear: new Date().getFullYear(),
-    });
+      const base64String = await Helper.imageToBase64(imagePath);
+
+      const emailData = {
+        name: username,
+        email,
+        validLink: `${process.env.CONFIRM_ACCOUNT_LINK}/${token}`,
+        logoXkorin: base64String,
+        currentYear: new Date().getFullYear(),
+      };
+
+      emailService.sendMailForValidateEmail(emailData);
+    } catch (error) {
+      logger.error(`Error when sending validation email:`, error);
+
+      emailService.sendMailForValidateEmail({
+        name: username,
+        email,
+        validLink: `${process.env.CONFIRM_ACCOUNT_LINK}/${token}`,
+        logoXkorin: null,
+        currentYear: new Date().getFullYear(),
+      });
+    }
   }
 
   // SIGNIN SERVICE
@@ -657,27 +672,53 @@ class AuthService {
         return;
       }
 
-      const imagePath = path.join(__dirname, "../public/logos/xkorin.PNG");
-      const base64String = await Helper.imageToBase64(imagePath);
+      try {
+        const imagePath = path.join(__dirname, "../public/logos/xkorin.PNG");
 
-      // Generate a new validation token
-      const newToken = await KeycloakService.getUserAccessTokenById(
-        user.keycloakId
-      );
-      user.validationToken = newToken;
-      user.validationExpirationToken = new Date(Date.now() + 3600000); // 1 hour
-      await user.save();
+        const base64String = await Helper.imageToBase64(imagePath);
 
-      const validLink = `${process.env.RECONFIRM_ACCOUNT_LINK}/${newToken}`;
+        // Generate a new validation token
+        const newToken = await KeycloakService.getUserAccessTokenById(
+          user.keycloakId
+        );
+        user.validationToken = newToken;
+        user.validationExpirationToken = new Date(Date.now() + 3600000); // 1 hour
+        await user.save();
 
-      // Send the validation email
-      emailService.sendMailForValidateEmail({
-        name: user.name,
-        email: user.email,
-        validLink,
-        logoXkorin: base64String,
-        currentYear: new Date().getFullYear(),
-      });
+        const validLink = `${process.env.RECONFIRM_ACCOUNT_LINK}/${newToken}`;
+
+        // Send the validation email
+        emailService.sendMailForValidateEmail({
+          name: user.name,
+          email: user.email,
+          validLink,
+          logoXkorin: base64String,
+          currentYear: new Date().getFullYear(),
+        });
+      } catch (logoError) {
+        // Generate a new validation token
+        const newToken = await KeycloakService.getUserAccessTokenById(
+          user.keycloakId
+        );
+        user.validationToken = newToken;
+        user.validationExpirationToken = new Date(Date.now() + 3600000); // 1 hour
+        await user.save();
+
+        const validLink = `${process.env.RECONFIRM_ACCOUNT_LINK}/${newToken}`;
+
+        // Send the validation email without logo
+        emailService.sendMailForValidateEmail({
+          name: user.name,
+          email: user.email,
+          validLink,
+          logoXkorin: null,
+          currentYear: new Date().getFullYear(),
+        });
+
+        logger.info(
+          `🔄 [ResendConfirmation] Email de reconfirmation envoyé sans logo pour: ${user.email}`
+        );
+      }
     } catch (error) {
       logger.error("Error during resendConfirmation", error);
     }
@@ -826,18 +867,36 @@ class AuthService {
       // 4. Generate the reset link containing the token
       const resetLink = `${process.env.FORGOT_PASSWORD_LINK}/${resetToken}`;
       // 5. Send a personalized email
-      const imagePath = path.join(__dirname, "../public/logos/xkorin.PNG");
-      const base64Logo = await require("../common/Helper").imageToBase64(
-        imagePath
-      );
+      try {
+        const imagePath = path.join(__dirname, "../public/logos/xkorin.PNG");
 
-      await emailService.sendMailForgotPassword({
-        name: user.name,
-        email: user.email,
-        resetLink,
-        logoXkorin: base64Logo,
-        currentYear: new Date().getFullYear(),
-      });
+        const base64Logo = await require("../common/Helper").imageToBase64(
+          imagePath
+        );
+
+        await emailService.sendMailForgotPassword({
+          name: user.name,
+          email: user.email,
+          resetLink,
+          logoXkorin: base64Logo,
+          currentYear: new Date().getFullYear(),
+        });
+      } catch (logoError) {
+        logger.error(`❌ [PasswordReset] Error with logo:`, logoError);
+
+        // Send email without logo as fallback
+        await emailService.sendMailForgotPassword({
+          name: user.name,
+          email: user.email,
+          resetLink,
+          logoXkorin: null,
+          currentYear: new Date().getFullYear(),
+        });
+
+        logger.info(
+          `🔄 [PasswordReset] Email de reset de mot de passe envoyé sans logo pour: ${user.email}`
+        );
+      }
 
       logger.info(`Password reset requested for user: ${email}`);
       return { message: "Password reset email sent." };

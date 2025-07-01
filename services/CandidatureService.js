@@ -68,7 +68,7 @@ class CandidatureService {
 
             // Get current phase status
             const currentPhase = pp.phases_status.find(
-              (phase) => phase.status === "in_progress"
+              (phase) => phase.status === "in progress"
             );
             const completedPhases = pp.phases_status.filter(
               (phase) => phase.status === "completed"

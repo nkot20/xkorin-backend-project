@@ -282,15 +282,15 @@ class ProgramRepository {
       return programProjects
         .filter((pp) => pp.projectId !== null)
         .map((pp) => {
-          // Find current phase (in_progress)
+          // Find current phase (in progress)
           const currentPhase =
-            pp.phases_status.find((p) => p.status === "in_progress") ||
+            pp.phases_status.find((p) => p.status === "in progress") ||
             pp.phases_status[0];
 
-          // Find current step (in_progress)
+          // Find current step (in progress)
           const currentStep =
             (currentPhase &&
-              currentPhase.steps.find((s) => s.status === "in_progress")) ||
+              currentPhase.steps.find((s) => s.status === "in progress")) ||
             (currentPhase && currentPhase.steps[0]);
 
           return {
@@ -461,11 +461,11 @@ class ProgramRepository {
                 institutionsMap[program.institutionId.toString()].name;
             }
 
-            // Find current phase (in_progress)
+            // Find current phase (in progress)
             let currentPhase = null;
             if (pp.phases_status && pp.phases_status.length > 0) {
               const phaseObj =
-                pp.phases_status.find((p) => p.status === "in_progress") ||
+                pp.phases_status.find((p) => p.status === "in progress") ||
                 pp.phases_status[0];
 
               if (
@@ -485,7 +485,7 @@ class ProgramRepository {
               }
             }
 
-            // Find current step (in_progress)
+            // Find current step (in progress)
             let currentStep = null;
             if (currentPhase && pp.phases_status) {
               const phaseObj = pp.phases_status.find(
@@ -494,7 +494,7 @@ class ProgramRepository {
 
               if (phaseObj && phaseObj.steps && phaseObj.steps.length > 0) {
                 const stepObj =
-                  phaseObj.steps.find((s) => s.status === "in_progress") ||
+                  phaseObj.steps.find((s) => s.status === "in progress") ||
                   phaseObj.steps[0];
 
                 if (
@@ -651,7 +651,7 @@ class ProgramRepository {
             number: phaseInfo.number,
             status: phaseStatus.status,
             steps: formattedSteps,
-            isCurrentPhase: phaseStatus.status === "in_progress",
+            isCurrentPhase: phaseStatus.status === "in progress",
             createdAt: phaseStatus.createdAt,
             updatedAt: phaseStatus.updatedAt,
           });
@@ -667,7 +667,7 @@ class ProgramRepository {
 
   // Helper function to determine application status
   getApplicationStatus(programProject, phases) {
-    // Check if any phase is marked as "in_progress"
+    // Check if any phase is marked as "in progress"
     const currentPhase = phases.find((p) => p.isCurrentPhase);
 
     if (!currentPhase) {
@@ -681,7 +681,7 @@ class ProgramRepository {
 
     // If we have a current phase, check its state
     switch (currentPhase.status) {
-      case "in_progress":
+      case "in progress":
         if (isPostFinancingSupport) {
           return "Post-Financing Support";
         }
@@ -994,7 +994,7 @@ class ProgramRepository {
               number: phaseInfo.number || 0,
               status: phaseStatus.status,
               steps: formattedSteps,
-              isCurrentPhase: phaseStatus.status === "in_progress",
+              isCurrentPhase: phaseStatus.status === "in progress",
               startDate: phaseInfo.startDate,
               endDate: phaseInfo.endDate,
               createdAt: phaseStatus.createdAt || phaseInfo.createdAt,
@@ -1018,7 +1018,7 @@ class ProgramRepository {
                       name: stepData.name || "Step",
                       description: stepData.description || "",
                       status: stepStatus.status,
-                      isCurrentStep: stepStatus.status === "in_progress",
+                      isCurrentStep: stepStatus.status === "in progress",
                       number: stepData.number || 0,
                       createdAt: stepStatus.createdAt || stepData.createdAt,
                       updatedAt: stepStatus.updatedAt || stepData.updatedAt,
@@ -1029,7 +1029,7 @@ class ProgramRepository {
                       _id: stepStatus.stepId,
                       name: "Step " + stepId.substring(0, 5),
                       status: stepStatus.status,
-                      isCurrentStep: stepStatus.status === "in_progress",
+                      isCurrentStep: stepStatus.status === "in progress",
                       number: 0,
                       createdAt: stepStatus.createdAt,
                       updatedAt: stepStatus.updatedAt,
@@ -1045,7 +1045,7 @@ class ProgramRepository {
                 number: phaseData.number || 0,
                 status: phaseStatus.status,
                 steps: formattedSteps,
-                isCurrentPhase: phaseStatus.status === "in_progress",
+                isCurrentPhase: phaseStatus.status === "in progress",
                 createdAt: phaseStatus.createdAt || phaseData.createdAt,
                 updatedAt: phaseStatus.updatedAt || phaseData.updatedAt,
               });
@@ -1059,7 +1059,7 @@ class ProgramRepository {
                     _id: stepStatus.stepId,
                     name: "Step " + (stepIndex + 1),
                     status: stepStatus.status,
-                    isCurrentStep: stepStatus.status === "in_progress",
+                    isCurrentStep: stepStatus.status === "in progress",
                     number: stepIndex + 1,
                     createdAt: stepStatus.createdAt,
                     updatedAt: stepStatus.updatedAt,
@@ -1074,7 +1074,7 @@ class ProgramRepository {
                 number: phaseIndex + 1,
                 status: phaseStatus.status,
                 steps: formattedSteps,
-                isCurrentPhase: phaseStatus.status === "in_progress",
+                isCurrentPhase: phaseStatus.status === "in progress",
                 createdAt: phaseStatus.createdAt,
                 updatedAt: phaseStatus.updatedAt,
               });
@@ -1091,12 +1091,12 @@ class ProgramRepository {
 
         if (currentPhase && currentPhase.steps.length > 0) {
           currentStep = currentPhase.steps.find(
-            (s) => s.status === "in_progress"
+            (s) => s.status === "in progress"
           );
           if (currentStep) {
             currentStep.isCurrentStep = true;
           } else {
-            // If no in_progress step is found, mark the first step
+            // If no in progress step is found, mark the first step
             currentPhase.steps[0].isCurrentStep = true;
             currentStep = currentPhase.steps[0];
           }

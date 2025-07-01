@@ -19,15 +19,15 @@ const programProjectCreateSchema = Joi.object({
       Joi.object({
         phaseId: Joi.string().required(),
         status: Joi.string()
-          .valid("in_progress", "completed", "failed")
-          .default("in_progress"),
+          .valid("in progress", "completed", "failed")
+          .default("in progress"),
         steps: Joi.array()
           .items(
             Joi.object({
               stepId: Joi.string().required(),
               status: Joi.string()
-                .valid("in_progress", "completed", "failed")
-                .default("in_progress"),
+                .valid("in progress", "completed", "failed")
+                .default("in progress"),
             })
           )
           .default([]),
@@ -53,11 +53,11 @@ const programProjectUpdateSchema = Joi.object({
   phases_status: Joi.array().items(
     Joi.object({
       phaseId: Joi.string().required(),
-      status: Joi.string().valid("in_progress", "completed", "failed"),
+      status: Joi.string().valid("in progress", "completed", "failed"),
       steps: Joi.array().items(
         Joi.object({
           stepId: Joi.string().required(),
-          status: Joi.string().valid("in_progress", "completed", "failed"),
+          status: Joi.string().valid("in progress", "completed", "failed"),
         })
       ),
     })
@@ -73,19 +73,36 @@ const indexUpdateSchema = Joi.object({
   score: Joi.number().required(),
 });
 
-// Schema for adding a phase
+// Schema for step creation
+const stepCreateSchema = Joi.object({
+  stepId: Joi.string().required(),
+  status: Joi.string()
+    .valid("pending", "in progress", "completed", "failed")
+    .default("pending"),
+});
+
+// Schema for phase creation
+const phaseCreateSchema = Joi.object({
+  phaseId: Joi.string().required(),
+  status: Joi.string()
+    .valid("pending", "in progress", "completed", "failed")
+    .default("pending"),
+  steps: Joi.array().items(stepCreateSchema).default([]),
+});
+
+// Schema for phase create
 const phaseAddSchema = Joi.object({
   phaseId: Joi.string().required(),
   status: Joi.string()
-    .valid("in_progress", "completed", "failed")
-    .default("in_progress"),
+    .valid("pending", "in progress", "completed", "failed")
+    .default("pending"),
   steps: Joi.array()
     .items(
       Joi.object({
         stepId: Joi.string().required(),
         status: Joi.string()
-          .valid("in_progress", "completed", "failed")
-          .default("in_progress"),
+          .valid("pending", "in progress", "completed", "failed")
+          .default("pending"),
       })
     )
     .default([]),
@@ -93,12 +110,16 @@ const phaseAddSchema = Joi.object({
 
 // Schema for phase status update
 const phaseStatusUpdateSchema = Joi.object({
-  status: Joi.string().valid("in_progress", "completed", "failed").required(),
+  status: Joi.string()
+    .valid("pending", "in progress", "completed", "failed")
+    .required(),
 });
 
 // Schema for step status update
 const stepStatusUpdateSchema = Joi.object({
-  status: Joi.string().valid("in_progress", "completed", "failed").required(),
+  status: Joi.string()
+    .valid("pending", "in progress", "completed", "failed")
+    .required(),
 });
 
 /**
