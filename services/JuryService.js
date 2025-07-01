@@ -1591,6 +1591,109 @@ class JuryService {
       throw error;
     }
   }
+
+  /**
+   * Get all jury members for a specific program
+   * @param {String} programId - The program ID
+   * @param {Boolean} activeOnly - Whether to return only active jury members
+   * @returns {Promise<Array>} List of jury members with their details
+   */
+  async getJuryMembersByProgram(programId, activeOnly = true) {
+    try {
+      if (!programId) {
+        throw new Error("Program ID is required");
+      }
+
+      logger.info(
+        `Getting jury members for program: ${programId}, activeOnly: ${activeOnly}`
+      );
+
+      // Find all program-jury relationships for this program
+      const programJuries = activeOnly
+        ? await this.programJuryRepository.findActiveByProgram(programId)
+        : await this.programJuryRepository.findByProgram(programId);
+
+      if (!programJuries || programJuries.length === 0) {
+        logger.info(`No jury members found for program ${programId}`);
+        return [];
+      }
+
+      // Format the response with jury member details
+      const juryMembers = programJuries.map((programJury) => ({
+        programJuryId: programJury._id,
+        jury: {
+          id: programJury.juryId._id,
+          areaOfExpertise: programJury.juryId.areaOfExpertise,
+          companyName: programJury.juryId.companyName,
+          isActive: programJury.juryId.isActive,
+        },
+        user: programJury.juryId.userId
+          ? {
+              id: programJury.juryId.userId._id,
+              name: programJury.juryId.userId.name,
+              email: programJury.juryId.userId.email,
+              mobile: programJury.juryId.userId.mobile_no,
+              status: programJury.juryId.userId.status,
+              isValided: programJury.juryId.userId.isValided,
+            }
+          : null,
+        programAccess: {
+          roles: programJury.roles,
+          primaryRole: programJury.primaryRole,
+          isActive: programJury.isActive,
+          isAccessValid: programJury.isAccessValid,
+          isExpired: programJury.isExpired,
+          activationDate: programJury.activationDate,
+          expirationDate: programJury.expirationDate,
+          invitationAccepted: programJury.invitationAccepted,
+          invitationAcceptedAt: programJury.invitationAcceptedAt,
+          invitationSentAt: programJury.invitationSentAt,
+        },
+        metadata: {
+          createdAt: programJury.createdAt,
+          updatedAt: programJury.updatedAt,
+        },
+      }));
+
+      // Sort by invitation acceptance status and primary role
+      const sortedJuryMembers = juryMembers.sort((a, b) => {
+        // First, sort by invitation acceptance (accepted first)
+        if (
+          a.programAccess.invitationAccepted !==
+          b.programAccess.invitationAccepted
+        ) {
+          return (
+            b.programAccess.invitationAccepted -
+            a.programAccess.invitationAccepted
+          );
+        }
+
+        // Then by role priority (President > Reporter > Evaluator)
+        const roleOrder = { PRESIDENT: 3, REPORTER: 2, EVALUATOR: 1 };
+        const aRoleValue = roleOrder[a.programAccess.primaryRole] || 0;
+        const bRoleValue = roleOrder[b.programAccess.primaryRole] || 0;
+
+        if (aRoleValue !== bRoleValue) {
+          return bRoleValue - aRoleValue;
+        }
+
+        // Finally by name if available
+        if (a.user?.name && b.user?.name) {
+          return a.user.name.localeCompare(b.user.name);
+        }
+
+        return 0;
+      });
+
+      logger.info(
+        `Retrieved ${sortedJuryMembers.length} jury members for program ${programId}`
+      );
+      return sortedJuryMembers;
+    } catch (error) {
+      logger.error("Error getting jury members by program:", error);
+      throw error;
+    }
+  }
 }
 
 module.exports = new JuryService();

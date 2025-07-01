@@ -443,38 +443,66 @@ class ImprintController {
   }
 
   /**
+   * Calculate the index for the global population
+   * @description Controller for calculating the index using all completed exams
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async calculateGlobalPopulationIndex(req, res) {
+    const isoCode = req.lang;
+    try {
+      const { examId } = req.params;
+
+      const result = await imprintService.calculateGlobalPopulationIndex(
+        examId,
+        isoCode
+      );
+      return res.status(200).json(result);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while calculating the global index.",
+        });
+      }
+    }
+  }
+
+  /**
    * Calculate the index for the audited exams in a specific program
    * @description Controller for calculating the index for the audited exams in a specific program
    * @param {Request} req - Express request
    * @param {Response} res - Express response
    */
-  async generateImprintCertificate(req, res) {
-    const isoCode = req.lang || "fr";
+  async calculateAuditedProgramPopulationIndex(req, res) {
+    const isoCode = req.lang;
     try {
-      const { examId, imprintId } = req.params;
+      const { examId, programId } = req.params;
 
-      const certificatePath = await imprintService.generateImprintCertificate(
-        examId,
-        imprintId,
-        isoCode
-      );
-
-      return res.status(200).json({
-        success: true,
-        certificatePath,
-      });
+      const result =
+        await imprintService.calculateAuditedProgramPopulationIndex(
+          examId,
+          programId,
+          isoCode
+        );
+      return res.status(200).json(result);
     } catch (error) {
       if (error instanceof CustomError) {
-        return res.status(error.status).json({
+        res.status(error.status).json({
           code: error.code,
           message: error.getMessage(isoCode),
         });
       } else {
-        return res.status(500).json({
-          success: false,
+        res.status(500).json({
           message:
             error.message ||
-            "An error occurred while generating the certificate.",
+            "An error occurred while calculating the audited program index.",
         });
       }
     }

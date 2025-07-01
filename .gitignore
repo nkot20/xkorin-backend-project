@@ -73,3 +73,6 @@ JURY_MANAGEMENT_DOCUMENTATION.md
 
 # Scripts
 scripts/test-program-status.js
+
+# PlantUML files
+*.puml
