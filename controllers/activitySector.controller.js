@@ -3,6 +3,11 @@ const CustomError = require("../exceptions/CustomError");
 const logger = require("../logger");
 const ActivitySectorFetchFailedError = require("../exceptions/activitySector/ActivitySectorFetchFailedError");
 const ActivitySectorNotFoundError = require("../exceptions/activitySector/ActivitySectorNotFoundError");
+const ActivitySectorsByProgramFetchFailedError = require("../exceptions/activitySector/ActivitySectorsByProgramFetchFailedError");
+const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
+const InvalidProgramIdError = require("../exceptions/activitySector/InvalidProgramIdError");
+const ActivitySectorDataCorruptedError = require("../exceptions/activitySector/ActivitySectorDataCorruptedError");
+const ProgramProjectsNotFoundError = require("../exceptions/activitySector/ProgramProjectsNotFoundError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 
 /**
@@ -169,6 +174,57 @@ class ActivitySectorController {
     } catch (error) {
       logger.error(
         `Error in getActivitySectorById controller: ${error.message}`
+      );
+
+      const isoCode = req.lang || "fr";
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.messages[isoCode] || error.messages["en"],
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message:
+          internalError.messages[isoCode] || internalError.messages["en"],
+      });
+    }
+  }
+
+  /**
+   * Get activity sectors by program with participant count
+   * @route GET /activity-sectors/program/:programId
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   * @returns {Promise<Object>} Activity sectors with count for the program
+   */
+  async getActivitySectorsByProgram(req, res) {
+    try {
+      const { programId } = req.params;
+
+      if (!programId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_PARAMETER",
+          message: "Program ID is required",
+        });
+      }
+
+      const activitySectors = await activitySectorService.getActivitySectorsByProgram(programId);
+
+      return res.status(200).json({
+        success: true,
+        message: "Activity sectors by program retrieved successfully",
+        data: activitySectors,
+      });
+    } catch (error) {
+      logger.error(
+        `Error in getActivitySectorsByProgram controller: ${error.message}`
       );
 
       const isoCode = req.lang || "fr";
