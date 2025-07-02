@@ -2357,6 +2357,182 @@ class ImprintRepository {
   }
 
   /**
+   * Calculate program population index for a single specific imprint
+   * @param {String} examId - ID of the exam
+   * @param {String} imprintId - ID of the specific imprint to calculate
+   * @param {String} programId - ID of the program (optional, will be derived from exam if not provided)
+   * @returns {Promise<Object>} Single imprint index result
+   */
+  async calculateProgramPopulationIndexForSingleImprint(
+    examId,
+    imprintId,
+    programId = null
+  ) {
+    try {
+      logger.info(
+        `Calculating program population index for single imprint ${imprintId} and exam ${examId}`
+      );
+
+      if (!programId) {
+        const exam = await Exam.findById(examId).lean();
+        if (!exam || !exam.projectId) {
+          logger.warn(`No project found for exam ${examId}`);
+          throw new NoDataAvailableError();
+        }
+
+        const programProject = await ProgramProject.findOne({
+          projectId: exam.projectId,
+        }).lean();
+
+        if (!programProject) {
+          logger.warn(`No program associated with project ${exam.projectId}`);
+          throw new NoDataAvailableError();
+        }
+
+        programId = programProject.programId;
+      }
+
+      // 1. Get all exams for the program
+      const ProgramProject = require("../models/ProgramProject");
+      const programProjects = await ProgramProject.find({
+        programId,
+      }).lean();
+
+      if (programProjects.length === 0) {
+        logger.warn(`No projects found for program ${programId}`);
+        throw new NoDataAvailableError();
+      }
+
+      // Get all projectIds
+      const projectIds = programProjects.map((pp) => pp.projectId);
+
+      // Get all exams associated with these projects
+      const programExams = await Exam.find({
+        projectId: { $in: projectIds },
+        status: "completed",
+      }).lean();
+
+      if (programExams.length === 0) {
+        logger.warn(`No completed exams found for program ${programId}`);
+        throw new NoDataAvailableError();
+      }
+
+      const programExamIds = programExams.map((exam) => exam._id);
+
+      // 2. Get the weighting questions
+      const weightingQuestions = await Question.find({
+        weighting: true,
+      }).lean();
+
+      const questionIds = weightingQuestions.map((q) => q._id);
+
+      // 3. Get the answers for these exams and these questions
+      const answers = await Answer.find({
+        examId: { $in: programExamIds },
+        questionId: { $in: questionIds },
+      }).lean();
+
+      // 4. Get the important options
+      const optionIds = answers.map((answer) => answer.optionId);
+      const importantOptions = await Option.find({
+        _id: { $in: optionIds },
+        isItImportant: true,
+      }).lean();
+
+      const importantOptionIds = new Set(
+        importantOptions.map((option) => option._id.toString())
+      );
+
+      // 5. Filter the important answers
+      const importantAnswers = answers.filter(
+        (answer) =>
+          answer.optionId && importantOptionIds.has(answer.optionId.toString())
+      );
+
+      // 6. Create the mappings for quick access
+      const optionMap = new Map(
+        importantOptions.map((option) => [option._id.toString(), option])
+      );
+
+      const questionVariableMap = new Map(
+        weightingQuestions.map((question) => [
+          question._id.toString(),
+          question.variableId.toString(),
+        ])
+      );
+
+      // 7. Build the program-specific importance dictionary
+      const programImportances = {};
+
+      for (const answer of importantAnswers) {
+        const questionId = answer.questionId.toString();
+        const variableId = questionVariableMap.get(questionId);
+
+        if (!variableId) continue;
+
+        const optionId = answer.optionId.toString();
+        const option = optionMap.get(optionId);
+
+        if (!option) continue;
+
+        const importanceValue = option.value;
+
+        if (programImportances[variableId]) {
+          programImportances[variableId].sum += importanceValue;
+          programImportances[variableId].count += 1;
+        } else {
+          programImportances[variableId] = {
+            sum: importanceValue,
+            count: 1,
+          };
+        }
+      }
+
+      // 8. Verify the imprint exists
+      const imprint = await this.findImprintById(imprintId);
+      if (!imprint) {
+        throw new ImprintNotFoundError();
+      }
+
+      // 9. Calculate the index for the specific imprint only
+      const result = await this.calculateCustomImprintValue(
+        imprintId,
+        examId,
+        programImportances
+      );
+
+      const imprintResult = {
+        imprintId: imprint._id,
+        imprintName: imprint.name,
+        indexValue: result.imprintValue,
+        category: result.category,
+      };
+
+      const resultData = {
+        examId,
+        programId,
+        imprintId,
+        imprintResult,
+        // programExamsCount: programExams.length,
+        // programImportancesCount: Object.keys(programImportances).length,
+      };
+
+      logger.info(
+        `Successfully calculated single imprint index for ${imprintId}: ${result.imprintValue}`
+      );
+      return resultData;
+    } catch (error) {
+      logger.error(
+        `Error calculating program population index for single imprint: ${error}`
+      );
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new ImprintCalculationFailedError();
+    }
+  }
+
+  /**
    * @description Calculate the imprint index for audited exams in a specific program
    * @param {String} examId - ID of the exam to evaluate
    * @param {String} programId - ID of the program to consider (optional, will be determined from the examId if not provided)
@@ -3460,7 +3636,7 @@ class ImprintRepository {
         technicalReferentSignature, // Use signaturemondo.PNG as technical-reference signature
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
-        recipientName: usagerName.user_id[0].name,
+        recipientName: usagerName?.user_id?.[0]?.name || "Nom non disponible",
         imprintName: imprint.name || "Empreinte d'entraînement",
         imprintType: imprint.type || "",
         category: category.toUpperCase(), // EXPLORER, BRONZE, SILVER, etc.
@@ -3874,7 +4050,7 @@ class ImprintRepository {
         category: category,
         verificationCode: verificationCode,
         issuedDate: currentDate.toISOString(),
-        recipient: usagerName.user_id[0].name,
+        recipient: usagerName?.user_id?.[0]?.name || "Nom non disponible",
         program: programName,
         project: projectName,
         isAudited: isAudited,
@@ -3957,7 +4133,7 @@ class ImprintRepository {
         technicalReferentSignature,
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
-        recipientName: usagerName.user_id[0].name,
+        recipientName: usagerName?.user_id?.[0]?.name || "Nom non disponible",
         category: category.toUpperCase(),
         categoryClass: getCategoryClass(category), // CSS class for the color
         globalIndex: indexData.globalIndex.toFixed(0),

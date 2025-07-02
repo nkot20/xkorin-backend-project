@@ -590,6 +590,90 @@ class ImprintController {
       }
     }
   }
+
+  /**
+   * Calculate population imprint for a specific exam
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async calculatePopulationImprintForExam(req, res) {
+    const isoCode = req.lang || "fr";
+    try {
+      const { imprintId, examId } = req.params;
+
+      const result = await imprintService.calculatePopulationImprintForExam(
+        imprintId,
+        examId,
+        isoCode
+      );
+
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors du calcul de l'empreinte de population."
+              : "An error occurred while calculating population imprint."),
+        });
+      }
+    }
+  }
+
+  /**
+   * Calculate program population index for a single specific imprint
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async calculateProgramPopulationIndexForSingleImprint(req, res) {
+    const isoCode = req.lang || "fr";
+    try {
+      const { examId, imprintId, programId } = req.params;
+
+      const result =
+        await imprintService.calculateProgramPopulationIndexForSingleImprint(
+          examId,
+          imprintId,
+          programId || null,
+          isoCode
+        );
+
+      return res.status(200).json({
+        success: true,
+        data: result,
+        message:
+          isoCode === "fr"
+            ? "Index de l'empreinte calculé avec succès"
+            : "Imprint index calculated successfully",
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors du calcul de l'index de l'empreinte."
+              : "An error occurred while calculating the imprint index."),
+        });
+      }
+    }
+  }
 }
 
 module.exports = new ImprintController();
