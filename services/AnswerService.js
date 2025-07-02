@@ -209,16 +209,35 @@ class AnswerService {
    */
   async checkImprintCompletion(examId, imprintId, isoCode = "fr") {
     try {
+      // Get the exam to find the profilId
+      const exam = await ExamRepository.findById(examId);
+      if (!exam) throw new ExamNotFoundError();
+
+      // Get the profilId from the exam's usager
+      const profilResult = await ExamRepository.aggregateUsagerProfile(examId);
+      if (
+        !profilResult ||
+        profilResult.length === 0 ||
+        !profilResult[0].usagerProfile?.profil_id
+      ) {
+        logger.warn(`No profile found for exam ${examId}`);
+        return false;
+      }
+
+      // Extract the first profil_id from the array
+      const profilId = profilResult[0].usagerProfile.profil_id[0];
+
       // Get all variables (leaves) for this imprint
       const variables = await Variable.find({
         imprintId,
         $or: [{ children: { $exists: false } }, { children: { $size: 0 } }],
       });
 
-      // Get all questions for these variables
+      // Get all questions for these variables WITH profilId filter (same as in getVariablesForImprints)
       const variableIds = variables.map((v) => v._id);
       const questions = await Question.find({
         variableId: { $in: variableIds },
+        profilId: profilId, // ✅ Add profilId filter
       });
 
       // Get answers already provided for this exam
@@ -237,14 +256,14 @@ class AnswerService {
         answeredQuestionIds.has(q._id.toString())
       );
 
-      // If all questions are answered, mark the exam as completed
+      // IMPORTANT: Don't mark exam as completed here, only check if THIS imprint is complete
+      // The exam should only be completed when ALL imprints are complete
       if (allQuestionsAnswered) {
-        await ExamService.markExamAsCompleted(examId);
+        logger.info(`Imprint ${imprintId} is complete for exam ${examId}`);
+        // Check if ALL imprints are now complete
+        await this.checkExamCompletion(examId, isoCode);
         return true;
       }
-
-      // Also check with the full exam completion method
-      await this.checkExamCompletion(examId, isoCode);
 
       return false;
     } catch (error) {
@@ -265,6 +284,20 @@ class AnswerService {
       // 1. Get the exam
       const exam = await ExamRepository.findById(examId);
       if (!exam) throw new ExamNotFoundError();
+
+      // Get the profilId from the exam's usager
+      const profilResult = await ExamRepository.aggregateUsagerProfile(examId);
+      if (
+        !profilResult ||
+        profilResult.length === 0 ||
+        !profilResult[0].usagerProfile?.profil_id
+      ) {
+        logger.warn(`No profile found for exam ${examId}`);
+        return false;
+      }
+
+      // Extract the first profil_id from the array
+      const profilId = profilResult[0].usagerProfile.profil_id[0];
 
       // 2. Get the project associated with the exam
       const project = await mongoose.model("Project").findById(exam.projectId);
@@ -319,42 +352,49 @@ class AnswerService {
         return false;
       }
 
-      // This array will contain all variable IDs (leaf nodes) that must be answered
-      let allVariableIds = [];
+      // Check completion for each imprint individually
+      let allImprintsComplete = true;
 
-      // For each imprint, get all leaf variables (variables without children)
-      await Promise.all(
-        imprints.map(async (imp) => {
-          // Get all leaf variables (without children) for this imprint
-          const leafVariables = await Variable.find({
-            imprintId: imp._id,
-            $or: [{ children: { $exists: false } }, { children: { $size: 0 } }],
-          }).lean();
+      for (const imp of imprints) {
+        // Get all leaf variables (without children) for this imprint
+        const leafVariables = await Variable.find({
+          imprintId: imp._id,
+          $or: [{ children: { $exists: false } }, { children: { $size: 0 } }],
+        }).lean();
 
-          // Add all leaf variable IDs to our collection
-          leafVariables.forEach((variable) => {
-            if (variable && variable._id) {
-              allVariableIds.push(variable._id.toString());
-            }
-          });
-        })
-      );
+        // Get all questions for these variables with profilId filter
+        const variableIds = leafVariables.map((v) => v._id);
+        const questions = await Question.find({
+          variableId: { $in: variableIds },
+          profilId: profilId, // ✅ Add profilId filter
+        });
 
-      // Get IDs of all variables that have already been answered
-      const answeredVariableIds = await ExamState.find({ examId }).distinct(
-        "variableId"
-      );
+        // Get answers already provided for this exam for these questions
+        const questionIds = questions.map((q) => q._id);
+        const answers = await Answer.find({
+          examId,
+          questionId: { $in: questionIds },
+        });
 
-      // Check if each required variable ID is in the list of answered variable IDs
-      const isComplete = allVariableIds.every((variableId) =>
-        answeredVariableIds.some(
-          (answeredId) => answeredId.toString() === variableId
-        )
-      );
+        // Check if all questions for this imprint have answers
+        const answeredQuestionIds = new Set(
+          answers.map((a) => a.questionId.toString())
+        );
 
-      // If the exam is complete, mark it as such
-      if (isComplete) {
+        const imprintComplete = questions.every((q) =>
+          answeredQuestionIds.has(q._id.toString())
+        );
+
+        if (!imprintComplete) {
+          allImprintsComplete = false;
+          break; // No need to check other imprints
+        }
+      }
+
+      // If all imprints are complete, mark the exam as completed
+      if (allImprintsComplete) {
         await ExamService.markExamAsCompleted(examId);
+        logger.info(`Exam ${examId} marked as completed`);
         return true;
       }
 

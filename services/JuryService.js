@@ -16,6 +16,9 @@ const {
   JuryAlreadyExistsError,
   JuryInvitationNotFoundError,
   JuryInvitationAlreadyAcceptedError,
+  JuryRequiredFieldsMissingError,
+  JuryPhoneAlreadyUsedError,
+  JuryUserPhoneConflictError,
 } = require("../exceptions/jury");
 const JuryPresidentAlreadyExistsError = require("../exceptions/jury/JuryPresidentAlreadyExistsError");
 const JuryRapporteurAlreadyExistsError = require("../exceptions/jury/JuryRapporteurAlreadyExistsError");
@@ -291,7 +294,7 @@ class JuryService {
 
       // Validate required fields
       if (!name || !email || !programId) {
-        throw new Error("Name, email, and program ID are required");
+        throw new JuryRequiredFieldsMissingError();
       }
 
       // Validate roles - ensure at least one role and all roles are valid
@@ -311,9 +314,7 @@ class JuryService {
           mobile_no
         );
         if (existingUserWithPhone) {
-          throw new Error(
-            "This phone number is already in use by another user"
-          );
+          throw new JuryPhoneAlreadyUsedError();
         }
       }
 
@@ -395,7 +396,7 @@ class JuryService {
       } else {
         // Check if user already exists with different phone number
         if (user.mobile_no && mobile_no && user.mobile_no !== mobile_no) {
-          throw new Error("User already exists with a different phone number");
+          throw new JuryUserPhoneConflictError();
         }
 
         // Update mobile_no if it wasn't set before
@@ -513,12 +514,19 @@ class JuryService {
         email: juryData.email,
       });
 
-      if (error instanceof JuryAlreadyExistsError) {
+      // Re-throw specific exceptions without conversion
+      if (
+        error instanceof JuryAlreadyExistsError ||
+        error instanceof JuryRequiredFieldsMissingError ||
+        error instanceof JuryPhoneAlreadyUsedError ||
+        error instanceof JuryUserPhoneConflictError ||
+        error instanceof JuryPresidentAlreadyExistsError ||
+        error instanceof JuryRapporteurAlreadyExistsError
+      ) {
         throw error;
       }
-      if (error.message.includes("phone number")) {
-        throw error;
-      }
+
+      // Convert other errors to generic creation failed error
       throw new JuryCreationFailedError();
     }
   }
