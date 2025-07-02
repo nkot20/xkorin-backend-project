@@ -8,7 +8,10 @@ const { JuryRoles } = require("../../../models/Jury");
 const addJuryMemberSchema = Joi.object({
   name: Joi.string().min(2).max(100).required(),
   email: Joi.string().email().required(),
-  mobile_no: Joi.string().allow("", null),
+  mobile_no: Joi.string()
+    .pattern(/^\+?[1-9]\d{1,14}$/)
+    .optional()
+    .allow("", null),
   areaOfExpertise: Joi.string().max(255).allow("", null),
   companyName: Joi.string().max(255).allow("", null),
   roles: Joi.array()
@@ -21,7 +24,9 @@ const addJuryMemberSchema = Joi.object({
 const updateJuryMemberSchema = Joi.object({
   name: Joi.string().min(2).max(100),
   email: Joi.string().email(),
-  mobile_no: Joi.string().allow("", null),
+  mobile_no: Joi.string()
+    .pattern(/^\+?[1-9]\d{1,14}$/)
+    .allow("", null),
   areaOfExpertise: Joi.string().max(255).allow("", null),
   companyName: Joi.string().max(255).allow("", null),
   roles: Joi.array()
