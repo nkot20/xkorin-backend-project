@@ -237,6 +237,22 @@ router.get(
 );
 
 /**
+ * @route GET /single-imprint-program-index/:examId/:imprintId/:programId
+ * @desc Calculate program population index for a single specific imprint
+ * @access Public
+ * @param {string} examId - ID of the exam to evaluate
+ * @param {string} imprintId - ID of the specific imprint to calculate
+ * @param {string} programId - ID of the program
+ * @returns {Object} Calculated index for the specific imprint
+ */
+router.get(
+  "/single-imprint-program-score/:examId/:imprintId/:programId",
+  asyncHandler(
+    imprintController.calculateProgramPopulationIndexForSingleImprint
+  )
+);
+
+/**
  * @route POST /index-certificate/:examId
  * @desc Generate a confidence inclusive index certificate for an exam
  * @access Public
