@@ -652,6 +652,46 @@ class ImprintService {
       throw new ImprintCalculationFailedError(isoCode);
     }
   }
+
+  /**
+   * Calculate program population index for a single specific imprint
+   * @description Calculate the imprint index for a specific imprint using only the exams of a specific program
+   * @param {String} examId - ID of the exam to evaluate
+   * @param {String} imprintId - ID of the specific imprint to calculate
+   * @param {String} programId - ID of the program to consider (optional, will be derived from exam if not provided)
+   * @param {String} isoCode - Language code
+   * @returns {Promise<Object>} Calculated index for the specific imprint
+   */
+  async calculateProgramPopulationIndexForSingleImprint(
+    examId,
+    imprintId,
+    programId = null,
+    isoCode = "en"
+  ) {
+    try {
+      const result =
+        await ImprintRepository.calculateProgramPopulationIndexForSingleImprint(
+          examId,
+          imprintId,
+          programId
+        );
+
+      if (!result) {
+        throw new ImprintCalculationFailedError(isoCode);
+      }
+
+      return result;
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error(
+        "Error calculating program population index for single imprint:",
+        error
+      );
+      throw new ImprintCalculationFailedError(isoCode);
+    }
+  }
 }
 
 module.exports = new ImprintService();
