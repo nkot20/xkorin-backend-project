@@ -3636,8 +3636,8 @@ class ImprintRepository {
         technicalReferentSignature, // Use signaturemondo.PNG as technical-reference signature
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
-        recipientName: usagerName?.user_id?.[0]?.name || "Nom non disponible",
-        imprintName: imprint.name || "Empreinte d'entraînement",
+        recipientName: usagerName?.user_id?.[0]?.name || "Name not available",
+        imprintName: imprint.name || "Imprint Not Available",
         imprintType: imprint.type || "",
         category: category.toUpperCase(), // EXPLORER, BRONZE, SILVER, etc.
         score: score.toFixed(0),
@@ -3649,7 +3649,7 @@ class ImprintRepository {
         verificationCode: verificationCode,
         // program-specific information (multilingual)
         programName: program.name,
-        coordinatorName: program.coordinatorName || "Coordinateur",
+        coordinatorName: program.coordinatorName || "Coordinator Name",
         coordinatorTitle: lang.coordinator_title,
         technicalReferentName: "Dr Mathias MONDO", // Default value
         technicalReferentTitle: lang.technical_referent_title,
@@ -4050,7 +4050,7 @@ class ImprintRepository {
         category: category,
         verificationCode: verificationCode,
         issuedDate: currentDate.toISOString(),
-        recipient: usagerName?.user_id?.[0]?.name || "Nom non disponible",
+        recipient: usagerName?.user_id?.[0]?.name || "Name not available",
         program: programName,
         project: projectName,
         isAudited: isAudited,
@@ -4133,7 +4133,7 @@ class ImprintRepository {
         technicalReferentSignature,
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
-        recipientName: usagerName?.user_id?.[0]?.name || "Nom non disponible",
+        recipientName: usagerName?.user_id?.[0]?.name || "Name not available",
         category: category.toUpperCase(),
         categoryClass: getCategoryClass(category), // CSS class for the color
         globalIndex: indexData.globalIndex.toFixed(0),
