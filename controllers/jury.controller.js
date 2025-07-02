@@ -1,5 +1,6 @@
 const JuryService = require("../services/JuryService");
 const logger = require("../logger");
+const CustomError = require("../exceptions/CustomError");
 const {
   JuryNotFoundError,
   JuryCreationFailedError,
@@ -33,16 +34,8 @@ class JuryController {
     } catch (error) {
       logger.error("Error in addJuryMember controller:", error);
 
-      if (error instanceof JuryAlreadyExistsError) {
-        return res.status(409).json({
-          success: false,
-          code: error.code,
-          message: error.getMessage(req.headers["accept-language"] || "en"),
-        });
-      }
-
-      if (error instanceof JuryCreationFailedError) {
-        return res.status(400).json({
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
           success: false,
           code: error.code,
           message: error.getMessage(req.headers["accept-language"] || "en"),

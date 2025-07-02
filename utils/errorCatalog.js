@@ -1585,7 +1585,6 @@ const ERROR_CATALOG = {
     },
   },
 
-
   CANDIDATER_CREATION_FAILED: {
     code: "CANDIDATER_CREATION_FAILED",
     status: 500,
@@ -2047,6 +2046,24 @@ const ERROR_CATALOG = {
     messages: {
       en: "This program already has a REPORTER. Only one REPORTER is allowed per program.",
       fr: "Ce programme a déjà un RAPPORTEUR. Un seul RAPPORTEUR est autorisé par programme.",
+    },
+  },
+
+  JURY_PHONE_ALREADY_USED: {
+    code: "JURY_PHONE_ALREADY_USED",
+    status: 409,
+    messages: {
+      en: "This phone number is already in use by another user",
+      fr: "Ce numéro de téléphone est déjà utilisé par un autre utilisateur",
+    },
+  },
+
+  JURY_USER_PHONE_CONFLICT: {
+    code: "JURY_USER_PHONE_CONFLICT",
+    status: 409,
+    messages: {
+      en: "User already exists with a different phone number",
+      fr: "L'utilisateur existe déjà avec un numéro de téléphone différent",
     },
   },
 

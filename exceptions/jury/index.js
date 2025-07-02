@@ -4,6 +4,9 @@ const JuryUpdateFailedError = require("./JuryUpdateFailedError");
 const JuryAlreadyExistsError = require("./JuryAlreadyExistsError");
 const JuryInvitationNotFoundError = require("./JuryInvitationNotFoundError");
 const JuryInvitationAlreadyAcceptedError = require("./JuryInvitationAlreadyAcceptedError");
+const JuryRequiredFieldsMissingError = require("./JuryRequiredFieldsMissingError");
+const JuryPhoneAlreadyUsedError = require("./JuryPhoneAlreadyUsedError");
+const JuryUserPhoneConflictError = require("./JuryUserPhoneConflictError");
 
 module.exports = {
   JuryNotFoundError,
@@ -12,4 +15,7 @@ module.exports = {
   JuryAlreadyExistsError,
   JuryInvitationNotFoundError,
   JuryInvitationAlreadyAcceptedError,
+  JuryRequiredFieldsMissingError,
+  JuryPhoneAlreadyUsedError,
+  JuryUserPhoneConflictError,
 };
