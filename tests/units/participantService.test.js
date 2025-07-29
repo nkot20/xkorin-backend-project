@@ -1,6 +1,7 @@
 const ParticipantService = require("../../services/ParticipantService");
 const Participant = require("../../models/Participant");
 const Program = require("../../models/Program");
+const PhaseProgram = require("../../models/PhaseProgram");
 const Exam = require("../../models/Exam");
 const Usager = require("../../models/Usager");
 const User = require("../../models/User");
@@ -99,6 +100,7 @@ jest.mock("../../models/Program");
 jest.mock("../../models/Exam");
 jest.mock("../../models/Usager");
 jest.mock("../../models/User");
+jest.mock("../../models/PhaseProgram");
 jest.mock("../../services/emailService");
 jest.mock("../../repositories/UsagerRepository");
 jest.mock("uuid", () => ({
@@ -825,4 +827,195 @@ describe("ParticipantService", () => {
       });
     });
   });
+
+  // Tests for getParticipantsByPhaseForProgram method
+  describe("getParticipantsByPhaseForProgram", () => {
+    const mockProgramId = "507f1f77bcf86cd799439011";
+    const mockPhasePrograms = [
+      {
+        phaseId: {
+          _id: "507f1f77bcf86cd799439012",
+          name: "Phase 1"
+        },
+        order: 1,
+        status: "Current Phase",
+        steps: [
+          {
+            stepId: "507f1f77bcf86cd799439013",
+            status: "Completed"
+          },
+          {
+            stepId: "507f1f77bcf86cd799439014",
+            status: "In Progress"
+          }
+        ]
+      },
+      {
+        phaseId: {
+          _id: "507f1f77bcf86cd799439015",
+          name: "Phase 2"
+        },
+        order: 2,
+        status: "Locked",
+        steps: [
+          {
+            stepId: "507f1f77bcf86cd799439016",
+            status: "Locked"
+          }
+        ]
+      }
+    ];
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+    });
+
+    it("should successfully retrieve participants by phase for a valid program", async () => {
+      // Setup - Mock successful responses
+      Program.findById.mockResolvedValue({ _id: mockProgramId });
+      PhaseProgram.find.mockReturnValue({
+        populate: jest.fn().mockResolvedValue(mockPhasePrograms)
+      });
+
+      // Execute
+      const result = await ParticipantService.getParticipantsByPhaseForProgram(mockProgramId);
+
+      // Verify - Check result structure
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual({
+        phaseId: "507f1f77bcf86cd799439012",
+        phaseName: "Phase 1",
+        statuses: [
+          { status: "Current Phase", count: 1 },
+          { status: "Locked", count: 0 },
+          { status: "Completed", count: 0 }
+        ],
+        steps: [
+          {
+            stepId: "507f1f77bcf86cd799439013",
+            statuses: [
+              { status: "No Start", count: 0 },
+              { status: "In Progress", count: 0 },
+              { status: "Completed", count: 1 },
+              { status: "Locked", count: 0 }
+            ]
+          },
+          {
+            stepId: "507f1f77bcf86cd799439014",
+            statuses: [
+              { status: "No Start", count: 0 },
+              { status: "In Progress", count: 1 },
+              { status: "Completed", count: 0 },
+              { status: "Locked", count: 0 }
+            ]
+          }
+        ]
+      });
+
+      // Verify - Check mock calls
+      expect(Program.findById).toHaveBeenCalledWith(mockProgramId);
+      expect(PhaseProgram.find).toHaveBeenCalledWith({ programId: mockProgramId });
+    });
+
+    it("should throw GeneralInternalServerError for invalid program ID", async () => {
+      const invalidProgramId = "invalid-id";
+
+      // Execute and Verify
+      await expect(
+        ParticipantService.getParticipantsByPhaseForProgram(invalidProgramId)
+      ).rejects.toThrow(GeneralInternalServerError);
+    });
+
+    it("should throw ProgramNotFoundError when program does not exist", async () => {
+      // Setup - Mock program not found
+      Program.findById.mockResolvedValue(null);
+
+      // Execute and Verify
+      await expect(
+        ParticipantService.getParticipantsByPhaseForProgram(mockProgramId)
+      ).rejects.toThrow(ProgramNotFoundError);
+
+      // Verify mock calls
+      expect(Program.findById).toHaveBeenCalledWith(mockProgramId);
+    });
+
+    it("should return empty array when no phases exist for the program", async () => {
+      // Setup - Mock program exists but no phases
+      Program.findById.mockResolvedValue({ _id: mockProgramId });
+      PhaseProgram.find.mockReturnValue({
+        populate: jest.fn().mockResolvedValue([])
+      });
+
+      // Execute
+      const result = await ParticipantService.getParticipantsByPhaseForProgram(mockProgramId);
+
+      // Verify
+      expect(result).toEqual([]);
+      expect(Program.findById).toHaveBeenCalledWith(mockProgramId);
+      expect(PhaseProgram.find).toHaveBeenCalledWith({ programId: mockProgramId });
+    });
+
+    it("should return empty array when phasePrograms is null", async () => {
+      // Setup - Mock program exists but phasePrograms is null
+      Program.findById.mockResolvedValue({ _id: mockProgramId });
+      PhaseProgram.find.mockReturnValue({
+        populate: jest.fn().mockResolvedValue(null)
+      });
+
+      // Execute
+      const result = await ParticipantService.getParticipantsByPhaseForProgram(mockProgramId);
+
+      // Verify
+      expect(result).toEqual([]);
+    });
+
+    it("should handle phases without explicit names", async () => {
+      const mockPhaseProgramsWithoutNames = [
+        {
+          phaseId: {
+            _id: "507f1f77bcf86cd799439012",
+            name: null
+          },
+          order: 1,
+          status: "Current Phase",
+          steps: []
+        }
+      ];
+
+      // Setup - Mock program with phases without names
+      Program.findById.mockResolvedValue({ _id: mockProgramId });
+      PhaseProgram.find.mockReturnValue({
+        populate: jest.fn().mockResolvedValue(mockPhaseProgramsWithoutNames)
+      });
+
+      // Execute
+      const result = await ParticipantService.getParticipantsByPhaseForProgram(mockProgramId);
+
+      // Verify
+      expect(result).toHaveLength(1);
+      expect(result[0].phaseName).toBe("Phase 1");
+    });
+
+    it("should throw GeneralInternalServerError on unexpected database error", async () => {
+      // Setup - Mock database error
+      Program.findById.mockRejectedValue(new Error("Database connection failed"));
+
+      // Execute and Verify
+      await expect(
+        ParticipantService.getParticipantsByPhaseForProgram(mockProgramId)
+      ).rejects.toThrow(GeneralInternalServerError);
+    });
+
+    it("should re-throw ProgramNotFoundError without wrapping", async () => {
+      // Setup - Mock custom error
+      const customError = new ProgramNotFoundError();
+      Program.findById.mockRejectedValue(customError);
+
+      // Execute and Verify
+      await expect(
+        ParticipantService.getParticipantsByPhaseForProgram(mockProgramId)
+      ).rejects.toThrow(customError);
+    });
+  });
+
 });

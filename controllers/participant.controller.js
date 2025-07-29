@@ -668,6 +668,60 @@ class ParticipantController {
   }
 
   /**
+   * @route GET /participants/by-phase/program/:programId
+   * @desc Get the number of participants by phase and status for a specific program
+   * @access Private
+   */
+  async getParticipantsByPhaseForProgram(req, res) {
+    try {
+      const { programId } = req.params;
+
+      if (!programId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_PROGRAM_ID",
+          message: "Program ID is required",
+        });
+      }
+
+      logger.info(
+        `Request to get participants by phase for program: ${programId}`
+      );
+
+      const phaseData = await ParticipantService.getParticipantsByPhaseForProgram(
+        programId
+      );
+
+      logger.info(
+        `Phase data successfully retrieved for program: ${programId}`
+      );
+
+      return res.status(200).json({
+        success: true,
+        data: phaseData,
+        message: `Participants retrieved by phase for program ID: ${programId}`,
+      });
+    } catch (error) {
+      logger.error(`Error in getParticipantsByPhaseForProgram: ${error.stack}`);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "fr"),
+        });
+      }
+    }
+  }
+
+  /**
    * @route GET /participants/evolution-status/:programId/:phaseId
    * @desc History of the evolution of the number of participants for a specific phase
    * @access Private

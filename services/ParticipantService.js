@@ -2722,6 +2722,117 @@ class ParticipantService {
       throw new GeneralInternalServerError();
     }
   }
+
+  /**
+   * Get participants count by phase and status for a specific program
+   * @param {string} programId - Program ID
+   * @returns {Promise<Array>} Detailed data of participants by phase and status for the program
+   */
+  async getParticipantsByPhaseForProgram(programId) {
+    try {
+      // ID validation
+      if (!isValidObjectId(programId)) {
+        logger.error(`Invalid program ID format: ${programId}`);
+        throw new InvalidIdError();
+      }
+
+      logger.info(
+        `Retrieving participants by phase for program: ${programId}`
+      );
+
+      // Verify that the program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        logger.error(`Program not found with ID: ${programId}`);
+        throw new ProgramNotFoundError();
+      }
+
+      // Get all program phases for this program
+      const phasePrograms = await PhaseProgram.find({
+        programId: programId,
+      }).populate("phaseId");
+
+      if (!phasePrograms || phasePrograms.length === 0) {
+        logger.info(`No phases found for program ID: ${programId}`);
+        return [];
+      }
+
+      // Group results by phase
+      const resultsByPhase = {};
+
+      // Initialize results structure
+      for (const phaseProgram of phasePrograms) {
+        const phaseName =
+          phaseProgram.phaseId.name || `Phase ${phaseProgram.order}`;
+        const phaseId = phaseProgram.phaseId._id.toString();
+
+        if (!resultsByPhase[phaseId]) {
+          resultsByPhase[phaseId] = {
+            phaseId,
+            phaseName,
+            statuses: {
+              "Current Phase": 0,
+              Locked: 0,
+              Completed: 0,
+            },
+            steps: {},
+          };
+        }
+
+        // Increment counter for this phase status
+        resultsByPhase[phaseId].statuses[phaseProgram.status] += 1;
+
+        // Process the steps
+        for (const step of phaseProgram.steps) {
+          const stepId = step.stepId.toString();
+
+          if (!resultsByPhase[phaseId].steps[stepId]) {
+            resultsByPhase[phaseId].steps[stepId] = {
+              stepId,
+              statuses: {
+                "No Start": 0,
+                "In Progress": 0,
+                Completed: 0,
+                Locked: 0,
+              },
+            };
+          }
+
+          // Increment counter for this step status
+          resultsByPhase[phaseId].steps[stepId].statuses[step.status] += 1;
+        }
+      }
+
+      // Convert to array for final result
+      const results = Object.values(resultsByPhase).map((phase) => ({
+        phaseId: phase.phaseId,
+        phaseName: phase.phaseName,
+        statuses: Object.entries(phase.statuses).map(([status, count]) => ({
+          status,
+          count,
+        })),
+        steps: Object.values(phase.steps).map((step) => ({
+          stepId: step.stepId,
+          statuses: Object.entries(step.statuses).map(([status, count]) => ({
+            status,
+            count,
+          })),
+        })),
+      }));
+
+      logger.info(
+        `Successfully retrieved phase data for program: ${programId}. Found ${results.length} phases.`
+      );
+
+      return results;
+    } catch (error) {
+      logger.error(`Error retrieving participants by phase for program: ${error.stack}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
 }
 
 module.exports = new ParticipantService();
