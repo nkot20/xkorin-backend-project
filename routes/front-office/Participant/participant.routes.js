@@ -179,6 +179,16 @@ router.get(
 );
 
 /**
+ * @route GET /participants/by-phase/program/:programId
+ * @desc Get the number of participants by phase and status for a specific program
+ * @access Private
+ */
+router.get(
+  "/participants/by-phase/program/:programId",
+  asyncHandler(ParticipantController.getParticipantsByPhaseForProgram)
+);
+
+/**
  * @route GET /participants/evolution-status/:programId/:phaseId
  * @desc History of the evolution of the number of participants for a specific phase
  * @access Private
