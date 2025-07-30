@@ -7,7 +7,6 @@ const ProgramProjectNotFoundError = require("../exceptions/programProject/Progra
 const InvalidIdError = require("../exceptions/InvalidIdError");
 const NeedRange = require("../models/NeedRange");
 const Resources = require("../models/Resources");
-const Program = require("../models/Program");
 
 /**
  * Service class for Resources
@@ -290,13 +289,6 @@ class ResourceService {
         `Getting resource ratios for program: ${programId}`
       );
 
-      // Get program information (aim and amount)
-      const program = await Program.findById(programId);
-      if (!program) {
-        logger.error(`Program not found with ID: ${programId}`);
-        throw new ResourceNotFoundError();
-      }
-
       // Get all program projects for this program
       const programProjects = await ResourceRepository.findProgramProjectsByProgramId(programId);
       
@@ -304,8 +296,6 @@ class ResourceService {
         logger.warn(`No program projects found for program: ${programId}`);
         return {
           programId,
-          programAim: program.aim,
-          programAmount: program.amount,
           totalProgramProjects: 0,
           resourcesFound: 0,
           allowedToEstimatedRatio: 0,
@@ -368,18 +358,16 @@ class ResourceService {
       const allowedToAuditedRatio = totalAudited > 0 ? totalAllowed / totalAudited : 0;
 
       return {
-      programId,
-      programAim: program.aim,
-      programAmount: program.amount,
-      totalProgramProjects: programProjects.length,
-      resourcesFound: resources.length,
-      allowedToEstimatedRatio,
-      allowedToAuditedRatio,
-      totalAllowed,
-      totalEstimated,
-      totalAudited,
-      programProjects: projectsWithResources
-    };
+        programId,
+        totalProgramProjects: programProjects.length,
+        resourcesFound: resources.length,
+        allowedToEstimatedRatio,
+        allowedToAuditedRatio,
+        totalAllowed,
+        totalEstimated,
+        totalAudited,
+        programProjects: projectsWithResources
+      };
 
     } catch (error) {
       logger.error(`Error in getProgramResourceRatios: ${error.stack}`);
