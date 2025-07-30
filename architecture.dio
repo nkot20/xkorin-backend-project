@@ -1,0 +1,199 @@
+<mxfile host="65bd71144e">
+    <diagram id="xkorin-architecture-complete" name="🏗️ XKorin Architecture">
+        <mxGraphModel dx="664" dy="797" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="background" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FAFAFA;strokeColor=none;" parent="1" vertex="1">
+                    <mxGeometry width="1400" height="900" as="geometry"/>
+                </mxCell>
+                <mxCell id="title" value="🏗️ Architecture Technique XKorin - Structure Réelle" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=24;fontStyle=1;fontColor=#2C3E50;" parent="1" vertex="1">
+                    <mxGeometry x="400" y="20" width="600" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="actors-container" value="👥 Acteurs Externes" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#9C27B0;fontStyle=1;fontSize=16;rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="80" width="280" height="350" as="geometry"/>
+                </mxCell>
+                <mxCell id="admin-actor" value="👨‍💼&#10;Administrateurs&#10;&#10;• Configuration système&#10;• Gestion utilisateurs&#10;• Supervision" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=11;fontStyle=1;" parent="actors-container" vertex="1">
+                    <mxGeometry x="40" y="50" width="40" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="institutions-actor" value="🎓&#10;Institutions&#10;&#10;• Gestion programmes&#10;• Suivi étudiants&#10;• Validation parcours" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fillColor=#E1F5FE;strokeColor=#0277BD;fontSize=11;fontStyle=1;" parent="actors-container" vertex="1">
+                    <mxGeometry x="180" y="50" width="40" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="users-actor" value="👥&#10;Utilisateurs&#10;&#10;• Passage examens&#10;• Projets&#10;• Consultations" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fillColor=#E8F5E8;strokeColor=#4CAF50;fontSize=11;fontStyle=1;" parent="actors-container" vertex="1">
+                    <mxGeometry x="40" y="200" width="40" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="companies-actor" value="🏢&#10;Entreprises&#10;&#10;• Évaluations&#10;• Recrutement&#10;• Partenariats" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fillColor=#FFF3E0;strokeColor=#F57C00;fontSize=11;fontStyle=1;" parent="actors-container" vertex="1">
+                    <mxGeometry x="180" y="200" width="40" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="main-server-container" value="🖥️ Serveur Principal XKorin" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#2C3E50;fontStyle=1;fontSize=18;rounded=1;shadow=1;" parent="1" vertex="1">
+                    <mxGeometry x="360" y="80" width="950" height="420" as="geometry"/>
+                </mxCell>
+                <mxCell id="nginx-lb" value="🌐 Nginx&#10;Load Balancer&#10;&amp; Reverse Proxy&#10;&#10;Port 80/443&#10;SSL Termination" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#1976D2;fontStyle=1;fontSize=12;shadow=1;" parent="main-server-container" vertex="1">
+                    <mxGeometry x="30" y="50" width="140" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="docker-containers" value="🐳 Docker Containers" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F8F9FA;strokeColor=#495057;fontStyle=1;fontSize=14;rounded=1;" parent="main-server-container" vertex="1">
+                    <mxGeometry x="210" y="40" width="320" height="180" as="geometry"/>
+                </mxCell>
+                <mxCell id="frontend-container" value="🅰️ Container Frontend&#10;Angular (TypeScript)&#10;&#10;• Port 4200&#10;• PWA Ready&#10;• Responsive UI&#10;• Production Build" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#7B1FA2;fontSize=11;fontStyle=1;shadow=1;" parent="docker-containers" vertex="1">
+                    <mxGeometry x="20" y="40" width="130" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="backend-container" value="⚙️ Container Backend&#10;Node.js + Express&#10;&#10;• Port 4005&#10;• 40+ Services&#10;• API REST&#10;• 50K+ lignes code" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E8;strokeColor=#388E3C;fontSize=11;fontStyle=1;shadow=1;" parent="docker-containers" vertex="1">
+                    <mxGeometry x="170" y="40" width="130" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="file-storage" value="💾 Stockage Fichiers Serveur" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F8F9FA;strokeColor=#495057;fontStyle=1;fontSize=14;rounded=1;" parent="main-server-container" vertex="1">
+                    <mxGeometry x="560" y="40" width="360" height="180" as="geometry"/>
+                </mxCell>
+                <mxCell id="images-storage" value="🖼️ Images &amp; Assets&#10;&#10;/public/uploads/&#10;/public/logos/&#10;/public/partners/&#10;&#10;~2GB fichiers" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF8E1;strokeColor=#F9A825;fontSize=10;fontStyle=1;" parent="file-storage" vertex="1">
+                    <mxGeometry x="15" y="35" width="80" height="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="certificates-storage" value="📜 Certificats PDF&#10;&#10;/public/certificats/&#10;/public/dashboard/&#10;&#10;~1.5GB PDF" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF8E1;strokeColor=#F9A825;fontSize=10;fontStyle=1;" parent="file-storage" vertex="1">
+                    <mxGeometry x="105" y="35" width="80" height="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="signatures-storage" value="✍️ Signatures&#10;&#10;/public/signatures/&#10;/public/qrcode/&#10;&#10;~500MB images" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF8E1;strokeColor=#F9A825;fontSize=10;fontStyle=1;" parent="file-storage" vertex="1">
+                    <mxGeometry x="195" y="35" width="80" height="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="templates-storage" value="🎨 Templates&#10;&#10;/public/templates/&#10;/Certificat/&#10;&#10;HTML/Handlebars" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF8E1;strokeColor=#F9A825;fontSize=10;fontStyle=1;" parent="file-storage" vertex="1">
+                    <mxGeometry x="285" y="35" width="80" height="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="mongodb-database" value="📊 MongoDB Database&#10;&#10;Port 27017&#10;40+ Collections&#10;&#10;• Users, Programs&#10;• Exams, Projects&#10;• Participants, Jury&#10;• Templates, Resources" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#FFF3E0;strokeColor=#F57C00;fontStyle=1;fontSize=11;shadow=1;" parent="main-server-container" vertex="1">
+                    <mxGeometry x="60" y="260" width="150" height="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="security-layer" value="🔐 Couche Sécurité" style="swimlane;whiteSpace=wrap;html=1;fillColor=#FFEBEE;strokeColor=#C62828;fontStyle=1;fontSize=16;rounded=1;shadow=1;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="460" width="280" height="200" as="geometry"/>
+                </mxCell>
+                <mxCell id="jwt-auth" value="🎫 JWT Authentication&#10;&#10;• Access Tokens&#10;• Refresh Tokens&#10;• Expiration Management" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEBEE;strokeColor=#C62828;fontSize=10;fontStyle=1;" parent="security-layer" vertex="1">
+                    <mxGeometry x="20" y="40" width="110" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="keycloak-sso" value="🔑 Keycloak SSO&#10;&#10;• Single Sign-On&#10;• Identity Management&#10;• Federation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEBEE;strokeColor=#C62828;fontSize=10;fontStyle=1;" parent="security-layer" vertex="1">
+                    <mxGeometry x="150" y="40" width="110" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="waf-protection" value="🛡️ WAF Protection&#10;&#10;• OWASP Rules&#10;• DDoS Protection&#10;• SQL Injection Block" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEBEE;strokeColor=#C62828;fontSize=10;fontStyle=1;" parent="security-layer" vertex="1">
+                    <mxGeometry x="20" y="120" width="110" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="rbac-control" value="👮 RBAC Control&#10;&#10;• Role-based Access&#10;• Permissions Matrix&#10;• Resource Control" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEBEE;strokeColor=#C62828;fontSize=10;fontStyle=1;" parent="security-layer" vertex="1">
+                    <mxGeometry x="150" y="120" width="110" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="business-modules" value="💼 Couche Métier Complexe - 7 Modules (40+ Services)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#E8F5E8;strokeColor=#2E7D32;fontStyle=1;fontSize=16;rounded=1;shadow=1;" parent="1" vertex="1">
+                    <mxGeometry x="360" y="530" width="950" height="280" as="geometry"/>
+                </mxCell>
+                <mxCell id="participants-module" value="👥 Gestion Participants&#10;&#10;• ParticipantService (2728L)&#10;• CandidaterService (733L)&#10;• CandidatureService&#10;+ 5 autres services&#10;&#10;Total: ~4000 lignes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E8;strokeColor=#2E7D32;fontSize=10;fontStyle=1;shadow=1;" parent="business-modules" vertex="1">
+                    <mxGeometry x="30" y="40" width="140" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="programs-module" value="📚 Gestion Programmes&#10;&#10;• ProgramService (1684L)&#10;• ProgramProjectService (993L)&#10;• ProgramSetupService&#10;+ 4 autres services&#10;&#10;Total: ~3500 lignes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E8;strokeColor=#2E7D32;fontSize=10;fontStyle=1;shadow=1;" parent="business-modules" vertex="1">
+                    <mxGeometry x="190" y="40" width="140" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="jury-module" value="⚖️ Système Jury &amp; Évaluation&#10;&#10;• JuryService (1708L)&#10;• ExamService (1617L)&#10;• CriteriaAssessmentService&#10;+ 3 autres services&#10;&#10;Total: ~4000 lignes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E8;strokeColor=#2E7D32;fontSize=10;fontStyle=1;shadow=1;" parent="business-modules" vertex="1">
+                    <mxGeometry x="350" y="40" width="140" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="institution-module" value="🏛️ Gestion Institutionnelle&#10;&#10;• UserService (965L)&#10;• InstitutionService&#10;• CompanyService&#10;+ 2 autres services&#10;&#10;Total: ~1500 lignes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E8;strokeColor=#2E7D32;fontSize=10;fontStyle=1;shadow=1;" parent="business-modules" vertex="1">
+                    <mxGeometry x="510" y="40" width="140" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="document-module" value="📄 Gestion Documents&#10;&#10;• ImprintService (698L)&#10;• ResourceService (913L)&#10;• CertificateTemplateService&#10;+ 4 autres services&#10;&#10;Total: ~2500 lignes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E8;strokeColor=#2E7D32;fontSize=10;fontStyle=1;shadow=1;" parent="business-modules" vertex="1">
+                    <mxGeometry x="30" y="160" width="140" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="communication-module" value="📧 Communication&#10;&#10;• EmailService (654L)&#10;• Templates &amp; Notifications&#10;• SMTP Integration&#10;+ Services associés&#10;&#10;Total: ~1000 lignes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E8;strokeColor=#2E7D32;fontSize=10;fontStyle=1;shadow=1;" parent="business-modules" vertex="1">
+                    <mxGeometry x="190" y="160" width="140" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="system-module" value="⚙️ Services Système&#10;&#10;• PhaseTransitionService (908L)&#10;• VariableService&#10;• ActivitySectorService&#10;+ 10 autres services&#10;&#10;Total: ~2000 lignes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E8;strokeColor=#2E7D32;fontSize=10;fontStyle=1;shadow=1;" parent="business-modules" vertex="1">
+                    <mxGeometry x="350" y="160" width="140" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="complexity-stats" value="📊 Complexité Totale&#10;&#10;🔢 40+ Services actifs&#10;📝 50,000+ lignes de code&#10;🏗️ 30+ Controllers&#10;🔧 10+ Middlewares&#10;📚 40+ Collections DB&#10;💾 5GB+ fichiers stockés" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#F57C00;fontSize=10;fontStyle=1;shadow=1;" parent="business-modules" vertex="1">
+                    <mxGeometry x="750" y="40" width="170" height="220" as="geometry"/>
+                </mxCell>
+                <mxCell id="cicd-pipeline" value="🦊 GitLab CI/CD Pipeline" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#7B1FA2;fontStyle=1;fontSize=16;rounded=1;shadow=1;" parent="1" vertex="1">
+                    <mxGeometry x="1350" y="80" width="200" height="180" as="geometry"/>
+                </mxCell>
+                <mxCell id="gitlab-runner" value="📋 GitLab Runner&#10;&#10;• Build &amp; Test&#10;• Docker Build&#10;• Automated Deploy" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#7B1FA2;fontSize=10;fontStyle=1;" parent="cicd-pipeline" vertex="1">
+                    <mxGeometry x="20" y="40" width="160" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="container-registry" value="📦 Container Registry&#10;nkot20/xkorin-backend&#10;&#10;• Image Versioning&#10;• Automated Push&#10;• Production Deploy" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#7B1FA2;fontSize=10;fontStyle=1;" parent="cicd-pipeline" vertex="1">
+                    <mxGeometry x="20" y="110" width="160" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="admin-to-nginx" value="HTTPS&#10;Administration" style="endArrow=classic;html=1;rounded=0;strokeColor=#1976D2;strokeWidth=2;fontSize=10;fontColor=#1976D2;fontStyle=1;" parent="1" source="admin-actor" target="nginx-lb" edge="1">
+                    <mxGeometry width="50" height="50" relative="1" as="geometry">
+                        <mxPoint x="340" y="200" as="sourcePoint"/>
+                        <mxPoint x="390" y="150" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="institutions-to-nginx" value="HTTPS&#10;Gestion" style="endArrow=classic;html=1;rounded=0;strokeColor=#0277BD;strokeWidth=2;fontSize=10;fontColor=#0277BD;fontStyle=1;" parent="1" source="institutions-actor" target="nginx-lb" edge="1">
+                    <mxGeometry width="50" height="50" relative="1" as="geometry">
+                        <mxPoint x="340" y="200" as="sourcePoint"/>
+                        <mxPoint x="390" y="150" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="users-to-nginx" value="HTTPS&#10;Examens" style="endArrow=classic;html=1;rounded=0;strokeColor=#4CAF50;strokeWidth=2;fontSize=10;fontColor=#4CAF50;fontStyle=1;" parent="1" source="users-actor" target="nginx-lb" edge="1">
+                    <mxGeometry width="50" height="50" relative="1" as="geometry">
+                        <mxPoint x="340" y="200" as="sourcePoint"/>
+                        <mxPoint x="390" y="150" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="companies-to-nginx" value="HTTPS&#10;Évaluations" style="endArrow=classic;html=1;rounded=0;strokeColor=#F57C00;strokeWidth=2;fontSize=10;fontColor=#F57C00;fontStyle=1;" parent="1" source="companies-actor" target="nginx-lb" edge="1">
+                    <mxGeometry width="50" height="50" relative="1" as="geometry">
+                        <mxPoint x="340" y="200" as="sourcePoint"/>
+                        <mxPoint x="390" y="150" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="nginx-to-frontend" value="Static Files&#10;SPA Routing" style="endArrow=classic;html=1;rounded=0;strokeColor=#7B1FA2;strokeWidth=2;fontSize=10;fontColor=#7B1FA2;fontStyle=1;" parent="1" source="nginx-lb" target="frontend-container" edge="1">
+                    <mxGeometry width="50" height="50" relative="1" as="geometry">
+                        <mxPoint x="540" y="200" as="sourcePoint"/>
+                        <mxPoint x="590" y="150" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="nginx-to-backend" value="API Proxy&#10;/xkorin/api/v1/*" style="endArrow=classic;html=1;rounded=0;strokeColor=#388E3C;strokeWidth=2;fontSize=10;fontColor=#388E3C;fontStyle=1;" parent="1" source="nginx-lb" target="backend-container" edge="1">
+                    <mxGeometry width="50" height="50" relative="1" as="geometry">
+                        <mxPoint x="540" y="200" as="sourcePoint"/>
+                        <mxPoint x="590" y="150" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="frontend-to-backend" value="REST API&#10;HTTP/JSON" style="endArrow=classic;html=1;rounded=0;strokeColor=#2E7D32;strokeWidth=2;fontSize=10;fontColor=#2E7D32;fontStyle=1;" parent="1" source="frontend-container" target="backend-container" edge="1">
+                    <mxGeometry width="50" height="50" relative="1" as="geometry">
+                        <mxPoint x="640" y="200" as="sourcePoint"/>
+                        <mxPoint x="690" y="150" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="backend-to-mongodb" value="Mongoose ODM&#10;NoSQL Queries" style="endArrow=classic;html=1;rounded=0;strokeColor=#F57C00;strokeWidth=2;fontSize=10;fontColor=#F57C00;fontStyle=1;" parent="1" source="backend-container" target="mongodb-database" edge="1">
+                    <mxGeometry width="50" height="50" relative="1" as="geometry">
+                        <mxPoint x="650" y="250" as="sourcePoint"/>
+                        <mxPoint x="700" y="200" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="backend-to-storage" value="File Management&#10;Upload/Download" style="endArrow=classic;html=1;rounded=0;strokeColor=#F9A825;strokeWidth=2;fontSize=10;fontColor=#F9A825;fontStyle=1;" parent="1" source="backend-container" target="images-storage" edge="1">
+                    <mxGeometry width="50" height="50" relative="1" as="geometry">
+                        <mxPoint x="650" y="150" as="sourcePoint"/>
+                        <mxPoint x="700" y="100" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="backend-to-security" value="Security Layer&#10;Authentication" style="endArrow=classic;html=1;rounded=0;strokeColor=#C62828;strokeWidth=2;fontSize=10;fontColor=#C62828;fontStyle=1;" parent="1" source="backend-container" target="jwt-auth" edge="1">
+                    <mxGeometry width="50" height="50" relative="1" as="geometry">
+                        <mxPoint x="530" y="300" as="sourcePoint"/>
+                        <mxPoint x="580" y="250" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="backend-to-modules" value="Business Logic&#10;Service Layer" style="endArrow=classic;html=1;rounded=0;strokeColor=#2E7D32;strokeWidth=3;fontSize=12;fontColor=#2E7D32;fontStyle=1;" parent="1" source="backend-container" target="participants-module" edge="1">
+                    <mxGeometry width="50" height="50" relative="1" as="geometry">
+                        <mxPoint x="650" y="400" as="sourcePoint"/>
+                        <mxPoint x="700" y="350" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="modules-to-mongodb" value="Data Access&#10;Collections" style="endArrow=classic;html=1;rounded=0;strokeColor=#F57C00;strokeWidth=2;fontSize=10;fontColor=#F57C00;fontStyle=1;" parent="1" source="participants-module" target="mongodb-database" edge="1">
+                    <mxGeometry width="50" height="50" relative="1" as="geometry">
+                        <mxPoint x="400" y="550" as="sourcePoint"/>
+                        <mxPoint x="450" y="500" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="cicd-to-backend" value="Deploy&#10;Container Update" style="endArrow=classic;html=1;rounded=0;strokeColor=#7B1FA2;strokeWidth=2;fontSize=10;fontColor=#7B1FA2;fontStyle=1;" parent="1" source="container-registry" target="backend-container" edge="1">
+                    <mxGeometry width="50" height="50" relative="1" as="geometry">
+                        <mxPoint x="1300" y="250" as="sourcePoint"/>
+                        <mxPoint x="1350" y="200" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="legend-container" value="📋 Légende Architecture" style="swimlane;whiteSpace=wrap;html=1;fillColor=#ECEFF1;strokeColor=#37474F;fontStyle=1;fontSize=14;rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="1350" y="300" width="200" height="340" as="geometry"/>
+                </mxCell>
+                <mxCell id="legend-content" value="🖥️ Serveur: 1 serveur principal&#10;🐳 Containers: 2 containers Docker&#10;🅰️ Frontend: ~15K lignes Angular&#10;⚙️ Backend: ~50K lignes Node.js&#10;📊 Database: 40+ Collections MongoDB&#10;💾 Storage: ~5GB fichiers serveur&#10;💼 Business: 7 modules, 40+ services&#10;🔐 Security: JWT + Keycloak + WAF&#10;📦 CI/CD: GitLab automation&#10;&#10;🔢 Statistiques:&#10;• 50,000+ lignes de code&#10;• 40+ services métier&#10;• 30+ controllers REST&#10;• 40+ collections MongoDB&#10;• 5GB+ fichiers stockés&#10;• 15+ templates&#10;• 10+ middlewares sécurité&#10;&#10;🔗 Protocoles:&#10;• HTTPS (Users → Nginx)&#10;• HTTP/JSON (Frontend ↔ Backend)&#10;• MongoDB Protocol (Backend → DB)&#10;• File System (Backend → Storage)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;rounded=0;fontSize=10;" parent="legend-container" vertex="1">
+                    <mxGeometry x="10" y="30" width="180" height="300" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>
