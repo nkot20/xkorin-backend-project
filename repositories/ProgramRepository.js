@@ -343,7 +343,7 @@ class ProgramRepository {
       );
 
       if (!userProjects || userProjects.length === 0) {
-        throw new CandidaturesNotFoundError();
+        return [];
       }
 
       const projectIds = userProjects.map((project) => project._id);
@@ -354,7 +354,7 @@ class ProgramRepository {
       });
 
       if (!programProjects || programProjects.length === 0) {
-        throw new CandidaturesNotFoundError();
+        return [];
       }
 
       try {
@@ -558,10 +558,6 @@ class ProgramRepository {
                 : null,
             };
           });
-
-        if (candidatures.length === 0) {
-          throw new CandidaturesNotFoundError();
-        }
 
         return candidatures;
       } catch (schemaError) {
