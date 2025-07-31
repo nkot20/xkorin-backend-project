@@ -1007,6 +1007,30 @@ class ImprintRepository {
     return Marginal_Category[right].name;
   }
 
+  // Specific category determination for global index with thresholds multiplied by 5
+  determineGlobalIndexCategory(score) {
+    let left = 0;
+    let right = Marginal_Category.length - 1;
+
+    // binary search to find the appropriate category with thresholds * 5
+    while (left <= right) {
+      const mid = Math.floor((left + right) / 2);
+      if (score < Marginal_Category[mid].threshold * 5) {
+        right = mid - 1; // search in the left half
+      } else {
+        left = mid + 1; // search in the right half
+      }
+    }
+
+    // if the score is less than the first threshold, return the first category
+    if (right < 0) {
+      return Marginal_Category[0].name;
+    }
+
+    // return the corresponding category
+    return Marginal_Category[right].name;
+  }
+
   /**
    * @description Calculate imprint statistics for all exams
    * @returns {Promise<Array>}
@@ -2853,6 +2877,7 @@ class ImprintRepository {
         imprintId,
         examId,
         imprintValue,
+        value: parseInt(imprintValue),
         category,
         calculationDetails: {
           sumProd,
@@ -2984,7 +3009,8 @@ class ImprintRepository {
         0
       );
 
-      const globalCategory = this.determineCategory(globalIndex);
+      // For the global index, use specific category determination with thresholds multiplied by 5
+      const globalCategory = this.determineGlobalIndexCategory(globalIndex);
 
       // 10. Update the score field in the Exam document
       try {
@@ -3005,7 +3031,7 @@ class ImprintRepository {
       return {
         examId,
         imprintIndexes: indexResults,
-        globalIndex,
+        globalIndex: parseInt(globalIndex),
         value: globalIndex, // Explicit value field to match controller expectations
         category: globalCategory,
       };
