@@ -2016,7 +2016,8 @@ class ImprintRepository {
       return {
         imprintId,
         examId,
-        imprintValue,
+        imprintValue: parseInt(imprintValue),
+        value: imprintValue,
         category,
         calculationDetails: {
           sumProd,
