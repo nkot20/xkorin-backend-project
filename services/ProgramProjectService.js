@@ -744,7 +744,8 @@ class ProgramProjectService {
           date: exam ? exam.createdAt : project.createdAt,
           title: project.title,
           description: project.description,
-          score: score,
+          score: parseInt(score),
+          value: score,
           category,
           status: exam ? exam.status : "todo",
           exam: exam
