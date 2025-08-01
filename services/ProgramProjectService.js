@@ -745,6 +745,7 @@ class ProgramProjectService {
           title: project.title,
           description: project.description,
           score: parseInt(score),
+          value: score,
           category,
           status: exam ? exam.status : "todo",
           exam: exam
