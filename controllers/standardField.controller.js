@@ -7,6 +7,7 @@ const {
   StandardFieldInvalidTypeError,
   StandardFieldAlreadyExistsError,
 } = require("../exceptions/standardField");
+const { validateStandardFieldName } = require("../utils/fieldValidator");
 
 /**
  * Controller for standard fields management
@@ -53,6 +54,22 @@ class StandardFieldController {
         throw new StandardFieldInvalidTypeError();
       }
 
+      // Validate that the field name corresponds to available user/usager fields
+      const fieldValidation = validateStandardFieldName(req.body.name);
+      if (!fieldValidation.isValid) {
+        logger.warn(`Invalid StandardField name attempted: ${req.body.name}`, {
+          suggestions: fieldValidation.suggestions,
+        });
+        
+        return res.status(400).json({
+          success: false,
+          code: "INVALID_FIELD_NAME",
+          message: `Le nom de champ '${req.body.name}' ne correspond à aucun champ disponible dans les modèles User ou Usager`,
+          suggestions: fieldValidation.suggestions,
+          availableFields: `Consultez la documentation pour voir tous les champs disponibles`,
+        });
+      }
+
       // Check if a field with the same name already exists
       const existingField = await StandardFieldRepository.findByName(
         req.body.name
@@ -63,7 +80,11 @@ class StandardFieldController {
 
       const standardField = await StandardFieldRepository.create(req.body);
 
-      logger.info(`Standard field created successfully: ${standardField._id}`);
+      logger.info(`Standard field created successfully: ${standardField._id}`, {
+        fieldName: standardField.name,
+        fieldType: standardField.type,
+      });
+      
       return res.status(201).json({
         success: true,
         message: "Standard field created successfully",
@@ -243,6 +264,69 @@ class StandardFieldController {
         success: false,
         message: "Error deleting standard field",
         error: "SERVER_ERROR",
+      });
+    }
+  }
+
+  /**
+   * Validate all existing standard fields against available user/usager fields
+   * @param {Object} req - Express Request
+   * @param {Object} res - Express Response
+   * @returns {Object} Validation results
+   */
+  async validateAllFields(req, res) {
+    try {
+      logger.info("Validating all existing standard fields");
+
+      const { validateAllStandardFields } = require("../utils/fieldValidator");
+      const validationResults = await validateAllStandardFields();
+
+      logger.info("Standard fields validation completed", {
+        total: validationResults.totalFields,
+        valid: validationResults.summary.valid,
+        invalid: validationResults.summary.invalid,
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: "Validation des StandardField terminée",
+        data: validationResults,
+      });
+    } catch (error) {
+      logger.error(`Error validating standard fields: ${error.message}`);
+      return res.status(500).json({
+        success: false,
+        message: "Erreur lors de la validation des StandardField",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get available field names from User and Usager models
+   * @param {Object} req - Express Request
+   * @param {Object} res - Express Response
+   * @returns {Object} Available field names
+   */
+  async getAvailableFields(req, res) {
+    try {
+      const { getAvailableFieldNames } = require("../utils/fieldValidator");
+      const availableFields = getAvailableFieldNames();
+
+      return res.status(200).json({
+        success: true,
+        message: "Champs disponibles pour les StandardField",
+        data: {
+          fields: availableFields,
+          count: availableFields.length,
+        },
+      });
+    } catch (error) {
+      logger.error(`Error getting available fields: ${error.message}`);
+      return res.status(500).json({
+        success: false,
+        message: "Erreur lors de la récupération des champs disponibles",
+        error: error.message,
       });
     }
   }
