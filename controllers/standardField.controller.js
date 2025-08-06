@@ -64,9 +64,9 @@ class StandardFieldController {
         return res.status(400).json({
           success: false,
           code: "INVALID_FIELD_NAME",
-          message: `Le nom de champ '${req.body.name}' ne correspond à aucun champ disponible dans les modèles User ou Usager`,
+          message: `Field name '${req.body.name}' does not correspond to any available fields in the User or Usager models`,
           suggestions: fieldValidation.suggestions,
-          availableFields: `Consultez la documentation pour voir tous les champs disponibles`,
+          availableFields: `Consult the documentation to see all available fields`,
         });
       }
 
