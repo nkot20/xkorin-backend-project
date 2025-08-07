@@ -101,7 +101,7 @@ class AuthService {
     try {
       this.validateSignupData(userData);
 
-      const { username, email, password, type, profil, gender } = userData;
+      const { username, email, password, type, profil } = userData;
       await this.checkExistingUser(email);
 
       // 1. First, create the user in Keycloak
@@ -113,7 +113,7 @@ class AuthService {
       );
 
       // 2. Create the user in MongoDB
-      newUser = await this.createMongoUser(username, email, kcUser.id, gender);
+      newUser = await this.createMongoUser(username, email, kcUser.id);
 
       // 3. If it's not an institution, create a "Usager"
       let ownerId = newUser._id; // By default, for institutions, use the user ID
@@ -217,8 +217,8 @@ class AuthService {
   // Helper Methods
 
   validateSignupData(userData) {
-    const { username, email, password, type } = userData;
-    if (!username || !email || !password || !type) {
+    const { username, email, password, type, profil } = userData;
+    if (!username || !email || !password || !type || !profil) {
       throw new AuthMissingFieldError();
     }
   }
@@ -246,7 +246,7 @@ class AuthService {
     return kcUser;
   }
 
-  async createMongoUser(username, email, keycloakId, gender) {
+  async createMongoUser(username, email, keycloakId) {
     return UserRepository.createUser({
       name: username,
       email: email.toLowerCase(),
@@ -257,7 +257,7 @@ class AuthService {
       avatar: "",
       isValided: false,
       alreadyLogin: false,
-      gender: gender,
+      gender: "Male", // Default gender
     });
   }
 

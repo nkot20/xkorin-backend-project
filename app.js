@@ -22,6 +22,7 @@ const session = require("express-session");
 const Keycloak = require("keycloak-connect");
 const errorHandler = require("./middlewares/errorHandler");
 const winston = require("winston");
+const DailyRotateFile = require("winston-daily-rotate-file");
 const fs = require("fs");
 const Eureka = require("eureka-js-client").Eureka;
 const languageMiddleware = require("./middlewares/languageMiddleware");
@@ -31,8 +32,10 @@ const config = require("./config/config");
 mongoose.set("debug", true);
 
 const app = express();
+console.log("🚀 Starting XKorin Backend Application...");
 
 app.use(cors());
+console.log("✅ CORS configured");
 
 const options = {
   uploadDir: os.tmpdir(),
@@ -62,6 +65,7 @@ app.use(
 );
 
 // Initialize Keycloak
+console.log("🔐 Initializing Keycloak...");
 const keycloak = new Keycloak(
   { store: memoryStore },
   {
@@ -78,6 +82,7 @@ const keycloak = new Keycloak(
 
 // Middleware Keycloak
 app.use(keycloak.middleware());
+console.log("✅ Keycloak configured");
 
 // Configure HTTP request logger
 const logDirectory = path.join(__dirname, "logs");
@@ -89,7 +94,7 @@ app.use(
   expressWinston.logger({
     transports: [
       new winston.transports.Console(),
-      new winston.transports.DailyRotateFile({
+      new DailyRotateFile({
         filename: path.join(logDirectory, "request-%DATE%.log"),
         datePattern: "YYYY-MM-DD",
         zippedArchive: true,
@@ -154,15 +159,28 @@ app.use("/assets", express.static("assets"));
 app.use("/public", express.static(path.join(__dirname, "public")));
 
 app.use("/xkorin/api/v1", indexRouter);
+console.log("✅ Routes configured");
 
 // Catch 404 and forward to error handler
 app.use(errorHandler);
+console.log("✅ Error handler configured");
 
 mongoose.set("strictQuery", true);
-mongoose.connect(process.env.MONGODB_URI, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-});
+
+// MongoDB connection with error handling
+mongoose
+  .connect(process.env.MONGODB_URI, {
+    useNewUrlParser: true,
+    useUnifiedTopology: true,
+  })
+  .then(() => {
+    console.log("✅ Connected to MongoDB successfully");
+  })
+  .catch((error) => {
+    console.error("❌ MongoDB connection error:", error.message);
+    console.error("Please check your MONGODB_URI in .env file");
+    process.exit(1);
+  });
 
 // Error handler
 app.use((err, req, res, next) => {
@@ -171,6 +189,8 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500);
   res.render("error");
 });
+
+console.log("✅ Application configuration completed");
 
 // test
 module.exports = app;
