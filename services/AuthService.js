@@ -400,22 +400,30 @@ class AuthService {
         user.role.includes(Roles.INSTITUTION_ADMIN) ||
         user.role.includes(Roles.INSTITUTION_EMPLOYEE)
       ) {
+        // Only include institution info if user has actually completed their institution info
         const employee = await EmployeeRepository.getEmployeeByUserId(user._id);
-        if (employee) {
+        if (employee && employee.institutionId) {
           responseData.user.employeeId = employee._id;
           // Ensure institutionId is populated (could be ObjectId or populated object)
           responseData.user.institutionId =
             employee.institutionId._id || employee.institutionId;
+          responseData.user.hasCompletedInstitutionInfo = true;
+        } else {
+          responseData.user.hasCompletedInstitutionInfo = false;
         }
       } else if (
         user.role.includes(Roles.COMPANY_ADMIN) ||
         user.role.includes(Roles.COMPANY_EMPLOYEE)
       ) {
+        // Only include company info if user has actually completed their company info
         const usagerCompany = await UsagerCompanyRepository.getCompanyByUserId(
           user._id
         );
         if (usagerCompany && usagerCompany.company) {
           responseData.user.companyId = usagerCompany.company._id;
+          responseData.user.hasCompletedCompanyInfo = true;
+        } else {
+          responseData.user.hasCompletedCompanyInfo = false;
         }
 
         const usager = await UsagerRepository.getUsagerByUserId(user._id);

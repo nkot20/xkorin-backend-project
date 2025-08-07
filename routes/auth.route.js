@@ -3,7 +3,7 @@ const passport = require("passport");
 const jwt = require("jsonwebtoken");
 const Joi = require("joi");
 const dotenv = require("dotenv").config();
-const authMiddleware = require("../middlewares/authenticate.middleware");
+const authenticateKeycloak = require("../middlewares/keycloakAuth.middleware");
 const validateSchema = require("../middlewares/validationSchema");
 const asyncHandler = require("../middlewares/asyncHandler");
 
@@ -47,10 +47,7 @@ const signupSchema = Joi.object({
   password: Joi.string().min(6).required(),
   type: Joi.string().valid("company", "institution").required(),
   company: Joi.string().optional(),
-  agreements: Joi.boolean().optional().default(false),
   profil: Joi.string().optional(),
-  subcategory: Joi.string().optional(),
-  gender: Joi.string().valid("male", "female").required(),
 });
 
 /**
@@ -63,9 +60,43 @@ const registerSchema = Joi.object({
   company: Joi.string().required(),
   profil: Joi.string().optional(),
   type: Joi.string().required(),
-  subcategory: Joi.string().required(),
-  agreements: Joi.boolean().required(),
-  gender: Joi.string().valid("male", "female").required(),
+});
+
+/**
+ * Validation schema for company completion request
+ */
+const completeCompanySchema = Joi.object({
+  name: Joi.string().min(2).max(100).required(),
+  email: Joi.string().email().optional(),
+  phoneNumber: Joi.string().optional(),
+  address: Joi.object({
+    rue: Joi.string().optional(),
+    city: Joi.string().optional(),
+    country: Joi.string().optional(),
+  }).optional(),
+  description: Joi.string().max(500).optional(),
+  agreements: Joi.boolean().optional(),
+  country: Joi.string().optional(),
+});
+
+/**
+ * Validation schema for institution completion request
+ */
+const completeInstitutionSchema = Joi.object({
+  name: Joi.string().min(2).max(100).required(),
+  email: Joi.string().email().optional(),
+  phoneNumber: Joi.string().optional(),
+  address: Joi.object({
+    rue: Joi.string().optional(),
+    rue2: Joi.string().optional(),
+    city: Joi.string().optional(),
+    state: Joi.string().optional(),
+    country: Joi.string().optional(),
+    postcode: Joi.string().optional(),
+  }).optional(),
+  description: Joi.string().max(500).optional(),
+  agreements: Joi.boolean().optional(),
+  subcategory: Joi.string().optional(), // subcategory_id
 });
 
 /**
@@ -383,6 +414,34 @@ router.post(
         message: "Internal server error",
       });
     }
+  })
+);
+
+/**
+ * @route POST /complete-company-info
+ * @desc Complete company information for authenticated user
+ * @access Private (requires authentication and COMPANY_ADMIN role)
+ */
+router.post(
+  "/complete-company-info",
+  authenticateKeycloak, // Middleware to verify JWT token
+  validateSchema(completeCompanySchema),
+  asyncHandler(async (req, res) => {
+    await authController.completeCompanyInfo(req, res);
+  })
+);
+
+/**
+ * @route POST /complete-institution-info
+ * @desc Complete institution information for authenticated user
+ * @access Private (requires authentication and INSTITUTION_ADMIN role)
+ */
+router.post(
+  "/complete-institution-info",
+  authenticateKeycloak, // Middleware to verify JWT token
+  validateSchema(completeInstitutionSchema),
+  asyncHandler(async (req, res) => {
+    await authController.completeInstitutionInfo(req, res);
   })
 );
 
