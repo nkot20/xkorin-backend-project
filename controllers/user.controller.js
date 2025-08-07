@@ -109,11 +109,27 @@ class UserController {
         });
       }
 
-      // Return the combined information
+      // Create combined user data for eligibility validation compatibility
+      const combinedUserData = {
+        ...user.toObject(),
+        ...usager.toObject(),
+      };
+
+      // Remove sensitive fields from combined data
+      delete combinedUserData.password;
+      delete combinedUserData.salt;
+      delete combinedUserData.resetToken;
+      delete combinedUserData.resetTokenExpiration;
+      delete combinedUserData.validationToken;
+      delete combinedUserData.validationExpirationToken;
+
+      // Return the combined information with both separate and combined formats
       return res.status(200).json({
         user,
         usager,
         company,
+        // Add combined data for eligibility criteria validation compatibility
+        combinedUserData,
       });
     } catch (error) {
       logger.error("Error with getUserWithCompany:", error);
