@@ -60,7 +60,7 @@ class StandardFieldController {
         logger.warn(`Invalid StandardField name attempted: ${req.body.name}`, {
           suggestions: fieldValidation.suggestions,
         });
-        
+
         return res.status(400).json({
           success: false,
           code: "INVALID_FIELD_NAME",
@@ -84,7 +84,7 @@ class StandardFieldController {
         fieldName: standardField.name,
         fieldType: standardField.type,
       });
-      
+
       return res.status(201).json({
         success: true,
         message: "Standard field created successfully",
@@ -315,7 +315,7 @@ class StandardFieldController {
 
       return res.status(200).json({
         success: true,
-        message: "Champs disponibles pour les StandardField",
+        message: "Fields available for StandardField",
         data: {
           fields: availableFields,
           count: availableFields.length,
@@ -325,7 +325,7 @@ class StandardFieldController {
       logger.error(`Error getting available fields: ${error.message}`);
       return res.status(500).json({
         success: false,
-        message: "Erreur lors de la récupération des champs disponibles",
+        message: "Error retrieving available fields",
         error: error.message,
       });
     }
