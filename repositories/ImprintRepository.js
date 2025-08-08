@@ -1020,13 +1020,13 @@ class ImprintRepository {
       { min: 4229, max: 4229, name: "O-BBB+" },
       { min: 3965, max: 3965, name: "O-BBB" },
       { min: 3700, max: 3700, name: "O-BBB-" },
-      { min: 3172.001, max: 3436, name: "" }, // plage sans note fournie
-      { min: 2907.001, max: 3172, name: "O-BB+" },
-      { min: 2643.001, max: 2907, name: "O-BB" },
-      { min: 2379.001, max: 2643, name: "O-BB-" },
-      { min: 2114.001, max: 2379, name: "O-B+" },
-      { min: 1850.001, max: 2114, name: "O-B" },
-      { min: 1586.001, max: 1850, name: "O-B-" },
+      { min: 3172.001, max: 3436, name: "O-BB+" },
+      { min: 2907.001, max: 3172, name: "O-BB" },
+      { min: 2643.001, max: 2907, name: "O-BB-" },
+      { min: 2379.001, max: 2643, name: "O-B+" },
+      { min: 2114.001, max: 2379, name: "O-B" },
+      { min: 1850.001, max: 2114, name: "O-B-" },
+      { min: 1586.001, max: 1850, name: "O-CCC+" },
       { min: 1321.001, max: 1586, name: "O-CCC" },
       { min: 1057.001, max: 1321, name: "O-CC" },
       { min: 793.001, max: 1057, name: "O-C" },
@@ -1041,7 +1041,6 @@ class ImprintRepository {
       }
     }
 
-    // si aucune plage ne correspond, retourner une chaîne vide
     return "";
   }
 
@@ -3964,6 +3963,7 @@ class ImprintRepository {
           "O-B+": "o-b-plus",
           "O-B": "o-b",
           "O-B-": "o-b-minus",
+          "O-CCC+": "o-ccc-plus",
           "O-CCC": "o-ccc",
           "O-CC": "o-cc",
           "O-C": "o-c",
