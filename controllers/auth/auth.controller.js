@@ -20,14 +20,13 @@ class AuthController {
     }
   }
   async signup(req, res) {
-    const { username, email, password, type, profil } = req.body;
+    const { username, email, password, type } = req.body;
     try {
       const result = await authService.signup({
         username,
         email,
         password,
         type,
-        profil,
       });
 
       res
@@ -404,61 +403,6 @@ class AuthController {
         throw error;
       }
       logger.error("Error resend mail:", error);
-    }
-  }
-
-  /**
-   * Complete company information for authenticated user
-   */
-  async completeCompanyInfo(req, res) {
-    try {
-      const userId = req.user.id; // From authentication middleware
-      const companyData = req.body;
-
-      const result = await authService.completeCompanyInfo(userId, companyData);
-
-      res.status(200).json(result);
-    } catch (error) {
-      logger.error("Error completing company info:", error);
-      if (error instanceof CustomError) {
-        res.status(error.status).json({
-          code: error.code,
-          message: error.getMessage(req.lang),
-        });
-      } else {
-        res.status(500).json({
-          message: error.message || "Error completing company information",
-        });
-      }
-    }
-  }
-
-  /**
-   * Complete institution information for authenticated user
-   */
-  async completeInstitutionInfo(req, res) {
-    try {
-      const userId = req.user.id; // From authentication middleware
-      const institutionData = req.body;
-
-      const result = await authService.completeInstitutionInfo(
-        userId,
-        institutionData
-      );
-
-      res.status(200).json(result);
-    } catch (error) {
-      logger.error("Error completing institution info:", error);
-      if (error instanceof CustomError) {
-        res.status(error.status).json({
-          code: error.code,
-          message: error.getMessage(req.lang),
-        });
-      } else {
-        res.status(500).json({
-          message: error.message || "Error completing institution information",
-        });
-      }
     }
   }
 }

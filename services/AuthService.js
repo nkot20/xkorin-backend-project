@@ -1,6 +1,5 @@
 const UserRepository = require("../repositories/UserRepository");
 const KeycloakService = require("../services/keycloakService");
-const RegistrationFactory = require("../strategies/RegistrationStrategy");
 const User = require("../models/User");
 const Helper = require("../common/Helper");
 const emailService = require("./emailService");
@@ -10,7 +9,6 @@ const AuthUserExistsError = require("../exceptions/AuthUserExistsError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const AuthInvalidCredentialsError = require("../exceptions/AuthInvalidCredentialsError");
 const PasswordResetUserNotFoundError = require("../exceptions/PasswordResetUserNotFoundError");
-const AuthInvalidRegistrationTypeError = require("../exceptions/AuthInvalidRegistrationTypeError");
 const logger = require("../logger");
 const UserNotFoundError = require("../exceptions/UserNotFoundError");
 const AuthInvalidTokenError = require("../exceptions/AuthInvalidTokenError");
@@ -22,14 +20,10 @@ const UsagerCompanyRepository = require("../repositories/UsagerCompanyRepository
 const AuthUserNotConfirmedError = require("../exceptions/AuthUserNotConfirmedError");
 const crypto = require("crypto");
 const { ERROR_CATALOG } = require("../utils/errorCatalog");
-const CompanyService = require("./CompanyService");
-const InstitutionRepository = require("../repositories/InstitutionRepository");
 const EmployeeRepository = require("../repositories/EmployeeRepository");
 const InvalidGrantError = require("../exceptions/InvalidGrantError");
 const CustomError = require("../exceptions/CustomError");
 const JuryRepository = require("../repositories/JuryRepository");
-const CompanyAlreadyExistsError = require("../exceptions/Company/CompanyAlreadyExistsError");
-const InstitutionAlreadyExistsError = require("../exceptions/Institution/InstitutionAlreadyExistsError");
 
 class AuthService {
   async updatePasswordInKeycloak(user, newPassword) {
@@ -47,51 +41,6 @@ class AuthService {
     }
   }
 
-  async register(datas, ownerId) {
-    try {
-      let entityId;
-      let entityExists = false;
-
-      if (datas.type === "company") {
-        // Check if the company already exists
-        const existingCompany = await CompanyService.findCompanyByName(
-          datas.company
-        );
-        if (existingCompany) {
-          throw new CompanyAlreadyExistsError();
-        }
-
-        // Create the company using the factory
-        const registrationStrategy =
-          RegistrationFactory.getRegistrationStrategy(datas.type);
-        const result = await registrationStrategy.register(datas, ownerId);
-        entityId = result._id;
-      } else if (datas.type === "institution") {
-        // Check if the institution already exists
-        const existingInstitution = await InstitutionRepository.findByName(
-          datas.company
-        );
-        if (existingInstitution) {
-          throw new InstitutionAlreadyExistsError();
-        }
-
-        // Create the institution using the factory
-        const registrationStrategy =
-          RegistrationFactory.getRegistrationStrategy(datas.type);
-        const result = await registrationStrategy.register(datas, ownerId);
-        entityId = result._id;
-      } else {
-        throw new AuthInvalidRegistrationTypeError();
-      }
-
-      return { entityId };
-    } catch (error) {
-      if (error.code && error.status) throw error; // Re-throw known errors
-      logger.error("An error occurred during registration:", error);
-      throw new GeneralInternalServerError();
-    }
-  }
-
   async signup(userData) {
     let kcUser = null;
     let adminAccessToken = null;
@@ -101,7 +50,7 @@ class AuthService {
     try {
       this.validateSignupData(userData);
 
-      const { username, email, password, type, profil } = userData;
+      const { username, email, password, type } = userData;
       await this.checkExistingUser(email);
 
       // 1. First, create the user in Keycloak
@@ -115,35 +64,21 @@ class AuthService {
       // 2. Create the user in MongoDB
       newUser = await this.createMongoUser(username, email, kcUser.id);
 
-      // 3. If it's not an institution, create a "Usager"
-      let ownerId = newUser._id; // By default, for institutions, use the user ID
-      if (type !== "institution") {
-        newUsager = await this.createUsager(newUser._id, profil);
-        ownerId = newUsager._id; // For a company, the ownerId will be the Usager's ID
-      }
+      // 3. No longer creating Usager or entities during signup
+      // Users will create their entities later during profile completion
 
-      // 4. Call register, passing the ownerId (user._id or usager._id)
-      const { entityId } = await this.register(userData, ownerId);
-
-      // 5. Assign Keycloak roles and handle specific logic
+      // 4. Assign roles directly without creating entities
       if (type === "company") {
-        await this.assignCompanyRole(
-          newUser,
-          kcUser.id,
-          adminAccessToken,
-          entityId,
-          ownerId // Here, it's the Usager's ID
-        );
+        await this.assignCompanyAdminRole(newUser, kcUser.id, adminAccessToken);
       } else if (type === "institution") {
-        await this.assignInstitutionRole(
+        await this.assignInstitutionAdminRole(
           newUser,
           kcUser.id,
-          adminAccessToken,
-          entityId
+          adminAccessToken
         );
       }
 
-      // 6. Authenticate the user to retrieve a token and send a validation email
+      // 5. Authenticate the user to retrieve a token and send a validation email
       const token = await this.authenticateUser(email, password, newUser);
       await this.sendValidationEmail(username, email, token);
 
@@ -157,11 +92,7 @@ class AuthService {
         newUsager,
       });
       // Re-throw specific known errors
-      if (
-        error instanceof AuthUserExistsError ||
-        error instanceof CompanyAlreadyExistsError ||
-        error instanceof InstitutionAlreadyExistsError
-      ) {
+      if (error instanceof AuthUserExistsError) {
         throw error;
       }
       throw new GeneralInternalServerError();
@@ -217,8 +148,13 @@ class AuthService {
   // Helper Methods
 
   validateSignupData(userData) {
-    const { username, email, password, type, profil } = userData;
-    if (!username || !email || !password || !type || !profil) {
+    const { username, email, password, type } = userData;
+    if (!username || !email || !password || !type) {
+      throw new AuthMissingFieldError();
+    }
+
+    // Validate type is either 'company' or 'institution'
+    if (type !== "company" && type !== "institution") {
       throw new AuthMissingFieldError();
     }
   }
@@ -268,15 +204,10 @@ class AuthService {
     });
   }
 
-  async assignCompanyRole(
-    newUser,
-    kcUserId,
-    adminAccessToken,
-    entityId,
-    ownerId // is usagerID
-  ) {
-    // Since we now block company creation if it already exists,
-    // new companies always get admin role and promoter status
+  /**
+   * Assigns COMPANY_ADMIN role directly without creating company entity
+   */
+  async assignCompanyAdminRole(newUser, kcUserId, adminAccessToken) {
     const newRole = Roles.COMPANY_ADMIN;
 
     newUser.role = [newRole];
@@ -290,20 +221,13 @@ class AuthService {
       adminAccessToken
     );
 
-    const isPromoter = true; // Always true for new companies
-    await UsagerCompanyRepository.createOrUpdateUsagerCompany(
-      ownerId,
-      entityId,
-      isPromoter
-    );
+    logger.info(`✅ Company admin role assigned to user: ${newUser.email}`);
   }
 
   /**
-   * Assigns the role for an Institution user.
+   * Assigns INSTITUTION_ADMIN role directly without creating institution entity
    */
-  async assignInstitutionRole(newUser, kcUserId, adminAccessToken, entityId) {
-    // Since we now block institution creation if it already exists,
-    // new institutions always get admin role
+  async assignInstitutionAdminRole(newUser, kcUserId, adminAccessToken) {
     const newRole = Roles.INSTITUTION_ADMIN;
 
     newUser.role = [newRole];
@@ -317,12 +241,7 @@ class AuthService {
       adminAccessToken
     );
 
-    const isAdmin = !entityExists; // si l'institution N'EXISTE PAS => c'est un admin
-    await EmployeeRepository.createOrUpdateEmployee({
-      userId: newUser._id,
-      institutionId: entityId,
-      isAdmin,
-    });
+    logger.info(`✅ Institution admin role assigned to user: ${newUser.email}`);
   }
 
   async authenticateUser(email, password, newUser) {
@@ -396,39 +315,130 @@ class AuthService {
         responseData.isTemporaryPassword = tokens.isTemporaryPassword;
       }
 
+      logger.info(
+        `🔐 User signin successful: ${user.email} with roles: ${user.role.join(
+          ", "
+        )}`
+      );
+
+      // Handle role-specific data only if entities exist (for existing users)
       if (
         user.role.includes(Roles.INSTITUTION_ADMIN) ||
         user.role.includes(Roles.INSTITUTION_EMPLOYEE)
       ) {
-        // Only include institution info if user has actually completed their institution info
         const employee = await EmployeeRepository.getEmployeeByUserId(user._id);
-        if (employee && employee.institutionId) {
+
+        if (employee) {
           responseData.user.employeeId = employee._id;
           // Ensure institutionId is populated (could be ObjectId or populated object)
           responseData.user.institutionId =
             employee.institutionId._id || employee.institutionId;
-          responseData.user.hasCompletedInstitutionInfo = true;
+
+          // Check if institution profile is complete
+          const institution = employee.institutionId;
+          const isInstitutionComplete =
+            this.isInstitutionProfileComplete(institution);
+          responseData.user.isProfileComplete = isInstitutionComplete;
+
+          if (!isInstitutionComplete) {
+            responseData.user.profileStatus = "incomplete";
+            responseData.user.missingFields =
+              this.getInstitutionMissingFields(institution);
+            logger.info(
+              `⚠️ Institution admin signed in with incomplete profile: ${user.email}`
+            );
+          } else {
+            responseData.user.profileStatus = "complete";
+            logger.info(
+              `✅ Institution admin signed in with complete profile: ${user.email}`
+            );
+          }
         } else {
-          responseData.user.hasCompletedInstitutionInfo = false;
+          // No institution associated yet
+          responseData.user.isProfileComplete = false;
+          responseData.user.profileStatus = "no_entity";
+          responseData.user.entityType = "institution";
+          responseData.user.missingFields = [
+            "institution_name",
+            "email",
+            "phoneNumber",
+            "address",
+            "description",
+          ];
+          logger.info(
+            `✅ Institution admin signed in without institution: ${user.email}`
+          );
         }
       } else if (
         user.role.includes(Roles.COMPANY_ADMIN) ||
         user.role.includes(Roles.COMPANY_EMPLOYEE)
       ) {
-        // Only include company info if user has actually completed their company info
-        const usagerCompany = await UsagerCompanyRepository.getCompanyByUserId(
-          user._id
-        );
-        if (usagerCompany && usagerCompany.company) {
-          responseData.user.companyId = usagerCompany.company._id;
-          responseData.user.hasCompletedCompanyInfo = true;
-        } else {
-          responseData.user.hasCompletedCompanyInfo = false;
-        }
-
         const usager = await UsagerRepository.getUsagerByUserId(user._id);
+
         if (usager) {
           responseData.user.usagerId = usager._id;
+
+          // Look for company association only if usager exists
+          const usagerCompany = await UsagerCompanyRepository.findByUsagerId(
+            usager._id
+          );
+
+          if (
+            usagerCompany &&
+            usagerCompany.length > 0 &&
+            usagerCompany[0].company
+          ) {
+            const company = usagerCompany[0].company;
+            responseData.user.companyId = company._id;
+
+            // Check if company profile is complete
+            const isCompanyComplete = this.isCompanyProfileComplete(company);
+            responseData.user.isProfileComplete = isCompanyComplete;
+
+            if (!isCompanyComplete) {
+              responseData.user.profileStatus = "incomplete";
+              responseData.user.missingFields =
+                this.getCompanyMissingFields(company);
+              logger.info(
+                `⚠️ Company admin signed in with incomplete profile: ${user.email}`
+              );
+            } else {
+              responseData.user.profileStatus = "complete";
+              logger.info(
+                `✅ Company admin signed in with complete profile: ${user.email}`
+              );
+            }
+          } else {
+            // Usager exists but no company associated yet
+            responseData.user.isProfileComplete = false;
+            responseData.user.profileStatus = "no_entity";
+            responseData.user.entityType = "company";
+            responseData.user.missingFields = [
+              "company_name",
+              "profil",
+              "phoneNumber",
+              "address",
+              "description",
+            ];
+            logger.info(
+              `✅ Company admin signed in without company: ${user.email}`
+            );
+          }
+        } else {
+          // No usager created yet (new simplified signup)
+          responseData.user.isProfileComplete = false;
+          responseData.user.profileStatus = "no_entity";
+          responseData.user.entityType = "company";
+          responseData.user.missingFields = [
+            "company_name",
+            "profil",
+            "phoneNumber",
+            "address",
+            "description",
+          ];
+          logger.info(
+            `✅ Company admin signed in without usager: ${user.email}`
+          );
         }
       } else if (user.role.includes(Roles.JURY)) {
         // If user is a jury member, include jury ID
@@ -901,6 +911,122 @@ class AuthService {
 
       throw new GeneralInternalServerError();
     }
+  }
+
+  // Helper methods for profile completion checks
+
+  /**
+   * Check if company profile is complete
+   */
+  isCompanyProfileComplete(company) {
+    if (!company) return false;
+
+    // Required fields for a complete company profile
+    const requiredFields = ["phoneNumber", "address", "description"];
+
+    // Check if all required fields are present and not empty
+    for (const field of requiredFields) {
+      if (field === "address") {
+        if (
+          !company.address ||
+          !company.address.city ||
+          !company.address.country
+        ) {
+          return false;
+        }
+      } else {
+        if (!company[field] || company[field].trim() === "") {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * Check if institution profile is complete
+   */
+  isInstitutionProfileComplete(institution) {
+    if (!institution) return false;
+
+    // Required fields for a complete institution profile
+    const requiredFields = ["email", "phoneNumber", "address", "description"];
+
+    // Check if all required fields are present and not empty
+    for (const field of requiredFields) {
+      if (field === "address") {
+        if (
+          !institution.address ||
+          !institution.address.city ||
+          !institution.address.country
+        ) {
+          return false;
+        }
+      } else {
+        if (!institution[field] || institution[field].trim() === "") {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * Get missing fields for company profile
+   */
+  getCompanyMissingFields(company) {
+    if (!company) return ["profil", "phoneNumber", "address", "description"];
+
+    const missingFields = [];
+    const requiredFields = ["email", "phoneNumber", "address", "description"];
+
+    for (const field of requiredFields) {
+      if (field === "address") {
+        if (
+          !company.address ||
+          !company.address.city ||
+          !company.address.country
+        ) {
+          missingFields.push("address");
+        }
+      } else {
+        if (!company[field] || company[field].trim() === "") {
+          missingFields.push(field);
+        }
+      }
+    }
+
+    return missingFields;
+  }
+
+  /**
+   * Get missing fields for institution profile
+   */
+  getInstitutionMissingFields(institution) {
+    if (!institution) return ["phoneNumber", "address", "description"];
+
+    const missingFields = [];
+    const requiredFields = ["phoneNumber", "address", "description"];
+
+    for (const field of requiredFields) {
+      if (field === "address") {
+        if (
+          !institution.address ||
+          !institution.address.city ||
+          !institution.address.country
+        ) {
+          missingFields.push("address");
+        }
+      } else {
+        if (!institution[field] || institution[field].trim() === "") {
+          missingFields.push(field);
+        }
+      }
+    }
+
+    return missingFields;
   }
 }
 
