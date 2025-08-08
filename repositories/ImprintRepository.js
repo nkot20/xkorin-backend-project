@@ -1007,28 +1007,42 @@ class ImprintRepository {
     return Marginal_Category[right].name;
   }
 
-  // Specific category determination for global index with thresholds multiplied by 5
+  // Specific category determination for global index using explicit ranges
   determineGlobalIndexCategory(score) {
-    let left = 0;
-    let right = Marginal_Category.length - 1;
+    const ranges = [
+      { min: 5815.001, max: 6080, name: "O-AAA" },
+      { min: 5551.001, max: 5815, name: "O-AA+" },
+      { min: 5286.001, max: 5551, name: "O-AA" },
+      { min: 5022.001, max: 5286, name: "O-AA-" },
+      { min: 4758.001, max: 5022, name: "O-A+" },
+      { min: 4758, max: 4758, name: "O-A" },
+      { min: 4493, max: 4493, name: "O-A-" },
+      { min: 4229, max: 4229, name: "O-BBB+" },
+      { min: 3965, max: 3965, name: "O-BBB" },
+      { min: 3700, max: 3700, name: "O-BBB-" },
+      { min: 3172.001, max: 3436, name: "" }, // plage sans note fournie
+      { min: 2907.001, max: 3172, name: "O-BB+" },
+      { min: 2643.001, max: 2907, name: "O-BB" },
+      { min: 2379.001, max: 2643, name: "O-BB-" },
+      { min: 2114.001, max: 2379, name: "O-B+" },
+      { min: 1850.001, max: 2114, name: "O-B" },
+      { min: 1586.001, max: 1850, name: "O-B-" },
+      { min: 1321.001, max: 1586, name: "O-CCC" },
+      { min: 1057.001, max: 1321, name: "O-CC" },
+      { min: 793.001, max: 1057, name: "O-C" },
+      { min: 528.001, max: 793, name: "O-DDD" },
+      { min: 264.001, max: 528, name: "O-DD" },
+      { min: 0, max: 264, name: "O-D" },
+    ];
 
-    // binary search to find the appropriate category with thresholds * 5
-    while (left <= right) {
-      const mid = Math.floor((left + right) / 2);
-      if (score < Marginal_Category[mid].threshold * 5) {
-        right = mid - 1; // search in the left half
-      } else {
-        left = mid + 1; // search in the right half
+    for (const r of ranges) {
+      if (score >= r.min && score <= r.max) {
+        return r.name || "";
       }
     }
 
-    // if the score is less than the first threshold, return the first category
-    if (right < 0) {
-      return Marginal_Category[0].name;
-    }
-
-    // return the corresponding category
-    return Marginal_Category[right].name;
+    // si aucune plage ne correspond, retourner une chaîne vide
+    return "";
   }
 
   /**
@@ -2195,7 +2209,7 @@ class ImprintRepository {
         programId,
         imprintIndexes: indexResults,
         globalIndex,
-        category: this.determineCategory(globalIndex),
+        category: this.determineGlobalIndexCategory(globalIndex),
       };
 
       // 10. Get the exam to find the projectId
@@ -3928,19 +3942,36 @@ class ImprintRepository {
       );
 
       // Determine the category based on the global score
-      const category = this.determineCategory(indexData.globalIndex);
+      const category = this.determineGlobalIndexCategory(indexData.globalIndex);
 
-      // Function to convert the category to a CSS class
+      // Function to convert the new O-rating category to a CSS class
       const getCategoryClass = (category) => {
-        const categoryLower = category.toLowerCase();
-        if (categoryLower.includes("explorer")) return "explorer";
-        if (categoryLower.includes("bronze")) return "bronze";
-        if (categoryLower.includes("silver")) return "silver";
-        if (categoryLower.includes("crystal")) return "crystal";
-        if (categoryLower.includes("gold")) return "gold";
-        if (categoryLower.includes("diamond")) return "diamond";
-        if (categoryLower.includes("ultimate")) return "ultimate";
-        return "explorer"; // by default
+        const key = (category || "").toUpperCase();
+        const map = {
+          "O-AAA": "o-aaa",
+          "O-AA+": "o-aa-plus",
+          "O-AA": "o-aa",
+          "O-AA-": "o-aa-minus",
+          "O-A+": "o-a-plus",
+          "O-A": "o-a",
+          "O-A-": "o-a-minus",
+          "O-BBB+": "o-bbb-plus",
+          "O-BBB": "o-bbb",
+          "O-BBB-": "o-bbb-minus",
+          "O-BB+": "o-bb-plus",
+          "O-BB": "o-bb",
+          "O-BB-": "o-bb-minus",
+          "O-B+": "o-b-plus",
+          "O-B": "o-b",
+          "O-B-": "o-b-minus",
+          "O-CCC": "o-ccc",
+          "O-CC": "o-cc",
+          "O-C": "o-c",
+          "O-DDD": "o-ddd",
+          "O-DD": "o-dd",
+          "O-D": "o-d",
+        };
+        return map[key] || "o-unknown";
       };
 
       // Utility function to load an image from a file
