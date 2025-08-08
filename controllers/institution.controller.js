@@ -3,6 +3,10 @@ const GeneralInternalServerError = require("../exceptions/GeneralInternalServerE
 const InstitutionNotFoundError = require("../exceptions/Institution/InstitutionNotFoundError");
 const logger = require("../logger");
 const InstitutionService = require("../services/InstitutionService");
+const InstitutionRepository = require("../repositories/InstitutionRepository");
+const mongoose = require('mongoose');
+const { isValidObjectId } = require('mongoose');
+
 
 class InstitutionController {
   async getAllActiveInstitutions(req, res, next) {
@@ -52,6 +56,29 @@ class InstitutionController {
     }
   }
 
+async getInstitutionWithCompany(req, res, next) {
+  try {
+    const { institutionId } = req.params;
+
+    // Retrieve the institution by ID via the InstitutionRepository
+    const institution = await InstitutionRepository.findById(institutionId);
+
+    if (!institution) {
+      return res.status(404).json({
+        message: "Institution not found.",
+      });
+    }
+
+    // Renvoi des informations de l’institution
+    return res.status(200).json({ institution });
+
+  } catch (error) {
+    logger.error("Error with getInstitutionWithCompany:", error);
+    next(new GeneralInternalServerError());
+  }
+}
+
+
   /**
    * Get all institutions.
    * @param {Object} req - Express request object.
@@ -98,29 +125,36 @@ class InstitutionController {
    * @param {Function} next - Express next middleware function.
    */
   async getInstitutionById(req, res, next) {
-    try {
-      const id = req.params.id;
-      const institution = await InstitutionService.getInstitutionById(id);
+  try {
+    const { institutionId } = req.params;
 
-      if (!institution) {
-        throw new InstitutionNotFoundError(
-          `Institution with ID ${id} not found`
-        );
-      }
-
-      res.status(200).json(institution);
-    } catch (error) {
-      logger.error(`Error in getInstitutionById: ${error.message}`);
-      if (error instanceof CustomError) {
-        res.status(error.status).json({
-          code: error.code,
-          message: error.getMessage(req.lang),
-        });
-      } else {
-        throw new GeneralInternalServerError();
-      }
+    if (!isValidObjectId(institutionId)) {
+      throw new InstitutionInvalidIdError(institutionId);
     }
+
+    const institution = await InstitutionService.getInstitutionById(institutionId);
+    if (!institution) {
+      throw new InstitutionNotFoundError();
+    }
+
+    return res.status(200).json(institution);
+
+  } catch (error) {
+    // ⚠️ Si "CustomError is not defined" arrivait ici, c’est parce que tu faisais
+    // "error instanceof CustomError". On évite totalement cette référence.
+    logger.error(`Error in getInstitutionById: ${error?.message}`);
+
+    if (error?.isCustomError || (error?.code && typeof error?.getMessage === 'function')) {
+      return res.status(error.status || 500).json({
+        code: error.code,
+        message: error.getMessage?.(req.lang) ?? error.message,
+      });
+    }
+
+    return next(new GeneralInternalServerError());
   }
+}
+
 
   /**
    * Get institutions by type.
