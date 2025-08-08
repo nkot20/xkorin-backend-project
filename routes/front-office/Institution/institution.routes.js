@@ -17,6 +17,13 @@ router.use(authenticateKeycloak);
 router.get("/", asyncHandler(institutionController.getAllActiveInstitutions));
 
 /**
+ * @route GET /me/:institutionId
+ * @desc Get institution information with company details
+ * @access Private
+ */
+router.get("/me/:institutionId", institutionController.getInstitutionById);
+
+/**
  * @route GET /type/:type
  * @desc Get institutions by type
  * @access Public

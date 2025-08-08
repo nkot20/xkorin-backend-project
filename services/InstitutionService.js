@@ -6,6 +6,7 @@ const InstitutionFetchError = require("../exceptions/Institution/InstitutionFetc
 const InstitutionNotFoundError = require("../exceptions/Institution/InstitutionNotFoundError");
 const InstitutionUpdateError = require("../exceptions/Institution/InstitutionUpdateError");
 const { ProgramStatus } = require("../utils/enum");
+const CustomError = require("../exceptions/CustomError");
 
 class InstitutionService {
   async createInstitution(payload) {
@@ -14,7 +15,7 @@ class InstitutionService {
     } catch (error) {
       throw new InstitutionCreationError();
     }
-  }
+  } 
 
   async updateInstitution(id, payload) {
     try {
@@ -94,12 +95,11 @@ class InstitutionService {
       }
       return institution;
     } catch (error) {
-      if (error instanceof InstitutionNotFoundError) {
-        throw error;
-      }
+      if (error instanceof CustomError) throw error;
       throw new InstitutionFetchError();
     }
   }
+
 
   async getInstitutionByAdminId(id) {
     try {

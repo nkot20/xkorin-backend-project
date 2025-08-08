@@ -48,13 +48,24 @@ class InstitutionRepository {
     }
   }
 
-  async findById(id) {
-    try {
-      return await Institution.findById(id);
-    } catch (error) {
-      throw error;
+async  findById(id) {
+  try {
+    // Tente d'abord le type tel quel (string)
+    const byString = await Institution.findOne({ _id: id }).lean();
+    if (byString) return byString;
+
+    // Si c'est un ObjectId valide, tente en ObjectId
+    if (isValidObjectId(id)) {
+      const byObjectId = await Institution.findOne({ _id: new Types.ObjectId(id) }).lean();
+      if (byObjectId) return byObjectId;
     }
+
+    return null;
+  } catch (error) {
+    throw error;
   }
+}
+
 
   async findByAdminId(id) {
     try {
