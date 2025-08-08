@@ -20,28 +20,13 @@ class AuthController {
     }
   }
   async signup(req, res) {
-    const {
-      username,
-      email,
-      password,
-      type,
-      company,
-      agreements,
-      profil,
-      subcategory,
-      gender,
-    } = req.body;
+    const { username, email, password, type } = req.body;
     try {
       const result = await authService.signup({
         username,
         email,
         password,
         type,
-        company,
-        agreements,
-        profil,
-        subcategory,
-        gender,
       });
 
       res

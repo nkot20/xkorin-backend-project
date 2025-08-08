@@ -47,10 +47,7 @@ const signupSchema = Joi.object({
   password: Joi.string().min(6).required(),
   type: Joi.string().valid("company", "institution").required(),
   company: Joi.string().optional(),
-  agreements: Joi.boolean().optional().default(false),
   profil: Joi.string().optional(),
-  subcategory: Joi.string().optional(),
-  gender: Joi.string().valid("male", "female").required(),
 });
 
 /**
@@ -63,9 +60,6 @@ const registerSchema = Joi.object({
   company: Joi.string().required(),
   profil: Joi.string().optional(),
   type: Joi.string().required(),
-  subcategory: Joi.string().required(),
-  agreements: Joi.boolean().required(),
-  gender: Joi.string().valid("male", "female").required(),
 });
 
 /**
