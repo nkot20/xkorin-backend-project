@@ -27,6 +27,7 @@ const fs = require("fs");
 const Eureka = require("eureka-js-client").Eureka;
 const languageMiddleware = require("./middlewares/languageMiddleware");
 const config = require("./config/config");
+const logger = require("./logger");
 
 // Debugging mongoose queries
 mongoose.set("debug", true);
@@ -35,7 +36,7 @@ const app = express();
 console.log("🚀 Starting XKorin Backend Application...");
 
 app.use(cors());
-console.log("✅ CORS configured");
+logger.info("✅ CORS configured");
 
 const options = {
   uploadDir: os.tmpdir(),
@@ -65,7 +66,7 @@ app.use(
 );
 
 // Initialize Keycloak
-console.log("🔐 Initializing Keycloak...");
+logger.info("🔐 Initializing Keycloak...");
 const keycloak = new Keycloak(
   { store: memoryStore },
   {
@@ -159,11 +160,9 @@ app.use("/assets", express.static("assets"));
 app.use("/public", express.static(path.join(__dirname, "public")));
 
 app.use("/xkorin/api/v1", indexRouter);
-console.log("✅ Routes configured");
 
 // Catch 404 and forward to error handler
 app.use(errorHandler);
-console.log("✅ Error handler configured");
 
 mongoose.set("strictQuery", true);
 
@@ -174,11 +173,11 @@ mongoose
     useUnifiedTopology: true,
   })
   .then(() => {
-    console.log("✅ Connected to MongoDB successfully");
+    logger.info("✅ Connected to MongoDB successfully");
   })
   .catch((error) => {
-    console.error("❌ MongoDB connection error:", error.message);
-    console.error("Please check your MONGODB_URI in .env file");
+    logger.error("❌ MongoDB connection error:", error.message);
+    logger.error("Please check your MONGODB_URI in .env file");
     process.exit(1);
   });
 
@@ -190,7 +189,7 @@ app.use((err, req, res, next) => {
   res.render("error");
 });
 
-console.log("✅ Application configuration completed");
+logger.info("✅ Application configuration completed");
 
 // test
 module.exports = app;
