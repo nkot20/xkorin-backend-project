@@ -84,6 +84,26 @@ async  findById(id) {
       throw error;
     }
   }
+
+  async updateById(id, updates) {
+  // Optionnel : tolérer _id string vs ObjectId (si legacy)
+  const filter = isValidObjectId(id) ? { _id: new Types.ObjectId(id) } : { _id: id };
+
+  // Important : runValidators pour respecter enums, formats, etc.
+  // context:'query' pour les validators basés sur this.
+  return Institution.findOneAndUpdate(
+    filter,
+    { $set: updates },
+    {
+      new: true,
+      runValidators: true,
+      context: 'query',
+      upsert: false,
+      lean: true,          // renvoie un plain object; retire-le si tu veux un doc Mongoose
+    }
+  );
+}
+
 }
 
 module.exports = new InstitutionRepository();

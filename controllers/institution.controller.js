@@ -4,6 +4,7 @@ const InstitutionNotFoundError = require("../exceptions/Institution/InstitutionN
 const logger = require("../logger");
 const InstitutionService = require("../services/InstitutionService");
 const InstitutionRepository = require("../repositories/InstitutionRepository");
+const InstitutionUpdateError = require('../exceptions/Institution/InstitutionUpdateError');
 const mongoose = require('mongoose');
 const { isValidObjectId } = require('mongoose');
 
@@ -125,6 +126,60 @@ async getInstitutionWithCompany(req, res, next) {
    * @param {Function} next - Express next middleware function.
    */
   async getInstitutionById(req, res, next) {
+    try {
+      const { institutionId } = req.params;
+
+      if (!isValidObjectId(institutionId)) {
+        throw new InstitutionInvalidIdError(institutionId);
+      }
+
+      const institution = await InstitutionService.getInstitutionById(institutionId);
+      if (!institution) {
+        throw new InstitutionNotFoundError();
+      }
+
+      return res.status(200).json(institution);
+
+    } catch (error) {
+      // ⚠️ Si "CustomError is not defined" arrivait ici, c’est parce que tu faisais
+      // "error instanceof CustomError". On évite totalement cette référence.
+      logger.error(`Error in getInstitutionById: ${error?.message}`);
+
+      if (error?.isCustomError || (error?.code && typeof error?.getMessage === 'function')) {
+        return res.status(error.status || 500).json({
+          code: error.code,
+          message: error.getMessage?.(req.lang) ?? error.message,
+        });
+      }
+
+      return next(new GeneralInternalServerError());
+    }
+  }
+
+  // Petite util pour whitelister ce qui peut être modifié
+ pickUpdatableFields(body) {
+  const allowed = [
+    'subCategoryId',
+    'name',
+    'email',
+    'status',
+    'type',
+    'phoneNumber',
+    'address',           // objet {rue, rue2, city, state, country, postcode}
+    'customization',     // objet {logo, signature}
+    'agreements',
+    'description',
+    'business_code',
+  ];
+
+  const payload = {};
+  for (const key of allowed) {
+    if (body[key] !== undefined) payload[key] = body[key];
+  }
+  return payload;
+}
+
+async updateInstitutionById(req, res, next) {
   try {
     const { institutionId } = req.params;
 
@@ -132,17 +187,23 @@ async getInstitutionWithCompany(req, res, next) {
       throw new InstitutionInvalidIdError(institutionId);
     }
 
-    const institution = await InstitutionService.getInstitutionById(institutionId);
-    if (!institution) {
+    const updates = pickUpdatableFields(req.body);
+
+    // Sécurités supplémentaires (évite _id, createdAt, updatedAt, etc.)
+    delete updates._id;
+    delete updates.createdAt;
+    delete updates.updatedAt;
+
+    const updated = await InstitutionService.updateInstitutionById(institutionId, updates);
+
+    if (!updated) {
       throw new InstitutionNotFoundError();
     }
 
-    return res.status(200).json(institution);
+    return res.status(200).json(updated);
 
   } catch (error) {
-    // ⚠️ Si "CustomError is not defined" arrivait ici, c’est parce que tu faisais
-    // "error instanceof CustomError". On évite totalement cette référence.
-    logger.error(`Error in getInstitutionById: ${error?.message}`);
+    logger.error(`Error in updateInstitutionById: ${error?.message}`);
 
     if (error?.isCustomError || (error?.code && typeof error?.getMessage === 'function')) {
       return res.status(error.status || 500).json({
