@@ -1,4 +1,3 @@
-// repositories/InstitutionRepository.js
 const mongoose = require("mongoose");
 const Institution = require("../models/Institution");
 
@@ -50,11 +49,9 @@ class InstitutionRepository {
 
 async  findById(id) {
   try {
-    // Tente d'abord le type tel quel (string)
     const byString = await Institution.findOne({ _id: id }).lean();
     if (byString) return byString;
 
-    // Si c'est un ObjectId valide, tente en ObjectId
     if (isValidObjectId(id)) {
       const byObjectId = await Institution.findOne({ _id: new Types.ObjectId(id) }).lean();
       if (byObjectId) return byObjectId;
@@ -86,11 +83,8 @@ async  findById(id) {
   }
 
   async updateById(id, updates) {
-  // Optionnel : tolérer _id string vs ObjectId (si legacy)
   const filter = isValidObjectId(id) ? { _id: new Types.ObjectId(id) } : { _id: id };
 
-  // Important : runValidators pour respecter enums, formats, etc.
-  // context:'query' pour les validators basés sur this.
   return Institution.findOneAndUpdate(
     filter,
     { $set: updates },
@@ -99,7 +93,7 @@ async  findById(id) {
       runValidators: true,
       context: 'query',
       upsert: false,
-      lean: true,          // renvoie un plain object; retire-le si tu veux un doc Mongoose
+      lean: true,
     }
   );
 }

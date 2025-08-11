@@ -70,7 +70,7 @@ async getInstitutionWithCompany(req, res, next) {
       });
     }
 
-    // Renvoi des informations de l’institution
+    // Sending back the institution's information
     return res.status(200).json({ institution });
 
   } catch (error) {
@@ -141,8 +141,6 @@ async getInstitutionWithCompany(req, res, next) {
       return res.status(200).json(institution);
 
     } catch (error) {
-      // ⚠️ Si "CustomError is not defined" arrivait ici, c’est parce que tu faisais
-      // "error instanceof CustomError". On évite totalement cette référence.
       logger.error(`Error in getInstitutionById: ${error?.message}`);
 
       if (error?.isCustomError || (error?.code && typeof error?.getMessage === 'function')) {
@@ -156,7 +154,7 @@ async getInstitutionWithCompany(req, res, next) {
     }
   }
 
-  // Petite util pour whitelister ce qui peut être modifié
+  // Small utility to whitelist what can be modified
  pickUpdatableFields(body) {
   const allowed = [
     'subCategoryId',
@@ -189,7 +187,7 @@ async updateInstitutionById(req, res, next) {
 
     const updates = pickUpdatableFields(req.body);
 
-    // Sécurités supplémentaires (évite _id, createdAt, updatedAt, etc.)
+    // Additional securities (avoids _id, createdAt, updatedAt, etc.)
     delete updates._id;
     delete updates.createdAt;
     delete updates.updatedAt;
