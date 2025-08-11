@@ -17,6 +17,16 @@ router.use(authenticateKeycloak);
 router.get("/", asyncHandler(institutionController.getAllActiveInstitutions));
 
 /**
+ * @route GET /me/:institutionId
+ * @desc Get institution information with company details
+ * @access Private
+ */
+router.get("/me/:institutionId", institutionController.getInstitutionById);
+
+// PUT (remplace partiellement) ou PATCH (partiel) selon ta convention
+router.put("/me/:institutionId", institutionController.updateInstitutionById);
+
+/**
  * @route GET /type/:type
  * @desc Get institutions by type
  * @access Public
