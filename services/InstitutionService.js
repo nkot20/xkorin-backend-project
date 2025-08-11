@@ -100,6 +100,20 @@ class InstitutionService {
     }
   }
 
+  async updateInstitutionById(id, updates) {
+    try {
+      const doc = await InstitutionRepository.updateById(id, updates);
+      if (!doc) throw new InstitutionNotFoundError();
+      return doc;
+    } catch (error) {
+      if (error instanceof CustomError || error?.isCustomError) throw error;
+      // Erreurs de validation Mongoose → 400 logique
+      if (error?.name === 'ValidationError' || error?.name === 'CastError') {
+        throw new InstitutionUpdateError(error.message);
+      }
+      throw new InstitutionUpdateError(); // générique
+    }
+  }
 
   async getInstitutionByAdminId(id) {
     try {
