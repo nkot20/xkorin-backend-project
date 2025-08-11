@@ -6,6 +6,7 @@ const InstitutionFetchError = require("../exceptions/Institution/InstitutionFetc
 const InstitutionNotFoundError = require("../exceptions/Institution/InstitutionNotFoundError");
 const InstitutionUpdateError = require("../exceptions/Institution/InstitutionUpdateError");
 const { ProgramStatus } = require("../utils/enum");
+const CustomError = require("../exceptions/CustomError");
 
 class InstitutionService {
   async createInstitution(payload) {
@@ -14,7 +15,7 @@ class InstitutionService {
     } catch (error) {
       throw new InstitutionCreationError();
     }
-  }
+  } 
 
   async updateInstitution(id, payload) {
     try {
@@ -94,10 +95,23 @@ class InstitutionService {
       }
       return institution;
     } catch (error) {
-      if (error instanceof InstitutionNotFoundError) {
-        throw error;
-      }
+      if (error instanceof CustomError) throw error;
       throw new InstitutionFetchError();
+    }
+  }
+
+  async updateInstitutionById(id, updates) {
+    try {
+      const doc = await InstitutionRepository.updateById(id, updates);
+      if (!doc) throw new InstitutionNotFoundError();
+      return doc;
+    } catch (error) {
+      if (error instanceof CustomError || error?.isCustomError) throw error;
+      // Erreurs de validation Mongoose → 400 logique
+      if (error?.name === 'ValidationError' || error?.name === 'CastError') {
+        throw new InstitutionUpdateError(error.message);
+      }
+      throw new InstitutionUpdateError(); // générique
     }
   }
 

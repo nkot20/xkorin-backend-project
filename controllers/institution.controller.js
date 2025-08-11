@@ -3,6 +3,11 @@ const GeneralInternalServerError = require("../exceptions/GeneralInternalServerE
 const InstitutionNotFoundError = require("../exceptions/Institution/InstitutionNotFoundError");
 const logger = require("../logger");
 const InstitutionService = require("../services/InstitutionService");
+const InstitutionRepository = require("../repositories/InstitutionRepository");
+const InstitutionUpdateError = require('../exceptions/Institution/InstitutionUpdateError');
+const mongoose = require('mongoose');
+const { isValidObjectId } = require('mongoose');
+
 
 class InstitutionController {
   async getAllActiveInstitutions(req, res, next) {
@@ -52,6 +57,29 @@ class InstitutionController {
     }
   }
 
+async getInstitutionWithCompany(req, res, next) {
+  try {
+    const { institutionId } = req.params;
+
+    // Retrieve the institution by ID via the InstitutionRepository
+    const institution = await InstitutionRepository.findById(institutionId);
+
+    if (!institution) {
+      return res.status(404).json({
+        message: "Institution not found.",
+      });
+    }
+
+    // Sending back the institution's information
+    return res.status(200).json({ institution });
+
+  } catch (error) {
+    logger.error("Error with getInstitutionWithCompany:", error);
+    next(new GeneralInternalServerError());
+  }
+}
+
+
   /**
    * Get all institutions.
    * @param {Object} req - Express request object.
@@ -99,28 +127,93 @@ class InstitutionController {
    */
   async getInstitutionById(req, res, next) {
     try {
-      const id = req.params.id;
-      const institution = await InstitutionService.getInstitutionById(id);
+      const { institutionId } = req.params;
 
+      if (!isValidObjectId(institutionId)) {
+        throw new InstitutionInvalidIdError(institutionId);
+      }
+
+      const institution = await InstitutionService.getInstitutionById(institutionId);
       if (!institution) {
-        throw new InstitutionNotFoundError(
-          `Institution with ID ${id} not found`
-        );
+        throw new InstitutionNotFoundError();
       }
 
-      res.status(200).json(institution);
+      return res.status(200).json(institution);
+
     } catch (error) {
-      logger.error(`Error in getInstitutionById: ${error.message}`);
-      if (error instanceof CustomError) {
-        res.status(error.status).json({
+      logger.error(`Error in getInstitutionById: ${error?.message}`);
+
+      if (error?.isCustomError || (error?.code && typeof error?.getMessage === 'function')) {
+        return res.status(error.status || 500).json({
           code: error.code,
-          message: error.getMessage(req.lang),
+          message: error.getMessage?.(req.lang) ?? error.message,
         });
-      } else {
-        throw new GeneralInternalServerError();
       }
+
+      return next(new GeneralInternalServerError());
     }
   }
+
+  // Small utility to whitelist what can be modified
+ pickUpdatableFields(body) {
+  const allowed = [
+    'subCategoryId',
+    'name',
+    'email',
+    'status',
+    'type',
+    'phoneNumber',
+    'address',           // objet {rue, rue2, city, state, country, postcode}
+    'customization',     // objet {logo, signature}
+    'agreements',
+    'description',
+    'business_code',
+  ];
+
+  const payload = {};
+  for (const key of allowed) {
+    if (body[key] !== undefined) payload[key] = body[key];
+  }
+  return payload;
+}
+
+async updateInstitutionById(req, res, next) {
+  try {
+    const { institutionId } = req.params;
+
+    if (!isValidObjectId(institutionId)) {
+      throw new InstitutionInvalidIdError(institutionId);
+    }
+
+    const updates = pickUpdatableFields(req.body);
+
+    // Additional securities (avoids _id, createdAt, updatedAt, etc.)
+    delete updates._id;
+    delete updates.createdAt;
+    delete updates.updatedAt;
+
+    const updated = await InstitutionService.updateInstitutionById(institutionId, updates);
+
+    if (!updated) {
+      throw new InstitutionNotFoundError();
+    }
+
+    return res.status(200).json(updated);
+
+  } catch (error) {
+    logger.error(`Error in updateInstitutionById: ${error?.message}`);
+
+    if (error?.isCustomError || (error?.code && typeof error?.getMessage === 'function')) {
+      return res.status(error.status || 500).json({
+        code: error.code,
+        message: error.getMessage?.(req.lang) ?? error.message,
+      });
+    }
+
+    return next(new GeneralInternalServerError());
+  }
+}
+
 
   /**
    * Get institutions by type.
