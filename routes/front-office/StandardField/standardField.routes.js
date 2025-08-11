@@ -130,4 +130,10 @@ router.put(
 // DELETE /api/v1/front-office/standard-field/:id - Delete a standard field
 router.delete("/:id", standardFieldController.delete);
 
+// GET /api/v1/front-office/standard-field/validation/validate-all - Validate all existing standard fields
+router.get("/validation/validate-all", standardFieldController.validateAllFields);
+
+// GET /api/v1/front-office/standard-field/validation/available-fields - Get available field names
+router.get("/validation/available-fields", standardFieldController.getAvailableFields);
+
 module.exports = router;

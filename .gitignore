@@ -76,3 +76,5 @@ scripts/test-program-status.js
 
 # PlantUML files
 *.puml
+*.drawio
+*.dio
