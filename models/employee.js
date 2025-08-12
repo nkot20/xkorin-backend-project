@@ -22,6 +22,7 @@ const EmployeeSchema = new mongoose.Schema(
     },
     function: {
       type: String,
+      default: "",
     },
 
     institutionId: { type: mongoose.Schema.Types.ObjectId, ref: "institution" },
@@ -31,4 +32,5 @@ const EmployeeSchema = new mongoose.Schema(
 
 // Create the Employee model using the discriminator
 const Employee = mongoose.model("employees", EmployeeSchema);
+EmployeeSchema.index({ institutionId: 1, isAdmin: 1 });
 module.exports = Employee;
