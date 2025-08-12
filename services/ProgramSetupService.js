@@ -12,6 +12,7 @@ const standardFieldRepository = require("../repositories/StandardFieldRepository
 const optionRepository = require("../repositories/OptionRepository");
 const programImprintService = require("./ProgramImprintService");
 const Imprint = require("../models/Imprint");
+const { ProgramStatus } = require("../utils/enum");
 
 // Exceptions
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
@@ -346,6 +347,131 @@ class ProgramSetupService {
   }
 
   /**
+   * If the program starts today, automatically:
+   * - set program status to OPEN
+   * - set the phase 'Identification of the Beneficiaries' to 'Current Phase'
+   * - set the step 'Candidature' within that phase to 'In Progress'
+   * @param {Object} program - Program mongoose document
+   * @param {Array} createdPhasePrograms - Array<PhaseProgram> just created
+   */
+     async checkAndAutoOpenProgram(program, createdPhasePrograms) {
+     try {
+       if (!program || !program.startDate) {
+         logger.info(`checkAndAutoOpenProgram: Program or startDate missing`);
+         return;
+       }
+
+       const today = new Date();
+       today.setHours(0, 0, 0, 0);
+       const start = new Date(program.startDate);
+       start.setHours(0, 0, 0, 0);
+
+       logger.info(`checkAndAutoOpenProgram: today=${today.toISOString()}, start=${start.toISOString()}, program.startDate=${program.startDate}`);
+
+       if (start.getTime() !== today.getTime()) {
+         logger.info(`checkAndAutoOpenProgram: Date mismatch, not auto-opening. Today=${today.getTime()}, Start=${start.getTime()}`);
+         return; // not created for today, nothing to auto-open
+       }
+
+       // 1) Open the program
+       if (program.status !== ProgramStatus.OPEN) {
+         program.status = ProgramStatus.OPEN;
+         await program.save();
+         logger.info(`Program ${program._id} set to OPEN automatically`);
+       } else {
+         logger.info(`Program ${program._id} already OPEN`);
+       }
+
+       if (!createdPhasePrograms || createdPhasePrograms.length === 0) {
+         logger.info(`checkAndAutoOpenProgram: No phases to process`);
+         return;
+       }
+
+       logger.info(`checkAndAutoOpenProgram: Processing ${createdPhasePrograms.length} phases`);
+
+       // 2) Set current phase and step
+       for (const pp of createdPhasePrograms) {
+         try {
+           const phase = await Phase.findById(pp.phaseId);
+           if (!phase) {
+             logger.warn(`checkAndAutoOpenProgram: Phase ${pp.phaseId} not found`);
+             continue;
+           }
+
+           logger.info(`checkAndAutoOpenProgram: Checking phase "${phase.name}" (ID: ${phase._id})`);
+
+           if (
+             typeof phase.name === "string" &&
+             phase.name.trim().toLowerCase() ===
+               "identification of the beneficiaries".toLowerCase()
+           ) {
+             logger.info(`checkAndAutoOpenProgram: Found matching phase "${phase.name}"`);
+             
+             const phaseProgram = await PhaseProgram.findById(pp._id);
+             if (!phaseProgram) {
+               logger.warn(`checkAndAutoOpenProgram: PhaseProgram ${pp._id} not found`);
+               continue;
+             }
+
+             // Mark phase as current
+             phaseProgram.status = "Current Phase";
+             logger.info(`checkAndAutoOpenProgram: Set phase "${phase.name}" to Current Phase`);
+
+             // Find the 'Candidature' step among the steps of this phase
+             let candidatureStepId = null;
+             const stepIds = (phaseProgram.steps || []).map((s) => s.stepId);
+             logger.info(`checkAndAutoOpenProgram: Found ${stepIds.length} steps in phase`);
+             
+             if (stepIds.length > 0) {
+               const steps = await Step.find({ _id: { $in: stepIds } });
+               logger.info(`checkAndAutoOpenProgram: Step names: ${steps.map(s => `"${s.name}"`).join(', ')}`);
+               
+               const candidature = steps.find(
+                 (s) => s.name && s.name.trim().toLowerCase() === "candidature"
+               );
+               if (candidature) {
+                 candidatureStepId = candidature._id.toString();
+                 logger.info(`checkAndAutoOpenProgram: Found candidature step "${candidature.name}" (ID: ${candidatureStepId})`);
+               } else {
+                 logger.warn(`checkAndAutoOpenProgram: No "candidature" step found. Available steps: ${steps.map(s => `"${s.name}"`).join(', ')}`);
+               }
+             }
+
+             // Update step status to 'In Progress' if found
+             if (candidatureStepId) {
+               phaseProgram.steps = (phaseProgram.steps || []).map((s) => {
+                 if (s.stepId.toString() === candidatureStepId) {
+                   s.status = "In Progress";
+                   logger.info(`checkAndAutoOpenProgram: Set step to "In Progress"`);
+                 }
+                 return s;
+               });
+             }
+
+             await phaseProgram.save();
+             logger.info(
+               `Phase '${phase.name}' set to Current Phase and step 'Candidature' set to In Progress for program ${program._id}`
+             );
+
+             // Only the first matching phase needs to be updated
+             break;
+           } else {
+             logger.info(`checkAndAutoOpenProgram: Phase "${phase.name}" does not match "identification of the beneficiaries"`);
+           }
+         } catch (innerErr) {
+           logger.error(
+             `Failed to auto-open phase/step for program ${program._id}: ${innerErr.message}`
+           );
+         }
+       }
+     } catch (e) {
+       logger.error(
+         `Auto open program post-setup failed for program ${program?._id}: ${e.message}`
+       );
+     }
+   }
+
+  /**
    * Complete setup of a program in a single operation
    * @param {Object} programSetupData - Complete program setup data
    * @returns {Promise<Object>} Setup result with program and created elements
@@ -396,6 +522,16 @@ class ProgramSetupService {
             programId,
             programSetupData.phases
           );
+        }
+
+        // Step 5: Check if program should be auto-opened (created today)
+        await this.checkAndAutoOpenProgram(result.program, result.phases);
+        
+        // Step 6: Reload phases to reflect any auto-opening changes
+        if (result.phases && result.phases.length > 0) {
+          const PhaseProgram = require("../models/PhaseProgram");
+          result.phases = await PhaseProgram.find({ programId: result.program._id });
+          logger.info(`Reloaded ${result.phases.length} phases after auto-opening check`);
         }
       } else {
         throw new Error("General information is required for program setup");
