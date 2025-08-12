@@ -83,6 +83,7 @@ class ProgramStatusJob {
         programsOpened: openedCount,
         programsFinished: finishedCount,
         duration: `${duration}ms`,
+        note: "Opened programs also had their first phase and candidature step activated",
       });
 
       // Send a notification in case of multiple failures

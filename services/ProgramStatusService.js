@@ -1,6 +1,9 @@
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
 const logger = require("../logger");
 const Program = require("../models/Program");
+const PhaseProgram = require("../models/PhaseProgram");
+const Phase = require("../models/Phase");
+const Step = require("../models/Step");
 const { ProgramStatus } = require("../utils/enum");
 
 /**
@@ -34,10 +37,10 @@ class ProgramStatusService {
             programName: program.name,
             action: "OPENED",
             success: true,
-            message: `Program ${program.name} opened automatically`,
+            message: `Program ${program.name} opened automatically with first phase and candidature step activated`,
           });
           logger.info(
-            `Program ${program.name} (${program._id}) opened automatically`
+            `Program ${program.name} (${program._id}) opened automatically with phases/steps activated`
           );
         } catch (error) {
           results.push({
@@ -133,7 +136,7 @@ class ProgramStatusService {
   }
 
   /**
-   * Open a specific program
+   * Open a specific program and activate first phase/step
    * @param {string} programId - ID of the program
    * @returns {Promise<Object>} Result of the operation
    */
@@ -151,7 +154,77 @@ class ProgramStatusService {
       throw new Error(`Program ${programId} not found`);
     }
 
+    // Activate the first phase and candidature step
+    await this.activateFirstPhaseAndStep(programId);
+
     return result;
+  }
+
+  /**
+   * Activate the first phase "Identification of the Beneficiaries" and set "Candidature" step to "In Progress"
+   * @param {string} programId - ID of the program
+   */
+  async activateFirstPhaseAndStep(programId) {
+    try {
+      // Find all phase programs for this program
+      const phasePrograms = await PhaseProgram.find({ programId }).populate('phaseId');
+      
+      if (!phasePrograms || phasePrograms.length === 0) {
+        logger.warn(`No phases found for program ${programId}`);
+        return;
+      }
+
+      // Find the "Identification of the Beneficiaries" phase
+      for (const phaseProgram of phasePrograms) {
+        const phase = phaseProgram.phaseId;
+        if (!phase) continue;
+
+        if (
+          typeof phase.name === "string" &&
+          phase.name.trim().toLowerCase() === "identification of the beneficiaries".toLowerCase()
+        ) {
+          // Set phase to "Current Phase"
+          phaseProgram.status = "Current Phase";
+
+          // Find the "Candidature" step within this phase
+          let candidatureStepUpdated = false;
+          const stepIds = (phaseProgram.steps || []).map(s => s.stepId);
+          
+          if (stepIds.length > 0) {
+            const steps = await Step.find({ _id: { $in: stepIds } });
+            const candidatureStep = steps.find(s => 
+              s.name && s.name.trim().toLowerCase() === "candidature"
+            );
+
+            if (candidatureStep) {
+              // Update the step status to "In Progress"
+              phaseProgram.steps = phaseProgram.steps.map(s => {
+                if (s.stepId.toString() === candidatureStep._id.toString()) {
+                  s.status = "In Progress";
+                  candidatureStepUpdated = true;
+                }
+                return s;
+              });
+            }
+          }
+
+          await phaseProgram.save();
+          
+          logger.info(
+            `Program ${programId}: Phase "${phase.name}" set to "Current Phase"${
+              candidatureStepUpdated ? ' and step "Candidature" set to "In Progress"' : ''
+            }`
+          );
+          
+          // Only activate the first matching phase
+          break;
+        }
+      }
+    } catch (error) {
+      logger.error(
+        `Error activating first phase and step for program ${programId}: ${error.message}`
+      );
+    }
   }
 
   /**
