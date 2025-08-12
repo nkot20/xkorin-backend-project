@@ -23,8 +23,17 @@ router.get("/", asyncHandler(institutionController.getAllActiveInstitutions));
  */
 router.get("/me/:institutionId", institutionController.getInstitutionById);
 
-// PUT (remplace partiellement) ou PATCH (partiel) selon ta convention
-router.put("/me/:institutionId", institutionController.updateInstitutionById);
+/**
+ * @route   PATCH /update/me/:institutionId
+ * @desc    Partially updates an institution
+ * @access  Protected (uncomment if necessary)
+ */
+router.patch(
+  '/update/me/:institutionId',
+  // requireAuth,
+  // requirePermission('institution:update'),
+  institutionController.updateInstitutionById
+);
 
 /**
  * @route GET /type/:type
