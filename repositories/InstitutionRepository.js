@@ -1,4 +1,3 @@
-// repositories/InstitutionRepository.js
 const mongoose = require("mongoose");
 const Institution = require("../models/Institution");
 
@@ -48,13 +47,22 @@ class InstitutionRepository {
     }
   }
 
-  async findById(id) {
-    try {
-      return await Institution.findById(id);
-    } catch (error) {
-      throw error;
+async  findById(id) {
+  try {
+    const byString = await Institution.findOne({ _id: id }).lean();
+    if (byString) return byString;
+
+    if (isValidObjectId(id)) {
+      const byObjectId = await Institution.findOne({ _id: new Types.ObjectId(id) }).lean();
+      if (byObjectId) return byObjectId;
     }
+
+    return null;
+  } catch (error) {
+    throw error;
   }
+}
+
 
   async findByAdminId(id) {
     try {
@@ -73,6 +81,23 @@ class InstitutionRepository {
       throw error;
     }
   }
+
+  async updateById(id, updates) {
+  const filter = isValidObjectId(id) ? { _id: new Types.ObjectId(id) } : { _id: id };
+
+  return Institution.findOneAndUpdate(
+    filter,
+    { $set: updates },
+    {
+      new: true,
+      runValidators: true,
+      context: 'query',
+      upsert: false,
+      lean: true,
+    }
+  );
+}
+
 }
 
 module.exports = new InstitutionRepository();
