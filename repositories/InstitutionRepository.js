@@ -68,7 +68,7 @@ class InstitutionRepository {
   async findByIdWithManager(id, opts) {
     try {
       const {
-        // Sélection institution : uniquement les champs définis dans ton schema
+        // Institution selection: only the fields defined in your schema
         selectInstitution = [
           '_id',
           'subCategoryId',
@@ -77,8 +77,8 @@ class InstitutionRepository {
           'status',
           'type',
           'phoneNumber',
-          'address',              // (objet complet: rue, rue2, city, state, country, postcode)
-          'customization',        // (objet complet: logo, signature)
+          'address',              
+          'customization',
           'agreements',
           'description',
           'business_code',
@@ -86,19 +86,18 @@ class InstitutionRepository {
           'updatedAt',
         ].join(' '),
 
-        // Sélection employee (manager)
+        // Employee (manager)
         selectEmployee = [
           '_id',
           'isAdmin',
           'function',
-          'address',              // si tu veux l’adresse du manager
+          'address',              
           'userId',
           'institutionId',
           'createdAt',
           'updatedAt',
         ].join(' '),
 
-        // Sélection user lié à l’employee
         selectUser = [
           '_id',
           'email',
@@ -108,24 +107,24 @@ class InstitutionRepository {
         ].join(' '),
       } = opts || {};
 
-      // 1) Institution (projection contrôlée)
+      // 1) Institution
       const institution = await Institution.findById(id)
         .select(selectInstitution)
         .lean();
 
       if (!institution) return null;
 
-      // 2) Manager admin pour cette institution
+      // 2) Manager admin for the institution
       const managerDoc = await Employee.findOne({
         institutionId: institution._id,
         isAdmin: true,
       })
         .select(selectEmployee)
-        .sort({ createdAt: 1, _id: 1 }) // si plusieurs admins, on prend le plus ancien (déterministe)
+        .sort({ createdAt: 1, _id: 1 })
         .populate({ path: 'userId', select: selectUser })
         .lean();
 
-      // 3) Normalisation: manager = null si absent, sinon { ...employee, user: { ...} }
+      // 3) Normalization: manager = null if absent, otherwise { ...employee, user: { ...} }
       let manager = null;
       if (managerDoc) {
         const { userId, ...rest } = managerDoc;
@@ -149,9 +148,9 @@ class InstitutionRepository {
     }
   }
 
-  /**
-   * Construit un $set propre à partir d'une whitelist et d'un body.
-   * Supporte les chemins imbriqués (address.*, customization.*)
+  /***
+   * * Build a clean $set from a whitelist and a body.
+   * * Supports nested paths (address.*, customization.*)
    */
   // -------- helpers --------
   buildUpdateSet(body) {
@@ -231,8 +230,8 @@ class InstitutionRepository {
   }
 
   /**
-   * Met à jour partiellement une institution par ID.
-   * Retourne le document mis à jour ou null si non trouvé.
+   * * Partially updates an institution by ID.
+   * * Returns the updated document or null if not found.
    */
   async updateById(id, payload) {
     try {
@@ -251,9 +250,8 @@ class InstitutionRepository {
         { new: true, runValidators: true, lean: true }
       ).exec();
 
-      return updated; // peut être null si introuvable
+      return updated;
     } catch (err) {
-      console.error('[InstitutionRepository.updateById]', err.name, err.message);
       throw err;
     }
   }

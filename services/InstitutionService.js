@@ -101,7 +101,7 @@ class InstitutionService {
   }
 
   /**
-   * PATCH institution, puis renvoie l'institution MAJ + manager
+   * PATCH institution, then send back the updated institution + manager
    */
   async updateInstitutionById(id, payload) {
   try {
@@ -115,12 +115,9 @@ class InstitutionService {
 
     if (error?.name === 'ValidationError') {
       const details = Object.values(error.errors || {}).map(e => e.message).join('; ');
-      // lève une erreur métier dédiée si tu l'as, sinon garde InstitutionUpdateError
       throw new InstitutionUpdateError(details || error.message);
     }
 
-    // Log utile avant de renvoyer l'erreur générique
-    console.error('[InstitutionService.updateInstitutionById]', error.name, error.message);
     throw new InstitutionFetchError();
   }
 }
