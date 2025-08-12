@@ -30,6 +30,7 @@ const institutionSchema = new mongoose.Schema(
     },
     phoneNumber: {
       type: String,
+        default: "",
     },
     address: {
       rue: { type: String },
@@ -46,6 +47,7 @@ const institutionSchema = new mongoose.Schema(
       },
       signature: {
         type: String,
+        default: "",
       },
     },
     agreements: {
@@ -53,6 +55,7 @@ const institutionSchema = new mongoose.Schema(
     },
     description: {
       type: String,
+      default: "",
     },
     business_code: {
       type: String,

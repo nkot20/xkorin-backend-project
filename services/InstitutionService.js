@@ -89,7 +89,7 @@ class InstitutionService {
 
   async getInstitutionById(id) {
     try {
-      const institution = await InstitutionRepository.findById(id);
+      const institution = await InstitutionRepository.findByIdWithManager(id);
       if (!institution) {
         throw new InstitutionNotFoundError();
       }
@@ -100,20 +100,30 @@ class InstitutionService {
     }
   }
 
-  async updateInstitutionById(id, updates) {
-    try {
-      const doc = await InstitutionRepository.updateById(id, updates);
-      if (!doc) throw new InstitutionNotFoundError();
-      return doc;
-    } catch (error) {
-      if (error instanceof CustomError || error?.isCustomError) throw error;
-      // Erreurs de validation Mongoose → 400 logique
-      if (error?.name === 'ValidationError' || error?.name === 'CastError') {
-        throw new InstitutionUpdateError(error.message);
-      }
-      throw new InstitutionUpdateError(); // générique
+  /**
+   * PATCH institution, then send back the updated institution + manager
+   */
+  async updateInstitutionById(id, payload) {
+  try {
+    const updated = await InstitutionRepository.updateById(id, payload);
+    if (!updated) {
+      throw new InstitutionNotFoundError();
     }
+    return await InstitutionRepository.findByIdWithManager(id);
+  } catch (error) {
+    if (error instanceof CustomError) throw error;
+
+    if (error?.name === 'ValidationError') {
+      const details = Object.values(error.errors || {}).map(e => e.message).join('; ');
+      throw new InstitutionUpdateError(details || error.message);
+    }
+
+    throw new InstitutionFetchError();
   }
+}
+
+
+
 
   async getInstitutionByAdminId(id) {
     try {
