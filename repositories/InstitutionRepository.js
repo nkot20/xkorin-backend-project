@@ -237,7 +237,6 @@ class InstitutionRepository {
     try {
       const $set = this.buildUpdateSet(payload);
 
-      // rien à mettre à jour → renvoie l'existant (pas d'erreur)
       if (Object.keys($set).length === 0) {
         return await this.findById(id);
       }
