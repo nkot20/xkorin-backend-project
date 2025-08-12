@@ -155,64 +155,55 @@ async getInstitutionWithCompany(req, res, next) {
   }
 
   // Small utility to whitelist what can be modified
- pickUpdatableFields(body) {
-  const allowed = [
-    'subCategoryId',
-    'name',
-    'email',
-    'status',
-    'type',
-    'phoneNumber',
-    'address',           // objet {rue, rue2, city, state, country, postcode}
-    'customization',     // objet {logo, signature}
-    'agreements',
-    'description',
-    'business_code',
-  ];
+  pickUpdatableFields(body) {
+    const allowed = [
+      'subCategoryId',
+      'name',
+      'email',
+      'status',
+      'type',
+      'phoneNumber',
+      'address',           // objet {rue, rue2, city, state, country, postcode}
+      'customization',     // objet {logo, signature}
+      'agreements',
+      'description',
+      'business_code',
+    ];
 
-  const payload = {};
-  for (const key of allowed) {
-    if (body[key] !== undefined) payload[key] = body[key];
+    const payload = {};
+    for (const key of allowed) {
+      if (body[key] !== undefined) payload[key] = body[key];
+    }
+    return payload;
   }
-  return payload;
-}
 
-async updateInstitutionById(req, res, next) {
-  try {
-    const { institutionId } = req.params;
+    /**
+   * PATCH /institutions/:institutionId
+   */
+  async updateInstitutionById(req, res, next) {
+    try {
+      const { institutionId } = req.params
+      const payload = req.body || {};
 
-    if (!isValidObjectId(institutionId)) {
-      throw new InstitutionInvalidIdError(institutionId);
+      if (!institutionId || !isValidObjectId(institutionId)) {
+        throw new InstitutionInvalidIdError(institutionId);
+      }
+
+      const result = await InstitutionService.updateInstitutionById(institutionId, payload);
+      return res.status(200).json(result);
+
+    } catch (error) {
+      logger.error(`Error in updateInstitutionById: ${error?.name || 'Error'} - ${error?.message}`);
+      if (error?.isCustomError || (error?.code && typeof error?.getMessage === 'function')) {
+        return res.status(error.status || 500).json({
+          code: error.code,
+          message: error.getMessage?.(req.lang) ?? error.message,
+        });
+      }
+      return next(new GeneralInternalServerError());
     }
-
-    const updates = pickUpdatableFields(req.body);
-
-    // Additional securities (avoids _id, createdAt, updatedAt, etc.)
-    delete updates._id;
-    delete updates.createdAt;
-    delete updates.updatedAt;
-
-    const updated = await InstitutionService.updateInstitutionById(institutionId, updates);
-
-    if (!updated) {
-      throw new InstitutionNotFoundError();
-    }
-
-    return res.status(200).json(updated);
-
-  } catch (error) {
-    logger.error(`Error in updateInstitutionById: ${error?.message}`);
-
-    if (error?.isCustomError || (error?.code && typeof error?.getMessage === 'function')) {
-      return res.status(error.status || 500).json({
-        code: error.code,
-        message: error.getMessage?.(req.lang) ?? error.message,
-      });
-    }
-
-    return next(new GeneralInternalServerError());
   }
-}
+
 
 
   /**
