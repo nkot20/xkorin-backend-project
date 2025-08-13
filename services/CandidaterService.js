@@ -521,6 +521,7 @@ class CandidaterService {
         let totalWeight = 0; // total in Python
         let passedWeight = 0; // passed in Python
 
+
         groupCriteria.forEach((criterion) => {
           const fieldName = criterion.standardFieldId.name;
           const fieldValue = userData[fieldName];
@@ -528,16 +529,18 @@ class CandidaterService {
 
           totalWeight += weight;
 
-          // Check if criterion is satisfied (similar to Python comparatives logic)
-          let criterionPassed = false;
-          criterion.validationRules.forEach((rule) => {
-            if (
-              this.evaluateRule(
+
+
+                    // Check if criterion is satisfied (ALL rules must pass)
+          let criterionPassed = true;
+          criterion.validationRules.forEach((rule, ruleIndex) => {
+            const ruleResult = this.evaluateRule(
               rule,
               fieldValue,
               criterion.standardFieldId.type
             );
-            
+
+
             if (!ruleResult) {
               criterionPassed = false;
             }
