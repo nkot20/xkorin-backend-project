@@ -533,29 +533,35 @@ class CandidaterService {
           criterion.validationRules.forEach((rule) => {
             if (
               this.evaluateRule(
-                rule,
-                fieldValue,
-                criterion.standardFieldId.type
-              )
-            ) {
-              criterionPassed = true;
+              rule,
+              fieldValue,
+              criterion.standardFieldId.type
+            );
+            
+            if (!ruleResult) {
+              criterionPassed = false;
             }
           });
 
           if (criterionPassed) {
             passedWeight += weight;
           }
+
+
         });
 
         // Calculate group percentage: (passed/total)*100
         const groupPercentage =
           totalWeight > 0 ? (passedWeight / totalWeight) * 100 : 0;
 
+
+
         // Take the maximum percentage across all groups
         if (groupPercentage > maxPercentage) {
           maxPercentage = groupPercentage;
         }
       });
+
 
       return Math.round(maxPercentage);
     } catch (error) {
@@ -676,14 +682,13 @@ class CandidaterService {
    * @returns {boolean} - Whether rule is satisfied
    */
   evaluateRule(rule, value, fieldType) {
-    if (value === undefined || value === null) {
-      return rule.type !== "REQUIRED";
-    }
+          // Implicit required: any missing value fails the criterion
+      if (value === undefined || value === null || value === "") {
+        return false;
+      }
 
     switch (rule.type) {
-      case "REQUIRED":
-        return value !== "" && value !== null && value !== undefined;
-
+      
       case "EQUALS": // equals function in Python
         return value === rule.value;
 
@@ -714,7 +719,7 @@ class CandidaterService {
       case "MAX_VALUE": // Equivalent to less_or_equals
         return parseFloat(value) <= parseFloat(rule.value);
 
-      case "BETWEEN": // inclusive_between function in Python
+            case "BETWEEN": 
         if (rule.values && rule.values.length === 2) {
           const minVal = parseFloat(rule.values[0]);
           const maxVal = parseFloat(rule.values[1]);
@@ -722,9 +727,9 @@ class CandidaterService {
           return numVal >= minVal && numVal <= maxVal;
         }
         return false;
-
+      
       default:
-        return true; // Unknown rule type, consider as passed
+        return false; // Unknown rule type should not pass
     }
   }
 }
