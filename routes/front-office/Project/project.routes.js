@@ -131,7 +131,7 @@ router.get(
  * @access Private
  */
 router.put(
-  "/:id/:usagerId",
+  "/:id",
   validateSchema(projectUpdateSchema),
   asyncHandler(ProjectController.updateProject)
 );
