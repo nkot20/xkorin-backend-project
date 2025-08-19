@@ -853,11 +853,12 @@ class ProjectController {
       await ProjectService.deleteProject(id);
 
       // Invalidate project cache
-      this.invalidateProjectCache(id);
+      projectCache.invalidate(`evaluation_${id}`);
+      projectCache.invalidate(`programProjects_${id}`);
 
       res.status(204).send();
     } catch (error) {
-      logger.error("Error in deleteProject controller:", error.message);
+      logger.error("Error in deleteProject controller:", error);
       if (error instanceof CustomError) {
         res.status(error.status).json({
           code: error.code,

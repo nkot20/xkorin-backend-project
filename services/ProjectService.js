@@ -1,5 +1,6 @@
 const projectRepository = require("../repositories/ProjectRepository");
 const usagerRepository = require("../repositories/UsagerRepository");
+const ProgramProject = require("../models/ProgramProject");
 const logger = require("../logger");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 const CustomError = require("../exceptions/CustomError");
@@ -295,6 +296,10 @@ class ProjectService {
         logger.warn(`Project not found for deletion with ID: ${id}`);
         throw new ProjectNotFoundError();
       }
+
+      // Delete all ProgramProject relationships for this project
+      const deletedProgramProjects = await ProgramProject.deleteMany({ projectId: id });
+      logger.info(`Deleted ${deletedProgramProjects.deletedCount} ProgramProject relationships for project ${id}`);
 
       const result = await projectRepository.delete(id);
       if (!result) {
