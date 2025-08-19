@@ -774,8 +774,7 @@ class ProjectController {
     try {
       const { id } = req.params;
       const updateData = req.body;
-      const userId = req.user.id; // ID de l'utilisateur connecté
-
+      const userId = req.user.id;
       // Check if request body is empty
       if (!updateData || Object.keys(updateData).length === 0) {
         throw new ProjectMissingRequiredFieldsError();
@@ -793,7 +792,6 @@ class ProjectController {
         throw new ProjectNotFoundError();
       }
 
-      // Récupérer l'usager correspondant à l'utilisateur connecté
       const Usager = require("../models/Usager");
       const usager = await Usager.findOne({ user_id: userId });
       if (!usager) {
