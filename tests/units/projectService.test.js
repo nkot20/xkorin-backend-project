@@ -1,5 +1,6 @@
 const ProjectService = require("../../services/ProjectService");
 const projectRepository = require("../../repositories/ProjectRepository");
+const ProgramProject = require("../../models/ProgramProject");
 const ProjectNotFoundError = require("../../exceptions/project/ProjectNotFoundError");
 const ProjectCreationFailedError = require("../../exceptions/project/ProjectCreationFailedError");
 const ProjectUpdateFailedError = require("../../exceptions/project/ProjectUpdateFailedError");
@@ -9,6 +10,7 @@ const logger = require("../../logger");
 
 // Mock dependencies
 jest.mock("../../repositories/ProjectRepository");
+jest.mock("../../models/ProgramProject");
 jest.mock("../../logger");
 
 describe("ProjectService", () => {
@@ -287,7 +289,7 @@ describe("ProjectService", () => {
   });
 
   describe("deleteProject", () => {
-    it("should delete a project successfully", async () => {
+    it("should delete a project and its ProgramProject relationships successfully", async () => {
       // Test data
       const projectId = "507f1f77bcf86cd799439002";
       const existingProject = {
@@ -297,6 +299,7 @@ describe("ProjectService", () => {
 
       // Configure mocks
       projectRepository.findById.mockResolvedValue(existingProject);
+      ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 2 });
       projectRepository.delete.mockResolvedValue({ success: true });
 
       // Execute test
@@ -304,6 +307,33 @@ describe("ProjectService", () => {
 
       // Assertions
       expect(projectRepository.findById).toHaveBeenCalledWith(projectId);
+      expect(ProgramProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
+      expect(projectRepository.delete).toHaveBeenCalledWith(projectId);
+      expect(result).toEqual({
+        success: true,
+        message: "Project deleted successfully",
+      });
+    });
+
+    it("should delete project successfully even when no ProgramProject relationships exist", async () => {
+      // Test data
+      const projectId = "507f1f77bcf86cd799439003";
+      const existingProject = {
+        _id: projectId,
+        title: "Test Project Without Programs",
+      };
+
+      // Configure mocks
+      projectRepository.findById.mockResolvedValue(existingProject);
+      ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 0 });
+      projectRepository.delete.mockResolvedValue({ success: true });
+
+      // Execute test
+      const result = await ProjectService.deleteProject(projectId);
+
+      // Assertions
+      expect(projectRepository.findById).toHaveBeenCalledWith(projectId);
+      expect(ProgramProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
       expect(projectRepository.delete).toHaveBeenCalledWith(projectId);
       expect(result).toEqual({
         success: true,
@@ -327,12 +357,39 @@ describe("ProjectService", () => {
 
       // Configure mocks
       projectRepository.findById.mockResolvedValue({ _id: projectId });
+      ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 1 });
       projectRepository.delete.mockResolvedValue(null);
 
       // Execute and assert
       await expect(ProjectService.deleteProject(projectId)).rejects.toThrow(
         ProjectDeleteFailedError
       );
+      
+      // Verify ProgramProject deletion was attempted
+      expect(ProgramProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
+    });
+
+    it("should handle ProgramProject deletion error and still throw ProjectDeleteFailedError", async () => {
+      // Test data
+      const projectId = "507f1f77bcf86cd799439004";
+      const existingProject = {
+        _id: projectId,
+        title: "Test Project",
+      };
+      
+      // Configure mocks - ProgramProject deletion fails
+      projectRepository.findById.mockResolvedValue(existingProject);
+      ProgramProject.deleteMany.mockRejectedValue(new Error("Database error"));
+      
+      // Execute and assert
+      await expect(ProjectService.deleteProject(projectId)).rejects.toThrow(
+        ProjectDeleteFailedError
+      );
+      
+      // Verify ProgramProject deletion was attempted
+      expect(ProgramProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
+      // Project deletion should not be called due to error
+      expect(projectRepository.delete).not.toHaveBeenCalled();
     });
   });
 
