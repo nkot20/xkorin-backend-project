@@ -772,16 +772,16 @@ class ProjectController {
    */
   async updateProject(req, res) {
     try {
-      const { id, usagerId } = req.params;
+      const { id } = req.params;
       const updateData = req.body;
-
+      const userId = req.user.id;
       // Check if request body is empty
       if (!updateData || Object.keys(updateData).length === 0) {
         throw new ProjectMissingRequiredFieldsError();
       }
 
-      // Check if IDs are missing
-      if (!id || !usagerId) {
+      // Check if ID is missing
+      if (!id) {
         throw new ProjectNotFoundError();
       }
 
@@ -792,11 +792,12 @@ class ProjectController {
         throw new ProjectNotFoundError();
       }
 
-      // Check if usager ID is a valid MongoDB ObjectId
-      if (!mongoose.Types.ObjectId.isValid(usagerId)) {
-        logger.warn(`Invalid usager ID format: ${usagerId}`);
+      const Usager = require("../models/Usager");
+      const usager = await Usager.findOne({ user_id: userId });
+      if (!usager) {
         throw new UsagerNotFoundError();
       }
+      const usagerId = usager._id;
 
       // Get the project first to verify ownership independent of user existence
       let project;
@@ -809,29 +810,23 @@ class ProjectController {
 
       // Check authorization - must happen before checking if user exists
       // This ensures we return 401 for unauthorized access rather than 404 for missing user
-      if (project.usagerId && project.usagerId.toString() !== usagerId) {
+      if (
+        project.usagerId &&
+        project.usagerId.toString() !== usagerId.toString()
+      ) {
         logger.warn(
           `Unauthorized: Usager ${usagerId} attempted to update project ${id} owned by ${project.usagerId}`
         );
         throw new ProjectUnauthorizedUpdateError();
       }
 
-      // Only verify user existence after authorization check
-      const usagerExists = await ProjectService.checkUsagerExists(usagerId);
-      if (!usagerExists) {
-        throw new UsagerNotFoundError();
-      }
-
       // If all checks passed, proceed with the update
       updateData.usagerId = usagerId;
       const updatedProject = await ProjectService.updateProject(id, updateData);
 
-      // Invalidate project cache
-      this.invalidateProjectCache(id);
-
       return res.status(200).json(updatedProject);
     } catch (error) {
-      logger.error("Error in updateProject controller:", error.message);
+      logger.error("Error in updateProject controller:", error);
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           code: error.code,
