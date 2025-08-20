@@ -49,8 +49,11 @@ const authenticateKeycloak = async (req, res, next) => {
 
         logger.info(`Token validation debug:`, {
           jwtExp: payload.exp,
+          jwtExpDate: new Date(payload.exp * 1000).toISOString(),
           currentTime: currentTime,
+          currentTimeDate: new Date(currentTime * 1000).toISOString(),
           timeUntilExpiry: timeUntilExpiry,
+          timeUntilExpiryMinutes: Math.floor(timeUntilExpiry / 60),
           jwtSaysValid: timeUntilExpiry > 0,
           tokenIssuer: payload.iss,
           tokenSubject: payload.sub,
