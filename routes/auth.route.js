@@ -273,6 +273,13 @@ router.post(
 );
 
 /**
+ * @route POST /refresh
+ * @desc Refresh access and refresh tokens using httpOnly cookies
+ * @access Public
+ */
+router.post("/refresh", authController.refresh);
+
+/**
  * @route POST /logout
  * @desc Logout the user
  * @access Public

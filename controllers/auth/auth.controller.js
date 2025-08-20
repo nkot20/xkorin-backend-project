@@ -107,6 +107,72 @@ class AuthController {
     }
   }
 
+  async refresh(req, res) {
+    try {
+      const refreshToken = req.cookies?.refreshToken;
+
+      if (!refreshToken) {
+        return res.status(401).json({
+          success: false,
+          code: "REFRESH_TOKEN_MISSING",
+          message: "Refresh token not found in cookies"
+        });
+      }
+
+      // Get new tokens from Keycloak
+      const newTokens = await authService.refreshTokenWithKeycloak(refreshToken);
+
+      // Set new tokens as httpOnly cookies
+      const { access_token, refresh_token, expires_in, refresh_expires_in } = newTokens;
+
+      // Set new access token cookie
+      res.cookie("accessToken", access_token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        maxAge: expires_in * 1000
+      });
+
+      // Set new refresh token cookie
+      res.cookie("refreshToken", refresh_token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        maxAge: refresh_expires_in * 1000
+      });
+
+      logger.info(`🍪 Tokens refreshed successfully`);
+      
+      res.status(200).json({
+        success: true,
+        message: "Tokens refreshed successfully"
+      });
+    } catch (error) {
+      logger.error("Error during token refresh:", error);
+
+      // Clear invalid refresh token cookie
+      res.clearCookie("refreshToken", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict"
+      });
+
+      if (error instanceof CustomError) {
+        return res.status(401).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "en")
+        });
+      }
+
+      res.status(401).json({
+        success: false,
+        code: "REFRESH_TOKEN_INVALID",
+        message: "Invalid or expired refresh token"
+      });
+    }
+  }
+
   async logout(req, res) {
     try {
       // Clear cookies
