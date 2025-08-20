@@ -35,8 +35,13 @@ mongoose.set("debug", true);
 const app = express();
 console.log("🚀 Starting XKorin Backend Application...");
 
-app.use(cors());
-logger.info("✅ CORS configured");
+app.use(cors({
+  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+}));
+logger.info("✅ CORS configured with credentials support");
 
 const options = {
   uploadDir: os.tmpdir(),
@@ -116,14 +121,20 @@ app.use(
 
 app.use(passport.initialize());
 
-app.all("/*", (req, res, next) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Credentials", "true");
-  res.setHeader("Access-Control-Allow-Methods", "GET,HEAD,OPTIONS,POST,PUT");
+// Security headers middleware
+app.use((_, res, next) => {
+  // Content Security Policy
   res.setHeader(
-    "Access-Control-Allow-Headers",
-    "Access-Control-Allow-Headers, Origin,Accept, X-Requested-With, Content-Type, Access-Control-Request-Method, Access-Control-Request-Headers"
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:;"
   );
+  
+  // Anti-XSS headers
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  
   next();
 });
 
