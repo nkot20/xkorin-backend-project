@@ -11,6 +11,8 @@ const InstitutionNotFoundError = require("../exceptions/Institution/InstitutionN
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
 const ProgramUpdateFailedError = require("../exceptions/programs/ProgramUpdateFailedError");
 const ProgramDeleteFailedError = require("../exceptions/programs/ProgramDeleteFailedError");
+const ProgramHasParticipantsError = require("../exceptions/programs/ProgramHasParticipantsError");
+const ProgramDeletionCascadeFailedError = require("../exceptions/programs/ProgramDeletionCascadeFailedError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const ProgramAlreadyExistsError = require("../exceptions/programs/ProgramAlreadyExistsError");
 const { ProgramStatus } = require("../utils/enum");
@@ -1676,6 +1678,54 @@ class ProgramService {
     } catch (error) {
       logger.error(`Error getting important variables: ${error.message}`);
       throw error;
+    }
+  }
+
+  async deleteProgram(id) {
+    try {
+      // Check if program exists
+      const program = await programRepository.findById(id);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // Check if program has associated data (participants, projects, etc.)
+      // This is a safety check before deletion
+      const programProjects = await require("../models/ProgramProject").find({ programId: id });
+      if (programProjects.length > 0) {
+        throw new ProgramHasParticipantsError();
+      }
+
+      // Delete associated data first
+      try {
+        await Promise.all([
+          require("../models/CriteriaEligibility").deleteMany({ programId: id }),
+          require("../models/CriteriaAssessment").deleteMany({ programId: id }),
+          require("../models/PhaseProgram").deleteMany({ programId: id }),
+        ]);
+      } catch (cascadeError) {
+        logger.error(`Failed to delete associated data for program ${id}: ${cascadeError.message}`);
+        throw new ProgramDeletionCascadeFailedError();
+      }
+
+      // Delete the program
+      const deletedProgram = await programRepository.deleteById(id);
+      
+      if (!deletedProgram) {
+        throw new ProgramDeleteFailedError();
+      }
+
+      logger.info(`Program ${id} deleted successfully`);
+      return { success: true, message: "Program deleted successfully" };
+    } catch (error) {
+      logger.error(`Error deleting program ${id}: ${error.message}`);
+      if (error instanceof ProgramNotFoundError || 
+          error instanceof ProgramDeleteFailedError ||
+          error instanceof ProgramHasParticipantsError ||
+          error instanceof ProgramDeletionCascadeFailedError) {
+        throw error;
+      }
+      throw new GeneralInternalServerError();
     }
   }
 }
