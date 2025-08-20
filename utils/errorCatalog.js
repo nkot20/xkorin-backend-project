@@ -2094,6 +2094,34 @@ const ERROR_CATALOG = {
       fr: "Institution non trouvée pour l'employé",
     },
   },
+
+  // Program Deletion Errors
+  PROGRAM_HAS_PARTICIPANTS: {
+    code: "PROGRAM_HAS_PARTICIPANTS",
+    status: 409,
+    messages: {
+      en: "Cannot delete program with existing participants or projects",
+      fr: "Impossible de supprimer un programme avec des participants ou projets existants",
+    },
+  },
+
+  PROGRAM_DELETION_CASCADE_FAILED: {
+    code: "PROGRAM_DELETION_CASCADE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to delete associated program data",
+      fr: "Échec de la suppression des données associées au programme",
+    },
+  },
+
+  INVALID_PROGRAM_ID_FORMAT: {
+    code: "INVALID_PROGRAM_ID_FORMAT",
+    status: 400,
+    messages: {
+      en: "Invalid program ID format",
+      fr: "Format d'identifiant de programme invalide",
+    },
+  },
 };
 
 module.exports = { ERROR_CATALOG };

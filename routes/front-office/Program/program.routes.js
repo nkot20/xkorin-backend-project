@@ -125,6 +125,14 @@ router.get(
 );
 
 /**
+ * @route DELETE /delete/:id
+ * @desc Delete a program
+ * @access Public
+ * @param {string} id - The ID of the program to delete
+ */
+router.delete("/:id", asyncHandler(ProgramController.deleteProgram));
+
+/**
  * @route PATCH /archived/:id
  * @desc Archive a program
  * @access Public
@@ -340,7 +348,7 @@ router.get(
  * @route GET /:programId/participants-stats
  * @desc Retrieves participant statistics by phase and stage for a program
  * @access Private
- * @param {string} programId - Program ID 
+ * @param {string} programId - Program ID
  */
 router.get(
   "/:programId/participants-stats",
