@@ -24,6 +24,7 @@ const activitySectorRouter = require("./ActivitySector");
 const resourceRouter = require("./Ressource");
 const needRangeRouter = require("./NeedRange");
 const juryRouter = require("./Jury");
+const dashboardUsagerRouter = require("./dashboard-usager");
 
 router.use("/category", categoryRouter);
 router.use("/sub-category", subCategoryRouter);
@@ -49,5 +50,6 @@ router.use("/activity-sectors", activitySectorRouter);
 router.use("/resources", resourceRouter);
 router.use("/need-range", needRangeRouter);
 router.use("/jury", juryRouter);
+router.use("/dashboard-usager", dashboardUsagerRouter.dashboardUsagerRoutes);
 
 module.exports = router;
