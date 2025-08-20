@@ -5,6 +5,7 @@ const NoOpenProgramsFoundError = require("../exceptions/programs/NoOpenProgramsF
 const OpenProgramsFetchFailedError = require("../exceptions/programs/OpenProgramsFetchFailedError");
 const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
+const InvalidProgramIdFormatError = require("../exceptions/InvalidProgramIdFormatError");
 const CriteriaEligibility = require("../models/CriteriaEligibility");
 const User = require("../models/User");
 const Usager = require("../models/Usager");
@@ -964,6 +965,42 @@ class ProgramController {
       return res.status(200).json(phases);
     } catch (error) {
       logger.error(`Error in getProgramPhasesWithStepsAndStatuses controller: ${error.message}`);
+      
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "en")
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        return res.status(internalError.status).json({
+          success: false,
+          code: internalError.code,
+          message: internalError.getMessage(req.lang || "en")
+        });
+      }
+    }
+  }
+
+  async deleteProgram(req, res) {
+    try {
+      const { id } = req.params;
+      
+      // Validate MongoDB ObjectId
+      const mongoose = require('mongoose');
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        throw new InvalidProgramIdFormatError();
+      }
+
+      const result = await ProgramService.deleteProgram(id);
+      
+      return res.status(200).json({
+        success: true,
+        message: result.message
+      });
+    } catch (error) {
+      logger.error("Error deleting program:", error);
       
       if (error instanceof CustomError) {
         return res.status(error.status).json({

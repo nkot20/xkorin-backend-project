@@ -1171,6 +1171,14 @@ class ProgramRepository {
       throw new CandidaturesFetchFailedError();
     }
   }
+
+  async deleteById(id) {
+    try {
+      return await Program.findByIdAndDelete(id);
+    } catch (error) {
+      throw error;
+    }
+  }
 }
 
 module.exports = new ProgramRepository();
