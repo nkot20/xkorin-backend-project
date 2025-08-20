@@ -4,20 +4,20 @@ const logger = require("../logger");
 
 /**
  * Middleware to authenticate users with Keycloak
- * Only checks valid Keycloak tokens
+ * Reads tokens from cookies (preferred) or Authorization header (fallback)
  */
 const authenticateKeycloak = async (req, res, next) => {
   try {
-    const authHeader = req.headers.authorization;
-
-    if (!authHeader) {
-      return res.status(401).json({
-        success: false,
-        message: "Authentication required",
-      });
+    // Try to get token from cookies first (new method)
+    let token = req.cookies?.accessToken;
+    
+    // Fallback to Authorization header (old method for backward compatibility)
+    if (!token) {
+      const authHeader = req.headers.authorization;
+      if (authHeader) {
+        token = authHeader.split(" ")[1]; // Extract token from "Bearer <token>"
+      }
     }
-
-    const token = authHeader.split(" ")[1]; // Extract token from "Bearer <token>"
 
     if (!token) {
       return res.status(401).json({
