@@ -480,6 +480,41 @@ class AuthService {
     }
   }
 
+  async refreshTokenWithKeycloak(refreshToken) {
+    const { baseUrl, realm, clientId, clientSecret } =
+      require("../config/config").keycloak;
+    try {
+      const tokenResponse = await axios.post(
+        `${baseUrl}/realms/${realm}/protocol/openid-connect/token`,
+        new URLSearchParams({
+          grant_type: "refresh_token",
+          client_id: clientId,
+          client_secret: clientSecret,
+          refresh_token: refreshToken,
+        }),
+        { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
+      );
+      
+      // Log token expiration times for debugging
+      logger.info(`🔄 Token refresh successful`);
+      logger.info(`🔑 New access token expires in: ${tokenResponse.data.expires_in} seconds (${Math.floor(tokenResponse.data.expires_in/60)} minutes)`);
+      logger.info(`🔄 New refresh token expires in: ${tokenResponse.data.refresh_expires_in} seconds (${Math.floor(tokenResponse.data.refresh_expires_in/(60*60*24))} days)`);
+      
+      return tokenResponse.data;
+    } catch (error) {
+      logger.error("Keycloak token refresh error:", {
+        status: error.response?.status,
+        data: error.response?.data,
+      });
+
+      if (error.response && (error.response.status === 401 || error.response.status === 400)) {
+        throw new AuthInvalidCredentialsError();
+      }
+
+      throw error;
+    }
+  }
+
   async authenticateUserWithKeycloak(email, password) {
     const { baseUrl, realm, clientId, clientSecret } =
       require("../config/config").keycloak;
