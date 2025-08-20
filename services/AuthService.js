@@ -304,9 +304,20 @@ class AuthService {
       // Get tokens from Keycloak
       const tokens = await this.authenticateUserWithKeycloak(email, password);
 
+      // Create user data without sensitive fields
+      const userData = { ...user._doc };
+      
+      // Remove sensitive fields from user data
+      delete userData.password;
+      delete userData.salt;
+      delete userData.resetToken;
+      delete userData.resetTokenExpiration;
+      delete userData.validationToken;
+      delete userData.validationExpirationToken;
+      
       let responseData = {
-        ...tokens,
-        user: { ...user._doc },
+        user: userData,
+        tokens: tokens, // Keep tokens for setting cookies in controller
       };
 
       // Add password change requirement flag if present
