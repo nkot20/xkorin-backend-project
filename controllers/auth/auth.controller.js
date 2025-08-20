@@ -54,6 +54,42 @@ class AuthController {
       const lang = req.lang;
       const credentials = req.body;
       const result = await authService.signin(credentials, lang);
+
+      // If tokens are present, set them as httpOnly cookies
+      if (result.tokens) {
+        const { access_token, refresh_token, expires_in, refresh_expires_in } =
+          result.tokens;
+
+        // Set access token cookie (expires based on expires_in from Keycloak)
+        res.cookie("accessToken", access_token, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "strict",
+          maxAge: expires_in * 1000, // Convert seconds to milliseconds
+        });
+
+        // Set refresh token cookie (expires based on refresh_expires_in from Keycloak)
+        res.cookie("refreshToken", refresh_token, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "strict",
+          maxAge: refresh_expires_in * 1000, // Convert seconds to milliseconds
+        });
+
+        logger.info(`🍪 Cookies set for user: ${result.user.email}`);
+        logger.info(
+          `🔑 Access token expires in: ${Math.floor(expires_in / 60)} minutes`
+        );
+        logger.info(
+          `🔄 Refresh token expires in: ${Math.floor(
+            refresh_expires_in / (60 * 60 * 24)
+          )} days`
+        );
+
+        // Remove tokens from response, only return user data
+        delete result.tokens;
+      }
+
       res.status(200).json(result);
     } catch (error) {
       logger.error("Error during user signin:", error, {
@@ -68,6 +104,36 @@ class AuthController {
       } else {
         res.status(500).json({ message: error || "Error during user signin." });
       }
+    }
+  }
+
+  async logout(req, res) {
+    try {
+      // Clear cookies
+      res.clearCookie("accessToken", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+      });
+
+      res.clearCookie("refreshToken", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+      });
+
+      logger.info(`🍪 Cookies cleared for logout`);
+
+      res.status(200).json({
+        success: true,
+        message: "Successfully logged out",
+      });
+    } catch (error) {
+      logger.error("Error during logout:", error);
+      res.status(500).json({
+        success: false,
+        message: "Error during logout",
+      });
     }
   }
 
@@ -167,37 +233,37 @@ class AuthController {
     }
   }
 
-  async logout(req, res, next) {
-    try {
-      const refreshToken = req.headers["x-refresh-token"];
-      if (!refreshToken) {
-        return res.status(400).json({ message: "Missing refresh token." });
-      }
+  // async logout(req, res, next) {
+  //   try {
+  //     const refreshToken = req.headers["x-refresh-token"];
+  //     if (!refreshToken) {
+  //       return res.status(400).json({ message: "Missing refresh token." });
+  //     }
 
-      try {
-        await authService.logout(refreshToken);
-        return res.status(200).json({ message: "Logout successful." });
-      } catch (error) {
-        if (error instanceof AuthInvalidTokenError) {
-          return res.status(401).json({
-            code: error.code,
-            message: error.getMessage(req.lang),
-          });
-        }
-        throw error; // Rethrow for general error handling
-      }
-    } catch (error) {
-      logger.error("Error during logout:", error.message || error);
-      if (error instanceof CustomError) {
-        res.status(error.status).json({
-          code: error.code,
-          message: error.getMessage(req.lang),
-        });
-      } else {
-        res.status(500).json({ message: error.message || "Failed to logout." });
-      }
-    }
-  }
+  //     try {
+  //       await authService.logout(refreshToken);
+  //       return res.status(200).json({ message: "Logout successful." });
+  //     } catch (error) {
+  //       if (error instanceof AuthInvalidTokenError) {
+  //         return res.status(401).json({
+  //           code: error.code,
+  //           message: error.getMessage(req.lang),
+  //         });
+  //       }
+  //       throw error; // Rethrow for general error handling
+  //     }
+  //   } catch (error) {
+  //     logger.error("Error during logout:", error.message || error);
+  //     if (error instanceof CustomError) {
+  //       res.status(error.status).json({
+  //         code: error.code,
+  //         message: error.getMessage(req.lang),
+  //       });
+  //     } else {
+  //       res.status(500).json({ message: error.message || "Failed to logout." });
+  //     }
+  //   }
+  // }
 
   async resetPassword(req, res) {
     try {
