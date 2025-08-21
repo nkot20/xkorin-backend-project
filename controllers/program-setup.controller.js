@@ -3,6 +3,13 @@ const logger = require("../logger");
 const CustomError = require("../exceptions/CustomError");
 const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
 const InvalidProgramDatesError = require("../exceptions/programs/InvalidProgramDatesError");
+const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
+const ProgramUpdateValidationFailedError = require("../exceptions/programs/ProgramUpdateValidationFailedError");
+const ProgramUpdateUnauthorizedError = require("../exceptions/programs/ProgramUpdateUnauthorizedError");
+const ProgramUpdateConflictError = require("../exceptions/programs/ProgramUpdateConflictError");
+const ProgramSetupInvalidDatesError = require("../exceptions/programs/ProgramSetupInvalidDatesError");
+const ProgramSetupMissingDataError = require("../exceptions/programs/ProgramSetupMissingDataError");
+const ProgramSetupModificationFailedError = require("../exceptions/programs/ProgramSetupModificationFailedError");
 
 /**
  * Controller for program setup
@@ -309,6 +316,157 @@ class ProgramSetupController {
       return res.status(500).json({
         status: false,
         message: "An error occurred during complete program setup",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Handles updating a complete program setup
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
+   */
+  async updateCompleteProgram(req, res) {
+    try {
+      const { programId } = req.params;
+      logger.info(`Request received for updating complete program setup ${programId}`);
+
+      // Process uploaded files for the general info section
+      const payload = { ...req.body };
+
+      if (req.files) {
+        if (!payload.generalInfo) {
+          payload.generalInfo = {};
+        }
+
+        // Process logo file if uploaded
+        if (req.files.logoProgram && req.files.logoProgram.length > 0) {
+          const logoFile = req.files.logoProgram[0];
+          // Store relative path to the logo file
+          payload.generalInfo.logoProgram = `/${logoFile.path.replace(
+            /\\/g,
+            "/"
+          )}`;
+        }
+
+        // Process signature file if uploaded
+        if (
+          req.files.coordinatorSignature &&
+          req.files.coordinatorSignature.length > 0
+        ) {
+          const signatureFile = req.files.coordinatorSignature[0];
+          // Store relative path to the signature file
+          payload.generalInfo.coordinatorSignature = `/${signatureFile.path.replace(
+            /\\/g,
+            "/"
+          )}`;
+        }
+      }
+
+      // Call service
+      const result = await programSetupService.updateCompleteProgram(programId, payload);
+
+      // Return response
+      return res.status(200).json({
+        status: true,
+        message: "Program updated successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error(`Error updating complete program setup: ${error.message}`);
+
+      // Handle specific program update errors
+      if (error instanceof ProgramNotFoundError) {
+        return res.status(404).json({
+          status: false,
+          message: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      if (error instanceof ProgramUpdateValidationFailedError) {
+        return res.status(400).json({
+          status: false,
+          message: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      if (error instanceof ProgramUpdateUnauthorizedError) {
+        return res.status(403).json({
+          status: false,
+          message: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      if (error instanceof ProgramUpdateConflictError) {
+        return res.status(409).json({
+          status: false,
+          message: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      // Handle InvalidProgramDatesError and ProgramSetupInvalidDatesError
+      if (error instanceof InvalidProgramDatesError || error instanceof ProgramSetupInvalidDatesError) {
+        return res.status(400).json({
+          status: false,
+          message: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      // Handle ImprintNotFoundError specifically
+      if (error instanceof ImprintNotFoundError) {
+        return res.status(404).json({
+          status: false,
+          message: "One or more selected imprints do not exist",
+          error: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      // Handle ProgramSetupMissingDataError
+      if (error instanceof ProgramSetupMissingDataError) {
+        return res.status(400).json({
+          status: false,
+          message: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      // Handle ProgramSetupModificationFailedError
+      if (error instanceof ProgramSetupModificationFailedError) {
+        return res.status(500).json({
+          status: false,
+          message: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      // Handle other CustomErrors
+      if (error instanceof CustomError) {
+        return res.status(error.status || 500).json({
+          status: false,
+          message: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      // Default error handling
+      return res.status(500).json({
+        status: false,
+        message: "An error occurred while updating the program",
         error: error.message,
       });
     }

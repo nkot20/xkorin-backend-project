@@ -264,4 +264,17 @@ router.post(
   programSetupController.setupCompleteProgram
 );
 
+/**
+ * @route PUT /api/program-setup/:programId/update
+ * @desc Updates a complete program in a single operation
+ * @access Private/Admin
+ */
+router.put(
+  "/:programId/update",
+  validateParams(programIdSchema),
+  uploadProgramImages,
+  validateRequest(completeSetupSchema),
+  programSetupController.updateCompleteProgram
+);
+
 module.exports = router;
