@@ -148,6 +148,22 @@ class ProgramImprintService {
         }
       }
 
+      async deleteByProgramId(programId) {
+        try {
+          if (!programId) {
+            throw new ProgramImprintInvalidDataError();
+          }
+
+          return await programImprintRepository.deleteByProgramId(programId);
+        } catch (error) {
+          if (error instanceof ProgramImprintInvalidDataError) {
+            throw error;
+          }
+          logger.error('Error deleting program imprints:', error);
+          throw new ProgramImprintCreationFailedError();
+        }
+      }
+
 }
 
 const programImprintService = new ProgramImprintService();
