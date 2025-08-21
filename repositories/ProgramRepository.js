@@ -40,6 +40,14 @@ class ProgramRepository {
     }
   }
 
+  async update(id, payload) {
+    try {
+      return await Program.findByIdAndUpdate(id, payload, { new: true });
+    } catch (error) {
+      throw error;
+    }
+  }
+
   async find() {
     try {
       return await Program.find();

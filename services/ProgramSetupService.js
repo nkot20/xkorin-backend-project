@@ -29,6 +29,12 @@ const PhaseAlreadyExistsError = require("../exceptions/programs/PhaseAlreadyExis
 const InstitutionNotFoundError = require("../exceptions/Institution/InstitutionNotFoundError");
 const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
 const InvalidProgramDatesError = require("../exceptions/programs/InvalidProgramDatesError");
+const ProgramUpdateValidationFailedError = require("../exceptions/programs/ProgramUpdateValidationFailedError");
+const ProgramUpdateUnauthorizedError = require("../exceptions/programs/ProgramUpdateUnauthorizedError");
+const ProgramUpdateConflictError = require("../exceptions/programs/ProgramUpdateConflictError");
+const ProgramSetupInvalidDatesError = require("../exceptions/programs/ProgramSetupInvalidDatesError");
+const ProgramSetupMissingDataError = require("../exceptions/programs/ProgramSetupMissingDataError");
+const ProgramSetupModificationFailedError = require("../exceptions/programs/ProgramSetupModificationFailedError");
 const institutionService = require("./InstitutionService");
 
 /**
@@ -555,6 +561,168 @@ class ProgramSetupService {
       }
 
       throw error;
+    }
+  }
+
+  /**
+   * Update a complete program in a single operation
+   * @param {string} programId - Program ID to update
+   * @param {Object} programSetupData - Complete program setup data for update
+   * @returns {Promise<Object>} Update result with program and updated elements
+   */
+  async updateCompleteProgram(programId, programSetupData) {
+    try {
+      logger.info(`Updating complete program: ${programId}`);
+
+      // Check if program exists
+      const existingProgram = await programRepository.findById(programId);
+      if (!existingProgram) {
+        throw new ProgramNotFoundError();
+      }
+
+      const result = {};
+
+      // Step 1: Update general information if provided
+      if (programSetupData.generalInfo) {
+        // Verify institution if changed
+        if (programSetupData.generalInfo.institutionId) {
+          const institution = await institutionService.getInstitutionById(
+            programSetupData.generalInfo.institutionId
+          );
+          if (!institution) {
+            throw new InstitutionNotFoundError();
+          }
+        }
+
+        // Configure target institution if necessary
+        if (programSetupData.generalInfo.targetInstitutionId === "Nothing") {
+          const defaultInstitution =
+            await institutionService.getInstitutionByName("Xkorin");
+          programSetupData.generalInfo.targetInstitutionId = defaultInstitution._id;
+        }
+
+        // Validate imprints if provided
+        if (programSetupData.generalInfo.imprintIds) {
+          await this.validateImprints(programSetupData.generalInfo.imprintIds);
+        }
+
+        // Update program general information
+        const updatedProgram = await programRepository.update(
+          programId,
+          programSetupData.generalInfo
+        );
+        result.program = updatedProgram;
+
+        // Update imprints associations if provided
+        if (programSetupData.generalInfo.imprintIds) {
+          // Remove existing associations
+          await programImprintService.deleteByProgramId(programId);
+          
+          // Create new associations
+          if (programSetupData.generalInfo.imprintIds.length > 0) {
+            await Promise.all(
+              programSetupData.generalInfo.imprintIds.map(async (imprintId) => {
+                return await programImprintService.create({
+                  imprintId,
+                  programId: programId,
+                });
+              })
+            );
+          }
+        }
+      }
+
+      // Step 2: Update eligibility criteria if provided
+      if (
+        programSetupData.eligibilityCriteria &&
+        Array.isArray(programSetupData.eligibilityCriteria)
+      ) {
+        // Remove existing eligibility criteria
+        await CriteriaEligibility.deleteMany({ programId });
+        
+        // Add new eligibility criteria if any
+        if (programSetupData.eligibilityCriteria.length > 0) {
+          result.eligibilityCriteria = await this.addEligibilityCriteria(
+            programId,
+            programSetupData.eligibilityCriteria
+          );
+        } else {
+          result.eligibilityCriteria = [];
+        }
+      }
+
+      // Step 3: Update assessment criteria if provided
+      if (
+        programSetupData.assessmentCriteria &&
+        Array.isArray(programSetupData.assessmentCriteria)
+      ) {
+        // Remove existing assessment criteria
+        await CriteriaAssessment.deleteMany({ programId });
+        
+        // Add new assessment criteria if any
+        if (programSetupData.assessmentCriteria.length > 0) {
+          result.assessmentCriteria = await this.addAssessmentCriteria(
+            programId,
+            programSetupData.assessmentCriteria
+          );
+        } else {
+          result.assessmentCriteria = [];
+        }
+      }
+
+      // Step 4: Update phases if provided
+      if (programSetupData.phases && Array.isArray(programSetupData.phases)) {
+        // Remove existing phase programs
+        await PhaseProgram.deleteMany({ programId });
+        
+        // Add new phases if any
+        if (programSetupData.phases.length > 0) {
+          result.phases = await this.setupProgramPhases(
+            programId,
+            programSetupData.phases
+          );
+        } else {
+          result.phases = [];
+        }
+      }
+
+      // Get the updated program for auto-opening check
+      const finalProgram = result.program || existingProgram;
+      
+      // Step 5: Check if program should be auto-opened (if updated to start today)
+      if (result.phases) {
+        await this.checkAndAutoOpenProgram(finalProgram, result.phases);
+        
+        // Reload phases to reflect any auto-opening changes
+        if (result.phases.length > 0) {
+          result.phases = await PhaseProgram.find({ programId: programId });
+          logger.info(`Reloaded ${result.phases.length} phases after auto-opening check`);
+        }
+      }
+
+      logger.info(`Complete program update successful for program: ${programId}`);
+      return result;
+    } catch (error) {
+      logger.error(`Error during complete program update: ${error.message}`);
+
+      // Rethrow specific errors
+      if (
+        error instanceof ProgramNotFoundError ||
+        error instanceof InstitutionNotFoundError ||
+        error instanceof ImprintNotFoundError ||
+        error instanceof InvalidProgramDatesError ||
+        error instanceof StandardFieldNotFoundError ||
+        error instanceof OptionNotFoundError ||
+        error instanceof ProgramUpdateValidationFailedError ||
+        error instanceof ProgramUpdateUnauthorizedError ||
+        error instanceof ProgramUpdateConflictError ||
+        error instanceof ProgramSetupInvalidDatesError ||
+        error instanceof ProgramSetupMissingDataError
+      ) {
+        throw error;
+      }
+
+      throw new ProgramSetupModificationFailedError();
     }
   }
 }

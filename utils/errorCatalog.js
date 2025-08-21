@@ -2122,6 +2122,61 @@ const ERROR_CATALOG = {
       fr: "Format d'identifiant de programme invalide",
     },
   },
+
+  // Program Modification Errors
+  PROGRAM_UPDATE_VALIDATION_FAILED: {
+    code: "PROGRAM_UPDATE_VALIDATION_FAILED",
+    status: 400,
+    messages: {
+      en: "Program update validation failed",
+      fr: "Échec de la validation de modification du programme",
+    },
+  },
+
+  PROGRAM_UPDATE_UNAUTHORIZED: {
+    code: "PROGRAM_UPDATE_UNAUTHORIZED",
+    status: 403,
+    messages: {
+      en: "Unauthorized to update this program",
+      fr: "Non autorisé à modifier ce programme",
+    },
+  },
+
+  PROGRAM_UPDATE_CONFLICT: {
+    code: "PROGRAM_UPDATE_CONFLICT",
+    status: 409,
+    messages: {
+      en: "Program cannot be updated due to current status",
+      fr: "Le programme ne peut pas être modifié en raison de son statut actuel",
+    },
+  },
+
+  PROGRAM_SETUP_INVALID_DATES: {
+    code: "PROGRAM_SETUP_INVALID_DATES",
+    status: 400,
+    messages: {
+      en: "Invalid date configuration in program phases or steps",
+      fr: "Configuration de dates invalide dans les phases ou étapes du programme",
+    },
+  },
+
+  PROGRAM_SETUP_MISSING_DATA: {
+    code: "PROGRAM_SETUP_MISSING_DATA",
+    status: 400,
+    messages: {
+      en: "Required program setup data is missing",
+      fr: "Données de configuration de programme requises manquantes",
+    },
+  },
+
+  PROGRAM_SETUP_MODIFICATION_FAILED: {
+    code: "PROGRAM_SETUP_MODIFICATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to modify complete program setup",
+      fr: "Échec de la modification de la configuration complète du programme",
+    },
+  },
 };
 
 module.exports = { ERROR_CATALOG };

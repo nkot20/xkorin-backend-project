@@ -50,6 +50,15 @@ class ProgramImprintRepository {
         // Bulk insert
         return ProgramImprint.insertMany(payloadArray);
       }
+
+      async deleteByProgramId(programId) {
+        try {
+          return await ProgramImprint.deleteMany({ programId });
+        } catch (error) {
+          logger.error("Error deleting program imprints by programId: ", error);
+          throw new GeneralInternalServerError();
+        }
+      }
 }
 
 module.exports = new ProgramImprintRepository();
