@@ -228,6 +228,183 @@ class DashboardInstitutionController {
       });
     }
   }
+
+  /**
+   * Get dashboard overview with program completion score, participants count, and programs count
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getDashboardOverview(req, res) {
+    try {
+      const { institutionId } = req.params;
+      
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_INSTITUTION_ID",
+          message: "Institution ID is required"
+        });
+      }
+
+      const dashboardOverview = await DashboardInstitutionService.getDashboardOverview(institutionId);
+
+      return res.status(200).json({
+        success: true,
+        data: dashboardOverview
+      });
+
+    } catch (error) {
+      logger.error("Error in getDashboardOverview controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+
+  /**
+   * Get participants who were not accepted during different phases for "Leave no one behind" analysis
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getLeaveNoOneBehindAnalysis(req, res) {
+    try {
+      const { institutionId } = req.params;
+      
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_INSTITUTION_ID",
+          message: "Institution ID is required"
+        });
+      }
+
+      const leaveNoOneBehindData = await DashboardInstitutionService.getLeaveNoOneBehindAnalysis(institutionId);
+
+      return res.status(200).json({
+        success: true,
+        data: leaveNoOneBehindData
+      });
+
+    } catch (error) {
+      logger.error("Error in getLeaveNoOneBehindAnalysis controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+
+  /**
+   * Get average imprint score for all programs of an institution
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getAverageImprintScore(req, res) {
+    try {
+      const { institutionId } = req.params;
+      
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_INSTITUTION_ID",
+          message: "Institution ID is required"
+        });
+      }
+
+      const averageImprintScore = await DashboardInstitutionService.getAverageImprintScore(institutionId);
+
+      return res.status(200).json({
+        success: true,
+        data: averageImprintScore
+      });
+
+    } catch (error) {
+      logger.error("Error in getAverageImprintScore controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+
+  /**
+   * Get geographic distribution of programs for an institution with filters
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getGeographicDistribution(req, res) {
+    try {
+      const { institutionId } = req.params;
+      const { filter, value } = req.query;
+      
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_INSTITUTION_ID",
+          message: "Institution ID is required"
+        });
+      }
+
+      const geographicDistribution = await DashboardInstitutionService.getGeographicDistribution(institutionId, filter, value);
+
+      return res.status(200).json({
+        success: true,
+        data: geographicDistribution
+      });
+
+    } catch (error) {
+      logger.error("Error in getGeographicDistribution controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
 }
 
 module.exports = new DashboardInstitutionController();

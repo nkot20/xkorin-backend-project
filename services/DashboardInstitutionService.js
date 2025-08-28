@@ -912,6 +912,633 @@ class DashboardInstitutionService {
       material: materialTotal
     };
   }
+
+  /**
+   * Get dashboard overview with program completion score, participants count, and programs count
+   * @param {string} institutionId - Institution ID
+   * @returns {Promise<Object>} Dashboard overview data
+   */
+  async getDashboardOverview(institutionId) {
+    try {
+      logger.info(`Getting dashboard overview for institution: ${institutionId}`);
+
+      if (!institutionId || !this.isValidObjectId(institutionId)) {
+        logger.warn(`Invalid institution ID format: ${institutionId}`);
+        throw new CustomError("INVALID_INSTITUTION_ID", 400, {
+          en: "Invalid institution ID format",
+          fr: "Format d'ID d'institution invalide",
+        });
+      }
+
+      const institution = await Institution.findById(institutionId);
+      if (!institution) {
+        logger.warn(`Institution not found with ID: ${institutionId}`);
+        throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
+          en: "Institution not found",
+          fr: "Institution non trouvée",
+        });
+      }
+
+      const programs = await Program.find({ institutionId });
+      const programIds = programs.map(p => p._id);
+
+      const PhaseProgram = require("../models/PhaseProgram");
+
+      let totalCompletionScore = 0;
+      let programsWithPhases = 0;
+
+      for (const program of programs) {
+        try {
+          const phasePrograms = await PhaseProgram.find({ 
+            programId: program._id,
+            status: { $in: ["Current Phase", "Completed"] }
+          }).populate('phaseId');
+
+          if (phasePrograms.length > 0) {
+            programsWithPhases++;
+            
+            for (const phaseProgram of phasePrograms) {
+              if (phaseProgram.phaseId && phaseProgram.phaseId.number === 1) {
+                const totalSteps = phaseProgram.steps ? phaseProgram.steps.length : 0;
+                if (totalSteps > 0) {
+                  const completedSteps = phaseProgram.steps.filter(step => 
+                    step.status === "Completed"
+                  ).length;
+                  
+                  const phaseCompletionScore = (completedSteps / totalSteps) * 100;
+                  totalCompletionScore += phaseCompletionScore;
+                }
+                break;
+              }
+            }
+          }
+        } catch (error) {
+          logger.warn(`Error calculating completion for program ${program._id}: ${error.message}`);
+        }
+      }
+
+      const averageCompletionScore = programsWithPhases > 0 
+        ? Math.round(totalCompletionScore / programsWithPhases) 
+        : 0;
+
+      const totalParticipants = programIds.length > 0 
+        ? await Participant.countDocuments({ programId: { $in: programIds } })
+        : 0;
+
+      const totalPrograms = programs.length;
+
+      const result = {
+        programCompletionScore: averageCompletionScore,
+        participantsAllPrograms: totalParticipants,
+        programmesKnow: totalPrograms
+      };
+
+      logger.info(`Dashboard overview retrieved for institution: ${institutionId}`);
+      return result;
+
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error(`Error getting dashboard overview: ${error.message}`);
+      throw new CustomError("DASHBOARD_OVERVIEW_FAILED", 500, {
+        en: "Failed to retrieve dashboard overview",
+        fr: "Échec de la récupération de l'aperçu du tableau de bord",
+      });
+    }
+  }
+
+  /**
+   * Get participants who were not accepted during different phases for "Leave no one behind" analysis
+   * @param {string} institutionId - Institution ID
+   * @returns {Promise<Object>} Leave no one behind analysis data
+   */
+  async getLeaveNoOneBehindAnalysis(institutionId) {
+    try {
+      logger.info(`Getting leave no one behind analysis for institution: ${institutionId}`);
+
+      if (!institutionId || !this.isValidObjectId(institutionId)) {
+        logger.warn(`Invalid institution ID format: ${institutionId}`);
+        throw new CustomError("INVALID_INSTITUTION_ID", 400, {
+          en: "Invalid institution ID format",
+          fr: "Format d'ID d'institution invalide",
+        });
+      }
+
+      const institution = await Institution.findById(institutionId);
+      if (!institution) {
+        logger.warn(`Institution not found with ID: ${institutionId}`);
+        throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
+          en: "Institution not found",
+          fr: "Institution non trouvée",
+        });
+      }
+
+      const programs = await Program.find({ institutionId });
+      const programIds = programs.map(p => p._id);
+
+      if (programIds.length === 0) {
+        return {
+          phases: [
+            { phaseNumber: 1, phaseName: "Phase 1", notAccepted: 0, total: 0 },
+            { phaseNumber: 2, phaseName: "Phase 2", notAccepted: 0, total: 0 },
+            { phaseNumber: 3, phaseName: "Phase 3", notAccepted: 0, total: 0 },
+            { phaseNumber: 4, phaseName: "Phase 4", notAccepted: 0, total: 0 }
+          ],
+          chartData: [],
+          summary: { totalNotAccepted: 0, totalParticipants: 0 }
+        };
+      }
+
+      const PhaseProgram = require("../models/PhaseProgram");
+      const Phase = require("../models/Phase");
+
+      const phasesData = [];
+
+      for (let phaseNumber = 1; phaseNumber <= 4; phaseNumber++) {
+        const phase = await Phase.findOne({ number: phaseNumber });
+        const phaseName = phase ? phase.name : `Phase ${phaseNumber}`;
+
+        let notAcceptedCount = 0;
+        let totalParticipantsInPhase = 0;
+
+        for (const programId of programIds) {
+          try {
+            const phaseProgram = await PhaseProgram.findOne({
+              programId: programId,
+              phaseId: phase ? phase._id : null
+            });
+
+            if (phaseProgram && (phaseProgram.status === "Current Phase" || phaseProgram.status === "Completed")) {
+              const participants = await Participant.find({ programId: programId });
+              totalParticipantsInPhase += participants.length;
+
+              switch (phaseNumber) {
+                case 1:
+                  notAcceptedCount += participants.filter(p => 
+                    p.status === ParticipantStatus.REJECTED || 
+                    p.status === ParticipantStatus.PENDING
+                  ).length;
+                  break;
+                case 2:
+                  notAcceptedCount += participants.filter(p => 
+                    p.status === ParticipantStatus.REJECTED ||
+                    (p.status !== ParticipantStatus.APPROVED && 
+                     p.status !== ParticipantStatus.PRESELECTED &&
+                     p.status !== ParticipantStatus.COMPLETED)
+                  ).length;
+                  break;
+                case 3:
+                  notAcceptedCount += participants.filter(p => 
+                    p.status === ParticipantStatus.REJECTED ||
+                    (p.status !== ParticipantStatus.PRESELECTED && 
+                     p.status !== ParticipantStatus.COMPLETED)
+                  ).length;
+                  break;
+                case 4:
+                  notAcceptedCount += participants.filter(p => 
+                    p.status !== ParticipantStatus.COMPLETED
+                  ).length;
+                  break;
+              }
+            }
+          } catch (error) {
+            logger.warn(`Error analyzing phase ${phaseNumber} for program ${programId}: ${error.message}`);
+          }
+        }
+
+        phasesData.push({
+          phaseNumber,
+          phaseName,
+          notAccepted: notAcceptedCount,
+          total: totalParticipantsInPhase,
+          acceptanceRate: totalParticipantsInPhase > 0 
+            ? Math.round(((totalParticipantsInPhase - notAcceptedCount) / totalParticipantsInPhase) * 100) 
+            : 0
+        });
+      }
+
+      const chartData = phasesData.map(phase => ({
+        phase: phase.phaseName,
+        notAccepted: phase.notAccepted,
+        accepted: phase.total - phase.notAccepted,
+        total: phase.total,
+        color: this.getPhaseColor(phase.phaseNumber)
+      }));
+
+      const totalNotAccepted = phasesData.reduce((sum, phase) => sum + phase.notAccepted, 0);
+      const totalParticipants = phasesData.reduce((sum, phase) => sum + phase.total, 0);
+
+      const result = {
+        phases: phasesData,
+        chartData,
+        summary: {
+          totalNotAccepted,
+          totalParticipants,
+          overallAcceptanceRate: totalParticipants > 0 
+            ? Math.round(((totalParticipants - totalNotAccepted) / totalParticipants) * 100) 
+            : 0
+        }
+      };
+
+      logger.info(`Leave no one behind analysis retrieved for institution: ${institutionId}`);
+      return result;
+
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error(`Error getting leave no one behind analysis: ${error.message}`);
+      throw new CustomError("LEAVE_NO_ONE_BEHIND_ANALYSIS_FAILED", 500, {
+        en: "Failed to retrieve leave no one behind analysis",
+        fr: "Échec de la récupération de l'analyse 'Leave no one behind'",
+      });
+    }
+  }
+
+  /**
+   * Get color for phase visualization
+   * @param {number} phaseNumber - Phase number
+   * @returns {string} Color code
+   */
+  getPhaseColor(phaseNumber) {
+    const phaseColors = {
+      1: "#EF4444", // Red
+      2: "#F59E0B", // Orange
+      3: "#10B981", // Green
+      4: "#3B82F6"  // Blue
+    };
+    return phaseColors[phaseNumber] || "#9CA3AF";
+  }
+
+  /**
+   * Get average imprint score for all programs of an institution
+   * @param {string} institutionId - Institution ID
+   * @returns {Promise<Object>} Average imprint score data
+   */
+  async getAverageImprintScore(institutionId) {
+    try {
+      logger.info(`Getting average imprint score for institution: ${institutionId}`);
+
+      if (!institutionId || !this.isValidObjectId(institutionId)) {
+        logger.warn(`Invalid institution ID format: ${institutionId}`);
+        throw new CustomError("INVALID_INSTITUTION_ID", 400, {
+          en: "Invalid institution ID format",
+          fr: "Format d'ID d'institution invalide",
+        });
+      }
+
+      const institution = await Institution.findById(institutionId);
+      if (!institution) {
+        logger.warn(`Institution not found with ID: ${institutionId}`);
+        throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
+          en: "Institution not found",
+          fr: "Institution non trouvée",
+        });
+      }
+
+      const programs = await Program.find({ institutionId });
+      if (programs.length === 0) {
+        return {
+          averageScore: 0,
+          totalExams: 0,
+          totalPrograms: 0,
+          imprintDetails: []
+        };
+      }
+
+      const programIds = programs.map(p => p._id);
+      const ProgramProject = require("../models/ProgramProject");
+      const Project = require("../models/Project");
+      const Exam = require("../models/Exam");
+      const ImprintRepository = require("../repositories/ImprintRepository");
+
+      const programProjects = await ProgramProject.find({ 
+        programId: { $in: programIds } 
+      }).populate('projectId');
+
+      let allScores = [];
+      let totalExams = 0;
+      const imprintDetails = [];
+
+      for (const programProject of programProjects) {
+        if (programProject.projectId) {
+          const exams = await Exam.find({ 
+            projectId: programProject.projectId._id,
+            status: "completed"
+          });
+
+          for (const exam of exams) {
+            try {
+              const result = await ImprintRepository.getCciAndImprints(exam._id);
+              
+              if (result && result.imprints) {
+                totalExams++;
+                
+                for (const [imprintId, imprintData] of Object.entries(result.imprints)) {
+                  const score = imprintData.score || 0;
+                  allScores.push(score);
+
+                  const existingImprint = imprintDetails.find(i => i.imprintId === imprintId);
+                  if (existingImprint) {
+                    existingImprint.scores.push(score);
+                    existingImprint.totalScore += score;
+                  } else {
+                    imprintDetails.push({
+                      imprintId,
+                      imprintName: imprintData.category || `Imprint ${imprintId}`,
+                      scores: [score],
+                      totalScore: score
+                    });
+                  }
+                }
+              }
+            } catch (error) {
+              logger.warn(`Error calculating imprint scores for exam ${exam._id}: ${error.message}`);
+            }
+          }
+        }
+      }
+
+      const averageScore = allScores.length > 0 
+        ? Math.round((allScores.reduce((sum, score) => sum + score, 0) / allScores.length) * 100) / 100
+        : 0;
+
+      const finalImprintDetails = imprintDetails.map(imprint => ({
+        imprintId: imprint.imprintId,
+        imprintName: imprint.imprintName,
+        averageScore: Math.round((imprint.totalScore / imprint.scores.length) * 100) / 100,
+        examCount: imprint.scores.length,
+        minScore: Math.min(...imprint.scores),
+        maxScore: Math.max(...imprint.scores)
+      }));
+
+      const radarData = finalImprintDetails.map(imprint => ({
+        axis: imprint.imprintName,
+        value: imprint.averageScore,
+        fullMark: 100
+      }));
+
+      const result = {
+        averageScore,
+        totalExams,
+        totalPrograms: programs.length,
+        radarChart: {
+          data: radarData,
+          maxValue: 100
+        },
+        imprintDetails: finalImprintDetails,
+        summary: {
+          totalScoresAnalyzed: allScores.length,
+          scoreRange: {
+            min: allScores.length > 0 ? Math.min(...allScores) : 0,
+            max: allScores.length > 0 ? Math.max(...allScores) : 0
+          }
+        }
+      };
+
+      logger.info(`Average imprint score calculated for institution: ${institutionId}`);
+      return result;
+
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error(`Error getting average imprint score: ${error.message}`);
+      throw new CustomError("AVERAGE_IMPRINT_SCORE_FAILED", 500, {
+        en: "Failed to retrieve average imprint score",
+        fr: "Échec de la récupération du score moyen d'imprint",
+      });
+    }
+  }
+
+  /**
+   * Get geographic distribution of programs for an institution with filters
+   * @param {string} institutionId - Institution ID
+   * @param {string} filter - Geographic filter type: 'country', 'city', 'continent', 'region'
+   * @param {string} value - Optional filter value to search for specific location
+   * @returns {Promise<Object>} Geographic distribution data
+   */
+  async getGeographicDistribution(institutionId, filter = null, value = null) {
+    try {
+      logger.info(`Getting geographic distribution for institution: ${institutionId}, filter: ${filter}, value: ${value}`);
+
+      if (!institutionId || !this.isValidObjectId(institutionId)) {
+        logger.warn(`Invalid institution ID format: ${institutionId}`);
+        throw new CustomError("INVALID_INSTITUTION_ID", 400, {
+          en: "Invalid institution ID format",
+          fr: "Format d'ID d'institution invalide",
+        });
+      }
+
+      const institution = await Institution.findById(institutionId);
+      if (!institution) {
+        logger.warn(`Institution not found with ID: ${institutionId}`);
+        throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
+          en: "Institution not found",
+          fr: "Institution non trouvée",
+        });
+      }
+
+      const validFilters = ['country', 'city', 'continent', 'region'];
+      if (filter && !validFilters.includes(filter)) {
+        throw new CustomError("INVALID_FILTER", 400, {
+          en: "Invalid filter. Must be one of: country, city, continent, region",
+          fr: "Filtre invalide. Doit être un de: country, city, continent, region",
+        });
+      }
+
+      const programs = await Program.find({ institutionId });
+      const programIds = programs.map(p => p._id);
+
+      if (programIds.length === 0) {
+        return {
+          filter: filter || 'all',
+          totalPrograms: 0,
+          distribution: [],
+          summary: {
+            uniqueLocations: 0,
+            totalProjects: 0
+          }
+        };
+      }
+
+      const ProgramProject = require("../models/ProgramProject");
+      const Project = require("../models/Project");
+
+      const programProjects = await ProgramProject.find({ 
+        programId: { $in: programIds } 
+      }).populate('projectId');
+
+      const locationData = {};
+      let totalProjects = 0;
+      const continentMapping = this.getContinentMapping();
+
+      for (const programProject of programProjects) {
+        if (programProject.projectId && programProject.projectId.location) {
+          totalProjects++;
+          const location = programProject.projectId.location;
+
+          const countries = Array.isArray(location.country) ? location.country : [location.country];
+          const cities = Array.isArray(location.city) ? location.city : [location.city];
+          const regions = Array.isArray(location.region) ? location.region : [location.region];
+
+          if (filter === 'country' || !filter) {
+            countries.forEach(country => {
+              if (country && (!value || country.toLowerCase().includes(value.toLowerCase()))) {
+                const continent = continentMapping[country] || 'Unknown';
+                const key = filter === 'country' ? country : `${country} (${continent})`;
+                locationData[key] = (locationData[key] || 0) + 1;
+              }
+            });
+          }
+
+          if (filter === 'city' || !filter) {
+            cities.forEach(city => {
+              if (city && (!value || city.toLowerCase().includes(value.toLowerCase()))) {
+                const key = filter === 'city' ? city : city;
+                locationData[key] = (locationData[key] || 0) + 1;
+              }
+            });
+          }
+
+          if (filter === 'region' || !filter) {
+            regions.forEach(region => {
+              if (region && (!value || region.toLowerCase().includes(value.toLowerCase()))) {
+                const key = filter === 'region' ? region : region;
+                locationData[key] = (locationData[key] || 0) + 1;
+              }
+            });
+          }
+
+          if (filter === 'continent' || !filter) {
+            countries.forEach(country => {
+              const continent = continentMapping[country] || 'Unknown';
+              if (continent && (!value || continent.toLowerCase().includes(value.toLowerCase()))) {
+                const key = filter === 'continent' ? continent : continent;
+                locationData[key] = (locationData[key] || 0) + 1;
+              }
+            });
+          }
+        }
+      }
+
+      const distribution = Object.entries(locationData)
+        .map(([location, count]) => ({
+          location,
+          programCount: count,
+          percentage: totalProjects > 0 ? Math.round((count / totalProjects) * 100) : 0
+        }))
+        .sort((a, b) => b.programCount - a.programCount);
+
+      const result = {
+        filter: filter || 'all',
+        filterValue: value || null,
+        totalPrograms: programs.length,
+        distribution,
+        summary: {
+          uniqueLocations: distribution.length,
+          totalProjects,
+          topLocation: distribution.length > 0 ? distribution[0] : null
+        }
+      };
+
+      logger.info(`Geographic distribution retrieved for institution: ${institutionId}`);
+      return result;
+
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error(`Error getting geographic distribution: ${error.message}`);
+      throw new CustomError("GEOGRAPHIC_DISTRIBUTION_FAILED", 500, {
+        en: "Failed to retrieve geographic distribution",
+        fr: "Échec de la récupération de la répartition géographique",
+      });
+    }
+  }
+
+  /**
+   * Get continent mapping for countries
+   * @returns {Object} Country to continent mapping
+   */
+  getContinentMapping() {
+    return {
+      // Africa
+      'Nigeria': 'Africa',
+      'South Africa': 'Africa',
+      'Kenya': 'Africa',
+      'Egypt': 'Africa',
+      'Morocco': 'Africa',
+      'Ghana': 'Africa',
+      'Ethiopia': 'Africa',
+      'Uganda': 'Africa',
+      'Tanzania': 'Africa',
+      'Algeria': 'Africa',
+      'Tunisia': 'Africa',
+      'Cameroon': 'Africa',
+      'Ivory Coast': 'Africa',
+      'Senegal': 'Africa',
+      'Mali': 'Africa',
+      'Burkina Faso': 'Africa',
+      'Niger': 'Africa',
+      'Chad': 'Africa',
+      'Madagascar': 'Africa',
+      'Zambia': 'Africa',
+      'Zimbabwe': 'Africa',
+      'Botswana': 'Africa',
+      'Namibia': 'Africa',
+      'Mauritius': 'Africa',
+
+      // Europe
+      'France': 'Europe',
+      'Germany': 'Europe',
+      'United Kingdom': 'Europe',
+      'Italy': 'Europe',
+      'Spain': 'Europe',
+      'Netherlands': 'Europe',
+      'Belgium': 'Europe',
+      'Switzerland': 'Europe',
+      'Austria': 'Europe',
+      'Poland': 'Europe',
+      'Sweden': 'Europe',
+      'Norway': 'Europe',
+      'Denmark': 'Europe',
+      'Finland': 'Europe',
+
+      // North America
+      'United States': 'North America',
+      'Canada': 'North America',
+      'Mexico': 'North America',
+
+      // South America
+      'Brazil': 'South America',
+      'Argentina': 'South America',
+      'Chile': 'South America',
+      'Colombia': 'South America',
+      'Peru': 'South America',
+      'Venezuela': 'South America',
+      'Ecuador': 'South America',
+      'Uruguay': 'South America',
+
+      // Asia
+      'China': 'Asia',
+      'India': 'Asia',
+      'Japan': 'Asia',
+      'South Korea': 'Asia',
+      'Thailand': 'Asia',
+      'Vietnam': 'Asia',
+      'Malaysia': 'Asia',
+      'Singapore': 'Asia',
+      'Indonesia': 'Asia',
+      'Philippines': 'Asia',
+
+      // Oceania
+      'Australia': 'Oceania',
+      'New Zealand': 'Oceania',
+      'Fiji': 'Oceania'
+    };
+  }
 }
 
 module.exports = new DashboardInstitutionService();
