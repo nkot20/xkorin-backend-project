@@ -1,0 +1,378 @@
+const DashboardUsagerService = require("../services/DashboardUsagerService");
+const CustomError = require("../exceptions/CustomError");
+const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
+const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
+const logger = require("../logger");
+
+/**
+ * Controller class for Dashboard Usager
+ * Handles HTTP requests related to user dashboard
+ */
+class DashboardUsagerController {
+  /**
+   * Get dashboard statistics for a user
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getDashboardStats(req, res) {
+    try {
+      const { usagerId } = req.params;
+      
+      if (!usagerId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_USAGER_ID",
+          message: "Usager ID is required"
+        });
+      }
+
+      const dashboardStats = await DashboardUsagerService.getDashboardStats(usagerId);
+
+      return res.status(200).json({
+        success: true,
+        data: dashboardStats
+      });
+
+    } catch (error) {
+      logger.error("Error in getDashboardStats controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+
+  /**
+   * Get detailed projects for a user
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getUserProjectsDetailed(req, res) {
+    try {
+      const { usagerId } = req.params;
+      
+      if (!usagerId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_USAGER_ID",
+          message: "Usager ID is required"
+        });
+      }
+
+      const projects = await DashboardUsagerService.getUserProjectsDetailed(usagerId);
+
+      return res.status(200).json({
+        success: true,
+        data: projects
+      });
+
+    } catch (error) {
+      logger.error("Error in getUserProjectsDetailed controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+
+  /**
+   * Get detailed applications for a user
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getUserApplicationsDetailed(req, res) {
+    try {
+      const { usagerId } = req.params;
+      
+      if (!usagerId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_USAGER_ID",
+          message: "Usager ID is required"
+        });
+      }
+
+      const applications = await DashboardUsagerService.getUserApplicationsDetailed(usagerId);
+
+      return res.status(200).json({
+        success: true,
+        data: applications
+      });
+
+    } catch (error) {
+      logger.error("Error in getUserApplicationsDetailed controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+
+  /**
+   * Get eligible open programs for a user
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getUserEligibleOpenPrograms(req, res) {
+    try {
+      const { usagerId } = req.params;
+      
+      if (!usagerId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_USAGER_ID",
+          message: "Usager ID is required"
+        });
+      }
+
+      const eligiblePrograms = await DashboardUsagerService.getUserEligibleOpenPrograms(usagerId);
+
+      return res.status(200).json({
+        success: true,
+        data: eligiblePrograms
+      });
+
+    } catch (error) {
+      logger.error("Error in getUserEligibleOpenPrograms controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+
+  /**
+   * Get programs that user has applied to (candidated)
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getUserAppliedPrograms(req, res) {
+    try {
+      const { usagerId } = req.params;
+      
+      if (!usagerId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_USAGER_ID",
+          message: "Usager ID is required"
+        });
+      }
+
+      const appliedPrograms = await DashboardUsagerService.getUserAppliedPrograms(usagerId);
+
+      return res.status(200).json({
+        success: true,
+        data: appliedPrograms
+      });
+
+    } catch (error) {
+      logger.error("Error in getUserAppliedPrograms controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+
+  /**
+   * Get projects per phase statistics for a user
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProjectsPerPhaseStats(req, res) {
+    try {
+      const { usagerId } = req.params;
+      
+      if (!usagerId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_USAGER_ID",
+          message: "Usager ID is required"
+        });
+      }
+
+      const phaseStats = await DashboardUsagerService.getProjectsPerPhaseStats(usagerId);
+
+      return res.status(200).json({
+        success: true,
+        data: phaseStats
+      });
+
+    } catch (error) {
+      logger.error("Error in getProjectsPerPhaseStats controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+
+  /**
+   * Debug projects per phase for a user
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async debugProjectsPerPhase(req, res) {
+    try {
+      const { usagerId } = req.params;
+      
+      if (!usagerId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_USAGER_ID",
+          message: "Usager ID is required"
+        });
+      }
+
+      const debugInfo = await DashboardUsagerService.debugProjectsPerPhase(usagerId);
+
+      return res.status(200).json({
+        success: true,
+        data: debugInfo
+      });
+
+    } catch (error) {
+      logger.error("Error in debugProjectsPerPhase controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+
+  /**
+   * Get complete dashboard data for a user (stats + detailed data)
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getCompleteDashboard(req, res) {
+    try {
+      const { usagerId } = req.params;
+      
+      if (!usagerId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_USAGER_ID",
+          message: "Usager ID is required"
+        });
+      }
+
+      // Get all dashboard data in parallel for better performance
+      const [dashboardStats, detailedProjects, detailedApplications, eligiblePrograms] = await Promise.all([
+        DashboardUsagerService.getDashboardStats(usagerId),
+        DashboardUsagerService.getUserProjectsDetailed(usagerId),
+        DashboardUsagerService.getUserApplicationsDetailed(usagerId),
+        DashboardUsagerService.getUserEligibleOpenPrograms(usagerId)
+      ]);
+
+      const completeDashboard = {
+        stats: dashboardStats,
+        projects: detailedProjects,
+        applications: detailedApplications,
+        eligiblePrograms: eligiblePrograms
+      };
+
+      return res.status(200).json({
+        success: true,
+        data: completeDashboard
+      });
+
+    } catch (error) {
+      logger.error("Error in getCompleteDashboard controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+}
+
+module.exports = new DashboardUsagerController();
