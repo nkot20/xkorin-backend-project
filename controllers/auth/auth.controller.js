@@ -63,26 +63,16 @@ class AuthController {
         // Set access token cookie (expires based on expires_in from Keycloak)
         res.cookie("accessToken", access_token, {
           httpOnly: true,
-          sameSite: "strict",
+          sameSite: process.env.NODE_ENV === "production" ? "strict" : "none",
           maxAge: expires_in * 1000, // Convert seconds to milliseconds
         });
 
         // Set refresh token cookie (expires based on refresh_expires_in from Keycloak)
         res.cookie("refreshToken", refresh_token, {
           httpOnly: true,
-          sameSite: "strict",
+          sameSite: process.env.NODE_ENV === "production" ? "strict" : "none",
           maxAge: refresh_expires_in * 1000, // Convert seconds to milliseconds
         });
-
-        logger.info(`🍪 Cookies set for user: ${result.user.email}`);
-        logger.info(
-          `🔑 Access token expires in: ${Math.floor(expires_in / 60)} minutes`
-        );
-        logger.info(
-          `🔄 Refresh token expires in: ${Math.floor(
-            refresh_expires_in / (60 * 60 * 24)
-          )} days`
-        );
 
         // Remove tokens from response, only return user data
         delete result.tokens;
@@ -113,35 +103,38 @@ class AuthController {
         return res.status(401).json({
           success: false,
           code: "REFRESH_TOKEN_MISSING",
-          message: "Refresh token not found in cookies"
+          message: "Refresh token not found in cookies",
         });
       }
 
       // Get new tokens from Keycloak
-      const newTokens = await authService.refreshTokenWithKeycloak(refreshToken);
+      const newTokens = await authService.refreshTokenWithKeycloak(
+        refreshToken
+      );
 
       // Set new tokens as httpOnly cookies
-      const { access_token, refresh_token, expires_in, refresh_expires_in } = newTokens;
+      const { access_token, refresh_token, expires_in, refresh_expires_in } =
+        newTokens;
 
       // Set new access token cookie
       res.cookie("accessToken", access_token, {
         httpOnly: true,
-        sameSite: "strict",
-        maxAge: expires_in * 1000
+        sameSite: process.env.NODE_ENV === "production" ? "strict" : "none",
+        maxAge: expires_in * 1000,
       });
 
       // Set new refresh token cookie
       res.cookie("refreshToken", refresh_token, {
         httpOnly: true,
-        sameSite: "strict",
-        maxAge: refresh_expires_in * 1000
+        sameSite: process.env.NODE_ENV === "production" ? "strict" : "none",
+        maxAge: refresh_expires_in * 1000,
       });
 
       logger.info(`🍪 Tokens refreshed successfully`);
-      
+
       res.status(200).json({
         success: true,
-        message: "Tokens refreshed successfully"
+        message: "Tokens refreshed successfully",
       });
     } catch (error) {
       logger.error("Error during token refresh:", error);
@@ -149,21 +142,21 @@ class AuthController {
       // Clear invalid refresh token cookie
       res.clearCookie("refreshToken", {
         httpOnly: true,
-        sameSite: "strict"
+        sameSite: process.env.NODE_ENV === "production" ? "strict" : "none",
       });
 
       if (error instanceof CustomError) {
         return res.status(401).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "en")
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
       res.status(401).json({
         success: false,
         code: "REFRESH_TOKEN_INVALID",
-        message: "Invalid or expired refresh token"
+        message: "Invalid or expired refresh token",
       });
     }
   }
@@ -173,12 +166,12 @@ class AuthController {
       // Clear cookies
       res.clearCookie("accessToken", {
         httpOnly: true,
-        sameSite: "strict",
+        sameSite: process.env.NODE_ENV === "production" ? "strict" : "none",
       });
 
       res.clearCookie("refreshToken", {
         httpOnly: true,
-        sameSite: "strict",
+        sameSite: process.env.NODE_ENV === "production" ? "strict" : "none",
       });
 
       logger.info(`🍪 Cookies cleared for logout`);
