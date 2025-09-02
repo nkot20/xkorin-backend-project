@@ -142,6 +142,47 @@ class DashboardInstitutionController {
   }
 
   /**
+   * Get program status comparison with planned vs actual numbers
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProgramStatusComparison(req, res) {
+    try {
+      const { date, institutionId } = req.query;
+      
+      if (!date) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_DATE",
+          message: "Date parameter is required"
+        });
+      }
+
+      const statusComparison = await DashboardInstitutionService.getProgramStatusComparison(date, institutionId);
+
+      return res.status(200).json(statusComparison);
+
+    } catch (error) {
+      logger.error("Error in getProgramStatusComparison controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+
+  /**
    * Get program status distribution for an institution
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object

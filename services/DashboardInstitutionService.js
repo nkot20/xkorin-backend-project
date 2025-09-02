@@ -608,6 +608,131 @@ class DashboardInstitutionService {
   }
 
   /**
+   * Get program status comparison with planned vs actual numbers for a specific date
+   * @param {string} targetDate - Target date for comparison (YYYY-MM-DD)
+   * @param {string} institutionId - Optional institution ID filter
+   * @returns {Promise<Object>} Program status comparison data
+   */
+  async getProgramStatusComparison(targetDate, institutionId = null) {
+    try {
+      logger.info(`Getting program status comparison for date: ${targetDate}${institutionId ? `, institution: ${institutionId}` : ''}`);
+
+      // Validate date format
+      const targetDateObj = new Date(targetDate);
+      if (isNaN(targetDateObj.getTime())) {
+        throw new CustomError("INVALID_DATE_FORMAT", 400, {
+          en: "Invalid date format. Use YYYY-MM-DD",
+          fr: "Format de date invalide. Utilisez YYYY-MM-DD",
+        });
+      }
+
+      // Build program filter
+      let programFilter = {};
+      if (institutionId) {
+        if (!this.isValidObjectId(institutionId)) {
+          throw new CustomError("INVALID_INSTITUTION_ID", 400, {
+            en: "Invalid institution ID format",
+            fr: "Format d'ID d'institution invalide",
+          });
+        }
+        programFilter.institutionId = institutionId;
+      }
+
+      // Get all relevant programs
+      const allPrograms = await Program.find(programFilter);
+
+      // Calculate planned numbers based on start dates and target date
+      const plannedStatus = {
+        "Completed": 0,
+        "Open": 0,
+        "In Progress": 0,
+        "Not Started": 0
+      };
+
+      // Calculate actual numbers on target date
+      const actualStatus = {
+        "Completed": 0,
+        "Open": 0,
+        "In Progress": 0,
+        "Not Started": 0
+      };
+
+      // Map internal status to display status
+      const statusMapping = {
+        [ProgramStatus.FINISHED]: "Completed",
+        [ProgramStatus.CLOSED]: "Completed",
+        [ProgramStatus.OPEN]: "Open",
+        [ProgramStatus.IN_PROGRESS]: "In Progress",
+        [ProgramStatus.NOT_OPEN]: "Not Started"
+      };
+
+      for (const program of allPrograms) {
+        const startDate = program.startDate ? new Date(program.startDate) : null;
+        const endDate = program.endDate ? new Date(program.endDate) : null;
+
+        // Calculate planned status based on dates
+        if (startDate && endDate) {
+          if (targetDateObj < startDate) {
+            plannedStatus["Not Started"]++;
+          } else if (targetDateObj >= startDate && targetDateObj < endDate) {
+            if (targetDateObj <= new Date(startDate.getTime() + (7 * 24 * 60 * 60 * 1000))) { // First week
+              plannedStatus["Open"]++;
+            } else {
+              plannedStatus["In Progress"]++;
+            }
+          } else if (targetDateObj >= endDate) {
+            plannedStatus["Completed"]++;
+          }
+        } else {
+          // If no dates, assume it should be in progress by target date
+          plannedStatus["In Progress"]++;
+        }
+
+        // Get actual status on target date (use current status as approximation)
+        const displayStatus = statusMapping[program.status] || "Not Started";
+        actualStatus[displayStatus]++;
+      }
+
+      // Calculate summary metrics
+      const totalPlanned = Object.values(plannedStatus).reduce((sum, count) => sum + count, 0);
+      const totalActual = Object.values(actualStatus).reduce((sum, count) => sum + count, 0);
+      const variance = totalActual - totalPlanned;
+      const completionRate = totalPlanned > 0 ? ((totalActual / totalPlanned) * 100) : 0;
+
+      // Build program status array
+      const programStatus = Object.keys(plannedStatus).map(status => ({
+        status,
+        planned: plannedStatus[status],
+        actual: actualStatus[status]
+      }));
+
+      const result = {
+        targetDate: targetDate,
+        programStatus,
+        summary: {
+          totalPlanned,
+          totalActual,
+          variance,
+          completionRate: Math.round(completionRate * 100) / 100
+        }
+      };
+
+      logger.info(`Program status comparison retrieved for date: ${targetDate}`);
+      return result;
+
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error(`Error getting program status comparison: ${error.message}`);
+      throw new CustomError("PROGRAM_STATUS_COMPARISON_FAILED", 500, {
+        en: "Failed to retrieve program status comparison",
+        fr: "Échec de la récupération de la comparaison des statuts de programme",
+      });
+    }
+  }
+
+  /**
    * Get program status distribution for an institution
    * @param {string} institutionId - Institution ID  
    * @returns {Promise<Object>} Program status distribution data
