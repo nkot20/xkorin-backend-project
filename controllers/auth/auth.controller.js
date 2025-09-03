@@ -63,6 +63,7 @@ class AuthController {
         res.cookie("accessToken", access_token, {
           httpOnly: true,
           sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+          sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
           maxAge: expires_in * 1000, // Convert seconds to milliseconds
         });
 
@@ -119,6 +120,7 @@ class AuthController {
       res.cookie("accessToken", access_token, {
         httpOnly: true,
         sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+        sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
         maxAge: expires_in * 1000,
       });
 
@@ -142,6 +144,7 @@ class AuthController {
       // Clear invalid refresh token cookie
       res.clearCookie("refreshToken", {
         httpOnly: true,
+        sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
         sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
       });
 
@@ -167,10 +170,12 @@ class AuthController {
       res.clearCookie("accessToken", {
         httpOnly: true,
         sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+        sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
       });
 
       res.clearCookie("refreshToken", {
         httpOnly: true,
+        sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
         sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
       });
 

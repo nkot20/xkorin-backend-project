@@ -14,12 +14,12 @@ variables:
   DOCKER_BUILDKIT: 1
   DOCKER_IMAGE: "nkot20/xkorin-backend-2.0.0"
   DOCKER_TAG: $CI_COMMIT_BRANCH
-  SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
-  GIT_DEPTH: "0"
+  SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"  # Cache location for SonarQube
+  GIT_DEPTH: "0"                              # Necessary to retrieve all branches for analysis
 
 cache:
   paths:
-    - node_modules/
+    - node_modules/  # Cache for Node.js dependencies
 
 # Step 1: Code quality analysis with SonarQube
 code_quality:
@@ -51,6 +51,7 @@ sonarqube_vulnerability_report:
     reports:
       sast: gl-sast-sonar-report.json
 
+
 # Step 3: Build
 build:
   stage: build
@@ -59,8 +60,8 @@ build:
     - docker:dind
   before_script:
     - docker login -u "$DOCKER_USER" -p "$DOCKER_PASSWORD"
-    # Nettoyage sur le runner GitLab CI (optionnel)
-    - docker system prune -f || true
+    - echo "Cleaning Docker to free up space..."
+    - docker system prune -a --volumes -f || true
   script:
     - echo "Building Docker image..."
     - docker build -t $DOCKER_IMAGE:$DOCKER_TAG .
@@ -80,10 +81,10 @@ test_unit:
       - node_modules/
   script:
     - echo "Running unit tests..."
-    - npm install
-    - npm install jest
+    - npm install                  # Install dependencies without recreating cache
+    - npm install jest             # Install Jest if missing
     - npm install supertest
-    - npx jest --testTimeout=5000
+    - npx jest --testTimeout=5000  # Run Jest with a specific timeout
   allow_failure: true
 
 # Step 5: Postman tests
@@ -94,7 +95,7 @@ postman_tests:
     - echo "Running Postman tests..."
     - newman run XKORIN.postman-collection.json --environment XKORIN.postman-environment.json
 
-# Step 6: Deployment avec nettoyage sur le serveur de production
+# Step 6: Deployment
 deploy:
   stage: deploy
   image: alpine:latest
@@ -104,54 +105,6 @@ deploy:
   before_script:
     - apk add --no-cache sshpass openssh
   script:
-    - echo "Preparing deployment with Docker cleanup..."
-    
-    # Script de déploiement avec nettoyage intelligent
-    - |
-      sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p $DEPLOY_PORT $DEPLOY_USER@$DEPLOY_HOST << 'ENDSSH'
-      set -e
-      echo "Starting deployment process..."
-      
-      # Aller dans le répertoire de déploiement
-      cd "$DEPLOY_PATH"
-      
-      # 1. Arrêter les conteneurs actuels
-      echo "Stopping current containers..."
-      docker-compose down || true
-      
-      # 2. Nettoyer Docker pour libérer de l'espace
-      echo "Cleaning Docker system..."
-      
-      # Supprimer les images non utilisées (sauf celles avec tag)
-      docker image prune -f || true
-      
-      # Supprimer les conteneurs arrêtés
-      docker container prune -f || true
-      
-      # Supprimer les volumes non utilisés
-      docker volume prune -f || true
-      
-      # Supprimer les réseaux non utilisés
-      docker network prune -f || true
-      
-      # Si vraiment nécessaire, un nettoyage plus agressif (commenté par défaut)
-      # docker system prune -a --volumes -f || true
-      
-      # 3. Vérifier l'espace disponible
-      echo "Disk space after cleanup:"
-      df -h /var/lib/docker || df -h /
-      
-      # 4. Télécharger la nouvelle image
-      echo "Pulling new image..."
-      docker-compose pull app
-      
-      # 5. Démarrer les nouveaux conteneurs
-      echo "Starting new containers..."
-      docker-compose up -d
-      
-      # 6. Vérifier le statut
-      echo "Checking container status..."
-      docker-compose ps
-      
-      echo "Deployment completed successfully!"
-      ENDSSH
+    - echo "Preparing deployment..."
+    # Execute remote deployment commands on the target server
+    - sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p $DEPLOY_PORT $DEPLOY_USER@$DEPLOY_HOST "cd \"$DEPLOY_PATH\"; docker-compose down; docker-compose pull app; docker-compose up -d"

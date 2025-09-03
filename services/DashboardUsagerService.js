@@ -869,9 +869,7 @@ class DashboardUsagerService {
               (phaseStatus) =>
                 phaseStatus.phaseId &&
                 phaseStatus.phaseId.toString() === phaseId &&
-                ["in progress", "completed"].includes(
-                  phaseStatus.status
-                )
+                ["in progress", "completed"].includes(phaseStatus.status)
             );
             if (hasPhase) {
               userProjectsInPhaseSet.add(programProject.projectId.toString());
@@ -891,9 +889,7 @@ class DashboardUsagerService {
               (phaseStatus) =>
                 phaseStatus.phaseId &&
                 phaseStatus.phaseId.toString() === phaseId &&
-                ["in progress", "completed"].includes(
-                  phaseStatus.status
-                )
+                ["in progress", "completed"].includes(phaseStatus.status)
             );
             if (hasPhase) {
               allProjectsInPhaseSet.add(programProject.projectId.toString());
@@ -949,40 +945,45 @@ class DashboardUsagerService {
       }
 
       // Get user projects
-      const userProjects = await Project.find({ usagerId }).select('_id title');
-      const userProjectIds = userProjects.map(p => p._id);
+      const userProjects = await Project.find({ usagerId }).select("_id title");
+      const userProjectIds = userProjects.map((p) => p._id);
 
       // Get user's program projects with full details
-      const ProgramProject = require('../models/ProgramProject');
-      const Program = require('../models/Program');
-      const userProgramProjects = userProjectIds.length > 0 ? await ProgramProject.find({
-        projectId: { $in: userProjectIds }
-      }).populate('projectId', 'title').populate({
-        path: 'programId',
-        model: Program,
-        select: 'name'
-      }) : [];
+      const ProgramProject = require("../models/ProgramProject");
+      const Program = require("../models/Program");
+      const userProgramProjects =
+        userProjectIds.length > 0
+          ? await ProgramProject.find({
+              projectId: { $in: userProjectIds },
+            })
+              .populate("projectId", "title")
+              .populate({
+                path: "programId",
+                model: Program,
+                select: "name",
+              })
+          : [];
 
       // Get all phases
-      const PhaseProgram = require('../models/PhaseProgram');
-      const Phase = require('../models/Phase');
+      const PhaseProgram = require("../models/PhaseProgram");
+      const Phase = require("../models/Phase");
       const allPhases = await PhaseProgram.find({})
         .populate({
-          path: 'phaseId',
+          path: "phaseId",
           model: Phase,
-          select: 'name number'
+          select: "name number",
         })
         .sort({ order: 1 });
 
       const phaseMap = new Map();
-      allPhases.forEach(phaseProgram => {
+      allPhases.forEach((phaseProgram) => {
         if (phaseProgram.phaseId) {
           const phaseId = phaseProgram.phaseId._id.toString();
           if (!phaseMap.has(phaseId)) {
             phaseMap.set(phaseId, {
               _id: phaseProgram.phaseId._id,
               name: phaseProgram.phaseId.name,
-              number: phaseProgram.phaseId.number || 0
+              number: phaseProgram.phaseId.number || 0,
             });
           }
         }
@@ -991,21 +992,26 @@ class DashboardUsagerService {
       // Debug output
       const debug = {
         user: { id: usagerId },
-        userProjects: userProjects.map(p => ({ id: p._id.toString(), title: p.title })),
-        userProgramProjects: userProgramProjects.map(pp => ({
+        userProjects: userProjects.map((p) => ({
+          id: p._id.toString(),
+          title: p.title,
+        })),
+        userProgramProjects: userProgramProjects.map((pp) => ({
           id: pp._id.toString(),
           project: {
             id: pp.projectId._id.toString(),
-            title: pp.projectId.title
+            title: pp.projectId.title,
           },
-          program: pp.programId ? {
-            id: pp.programId._id.toString(),
-            name: pp.programId.name
-          } : null,
-          phases_status: pp.phases_status || []
+          program: pp.programId
+            ? {
+                id: pp.programId._id.toString(),
+                name: pp.programId.name,
+              }
+            : null,
+          phases_status: pp.phases_status || [],
         })),
         phases: Array.from(phaseMap.values()),
-        phaseBreakdown: {}
+        phaseBreakdown: {},
       };
 
       // For each phase, show which projects are in it
@@ -1013,18 +1019,26 @@ class DashboardUsagerService {
         const phaseId = phase._id.toString();
         const projectsInPhase = [];
 
-        userProgramProjects.forEach(programProject => {
-          if (programProject.phases_status && Array.isArray(programProject.phases_status) && programProject.projectId) {
-            const phaseStatus = programProject.phases_status.find(ps => 
-              ps.phaseId && ps.phaseId.toString() === phaseId
+        userProgramProjects.forEach((programProject) => {
+          if (
+            programProject.phases_status &&
+            Array.isArray(programProject.phases_status) &&
+            programProject.projectId
+          ) {
+            const phaseStatus = programProject.phases_status.find(
+              (ps) => ps.phaseId && ps.phaseId.toString() === phaseId
             );
-            
+
             if (phaseStatus) {
               projectsInPhase.push({
                 projectId: programProject.projectId._id.toString(),
                 projectTitle: programProject.projectId.title,
                 status: phaseStatus.status,
-                isCountedInStats: ['pending', 'in progress', 'completed'].includes(phaseStatus.status)
+                isCountedInStats: [
+                  "pending",
+                  "in progress",
+                  "completed",
+                ].includes(phaseStatus.status),
               });
             }
           }
@@ -1033,13 +1047,14 @@ class DashboardUsagerService {
         debug.phaseBreakdown[phase.name] = {
           phaseId: phaseId,
           totalProjectsFound: projectsInPhase.length,
-          projectsCountedInStats: projectsInPhase.filter(p => p.isCountedInStats).length,
-          projectDetails: projectsInPhase
+          projectsCountedInStats: projectsInPhase.filter(
+            (p) => p.isCountedInStats
+          ).length,
+          projectDetails: projectsInPhase,
         };
       }
 
       return debug;
-
     } catch (error) {
       logger.error(`Error debugging projects per phase: ${error.message}`);
       throw error;
@@ -1158,6 +1173,335 @@ class DashboardUsagerService {
       throw new CustomError("ELIGIBLE_PROGRAMS_FAILED", 500, {
         en: "Failed to retrieve eligible open programs",
         fr: "Échec de la récupération des programmes ouverts éligibles",
+      });
+    }
+  }
+
+  /**
+   * Get financial and material resource needs for a user
+   * @param {string} usagerId - User ID
+   * @returns {Promise<Object>} User resource needs
+   */
+  async getUserResourceNeeds(usagerId) {
+    try {
+      logger.info(`Getting resource needs for user: ${usagerId}`);
+
+      if (!usagerId || !this.isValidObjectId(usagerId)) {
+        logger.warn(`Invalid user ID format: ${usagerId}`);
+        throw new CustomError("INVALID_USAGER_ID", 400, {
+          en: "Invalid user ID format",
+          fr: "Format d'ID d'utilisateur invalide",
+        });
+      }
+
+      // Check if user exists
+      const user = await Usager.findById(usagerId);
+      if (!user) {
+        logger.warn(`User not found with ID: ${usagerId}`);
+        throw new UsagerNotFoundError();
+      }
+
+      // Get all projects for this user
+      const userProjects = await Project.find({ usagerId });
+      if (userProjects.length === 0) {
+        return {
+          financialNeeds: {
+            requests: 0,
+            totalAmount: 0,
+            certified: 0, // For the moment 0, will be implemented later
+            vsAveragePercentage: 0,
+          },
+          materialNeeds: {
+            requests: 0,
+            totalItems: 0,
+            certified: 0, // For the moment 0, will be implemented later
+            vsAveragePercentage: 0,
+          },
+        };
+      }
+
+      const projectIds = userProjects.map((p) => p._id);
+
+      // Get all program projects for these projects
+      const programProjects = await ProgramProject.find({
+        projectId: { $in: projectIds },
+      });
+
+      if (programProjects.length === 0) {
+        return {
+          financialNeeds: {
+            requests: 0,
+            totalAmount: 0,
+            certified: 0,
+            vsAveragePercentage: 0,
+          },
+          materialNeeds: {
+            requests: 0,
+            totalItems: 0,
+            certified: 0,
+            vsAveragePercentage: 0,
+          },
+        };
+      }
+
+      const programProjectIds = programProjects.map((pp) => pp._id);
+
+      // Get all resources for these program projects
+      const Resources = require("../models/Resources");
+      const resources = await Resources.find({
+        programProjectId: { $in: programProjectIds },
+      });
+
+      let financialRequests = 0;
+      let totalFinancialAmount = 0;
+      let materialRequests = 0;
+      let totalMaterialItems = 0;
+
+      // Analyze resources
+      for (const resource of resources) {
+        if (resource.variables) {
+          for (const variable of resource.variables) {
+            // Financial resources
+            if (
+              variable.resourceType === "financial" ||
+              variable.resourceType === "both"
+            ) {
+              // Count financial items
+              if (
+                variable.financialItems &&
+                variable.financialItems.length > 0
+              ) {
+                financialRequests += variable.financialItems.length;
+                for (const item of variable.financialItems) {
+                  totalFinancialAmount += item.price || 0;
+                }
+              }
+
+              // Count financial needs
+              if (
+                variable.financial_needs &&
+                variable.financial_needs.estimated > 0
+              ) {
+                financialRequests += 1;
+                totalFinancialAmount += variable.financial_needs.estimated || 0;
+              }
+            }
+
+            // Material resources
+            if (
+              variable.resourceType === "material" ||
+              variable.resourceType === "both"
+            ) {
+              if (variable.materialItems && variable.materialItems.length > 0) {
+                materialRequests += variable.materialItems.length;
+                totalMaterialItems += variable.materialItems.length;
+              }
+            }
+          }
+        }
+      }
+
+      // Calculate average comparison (simplified for now)
+      // In a real scenario, you would calculate the actual average from all users
+      const averageFinancialAmount = 50; // Mock average
+      const averageMaterialItems = 25; // Mock average
+
+      const financialVsAverage =
+        averageFinancialAmount > 0
+          ? Math.round(
+              ((totalFinancialAmount - averageFinancialAmount) /
+                averageFinancialAmount) *
+                100
+            )
+          : 0;
+
+      const materialVsAverage =
+        averageMaterialItems > 0
+          ? Math.round(
+              ((totalMaterialItems - averageMaterialItems) /
+                averageMaterialItems) *
+                100
+            )
+          : 0;
+
+      const result = {
+        financialNeeds: {
+          requests: financialRequests,
+          totalAmount: totalFinancialAmount,
+          certified: 0, //implement when the certified data will be available
+          vsAveragePercentage: financialVsAverage,
+        },
+        materialNeeds: {
+          requests: materialRequests,
+          totalItems: totalMaterialItems,
+          certified: 0, //implement when the certified data will be available
+          vsAveragePercentage: materialVsAverage,
+        },
+      };
+
+      logger.info(`Resource needs retrieved for user: ${usagerId}`);
+      return result;
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error(`Error getting user resource needs: ${error.message}`);
+      throw new CustomError("USER_RESOURCE_NEEDS_FAILED", 500, {
+        en: "Failed to retrieve user resource needs",
+        fr: "Échec de la récupération des besoins en ressources de l'utilisateur",
+      });
+    }
+  }
+
+  /**
+   * Get the last inclusive confidence index for a user with project and program details
+   * @param {string} usagerId - User ID
+   * @returns {Promise<Object>} Last confidence index data
+   */
+  async getLastConfidenceIndex(usagerId) {
+    try {
+      logger.info(`Getting last confidence index for user: ${usagerId}`);
+
+      if (!usagerId || !this.isValidObjectId(usagerId)) {
+        logger.warn(`Invalid user ID format: ${usagerId}`);
+        throw new CustomError("INVALID_USAGER_ID", 400, {
+          en: "Invalid user ID format",
+          fr: "Format d'ID d'utilisateur invalide",
+        });
+      }
+
+      // Check if user exists
+      const user = await Usager.findById(usagerId);
+      if (!user) {
+        logger.warn(`User not found with ID: ${usagerId}`);
+        throw new UsagerNotFoundError();
+      }
+
+      // Get all projects for this user
+      const userProjects = await Project.find({ usagerId }).populate('usagerId');
+      if (userProjects.length === 0) {
+        return {
+          score: 0,
+          maxScore: 6080,
+          project: null,
+          program: null,
+          vsAveragePercentage: 0,
+          hasData: false
+        };
+      }
+
+      const projectIds = userProjects.map(p => p._id);
+
+      // Get all program projects for these projects
+      const ProgramProject = require("../models/ProgramProject");
+      const Program = require("../models/Program");
+      
+      const programProjects = await ProgramProject.find({
+        projectId: { $in: projectIds }
+      })
+        .populate('projectId', 'title description')
+        .populate('programId', 'name acronym description')
+        .sort({ updatedAt: -1 });
+
+      if (programProjects.length === 0) {
+        return {
+          score: 0,
+          maxScore: 6080,
+          project: null,
+          program: null,
+          vsAveragePercentage: 0,
+          hasData: false
+        };
+      }
+
+      let bestScore = 0;
+      let bestProgramProject = null;
+      let scoreSource = null;
+
+      // Find the highest score from lastIndex, auditedIndex, or initialIndex
+      for (const pp of programProjects) {
+        let currentScore = 0;
+        let currentSource = null;
+
+        if (pp.lastIndex && pp.lastIndex.score) {
+          currentScore = pp.lastIndex.score;
+          currentSource = 'lastIndex';
+        } else if (pp.auditedIndex && pp.auditedIndex.score) {
+          currentScore = pp.auditedIndex.score;
+          currentSource = 'auditedIndex';
+        } else if (pp.initialIndex && pp.initialIndex.score) {
+          currentScore = pp.initialIndex.score;
+          currentSource = 'initialIndex';
+        } else {
+          // If no score in ProgramProject, check if there's an exam with a score
+          const exams = await Exam.find({
+            projectId: pp.projectId._id,
+            score: { $exists: true, $ne: null }
+          }).sort({ createdAt: -1 }).limit(1);
+
+          if (exams.length > 0) {
+            currentScore = exams[0].score;
+            currentSource = 'exam';
+          }
+        }
+
+        if (currentScore > bestScore) {
+          bestScore = currentScore;
+          bestProgramProject = pp;
+          scoreSource = currentSource;
+        }
+      }
+
+      // If no score found anywhere
+      if (!bestProgramProject) {
+        return {
+          score: 0,
+          maxScore: 6080,
+          project: null,
+          program: null,
+          vsAveragePercentage: 0,
+          hasData: false
+        };
+      }
+
+      // Calculate average comparison (simplified for now)
+      // In a real scenario, you would calculate the actual average from all users
+      const averageScore = 4000; // Mock average confidence index
+      const vsAveragePercentage = averageScore > 0 
+        ? Math.round(((bestScore - averageScore) / averageScore) * 100 * 100) / 100
+        : 0;
+
+      const result = {
+        score: Math.round(bestScore),
+        maxScore: 6080,
+        project: {
+          id: bestProgramProject.projectId._id,
+          title: bestProgramProject.projectId.title,
+          description: bestProgramProject.projectId.description
+        },
+        program: {
+          id: bestProgramProject.programId._id,
+          name: bestProgramProject.programId.name,
+          acronym: bestProgramProject.programId.acronym,
+          description: bestProgramProject.programId.description
+        },
+        vsAveragePercentage: vsAveragePercentage,
+        hasData: true,
+        scoreSource: scoreSource,
+        lastUpdated: bestProgramProject.updatedAt
+      };
+
+      logger.info(`Last confidence index retrieved for user: ${usagerId}, score: ${bestScore}`);
+      return result;
+
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error(`Error getting last confidence index: ${error.message}`);
+      throw new CustomError("LAST_CONFIDENCE_INDEX_FAILED", 500, {
+        en: "Failed to retrieve last confidence index",
+        fr: "Échec de la récupération du dernier indice de confiance",
       });
     }
   }
