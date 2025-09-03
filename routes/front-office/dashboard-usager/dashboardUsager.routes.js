@@ -100,4 +100,28 @@ router.get(
   })
 );
 
+/**
+ * @route GET /api/front-office/dashboard-usager/resource-needs/:usagerId
+ * @desc Get financial and material resource requests for a user
+ * @access Public (you might want to add authentication middleware)
+ */
+router.get(
+  "/resource-needs/:usagerId",
+  asyncHandler(async (req, res) => {
+    await DashboardUsagerController.getUserResourceNeeds(req, res);
+  })
+);
+
+/**
+ * @route GET /api/front-office/dashboard-usager/last-confidence-index/:usagerId
+ * @desc Get the last inclusive confidence index for a user with project and program details
+ * @access Public (you might want to add authentication middleware)
+ */
+router.get(
+  "/last-confidence-index/:usagerId",
+  asyncHandler(async (req, res) => {
+    await DashboardUsagerController.getLastConfidenceIndex(req, res);
+  })
+);
+
 module.exports = router;

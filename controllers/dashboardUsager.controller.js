@@ -373,6 +373,94 @@ class DashboardUsagerController {
       });
     }
   }
+
+  /**
+   * Get financial and material resource needs for a user
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getUserResourceNeeds(req, res) {
+    try {
+      const { usagerId } = req.params;
+      
+      if (!usagerId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_USAGER_ID",
+          message: "Usager ID is required"
+        });
+      }
+
+      const resourceNeeds = await DashboardUsagerService.getUserResourceNeeds(usagerId);
+
+      return res.status(200).json({
+        success: true,
+        data: resourceNeeds
+      });
+
+    } catch (error) {
+      logger.error("Error in getUserResourceNeeds controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+
+  /**
+   * Get the last inclusive confidence index for a user with project and program details
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getLastConfidenceIndex(req, res) {
+    try {
+      const { usagerId } = req.params;
+      
+      if (!usagerId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_USAGER_ID",
+          message: "Usager ID is required"
+        });
+      }
+
+      const confidenceIndex = await DashboardUsagerService.getLastConfidenceIndex(usagerId);
+
+      return res.status(200).json({
+        success: true,
+        data: confidenceIndex
+      });
+
+    } catch (error) {
+      logger.error("Error in getLastConfidenceIndex controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
 }
 
 module.exports = new DashboardUsagerController();
