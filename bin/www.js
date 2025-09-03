@@ -84,10 +84,19 @@ function onError(error) {
  * Event listener for HTTP server "listening" event.
  */
 
-function onListening() {
+async function onListening() {
   const addr = server.address();
   const bind = typeof addr === 'string'
     ? 'pipe ' + addr
     : 'port ' + addr.port;
   debug('Listening on ' + bind);
+  
+  // Configure Keycloak client for 2 weeks refresh token lifetime
+  try {
+    const KeycloakService = require('../services/keycloakService');
+    await KeycloakService.configureClientRefreshTokenLifetime();
+    console.log('✅ Keycloak client configured for 2 weeks refresh token lifetime');
+  } catch (error) {
+    console.warn('⚠️  Failed to configure Keycloak client refresh token lifetime:', error.message);
+  }
 }

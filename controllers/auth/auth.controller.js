@@ -57,8 +57,7 @@ class AuthController {
 
       // If tokens are present, set them as httpOnly cookies
       if (result.tokens) {
-        const { access_token, refresh_token, expires_in, refresh_expires_in } =
-          result.tokens;
+        const { access_token, refresh_token, expires_in } = result.tokens;
 
         // Set access token cookie (expires based on expires_in from Keycloak)
         res.cookie("accessToken", access_token, {
@@ -67,13 +66,14 @@ class AuthController {
           maxAge: expires_in * 1000, // Convert seconds to milliseconds
         });
 
-        // Set refresh token cookie (expires based on refresh_expires_in from Keycloak)
+        // Set refresh token cookie (expires in 2 weeks = 14 days)
+        const twoWeeksInMilliseconds = 14 * 24 * 60 * 60 * 1000; // 14 days * 24 hours * 60 minutes * 60 seconds * 1000 ms
         res.cookie("refreshToken", refresh_token, {
           httpOnly: true,
           sameSite: process.env.NODE_ENV === "production" ? "strict" : "none",
-          maxAge: refresh_expires_in * 1000, // Convert seconds to milliseconds
+          maxAge: twoWeeksInMilliseconds,
         });
-
+        console.log("token", result.tokens);
         // Remove tokens from response, only return user data
         delete result.tokens;
       }
@@ -113,8 +113,7 @@ class AuthController {
       );
 
       // Set new tokens as httpOnly cookies
-      const { access_token, refresh_token, expires_in, refresh_expires_in } =
-        newTokens;
+      const { access_token, refresh_token, expires_in } = newTokens;
 
       // Set new access token cookie
       res.cookie("accessToken", access_token, {
@@ -123,11 +122,12 @@ class AuthController {
         maxAge: expires_in * 1000,
       });
 
-      // Set new refresh token cookie
+      // Set new refresh token cookie (expires in 2 weeks = 14 days)
+      const twoWeeksInMilliseconds = 14 * 24 * 60 * 60 * 1000; // 14 days * 24 hours * 60 minutes * 60 seconds * 1000 ms
       res.cookie("refreshToken", refresh_token, {
         httpOnly: true,
         sameSite: process.env.NODE_ENV === "production" ? "strict" : "none",
-        maxAge: refresh_expires_in * 1000,
+        maxAge: twoWeeksInMilliseconds,
       });
 
       logger.info(`🍪 Tokens refreshed successfully`);
