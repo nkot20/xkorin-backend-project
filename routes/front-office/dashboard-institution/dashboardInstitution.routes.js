@@ -102,6 +102,18 @@ router.get(
 );
 
 /**
+ * @route GET /api/front-office/dashboard-institution/average-index/:institutionId
+ * @desc Get average global index and category for an institution
+ * @access Public (you might want to add authentication middleware)
+ */
+router.get(
+  "/average-index/:institutionId",
+  asyncHandler(async (req, res) => {
+    await DashboardInstitutionController.getAverageInstitutionIndex(req, res);
+  })
+);
+
+/**
  * @route GET /api/front-office/dashboard-institution/geographic-distribution/:institutionId
  * @desc Get geographic distribution of programs for an institution with filters
  * @query filter - Geographic filter type: 'country', 'city', 'continent', 'region'
@@ -112,6 +124,30 @@ router.get(
   "/geographic-distribution/:institutionId",
   asyncHandler(async (req, res) => {
     await DashboardInstitutionController.getGeographicDistribution(req, res);
+  })
+);
+
+/**
+ * @route GET /api/front-office/dashboard-institution/imprint-scores-distribution/:institutionId
+ * @desc Get imprint scores distribution comparing institution vs Xkorin average
+ * @access Public (you might want to add authentication middleware)
+ */
+router.get(
+  "/imprint-scores-distribution/:institutionId",
+  asyncHandler(async (req, res) => {
+    await DashboardInstitutionController.getImprintScoresDistribution(req, res);
+  })
+);
+
+/**
+ * @route GET /api/front-office/dashboard-institution/resources-requests-analysis/:institutionId
+ * @desc Get analysis of approved vs rejected resource requests for institution vs Xkorin
+ * @access Public (you might want to add authentication middleware)
+ */
+router.get(
+  "/resources-requests-analysis/:institutionId",
+  asyncHandler(async (req, res) => {
+    await DashboardInstitutionController.getResourcesRequestsAnalysis(req, res);
   })
 );
 

@@ -403,6 +403,48 @@ class DashboardInstitutionController {
   }
 
   /**
+   * Get average global index and its category for an institution
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getAverageInstitutionIndex(req, res) {
+    try {
+      const { institutionId } = req.params;
+
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_INSTITUTION_ID",
+          message: "Institution ID is required",
+        });
+      }
+
+      const result = await DashboardInstitutionService.getAverageInstitutionIndex(
+        institutionId
+      );
+
+      return res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      logger.error("Error in getAverageInstitutionIndex controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr"),
+      });
+    }
+  }
+
+  /**
    * Get geographic distribution of programs for an institution with filters
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
@@ -429,6 +471,94 @@ class DashboardInstitutionController {
 
     } catch (error) {
       logger.error("Error in getGeographicDistribution controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+
+  /**
+   * Get imprint scores distribution comparing institution vs Xkorin average
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getImprintScoresDistribution(req, res) {
+    try {
+      const { institutionId } = req.params;
+      
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_INSTITUTION_ID",
+          message: "Institution ID is required"
+        });
+      }
+
+      const imprintScoresDistribution = await DashboardInstitutionService.getImprintScoresDistribution(institutionId);
+
+      return res.status(200).json({
+        success: true,
+        data: imprintScoresDistribution
+      });
+
+    } catch (error) {
+      logger.error("Error in getImprintScoresDistribution controller:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(req.lang || "fr")
+        });
+      }
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        success: false,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "fr")
+      });
+    }
+  }
+
+  /**
+   * Get analysis of approved vs rejected resource requests for institution vs Xkorin
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getResourcesRequestsAnalysis(req, res) {
+    try {
+      const { institutionId } = req.params;
+      
+      if (!institutionId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_INSTITUTION_ID",
+          message: "Institution ID is required"
+        });
+      }
+
+      const resourcesRequestsAnalysis = await DashboardInstitutionService.getResourcesRequestsAnalysis(institutionId);
+
+      return res.status(200).json({
+        success: true,
+        data: resourcesRequestsAnalysis
+      });
+
+    } catch (error) {
+      logger.error("Error in getResourcesRequestsAnalysis controller:", error);
 
       if (error instanceof CustomError) {
         return res.status(error.status).json({
