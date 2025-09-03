@@ -421,6 +421,64 @@ class KeycloakService {
       );
     }
   }
+
+  /**
+   * Configure client settings to extend refresh token lifetime to 2 weeks
+   * This method should be called during application initialization
+   */
+  async configureClientRefreshTokenLifetime() {
+    try {
+      const adminAccessToken = await this.getAdminAccessToken();
+      
+      // Get current client configuration
+      const clientsResponse = await axios.get(
+        `${this.baseUrl}/admin/realms/${this.realm}/clients?clientId=${this.clientId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${adminAccessToken}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      if (clientsResponse.data.length === 0) {
+        logger.error(`Client ${this.clientId} not found`);
+        return;
+      }
+
+      const clientInternalId = clientsResponse.data[0].id;
+      
+      // Update client configuration for 2 weeks refresh token (1209600 seconds)
+      const twoWeeksInSeconds = 14 * 24 * 60 * 60; // 1209600 seconds
+      
+      await axios.put(
+        `${this.baseUrl}/admin/realms/${this.realm}/clients/${clientInternalId}`,
+        {
+          attributes: {
+            "access.token.lifespan": "3600", // Keep access token at 1 hour
+            "client.offline.session.idle.timeout": twoWeeksInSeconds.toString(), // 2 weeks
+            "client.offline.session.max.lifespan": twoWeeksInSeconds.toString(), // 2 weeks
+            "client.session.idle.timeout": twoWeeksInSeconds.toString(), // 2 weeks
+            "client.session.max.lifespan": twoWeeksInSeconds.toString(), // 2 weeks
+          }
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${adminAccessToken}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      logger.info(`Client ${this.clientId} configured with 2 weeks refresh token lifetime`);
+    } catch (error) {
+      logger.error(
+        `Failed to configure client refresh token lifetime:`,
+        error.response?.data || error.message
+      );
+      // Don't throw error here as this is not critical for app startup
+    }
+  }
 }
 
 module.exports = new KeycloakService();
