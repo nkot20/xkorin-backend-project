@@ -6,64 +6,86 @@ const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
 
 const companySchema = Schema(
   {
-    adminId: { type: Schema.Types.ObjectId, ref: "users" },
-    promoterId: [{ type: Schema.Types.ObjectId, ref: "persons" }],
-    name: {
-      type: String,
-      required: true,
-    },
-    email: {
+    // Champs spécifiques à Company selon le diagramme UML
+    sector: {
       type: String,
     },
-    status: {
-      type: String,
-      enum: ["Active", "Inactive", "NeedsValidation"],
-      default: "Active",
-      required: true,
-    },
-    phoneNumber: {
+    industryCode: {
       type: String,
     },
-    address: {
-      rue: { type: String },
-      city: { type: String },
-      country: { type: String },
+    numberOfEmployees: {
+      type: Number,
     },
-    customization: {
-      logo: {
-        type: String,
-        default: "",
-      },
-      signature: {
-        type: String,
-        default: "",
-      },
+    annualRevenue: {
+      type: Number,
     },
-    agreements: {
-      type: Boolean,
-    },
-    description: {
+    currency: {
       type: String,
     },
-    country: {
+    capital: {
+      type: Number,
+    },
+    stockTicker: {
       type: String,
-      required: false,
     },
   },
   { timestamps: true }
 );
 
-// Function to generate a random alphanumeric string of a given length
-function generateRandomString(length) {
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-  let result = "";
-
-  for (let i = 0; i < length; i++) {
-    const randomIndex = Math.floor(Math.random() * chars.length);
-    result += chars.charAt(randomIndex);
-  }
-  return result;
-}
+// Héritage de Organization
+companySchema.add({
+  // Champs de base d'Organization
+  self_organization: {
+    type: Boolean,
+    default: false,
+  },
+  legalName: {
+    type: String,
+    required: true,
+  },
+  commercialName: {
+    type: String,
+  },
+  acronym: {
+    type: String,
+  },
+  address: {
+    type: Object,
+    required: true,
+  },
+  email: {
+    type: String,
+    required: true,
+  },
+  phone: {
+    type: String,
+    required: true,
+  },
+  websiteUrl: {
+    type: String,
+  },
+  logoUrl: {
+    type: String,
+  },
+  description: {
+    type: String,
+  },
+  registrationNumber: {
+    type: String,
+  },
+  taxId: {
+    type: String,
+  },
+  foundingDate: {
+    type: Date,
+  },
+  status: {
+    type: String,
+    enum: ["Active", "Inactive", "NeedsValidation"],
+    default: "Active",
+    required: true,
+  },
+});
 
 companySchema.plugin(aggregatePaginate);
-module.exports = company = mongoose.model("company", companySchema);
+module.exports = mongoose.model("company", companySchema);

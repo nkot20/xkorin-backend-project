@@ -86,6 +86,20 @@ const UserSchema = new mongoose.Schema(
     resetPasswordExpires: {
       type: Date,
     },
+    salt: {
+      type: String,
+    },
+    // Nouvelles références de localisation
+    cityId: {
+      type: Schema.Types.ObjectId,
+      ref: "city",
+      required: false,
+    },
+    adresseId: {
+      type: Schema.Types.ObjectId,
+      ref: "adresse",
+      required: false,
+    },
   },
   { timestamps: true }
 );
