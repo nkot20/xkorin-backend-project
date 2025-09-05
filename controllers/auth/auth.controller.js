@@ -62,8 +62,7 @@ class AuthController {
         // Set access token cookie (expires based on expires_in from Keycloak)
         res.cookie("accessToken", access_token, {
           httpOnly: true,
-          sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
-          sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+          sameSite: "lax",
           maxAge: expires_in * 1000, // Convert seconds to milliseconds
         });
 
@@ -71,7 +70,7 @@ class AuthController {
         const twoWeeksInMilliseconds = 14 * 24 * 60 * 60 * 1000; // 14 days * 24 hours * 60 minutes * 60 seconds * 1000 ms
         res.cookie("refreshToken", refresh_token, {
           httpOnly: true,
-          sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+          sameSite: "lax",
           maxAge: twoWeeksInMilliseconds,
         });
         console.log("token", result.tokens);
@@ -119,8 +118,7 @@ class AuthController {
       // Set new access token cookie
       res.cookie("accessToken", access_token, {
         httpOnly: true,
-        sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
-        sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+        sameSite: "lax",
         maxAge: expires_in * 1000,
       });
 
@@ -128,7 +126,7 @@ class AuthController {
       const twoWeeksInMilliseconds = 14 * 24 * 60 * 60 * 1000; // 14 days * 24 hours * 60 minutes * 60 seconds * 1000 ms
       res.cookie("refreshToken", refresh_token, {
         httpOnly: true,
-        sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+        sameSite: "lax",
         maxAge: twoWeeksInMilliseconds,
       });
 
@@ -144,8 +142,7 @@ class AuthController {
       // Clear invalid refresh token cookie
       res.clearCookie("refreshToken", {
         httpOnly: true,
-        sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
-        sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+        sameSite: "lax",
       });
 
       if (error instanceof CustomError) {
@@ -169,14 +166,12 @@ class AuthController {
       // Clear cookies
       res.clearCookie("accessToken", {
         httpOnly: true,
-        sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
-        sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+        sameSite: "lax",
       });
 
       res.clearCookie("refreshToken", {
         httpOnly: true,
-        sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
-        sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+        sameSite: "lax",
       });
 
       logger.info(`🍪 Cookies cleared for logout`);
