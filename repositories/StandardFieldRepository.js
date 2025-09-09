@@ -114,6 +114,28 @@ class StandardFieldRepository {
       throw error;
     }
   }
+
+  /**
+   * Finds standard fields by category
+   * @param {string} category - Category to search for
+   * @returns {Promise<Array>} List of standard fields in the category
+   */
+  async findByCategory(category) {
+    try {
+      logger.info(`Finding standard fields by category: ${category}`);
+      return await StandardField.find({
+        category: category,
+        isActive: { $ne: false },
+      })
+        .sort({ name: 1 })
+        .lean();
+    } catch (error) {
+      logger.error(
+        `Error while finding standard fields by category: ${error.message}`
+      );
+      throw error;
+    }
+  }
 }
 
 module.exports = new StandardFieldRepository();

@@ -12,12 +12,12 @@ const ProgramLocationSchema = new mongoose.Schema(
     cityId: {
       type: Schema.Types.ObjectId,
       ref: "city",
-      required: true,
+      required: false,
     },
     countryId: {
       type: Schema.Types.ObjectId,
       ref: "country",
-      required: true,
+      required: false,
     },
   },
   { timestamps: true }

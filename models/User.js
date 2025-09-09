@@ -4,6 +4,7 @@ const bcrypt = require("bcrypt");
 const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
 const { Schema } = require("mongoose");
 const Roles = require("../config/role");
+const { UserType } = require("../utils/enum");
 const logger = require("../logger");
 const config = require("dotenv").config();
 
@@ -89,7 +90,6 @@ const UserSchema = new mongoose.Schema(
     salt: {
       type: String,
     },
-    // Nouvelles références de localisation
     cityId: {
       type: Schema.Types.ObjectId,
       ref: "city",
@@ -99,6 +99,11 @@ const UserSchema = new mongoose.Schema(
       type: Schema.Types.ObjectId,
       ref: "adresse",
       required: false,
+    },
+    type: {
+      type: String,
+      enum: Object.values(UserType),
+      required: true,
     },
   },
   { timestamps: true }

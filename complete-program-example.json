@@ -1,0 +1,149 @@
+{
+  "generalInformation": {
+    "name": "Programme Complet de Financement 2025",
+    "acronym": "PCF2025",
+    "aim": "Financing",
+    "description": "Programme de financement créé avec toutes les étapes en une seule opération - version simplifiée",
+    "generalObjective": "Soutenir l'écosystème entrepreneurial avec un processus simplifié et efficace",
+    "specificObjectives": [
+      "Financer 100 startups innovantes",
+      "Créer 2000 emplois directs et indirects",
+      "Développer 5 hubs d'innovation régionaux",
+      "Former 500 entrepreneurs aux bonnes pratiques"
+    ],
+    "totalAmountAllocated": "75000000",
+    "currency": "XAF",
+    "participantCount": "200",
+    "location": "Douala, Yaoundé, Garoua, Libreville, N'Djamena"
+  },
+  "program_In_Actors": [
+    {
+      "role": "coordinator",
+      "name": "Marie-Ange NGUEMA",
+      "email": "marie.nguema@xkorin.com",
+      "phone": "+237690123456",
+      "company": "Xkorin"
+    },
+    {
+      "role": "evaluator",
+      "name": "Dr. Jean-Baptiste MBALLA",
+      "email": "jb.mballa@xkorin.com",
+      "phone": "+237677654321",
+      "company": "Xkorin"
+    },
+    {
+      "role": "evaluator",
+      "name": "Prof. Aminata DIALLO",
+      "email": "aminata.diallo@xkorin.com",
+      "phone": "+237698765432",
+      "company": "Université de Douala"
+    },
+    {
+      "role": "admin",
+      "name": "Thomas EKOTTO",
+      "email": "thomas.ekotto@xkorin.com",
+      "phone": "+237655443322",
+      "company": "Xkorin"
+    }
+  ],
+  "eligibility": {
+    "applicantType": "legalEntity",
+    "criteria": [
+      {
+        "entity": "applicant",
+        "standardFieldId": "company_sector",
+        "condition": "in",
+        "value": [
+          "Agriculture",
+          "Technologie",
+          "Santé",
+          "Education",
+          "Fintech",
+          "Energie Renouvelable"
+        ]
+      },
+      {
+        "entity": "applicant",
+        "standardFieldId": "company_age",
+        "condition": "less_than_or_equal_to",
+        "value": "5"
+      },
+      {
+        "entity": "applicant",
+        "standardFieldId": "employees_number",
+        "condition": "between",
+        "value": ["1", "50"]
+      },
+      {
+        "entity": "applicant",
+        "standardFieldId": "country",
+        "condition": "in",
+        "value": ["CMR", "GAB", "TCD", "CAF"]
+      },
+      {
+        "entity": "project",
+        "standardFieldId": "requested_funding",
+        "condition": "between",
+        "value": ["1000000", "15000000"]
+      },
+      {
+        "entity": "project",
+        "standardFieldId": "project_duration",
+        "condition": "less_than_or_equal_to",
+        "value": "36"
+      },
+      {
+        "entity": "project",
+        "standardFieldId": "activity_sector",
+        "condition": "not_in",
+        "value": ["Tabac", "Alcool", "Armement", "Jeux d'argent"]
+      }
+    ]
+  },
+  "evaluation": {
+    "criteria": [
+      {
+        "optionId": "667813eb4333d59588d42d08",
+        "description": "Viabilité économique et modèle d'affaires - Évaluation de la solidité du plan d'affaires, des projections financières et de la capacité de génération de revenus"
+      },
+      {
+        "optionId": "667814644333d59588d42d10",
+        "description": "Innovation et différenciation technologique - Niveau d'innovation du produit/service, avantage concurrentiel et propriété intellectuelle"
+      },
+      {
+        "optionId": "6678148a4333d59588d42d18",
+        "description": "Impact social et environnemental - Contribution aux Objectifs de Développement Durable (ODD) et impact positif sur la communauté"
+      },
+      {
+        "optionId": "667815624333d59588d42d20",
+        "description": "Qualité et expérience de l'équipe dirigeante - Compétences techniques, expérience entrepreneuriale et capacité d'exécution"
+      },
+      {
+        "optionId": "667815884333d59588d42d28",
+        "description": "Potentiel de marché et de croissance - Taille du marché cible, stratégie de pénétration et scalabilité du modèle"
+      },
+      {
+        "optionId": "667815d54333d59588d42d30",
+        "description": "Faisabilité technique et opérationnelle - Capacité technique de mise en œuvre, ressources nécessaires et timeline réaliste"
+      },
+      {
+        "optionId": "6678160c4333d59588d42d38",
+        "description": "Alignement stratégique avec les objectifs du programme - Cohérence avec la vision du programme et contribution aux objectifs spécifiques"
+      },
+      {
+        "optionId": "667816454333d59588d42d40",
+        "description": "Durabilité et impact à long terme - Capacité du projet à maintenir ses activités et son impact au-delà de la période de financement"
+      }
+    ]
+  },
+  "planning": {
+    "startDate": "2025-04-01T00:00:00.000Z",
+    "durationInDays": 365
+  },
+  "imprints": [
+    "6637b3d79884508404082ce7",
+    "663a050bc986d59858066e92",
+    "663a05d5c986d59858066ea9"
+  ],
+  "organizationId": "679a5449d3b0c56c166b58e1"
+}

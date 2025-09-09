@@ -4,18 +4,29 @@ const { Schema } = require("mongoose");
 
 const UserOrganisationSchema = new mongoose.Schema(
   {
-    company_id: [{ type: Schema.Types.ObjectId, ref: "organization" }],
-    user_id: [{ type: Schema.Types.ObjectId, ref: "users" }],
+    organisation_id: {
+      type: Schema.Types.ObjectId,
+      ref: "organization",
+      required: true,
+    },
+    user_id: { type: Schema.Types.ObjectId, ref: "users", required: true },
     function: {
       type: String,
     },
+    role: {
+      type: String,
+    },
+    status: {
+      type: String,
+      default: "active",
+    },
     created_date: {
       type: Date,
-      default: Date.now(),
+      default: Date.now,
     },
     updated_date: {
       type: Date,
-      default: Date.now(),
+      default: Date.now,
     },
   },
   { timestamps: true }
@@ -24,7 +35,7 @@ const UserOrganisationSchema = new mongoose.Schema(
 UserOrganisationSchema.plugin(aggregatePaginate);
 
 const UserOrganisation = mongoose.model(
-  "userOrganisation",
+  "userOrganization",
   UserOrganisationSchema
 );
 module.exports = UserOrganisation;

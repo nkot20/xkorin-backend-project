@@ -1,0 +1,78 @@
+#!/bin/bash
+
+# Commande curl complète pour créer un nouveau programme avec les ProgramSteps
+# Utilise les phases et étapes fournies par l'utilisateur
+
+curl --location 'http://localhost:4005/xkorin/api/v1/front-office/program-setup/create-new' \
+--header 'Cookie: refreshToken=eyJhbGciOiJIUzUxMiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICIyYzNhOTRjOC05MjU3LTQ1NGEtYWM1ZC01MTIzOTI4M2E1MzcifQ.eyJleHAiOjE3NTY5MDUzMjEsImlhdCI6MTc1NjkwMTcyMSwianRpIjoiZWQyNDMyNjQtN2QwOC00MmUzLWJiYTYtYTJjMjZjMGFmYmI2IiwiaXNzIjoiaHR0cDovLzE4NS45OC4xMzkuMjAyL2F1dGgvcmVhbG1zL3hrb3Jpbi1yZWFsbSIsImF1ZCI6Imh0dHA6Ly8xODUuOTguMTM5LjIwMi9hdXRoL3JlYWxtcy94a29yaW4tcmVhbG0iLCJzdWIiOiI3MDA3YWFiMy03OWRmLTQzNDctYmQ4MC1mZTM2MDcxZjBiZDMiLCJ0eXAiOiJSZWZyZXNoIiwiYXpwIjoieGtvcmluZ19BdXRoIiwic2lkIjoiZTk3ODI0NjQtMmY2Mi00MDlmLWFhN2QtZTZhYTY5ODVlOTViIiwic2NvcGUiOiJwcm9maWxlIGVtYWlsIGFjciByb2xlcyB3ZWItb3JpZ2lucyBiYXNpYyIsInJldXNlX2lkIjoiZjk5YWIzNTctYThhOS00NTJhLTljZDUtNTkxZWMyNWQ0OWZkIn0.YvT2t-zxnmK6Z_YMDMPnBRbiL8YZKxy8MQLOtk-KEP8vila4jOugfv9lIBYSEBgdtEc8ly0Mgbei1HYfWuWCng; accessToken=eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICIxYXA4WFN1clFLZ0xWM3FvN184UC1zS0xQMTNTaVVUaXFSb1ZIQzZGT0lRIn0.eyJleHAiOjE3NTczMjM0ODcsImlhdCI6MTc1NzMxOTg4NywianRpIjoiYWY1ZjJmMDMtMTBiMy00MDE3LWIyNGUtMjFmMmY5MmYyZmMwIiwiaXNzIjoiaHR0cDovLzE4NS45OC4xMzkuMjAyL2F1dGgvcmVhbG1zL3hrb3Jpbi1yZWFsbSIsImF1ZCI6WyJyZWFsbS1tYW5hZ2VtZW50IiwiYnJva2VyIiwiYWNjb3VudCJdLCJzdWIiOiI3MDA3YWFiMy03OWRmLTQzNDctYmQ4MC1mZTM2MDcxZjBiZDMiLCJ0eXAiOiJCZWFyZXIiLCJhenAiOiJ4a29yaW5nX0F1dGgiLCJzaWQiOiJhZTZiNTQzYi0yYmMwLTQyNmUtOTAzZi1iZThmNDJkMGZjNzAiLCJhY3IiOiIxIiwiYWxsb3dlZC1vcmlnaW5zIjpbIi8qIl0sInJlYWxtX2FjY2VzcyI6eyJyb2xlcyI6WyJvZmZsaW5lX2FjY2VzcyIsImRlZmF1bHQtcm9sZXMteGtvcmluLXJlYWxtIiwidW1hX2F1dGhvcml6YXRpb24iXX0sInJlc291cmNlX2FjY2VzcyI6eyJyZWFsbS1tYW5hZ2VtZW50Ijp7InJvbGVzIjpbImltcGVyc29uYXRpb24iLCJjcmVhdGUtY2xpZW50Il19LCJ4a29yaW5nX0F1dGgiOnsicm9sZXMiOlsieGtvcmluZ19yb2xlIl19LCJicm9rZXIiOnsicm9sZXMiOlsicmVhZC10b2tlbiJdfSwiYWNjb3VudCI6eyJyb2xlcyI6WyJtYW5hZ2UtYWNjb3VudCIsInZpZXctYXBwbGljYXRpb25zIiwidmlldy1jb25zZW50Iiwidmlldy1ncm91cHMiLCJtYW5hZ2UtYWNjb3VudC1saW5rcyIsIm1hbmFnZS1jb25zZW50IiwiZGVsZXRlLWFjY291bnQiLCJ2aWV3LXByb2ZpbGUiXX19LCJzY29wZSI6InByb2ZpbGUgZW1haWwiLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwibmFtZSI6IkVsb2hpbSIsInByZWZlcnJlZF91c2VybmFtZSI6Imp1bmlvcnRhZ25lMjAwMUBnbWFpbC5jb20iLCJnaXZlbl9uYW1lIjoiRWxvaGltIiwiZW1haWwiOiJqdW5pb3J0YWduZTIwMDFAZ21haWwuY29tIn0.b-ptedOAUrJ05eKFb4m5Prvy50uBohPPzpnUEiqMiif38NTZmB3dQA7YPJ1E0PGJt_p7Fr474uqn5yediQQcTvQdDo0p17pFORUUc5UWwbMzuXXwHEmdvF-p_UuEQkY6HVN25-kafnyn9xkSgqOge-q48iTB0MYQn5QbuGBKg7GeVv8us-hqc6oD4p80rM5WxyyeD0O74qEC--Q2TmwnVHmLlaPnR4t6noiDKxvb9wJ2-_lsi-ObpFsS-5koA-wuKFLg4MhKUd_28ciVDonHvp3XPXh-mkovQKuAwa_nj0603pxYADWN6bNrQ2QghMZrQeJsc07hX50hwl6-Nhw5tA; connect.sid=s%3AXKXgjhgxaCk4qd6w3r2tcOykhK8cUYzX.aBZ78%2BAZiGZzu8SfJyg222T9FxYdCugEc8eTv22hsbU; refreshToken=eyJhbGciOiJIUzUxMiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICIyYzNhOTRjOC05MjU3LTQ1NGEtYWM1ZC01MTIzOTI4M2E1MzcifQ.eyJleHAiOjE3NTczNTU4ODcsImlhdCI6MTc1NzMxOTg4NywianRpIjoiMTViNTRiNjctOTBhOC00MjRkLWE0ZjItZGRkMGJjYzc4OGMyIiwiaXNzIjoiaHR0cDovLzE4NS45OC4xMzkuMjAyL2F1dGgvcmVhbG1zL3hrb3Jpbi1yZWFsbSIsImF1ZCI6Imh0dHA6Ly8xODUuOTguMTM5LjIwMi9hdXRoL3JlYWxtcy94a29yaW4tcmVhbG0iLCJzdWIiOiI3MDA3YWFiMy03OWRmLTQzNDctYmQ4MC1mZTM2MDcxZjBiZDMiLCJ0eXAiOiJSZWZyZXNoIiwiYXpwIjoieGtvcmluZ19BdXRoIiwic2lkIjoiYWU2YjU0M2ItMmJjMC00MjZlLTkwM2YtYmU4ZjQyZDBmYzcwIiwic2NvcGUiOiJwcm9maWxlIGVtYWlsIGFjciByb2xlcyB3ZWItb3JpZ2lucyBiYXNpYyIsInJldXNlX2lkIjoiYjdiZDJmNTQtM2E2Zi00ZWU3LThhOWUtNDdiOWY1Nzc4MzMwIn0.glVMviZUoZJpiog2aai_B3oJ3H2cQJVWVUr54O4ZHv02nvd4Fb-p4Ds1DwI-H1nY-sjEkii9KUEWhiotRXgm1w' \
+--form 'generalInformation[name]="Programme de Financement Innovant 2025 avec Phases"' \
+--form 'generalInformation[acronym]="PFI2025-PHASES"' \
+--form 'generalInformation[category]="financing"' \
+--form 'generalInformation[description]="Programme complet de financement avec gestion des phases et étapes détaillées"' \
+--form 'generalInformation[generalObjective]="Soutenir l'\''écosystème entrepreneurial avec un suivi par phases"' \
+--form 'generalInformation[specificObjectives][0]="Financer 100 startups technologiques sur 12 mois"' \
+--form 'generalInformation[specificObjectives][1]="Créer 2000 emplois directs et indirects"' \
+--form 'generalInformation[specificObjectives][2]="Développer 5 hubs d'\''innovation régionaux"' \
+--form 'generalInformation[totalAmountAllocated]="50000000"' \
+--form 'generalInformation[currency]="XAF"' \
+--form 'generalInformation[participantCount]="150"' \
+--form 'generalInformation[location]="Douala, Yaoundé, Garoua - Cameroun"' \
+--form 'program_In_Actors[0][role]="coordinator"' \
+--form 'program_In_Actors[0][name]="Marie-Ange NGUEMA"' \
+--form 'program_In_Actors[0][email]="marie.nguema@xkorin.com"' \
+--form 'program_In_Actors[0][phone]="+237690123456"' \
+--form 'program_In_Actors[1][role]="evaluator"' \
+--form 'program_In_Actors[1][name]="Dr. Jean-Baptiste MBALLA"' \
+--form 'program_In_Actors[1][email]="jb.mballa@xkorin.com"' \
+--form 'program_In_Actors[1][phone]="+237677654321"' \
+--form 'eligibility[applicantType]="legalEntity"' \
+--form 'eligibility[criteria][0][entity]="applicant"' \
+--form 'eligibility[criteria][0][standardFieldId]="company_sector"' \
+--form 'eligibility[criteria][0][condition]="in"' \
+--form 'eligibility[criteria][0][value][0]="Agriculture"' \
+--form 'eligibility[criteria][0][value][1]="Technologie"' \
+--form 'eligibility[criteria][1][entity]="applicant"' \
+--form 'eligibility[criteria][1][standardFieldId]="company_age"' \
+--form 'eligibility[criteria][1][condition]="less_than_or_equal_to"' \
+--form 'eligibility[criteria][1][value]="5"' \
+--form 'evaluation[criteria][0][optionId]="667813eb4333d59588d42d08"' \
+--form 'evaluation[criteria][0][description]="Viabilité économique et modèle d'\''affaires"' \
+--form 'evaluation[criteria][1][optionId]="667814644333d59588d42d10"' \
+--form 'evaluation[criteria][1][description]="Innovation et différenciation technologique"' \
+--form 'imprints[0]="6637b3d79884508404082ce7"' \
+--form 'imprints[1]="663a050bc986d59858066e92"' \
+--form 'planning[startDate]="2025-03-01T00:00:00.000Z"' \
+--form 'planning[durationInDays]="365"' \
+--form 'organizationId="679a5449d3b0c56c166b58e1"' \
+--form 'programSteps[0][stepId]="67ee5e43c7ae04ebe100a02d"' \
+--form 'programSteps[0][startDate]="2025-03-01T00:00:00.000Z"' \
+--form 'programSteps[0][endDate]="2025-03-31T23:59:59.999Z"' \
+--form 'programSteps[0][status]="active"' \
+--form 'programSteps[1][stepId]="67ee5e55c7ae04ebe100a02e"' \
+--form 'programSteps[1][startDate]="2025-04-01T00:00:00.000Z"' \
+--form 'programSteps[1][endDate]="2025-04-30T23:59:59.999Z"' \
+--form 'programSteps[1][status]="pending"' \
+--form 'programSteps[2][stepId]="67ee5e91c7ae04ebe100a031"' \
+--form 'programSteps[2][startDate]="2025-05-01T00:00:00.000Z"' \
+--form 'programSteps[2][endDate]="2025-05-31T23:59:59.999Z"' \
+--form 'programSteps[2][status]="pending"' \
+--form 'programSteps[3][stepId]="67e209fafcaf986a824946ba"' \
+--form 'programSteps[3][startDate]="2025-06-01T00:00:00.000Z"' \
+--form 'programSteps[3][endDate]="2025-06-30T23:59:59.999Z"' \
+--form 'programSteps[3][status]="pending"' \
+--form 'programSteps[4][stepId]="67ee5f0cc7ae04ebe100a036"' \
+--form 'programSteps[4][startDate]="2025-07-01T00:00:00.000Z"' \
+--form 'programSteps[4][endDate]="2025-07-31T23:59:59.999Z"' \
+--form 'programSteps[4][status]="pending"' \
+--form 'programSteps[5][stepId]="67ee5fa2c7ae04ebe100a037"' \
+--form 'programSteps[5][startDate]="2025-08-01T00:00:00.000Z"' \
+--form 'programSteps[5][endDate]="2025-08-15T23:59:59.999Z"' \
+--form 'programSteps[5][status]="pending"' \
+--form 'programSteps[6][stepId]="67ee5fb0c7ae04ebe100a038"' \
+--form 'programSteps[6][startDate]="2025-08-16T00:00:00.000Z"' \
+--form 'programSteps[6][endDate]="2025-09-30T23:59:59.999Z"' \
+--form 'programSteps[6][status]="pending"' \
+--form 'programSteps[7][stepId]="67ee5fc2c7ae04ebe100a039"' \
+--form 'programSteps[7][startDate]="2025-10-01T00:00:00.000Z"' \
+--form 'programSteps[7][endDate]="2025-10-31T23:59:59.999Z"' \
+--form 'programSteps[7][status]="pending"'

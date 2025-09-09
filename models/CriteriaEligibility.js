@@ -53,6 +53,12 @@ const CriteriaEligibilitySchema = new Schema(
       ref: "Program",
       required: true,
     },
+    entity: {
+      type: String,
+      enum: ["applicant", "project"],
+      required: true,
+      default: "applicant",
+    },
     standardFieldId: {
       type: Schema.Types.ObjectId,
       ref: "StandardField",

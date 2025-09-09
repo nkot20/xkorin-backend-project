@@ -1,7 +1,6 @@
 const mongoose = require("mongoose");
 const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
 const { Schema } = require("mongoose");
-const { UserRole } = require("../utils/enum");
 
 const ProgIntActorsSchema = new mongoose.Schema(
   {
@@ -9,28 +8,28 @@ const ProgIntActorsSchema = new mongoose.Schema(
       type: String,
       required: false,
     },
-    role: UserRole,
-    UserOrganisationId: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: "userOrganisation",
-        required: true,
-      },
-    ],
-    ProgramId: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: "program",
-        required: true,
-      },
-    ],
+    role: {
+      type: String,
+      enum: ["coordinator", "participant", "evaluator", "admin"],
+      required: true,
+    },
+    UserOrganisationId: {
+      type: Schema.Types.ObjectId,
+      ref: "userOrganization",
+      required: true,
+    },
+    ProgramId: {
+      type: Schema.Types.ObjectId,
+      ref: "program",
+      required: false, // Can be null initially, updated later
+    },
     created_date: {
       type: Date,
-      default: Date.now(),
+      default: Date.now,
     },
     updated_date: {
       type: Date,
-      default: Date.now(),
+      default: Date.now,
     },
   },
   { timestamps: true }

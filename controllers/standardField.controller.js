@@ -330,6 +330,154 @@ class StandardFieldController {
       });
     }
   }
+
+  /**
+   * Create multiple standard fields at once
+   * @param {Object} req - Express Request
+   * @param {Object} res - Express Response
+   * @returns {Object} Response with created standard fields
+   */
+  async createBulk(req, res) {
+    try {
+      logger.info("Creating multiple standard fields", {
+        count: req.body.fields?.length,
+      });
+
+      const { fields } = req.body;
+
+      if (!fields || !Array.isArray(fields) || fields.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Fields array is required and must not be empty",
+          error: "MISSING_FIELDS_ARRAY",
+        });
+      }
+
+      const createdFields = [];
+      const errors = [];
+
+      // Create each field individually to handle individual errors
+      for (let i = 0; i < fields.length; i++) {
+        try {
+          const fieldData = fields[i];
+
+          // Validate required fields
+          if (!fieldData.name) {
+            errors.push({ index: i, error: "Field name is required" });
+            continue;
+          }
+
+          if (!fieldData.description) {
+            errors.push({ index: i, error: "Field description is required" });
+            continue;
+          }
+
+          if (!fieldData.type) {
+            errors.push({ index: i, error: "Field type is required" });
+            continue;
+          }
+
+          // Check if field already exists
+          const existingField = await StandardFieldRepository.findByName(
+            fieldData.name
+          );
+          if (existingField) {
+            errors.push({
+              index: i,
+              error: `Field with name '${fieldData.name}' already exists`,
+            });
+            continue;
+          }
+
+          // Create the field
+          const createdField = await StandardFieldRepository.create(fieldData);
+          createdFields.push(createdField);
+        } catch (fieldError) {
+          logger.error(`Error creating field at index ${i}:`, fieldError);
+          errors.push({ index: i, error: fieldError.message });
+        }
+      }
+
+      // Return results
+      const response = {
+        success: errors.length === 0,
+        message:
+          errors.length === 0
+            ? "All standard fields created successfully"
+            : `${createdFields.length} fields created, ${errors.length} failed`,
+        data: {
+          created: createdFields,
+          errors: errors,
+          totalRequested: fields.length,
+          totalCreated: createdFields.length,
+          totalErrors: errors.length,
+        },
+      };
+
+      const statusCode =
+        errors.length === 0 ? 201 : createdFields.length > 0 ? 207 : 400;
+      res.status(statusCode).json(response);
+    } catch (error) {
+      logger.error("Error in bulk create standard fields:", error);
+
+      res.status(500).json({
+        success: false,
+        message: "Internal server error while creating standard fields",
+        error: "INTERNAL_SERVER_ERROR",
+      });
+    }
+  }
+
+  /**
+   * Get standard fields by category
+   * @param {Object} req - Express Request
+   * @param {Object} res - Express Response
+   * @returns {Object} Response with standard fields
+   */
+  async getByCategory(req, res) {
+    try {
+      const { category } = req.params;
+      logger.info(`Getting standard fields by category: ${category}`);
+
+      // Validate category
+      const validCategories = [
+        "applicant",
+        "project",
+        "organization",
+        "general",
+      ];
+      if (!validCategories.includes(category)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid category. Must be one of: ${validCategories.join(
+            ", "
+          )}`,
+          error: "INVALID_CATEGORY",
+        });
+      }
+
+      const standardFields = await StandardFieldRepository.findByCategory(
+        category
+      );
+
+      res.status(200).json({
+        success: true,
+        message: `Standard fields for category '${category}' retrieved successfully`,
+        data: standardFields,
+        total: standardFields.length,
+        category: category,
+      });
+    } catch (error) {
+      logger.error("Error getting standard fields by category:", error);
+
+      res.status(500).json({
+        success: false,
+        message:
+          "Internal server error while getting standard fields by category",
+        error: "INTERNAL_SERVER_ERROR",
+      });
+    }
+  }
 }
 
 module.exports = new StandardFieldController();
