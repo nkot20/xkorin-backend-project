@@ -692,6 +692,66 @@ class ImprintService {
       throw new ImprintCalculationFailedError(isoCode);
     }
   }
+
+  /**
+   * Generate an index certificate for a specific imprint (without program context)
+   * @description Generate a certificate showing the index/score for a single imprint
+   * @param {String} examId - ID of the exam to evaluate
+   * @param {String} imprintId - ID of the specific imprint
+   * @param {String} isoCode - Language code
+   * @returns {Promise<String>} Path to the generated PDF certificate
+   */
+  async generateImprintIndexCertificate(examId, imprintId, isoCode = "fr") {
+    try {
+      const certificatePath =
+        await ImprintRepository.generateImprintIndexCertificate(
+          examId,
+          imprintId,
+          isoCode
+        );
+
+      if (!certificatePath) {
+        throw new ImprintCalculationFailedError(isoCode);
+      }
+
+      return certificatePath;
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error("Error generating imprint index certificate:", error);
+      throw new ImprintCalculationFailedError(isoCode);
+    }
+  }
+
+  /**
+   * Generate an index certificate from exam data (without program context)
+   * @description Generate a certificate showing the global index for an exam
+   * @param {String} examId - ID of the exam to evaluate
+   * @param {String} isoCode - Language code
+   * @returns {Promise<String>} Path to the generated PDF certificate
+   */
+  async generateIndexCertificateFromExam(examId, isoCode = "fr") {
+    try {
+      const certificatePath =
+        await ImprintRepository.generateIndexCertificateFromExam(
+          examId,
+          isoCode
+        );
+
+      if (!certificatePath) {
+        throw new ImprintCalculationFailedError(isoCode);
+      }
+
+      return certificatePath;
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error("Error generating exam index certificate:", error);
+      throw new ImprintCalculationFailedError(isoCode);
+    }
+  }
 }
 
 module.exports = new ImprintService();

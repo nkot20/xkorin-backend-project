@@ -11,8 +11,55 @@ const PhaseSchema = new Schema(
       type: String,
       required: true,
     },
+    description: {
+      type: String,
+      required: false,
+      description:
+        "Descriptive generic description of the phase, stored in the back-office",
+    },
     number: {
       type: Number,
+    },
+    userStatus: {
+      type: String,
+      enum: [
+        "locked",
+        "pending_action",
+        "pending_review",
+        "completed",
+        "rejected",
+      ],
+      default: "locked",
+      description:
+        "Specific user status related to the phase action to perform",
+    },
+    programStatusStyle: {
+      textColor: {
+        type: String,
+        default: "#6B7280",
+      },
+      backgroundColor: {
+        type: String,
+        default: "#F3F4F6",
+      },
+      borderColor: {
+        type: String,
+        default: "#E5E7EB",
+      },
+    },
+    userStatusStyle: {
+      textColor: {
+        type: String,
+        default: "#6B7280",
+      },
+      backgroundColor: {
+        type: String,
+        default: "#F3F4F6",
+      },
+      borderColor: {
+        type: String,
+        default: "#E5E7EB",
+      },
     },
   },
   {

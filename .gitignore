@@ -78,3 +78,4 @@ scripts/test-program-status.js
 *.puml
 *.drawio
 *.dio
+*.sh
