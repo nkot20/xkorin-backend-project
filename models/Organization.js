@@ -60,7 +60,7 @@ const organizationSchema = Schema(
   { timestamps: true }
 );
 
-// Méthodes statiques
+// static methods
 organizationSchema.statics.create = async function (data) {
   const organization = new this(data);
   return await organization.save();

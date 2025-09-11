@@ -7,7 +7,6 @@ const { InstitutionStatus, InstitutionType } = require("../utils/enum");
 
 const institutionSchema = new mongoose.Schema(
   {
-    // Champs spécifiques à Institution selon le diagramme UML
     champ: {
       type: String,
     },
@@ -35,9 +34,9 @@ const institutionSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Héritage de Organization
+// Inheritance of Organization
 institutionSchema.add({
-  // Champs de base d'Organization
+  // Base fields of Organization
   self_organization: {
     type: Boolean,
     default: false,
@@ -90,7 +89,7 @@ institutionSchema.add({
   },
 });
 
-// Function to generate a random alphanumeric string of a given length
+// function to generate a random alphanumeric string of a given length
 function generateRandomString(length) {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
   let result = "";

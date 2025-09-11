@@ -3,6 +3,7 @@ const router = express.Router();
 const programSetupController = require("../../../controllers/program-setup.controller");
 const Joi = require("joi");
 const { uploadProgramImages } = require("../../../middlewares/upload");
+const authenticateKeycloak = require("../../../middlewares/keycloakAuth.middleware");
 
 // Validation middleware with Joi
 const validateRequest = (schema) => {
@@ -839,6 +840,7 @@ router.get(
  */
 router.post(
   "/create-complete-program",
+  authenticateKeycloak,
   uploadProgramImages,
   programSetupController.createCompleteProgram
 );

@@ -17,7 +17,7 @@ const CurrencySchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
-    USD_vale_date: {
+    USD_value_date: {
       type: Date,
       required: true,
     },

@@ -344,10 +344,10 @@ class ProgramProjectStepService {
       case "Application":
         actions.push(
           await this.createAction({
-            label: "Remplir le formulaire",
+            label: "Fill the form",
             type: "OPEN_APPLICATION_MODAL",
             status: "enabled",
-            actionState: "Veuillez soumettre votre formulaire.",
+            actionState: "Please submit your form.",
           })
         );
         break;
@@ -355,10 +355,10 @@ class ProgramProjectStepService {
       case "Pre-selection":
         actions.push(
           await this.createAction({
-            label: "Commencer l'évaluation",
+            label: "Start the evaluation",
             type: "GOTO_EVALUATION_FORM",
             status: "enabled",
-            actionState: "Une évaluation est requise.",
+            actionState: "An evaluation is required.",
             params: { projectId: programProjectStep.programProjectId },
           })
         );
@@ -367,10 +367,10 @@ class ProgramProjectStepService {
       case "Selection":
         actions.push(
           await this.createAction({
-            label: "Soumettre mes besoins",
+            label: "Submit my needs",
             type: "GOTO_NEEDS_FORM",
             status: "enabled",
-            actionState: "Soumettez vos besoins avant le jury.",
+            actionState: "Submit your needs before the jury.",
             params: { programProjectId: programProjectStep.programProjectId },
           })
         );
@@ -383,10 +383,10 @@ class ProgramProjectStepService {
 
   async setViewSubmissionActions(programProjectStep) {
     const action = await this.createAction({
-      label: "Voir ma candidature",
+      label: "View my candidature",
       type: "OPEN_VIEW_SUBMISSION_MODAL",
       status: "enabled",
-      actionState: "Votre candidature a été validée.",
+      actionState: "Your candidature has been validated.",
     });
 
     programProjectStep.actions = [action._id];
@@ -394,10 +394,10 @@ class ProgramProjectStepService {
 
   async setViewResultsActions(programProjectStep, actionData) {
     const action = await this.createAction({
-      label: "Voir mon indice de confiance",
+      label: "View my confidence index",
       type: "GOTO_EVALUATION_RESULTS",
       status: "enabled",
-      actionState: `Évaluation terminée. Indice : ${Math.round(
+      actionState: `Evaluation completed. Index: ${Math.round(
         actionData.globalIndex
       )}.`,
       params: {
@@ -411,10 +411,10 @@ class ProgramProjectStepService {
 
   async setResourcesSubmissionActions(programProjectStep) {
     const action = await this.createAction({
-      label: "Soumettre mes besoins",
+      label: "Submit my needs",
       type: "GOTO_NEEDS_FORM",
       status: "enabled",
-      actionState: "Soumettez vos besoins avant le jury.",
+      actionState: "Submit your needs before the jury.",
       params: { programProjectId: programProjectStep.programProjectId },
     });
 
@@ -423,12 +423,12 @@ class ProgramProjectStepService {
 
   async setViewNeedsActions(programProjectStep, actionData) {
     const action = await this.createAction({
-      label: "Voir mes besoins soumis",
+      label: "View my submitted needs",
       type: "GOTO_VIEW_NEEDS",
       status: "enabled",
       actionState: actionData.juryDate
-        ? `Date de passage : ${actionData.juryDate}.`
-        : "En attente de programmation du jury.",
+        ? `Date of passage: ${actionData.juryDate}.`
+        : "Waiting for jury programming.",
       params: { programProjectId: programProjectStep.programProjectId },
     });
 

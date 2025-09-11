@@ -5,16 +5,6 @@ const { Schema } = mongoose;
 
 const programSchema = Schema(
   {
-    programSteps: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: "ProgramStep",
-      },
-    ],
-    userOrganizationId: {
-      type: Schema.Types.ObjectId,
-      ref: "UserOrganization",
-    },
     imprintIds: [
       {
         type: Schema.Types.ObjectId,
@@ -57,13 +47,6 @@ const programSchema = Schema(
       {
         type: Schema.Types.ObjectId,
         ref: "programLocation",
-      },
-    ],
-
-    program_In_Actors: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: "progIntActors",
       },
     ],
     eligibility: {
@@ -170,7 +153,11 @@ programSchema.pre("save", async function (next) {
   // Note: Validation for programCoordinator role should be handled at Prog_Int_Actors level
   // The program_In_Actors now references Prog_Int_Actors documents
   // Allow empty actors during creation, but validate on update
-  if (this.program_In_Actors && this.program_In_Actors.length === 0 && !this.isNew) {
+  if (
+    this.program_In_Actors &&
+    this.program_In_Actors.length === 0 &&
+    !this.isNew
+  ) {
     const error = new Error(
       "At least one program actor (Prog_Int_Actors) is required"
     );

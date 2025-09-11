@@ -1378,16 +1378,16 @@ class ProgramSetupController {
    */
   async createCompleteProgram(req, res) {
     try {
-      logger.info("Creating complete program in one request");
+      // Debug: Check if user is authenticated
+      logger.info("createCompleteProgram - req.user:", req.user);
 
-      // Check if user is authenticated
-      if (!req.user || !req.user._id) {
-        // TEMPORARY: For testing, use the known user ID
-        logger.warn("No authenticated user found, using test user ID");
-        req.user = { _id: "679917d59a6df9f8e491f65c" }; // User ID from our script
+      if (!req.user) {
+        return res.status(401).json({
+          status: false,
+          message: "User not authenticated",
+          error: "AUTHENTICATION_REQUIRED",
+        });
       }
-
-      logger.info(`Authenticated user: ${req.user._id}`);
 
       // Parse JSON data from FormData
       const programData = JSON.parse(req.body.programData);

@@ -29,7 +29,7 @@ class ProgramProjectStepController {
       logger.error(`Error getting project steps: ${error.message}`);
       return res.status(500).json({
         success: false,
-        message: "Erreur lors de la récupération des étapes du projet",
+        message: "Error getting project steps",
         error: error.message,
       });
     }
@@ -47,7 +47,7 @@ class ProgramProjectStepController {
       if (!programProjectId || !programId) {
         return res.status(400).json({
           success: false,
-          message: "programProjectId et programId sont requis",
+          message: "programProjectId and programId are required",
         });
       }
 
@@ -58,7 +58,7 @@ class ProgramProjectStepController {
 
       return res.status(201).json({
         success: true,
-        message: "Étapes initialisées avec succès",
+        message: "Steps initialized successfully",
         data: {
           programProjectId,
           stepsCreated: steps.length,
@@ -69,7 +69,7 @@ class ProgramProjectStepController {
       logger.error(`Error initializing project steps: ${error.message}`);
       return res.status(500).json({
         success: false,
-        message: "Erreur lors de l'initialisation des étapes",
+        message: "Error initializing steps",
         error: error.message,
       });
     }
@@ -88,7 +88,7 @@ class ProgramProjectStepController {
       if (!actionType) {
         return res.status(400).json({
           success: false,
-          message: "actionType est requis",
+          message: "actionType is required",
         });
       }
 
@@ -100,7 +100,7 @@ class ProgramProjectStepController {
 
       return res.status(200).json({
         success: true,
-        message: "Statut des étapes mis à jour avec succès",
+        message: "Steps status updated successfully",
         data: {
           programProjectId,
           actionType,
@@ -112,7 +112,7 @@ class ProgramProjectStepController {
       logger.error(`Error updating step status: ${error.message}`);
       return res.status(500).json({
         success: false,
-        message: "Erreur lors de la mise à jour du statut",
+        message: "Error updating steps status",
         error: error.message,
       });
     }
@@ -170,7 +170,7 @@ class ProgramProjectStepController {
       logger.error(`Error getting project dashboard: ${error.message}`);
       return res.status(500).json({
         success: false,
-        message: "Erreur lors de la récupération du tableau de bord",
+        message: "Error getting project dashboard",
         error: error.message,
       });
     }
@@ -198,7 +198,7 @@ class ProgramProjectStepController {
 
       return res.status(200).json({
         success: true,
-        message: "Étape approuvée avec succès",
+        message: "Step approved successfully",
         data: {
           programProjectId,
           approvedStep: stepName,
@@ -209,7 +209,7 @@ class ProgramProjectStepController {
       logger.error(`Error approving step: ${error.message}`);
       return res.status(500).json({
         success: false,
-        message: "Erreur lors de l'approbation de l'étape",
+        message: "Error approving step",
         error: error.message,
       });
     }
@@ -228,7 +228,7 @@ class ProgramProjectStepController {
       if (!reason) {
         return res.status(400).json({
           success: false,
-          message: "La raison du rejet est requise",
+          message: "The reason for rejection is required",
         });
       }
 
@@ -244,7 +244,7 @@ class ProgramProjectStepController {
 
       return res.status(200).json({
         success: true,
-        message: "Étape rejetée avec succès",
+        message: "Step rejected successfully",
         data: {
           programProjectId,
           rejectedStep: stepName,
@@ -256,7 +256,7 @@ class ProgramProjectStepController {
       logger.error(`Error rejecting step: ${error.message}`);
       return res.status(500).json({
         success: false,
-        message: "Erreur lors du rejet de l'étape",
+        message: "Error rejecting step",
         error: error.message,
       });
     }

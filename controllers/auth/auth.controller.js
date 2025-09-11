@@ -74,7 +74,6 @@ class AuthController {
           sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
           maxAge: twoWeeksInMilliseconds,
         });
-        console.log("token", result.tokens);
         // Remove tokens from response, only return user data
         delete result.tokens;
       }

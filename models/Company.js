@@ -6,7 +6,6 @@ const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
 
 const companySchema = Schema(
   {
-    // Champs spécifiques à Company selon le diagramme UML
     sector: {
       type: String,
     },
@@ -32,9 +31,8 @@ const companySchema = Schema(
   { timestamps: true }
 );
 
-// Héritage de Organization
 companySchema.add({
-  // Champs de base d'Organization
+  // Base fields of Organization
   self_organization: {
     type: Boolean,
     default: false,

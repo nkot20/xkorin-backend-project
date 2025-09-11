@@ -1,20 +1,18 @@
-// Modèles selon la structure UML "UTILISATEURS & AUTHENTICATION"
-
-// Modèle de base pour les utilisateurs
+// Base model for users
 const User = require("./User");
 
-// Modèle de base pour les organisations
+// Base model for organizations
 const Organization = require("./Organization");
 
-// Modèles spécialisés héritant d'Organization
+// Specialized models inheriting from Organization
 const Company = require("./Company");
 const Institution = require("./Institution");
 
-// Modèles de liaison
+// Link models
 const UserOrganisation = require("./UserOrganisation");
 const Auditor = require("./Auditor");
 
-// Modèles de localisation selon UML "MODULE LOCALISATION"
+// Location models
 const Continent = require("./Continent");
 const SousContinent = require("./SousContinent");
 const Country = require("./Country");
@@ -22,31 +20,31 @@ const Region = require("./Region");
 const City = require("./City");
 const Adresse = require("./Adresse");
 
-// Nouveaux modèles financiers
+// New financial models
 const Currency = require("./Currency");
 const ProgramAmount = require("./ProgramAmount");
 
-// Modèle de gestion des acteurs de programmes
+// Program actors management model
 const ProgIntActors = require("./Prog_Int_Actors");
 
-// Modèle de gestion des projets d'entreprise
+// Corporate project management model
 const CorporateProject = require("./CorporateProject");
 
-// Modèle de localisation des programmes
+// Program location model
 const ProgramLocation = require("./ProgramLocation");
 
-// Modèle de liaison empreinte-examen
+// Imprint-exam link model
 const ImprintExam = require("./Imprint_Exam");
 
-// Modèle de liaison empreinte-organisation
+// Imprint-organization link model
 const ImprintOrganisation = require("./ImprintOrganisation");
 
-// Autres modèles existants
+// Other existing models
 const Person = require("./Person");
 const OrganisationVariable = require("./OrganisationVariable");
 
 module.exports = {
-  // Modèles principaux selon UML "UTILISATEURS & AUTHENTICATION"
+  // Main models according to UML "UTILISATEURS & AUTHENTICATION"
   User,
   Organization,
   Company,
@@ -54,7 +52,7 @@ module.exports = {
   UserOrganisation,
   Auditor,
 
-  // Modèles de localisation selon UML "MODULE LOCALISATION"
+  // Location models according to UML "MODULE LOCALISATION"
   Continent,
   SousContinent,
   Country,
@@ -62,29 +60,29 @@ module.exports = {
   City,
   Adresse,
 
-  // Modèles financiers
+  // Financial models
   Currency,
   ProgramAmount,
 
-  // Modèle de gestion des acteurs de programmes
+  // Program actors management model
   ProgIntActors,
 
-  // Modèle de gestion des projets d'entreprise
+  // Corporate project management model
   CorporateProject,
 
-  // Modèle de localisation des programmes
+  // Program location model
   ProgramLocation,
 
-  // Modèle de liaison empreinte-examen
+  // Imprint-exam link model
   ImprintExam,
 
-  // Modèle de liaison empreinte-organisation
+  // Imprint-organization link model
   ImprintOrganisation,
 
-  // Modèles existants
+  // Existing models
   Person,
   OrganisationVariable,
 
-  // Note: Les autres modèles existants restent inchangés
-  // et peuvent être importés individuellement selon les besoins
+  // Note: The other existing models remain unchanged
+  // and can be imported individually as needed
 };

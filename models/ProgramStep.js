@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
+const logger = require("../logger");
 const { Schema } = mongoose;
 
 const programStepSchema = new Schema(
@@ -35,7 +36,7 @@ const programStepSchema = new Schema(
   { timestamps: true }
 );
 
-// Validation des dates et calcul automatique de la durée
+// Validation of dates and automatic calculation of the duration
 programStepSchema.pre("save", function (next) {
   if (this.endDate <= this.startDate) {
     const error = new Error("End date must be after start date");
@@ -43,7 +44,7 @@ programStepSchema.pre("save", function (next) {
     return next(error);
   }
 
-  // Calculer automatiquement la durée en jours si pas fournie
+  // Automatically calculate the duration in days if not provided
   if (!this.durationInDays) {
     const timeDiff = this.endDate.getTime() - this.startDate.getTime();
     this.durationInDays = Math.ceil(timeDiff / (1000 * 60 * 60 * 24));
@@ -89,12 +90,12 @@ programStepSchema.methods.getStepWithPhase = async function () {
       updatedAt: this.updatedAt,
     };
   } catch (error) {
-    console.error("Error getting step with phase:", error);
+    logger.error(`Error getting step with phase: ${error.message}`);
     return this.toObject();
   }
 };
 
-// Index pour les performances
+// Indexes for performance
 programStepSchema.index({ programId: 1 });
 programStepSchema.index({ programId: 1, step: 1 }, { unique: true });
 programStepSchema.index({ startDate: 1 });

@@ -19,7 +19,7 @@ const currencyCreateSchema = Joi.object({
     "any.required": "USD value is required",
     "number.positive": "USD value must be positive",
   }),
-  USD_vale_date: Joi.date().iso().required().messages({
+  USD_value_date: Joi.date().iso().required().messages({
     "any.required": "USD value date is required",
     "date.format": "USD value date must be a valid ISO date",
   }),
@@ -44,7 +44,7 @@ router.post("/", async (req, res) => {
       });
     }
 
-    const { name, isoCode, USD_value, USD_vale_date } = value;
+    const { name, isoCode, USD_value, USD_value_date } = value;
 
     // Check if currency with this ISO code already exists
     const existingCurrency = await Currency.findOne({ isoCode });
@@ -61,7 +61,7 @@ router.post("/", async (req, res) => {
       name,
       isoCode: isoCode.toUpperCase(), // Ensure uppercase
       USD_value,
-      USD_vale_date: new Date(USD_vale_date),
+      USD_value_date: new Date(USD_value_date),
     });
 
     await currency.save();
@@ -76,7 +76,7 @@ router.post("/", async (req, res) => {
         name: currency.name,
         isoCode: currency.isoCode,
         USD_value: currency.USD_value,
-        USD_vale_date: currency.USD_vale_date,
+        USD_value_date: currency.USD_value_date,
         createdAt: currency.createdAt,
         updatedAt: currency.updatedAt,
       },
@@ -170,7 +170,7 @@ router.put("/:isoCode", async (req, res) => {
     const updateSchema = Joi.object({
       name: Joi.string().optional(),
       USD_value: Joi.number().positive().optional(),
-      USD_vale_date: Joi.date().iso().optional(),
+      USD_value_date: Joi.date().iso().optional(),
     });
 
     const { error, value } = updateSchema.validate(req.body);
@@ -195,8 +195,8 @@ router.put("/:isoCode", async (req, res) => {
     // Update currency
     if (value.name) currency.name = value.name;
     if (value.USD_value) currency.USD_value = value.USD_value;
-    if (value.USD_vale_date)
-      currency.USD_vale_date = new Date(value.USD_vale_date);
+    if (value.USD_value_date)
+      currency.USD_value_date = new Date(value.USD_value_date);
 
     await currency.save();
 

@@ -1934,7 +1934,7 @@ class ProgramSetupService {
         name: currency.name,
         isoCode: currency.isoCode,
         USD_value: currency.USD_value,
-        USD_vale_date: currency.USD_vale_date,
+        USD_value_date: currency.USD_value_date,
       }));
     } catch (error) {
       logger.error(`Error getting currencies: ${error.message}`);
@@ -2058,12 +2058,21 @@ class ProgramSetupService {
     try {
       logger.info("Creating program Step 1 - General information");
 
+      // Debug: Log the creator user object
+      logger.info("Creator user object:", JSON.stringify(creatorUser, null, 2));
+
       // Validate creator user
-      if (!creatorUser || !creatorUser._id) {
+      const userId = creatorUser._id || creatorUser.id;
+      if (!creatorUser || !userId) {
+        logger.error("Creator user validation failed:", {
+          creatorUser: creatorUser,
+          hasId: !!creatorUser?.id,
+          has_id: !!creatorUser?._id,
+        });
         throw new Error("Creator user is required and must have an ID");
       }
 
-      logger.info(`Creator user ID: ${creatorUser._id}`);
+      logger.info(`Creator user ID: ${userId}`);
 
       // Validate required fields for Step 1
       if (!programData.name) {
@@ -2082,10 +2091,10 @@ class ProgramSetupService {
         throw new Error("Organization ID is required");
       }
 
-      // Get the user organization
+      // Get the user organization (use the userId already defined above)
       const userOrganization =
         await userOrganizationRepository.findByUserAndOrganization(
-          creatorUser._id,
+          userId,
           programData.organizationId
         );
 
@@ -2120,11 +2129,8 @@ class ProgramSetupService {
         participantCount: programData.participantCount,
         executionLocation: programData.executionLocation || "",
         logoProgram: programData.logoProgram,
-        userOrganizationId: userOrganization._id,
         imprintIds: programData.imprints || [],
         status: "Not open", // Initial status
-        // Initialize with provided stakeholders or empty array
-        program_In_Actors: programData.program_In_Actors || [],
         eligibility: {
           applicantType: "naturalPerson", // Default value
           criteria: [],
@@ -2132,7 +2138,6 @@ class ProgramSetupService {
         criteriaAssessmentIds: {
           criteria: [],
         },
-        programSteps: [],
         location: [], // Will be populated with ProgramLocation references
       };
 
@@ -2771,7 +2776,7 @@ class ProgramSetupService {
         startDate: programStartDate,
         endDate: programEndDate,
         programSteps: createdSteps.map((s) => s._id),
-        status: "OPEN", // Program is now ready to be opened
+        status: "Open", // Program is now ready to be opened
       };
 
       const updatedProgram = await programRepository.update(
@@ -3274,10 +3279,11 @@ class ProgramSetupService {
       logger.info("Creating stakeholders for program creation");
       const stakeholdersData = programData.step2 || { stakeholders: [] };
 
-      // Get user organization for UserOrganisationId
+      // Get user organization for UserOrganisationId (use id from Keycloak middleware)
+      const userId = user._id || user.id;
       const userOrganization =
         await userOrganizationRepository.findByUserAndOrganization(
-          user._id,
+          userId,
           step1Data.organizationId
         );
 
@@ -3299,11 +3305,9 @@ class ProgramSetupService {
         createdStakeholders.push(savedStakeholder);
       }
 
-      // Now create the program with the stakeholders
-      step1Data.program_In_Actors = createdStakeholders.map((s) => s._id);
+      // Now create the program (stakeholders are already linked via their programId)
       logger.info(
-        `Creating program with ${createdStakeholders.length} stakeholders:`,
-        step1Data.program_In_Actors
+        `Creating program with ${createdStakeholders.length} stakeholders created separately`
       );
       step1Result = await this.createProgramStep1(step1Data, user);
       createdProgram = step1Result; // step1Result is the program object directly

@@ -905,13 +905,13 @@ class ProgramService {
     const isCurrentStep = step.isCurrentStep;
     const actions = [];
 
-    // Actions pour l'étape "Candidature" (Application)
+    // actions for the step "Candidature" (Application)
     if (stepName.includes("candidature") || stepName.includes("application")) {
       if (stepStatus === "in progress" && isCurrentStep) {
         actions.push({
-          label: "Remplir le formulaire",
+          label: "Fill the form",
           status: "enabled",
-          actionState: "Veuillez soumettre votre formulaire.",
+          actionState: "Please submit your form.",
           type: "OPEN_APPLICATION_MODAL",
           params: {
             programProjectId: candidatureDetail.programProject?._id,
@@ -919,9 +919,9 @@ class ProgramService {
         });
       } else if (stepStatus === "completed") {
         actions.push({
-          label: "Voir ma candidature",
+          label: "View my candidature",
           status: "enabled",
-          actionState: "Votre candidature a été validée.",
+          actionState: "Your candidature has been validated.",
           type: "OPEN_VIEW_SUBMISSION_MODAL",
           params: {
             programProjectId: candidatureDetail.programProject?._id,
@@ -930,7 +930,7 @@ class ProgramService {
       }
     }
 
-    // Actions pour l'étape "Présélection" (Pre-selection)
+    // actions for the step "Présélection" (Pre-selection)
     if (
       stepName.includes("présélection") ||
       stepName.includes("preselection") ||
@@ -938,9 +938,9 @@ class ProgramService {
     ) {
       if (stepStatus === "in progress" && isCurrentStep) {
         actions.push({
-          label: "Commencer l'évaluation",
+          label: "Start the evaluation",
           status: "enabled",
-          actionState: "Une évaluation est requise.",
+          actionState: "An evaluation is required.",
           type: "GOTO_EVALUATION_FORM",
           params: {
             projectId: candidatureDetail.project?._id,
@@ -948,9 +948,9 @@ class ProgramService {
         });
       } else if (stepStatus === "completed") {
         actions.push({
-          label: "Voir mon indice de confiance",
+          label: "View my confidence index",
           status: "enabled",
-          actionState: "Évaluation terminée. Indice : 85.",
+          actionState: "Evaluation completed. Index: 85.",
           type: "GOTO_EVALUATION_RESULTS",
           params: {
             projectId: candidatureDetail.project?._id,
@@ -959,7 +959,7 @@ class ProgramService {
       }
     }
 
-    // Actions pour l'étape "Sélection" (Selection)
+    // actions for the step "Sélection" (Selection)
     if (
       stepName.includes("sélection") ||
       stepName.includes("selection") ||
@@ -967,9 +967,9 @@ class ProgramService {
     ) {
       if (stepStatus === "in progress" && isCurrentStep) {
         actions.push({
-          label: "Soumettre mes besoins",
+          label: "Submit my needs",
           status: "enabled",
-          actionState: "Soumettez vos besoins avant le jury.",
+          actionState: "Submit your needs before the jury.",
           type: "GOTO_NEEDS_FORM",
           params: {
             candidatureId: candidatureDetail.programProject?._id,
@@ -977,9 +977,9 @@ class ProgramService {
         });
       } else if (stepStatus === "pending") {
         actions.push({
-          label: "Voir mes besoins soumis",
+          label: "View my submitted needs",
           status: "disabled",
-          actionState: "Date de passage : 25/09/2025.",
+          actionState: "Date of passage: 25/09/2025.",
           type: "GOTO_VIEW_NEEDS",
           params: {
             programId: candidatureDetail.program?._id,
@@ -1002,13 +1002,13 @@ class ProgramService {
     const stepStatus = programStep.statut;
     const actions = [];
 
-    // Actions pour l'étape "Candidature" (Application)
+    // actions for the step "Candidature" (Application)
     if (stepName.includes("candidature") || stepName.includes("application")) {
       if (stepStatus === "pending") {
         actions.push({
-          label: "Remplir le formulaire",
+          label: "Fill the form",
           status: "enabled",
-          actionState: "Veuillez soumettre votre formulaire.",
+          actionState: "Please submit your form.",
           type: "OPEN_APPLICATION_MODAL",
           params: {
             programProjectId: candidatureDetail._id,
@@ -1016,9 +1016,9 @@ class ProgramService {
         });
       } else if (stepStatus === "completed") {
         actions.push({
-          label: "Voir ma candidature",
+          label: "View my candidature",
           status: "enabled",
-          actionState: "Votre candidature a été validée.",
+          actionState: "Your candidature has been validated.",
           type: "OPEN_VIEW_SUBMISSION_MODAL",
           params: {
             programProjectId: candidatureDetail._id,
@@ -1027,7 +1027,7 @@ class ProgramService {
       }
     }
 
-    // Actions pour l'étape "Présélection" (Pre-selection)
+    // actions for the step "Présélection" (Pre-selection)
     if (
       stepName.includes("présélection") ||
       stepName.includes("preselection") ||
@@ -1035,9 +1035,9 @@ class ProgramService {
     ) {
       if (stepStatus === "active") {
         actions.push({
-          label: "Commencer l'évaluation",
+          label: "Start the evaluation",
           status: "enabled",
-          actionState: "Une évaluation est requise.",
+          actionState: "An evaluation is required.",
           type: "GOTO_EVALUATION_FORM",
           params: {
             projectId: candidatureDetail.project?._id,
@@ -1045,9 +1045,9 @@ class ProgramService {
         });
       } else if (stepStatus === "completed") {
         actions.push({
-          label: "Voir mon indice de confiance",
+          label: "View my confidence index",
           status: "enabled",
-          actionState: "Évaluation terminée. Indice : 85.",
+          actionState: "Evaluation completed. Index: 85.",
           type: "GOTO_EVALUATION_RESULTS",
           params: {
             projectId: candidatureDetail.project?._id,
@@ -1056,13 +1056,13 @@ class ProgramService {
       }
     }
 
-    // Actions pour l'étape "Sélection" (Selection)
+    // actions for the step "Sélection" (Selection)
     if (stepName.includes("sélection") || stepName.includes("selection")) {
       if (stepStatus === "active") {
         actions.push({
-          label: "Soumettre mes besoins",
+          label: "Submit my needs",
           status: "enabled",
-          actionState: "Soumettez vos besoins avant le jury.",
+          actionState: "Submit your needs before the jury.",
           type: "GOTO_NEEDS_FORM",
           params: {
             candidatureId: candidatureDetail._id,
@@ -1070,9 +1070,9 @@ class ProgramService {
         });
       } else if (stepStatus === "pending") {
         actions.push({
-          label: "Voir mes besoins soumis",
+          label: "View my submitted needs",
           status: "disabled",
-          actionState: "Date de passage : 25/09/2025.",
+          actionState: "Date of passage: 25/09/2025.",
           type: "GOTO_VIEW_NEEDS",
           params: {
             programId: candidatureDetail.program._id,
