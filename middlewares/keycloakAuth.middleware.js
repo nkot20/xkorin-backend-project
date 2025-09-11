@@ -10,7 +10,7 @@ const authenticateKeycloak = async (req, res, next) => {
   try {
     // Try to get token from cookies first (new method)
     let token = req.cookies?.accessToken;
-
+    
     // Fallback to Authorization header (old method for backward compatibility)
     if (!token) {
       const authHeader = req.headers.authorization;

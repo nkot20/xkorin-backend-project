@@ -2,6 +2,7 @@ const candidaterService = require("../services/CandidaterService");
 const { CandidaterSuccessResponse } = require("../exceptions/candidater");
 const logger = require("../logger");
 const { ERROR_CATALOG } = require("../utils/errorCatalog");
+const ProgramProjectStepService = require("../services/ProgramProjectStepService");
 
 /**
  * Apply to a program
@@ -23,6 +24,29 @@ const candidaterController = async (req, res) => {
       projectId,
       formData
     );
+
+    // Update step status for candidature submission
+    try {
+      if (result.programProject && result.programProject._id) {
+        await ProgramProjectStepService.updateStepStatus(
+          result.programProject._id,
+          "CANDIDATURE_SUBMITTED",
+          {
+            candidatureData: formData,
+            submittedBy: usagerId,
+            submittedAt: new Date(),
+          }
+        );
+        logger.info(
+          `Updated step status for candidature submission: ${result.programProject._id}`
+        );
+      }
+    } catch (stepError) {
+      logger.error(
+        `Error updating step status for candidature: ${stepError.message}`
+      );
+      // Don't fail the entire process if step update fails
+    }
 
     // Return success response
     const successResponse = new CandidaterSuccessResponse(result);

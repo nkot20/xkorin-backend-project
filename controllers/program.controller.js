@@ -11,6 +11,7 @@ const User = require("../models/User");
 const Usager = require("../models/Usager");
 const PhaseProgram = require("../models/PhaseProgram");
 const Program = require("../models/Program");
+const ProgramProjectStepService = require("../services/ProgramProjectStepService");
 const handleErrorResponse = (res, error, lang = "fr") => {
   const statusCode = error.statusCode || 500;
   const message =
@@ -735,10 +736,38 @@ class ProgramController {
   async getCandidatureDetail(req, res) {
     try {
       const { programProjectId } = req.params;
+      const lang = req.lang || "fr"; // Get language from request (fr or en), fallback to fr
+
+      // Get basic candidature details
       const candidatureDetail = await ProgramService.getCandidatureDetail(
         programProjectId
       );
-      res.status(200).json({ candidatureDetail });
+
+      // Enhance phases with ProgramProjectStep information
+      try {
+        const enhancedPhases = await this.enhancePhasesWithProjectSteps(
+          candidatureDetail.phases || [],
+          programProjectId,
+          lang
+        );
+
+        // Replace the phases in candidatureDetail with enhanced ones
+        candidatureDetail.phases = enhancedPhases;
+
+        logger.info(
+          `Enhanced phases with ProgramProjectStep data for program project ${programProjectId}`
+        );
+      } catch (stepError) {
+        logger.warn(
+          `Could not enhance phases with project steps for ${programProjectId}: ${stepError.message}`
+        );
+        // Don't fail the entire request if enhancement fails
+      }
+
+      // The response structure remains the same, but phases are enhanced
+      const enhancedResponse = candidatureDetail;
+
+      res.status(200).json({ candidatureDetail: enhancedResponse });
     } catch (error) {
       logger.error("Error fetching candidature details:", error);
 
@@ -756,6 +785,546 @@ class ProgramController {
         error: error.message,
       });
     }
+  }
+
+  /**
+   * Enhance phases with ProgramProjectStep information
+   * @param {Array} phases - Existing phases array
+   * @param {string} programProjectId - Program project ID
+   * @param {string} lang - Language code (fr, en)
+   * @returns {Array} Enhanced phases with project step information
+   */
+  async enhancePhasesWithProjectSteps(phases, programProjectId, lang) {
+    try {
+      // Get all ProgramProjectStep data for this project
+      const projectSteps = await ProgramProjectStepService.getProjectSteps(
+        programProjectId
+      );
+
+      // Create a map of stepId -> ProgramProjectStep for quick lookup
+      const projectStepMap = new Map();
+      projectSteps.forEach((projectStep) => {
+        projectStepMap.set(projectStep.stepId.toString(), projectStep);
+      });
+
+      // Enhance each phase and its steps
+      const enhancedPhases = phases.map((phase) => {
+        const enhancedSteps = phase.steps.map((step) => {
+          // Get the corresponding ProgramProjectStep data
+          const projectStep = projectStepMap.get(step.data?.stepId?.toString());
+
+          if (projectStep) {
+            // Replace userStatus with ProgramProjectStep status and style
+            return {
+              ...step,
+              userStatus: projectStep.status,
+              userStatusStyle: projectStep.statusStyle,
+              actions: this.buildActionsFromProjectStep(
+                projectStep,
+                step,
+                lang
+              ),
+              metadata: projectStep.metadata || {},
+              completedAt: projectStep.completedAt,
+              rejectedAt: projectStep.rejectedAt,
+              rejectionReason: projectStep.rejectionReason,
+            };
+          }
+
+          // If no ProgramProjectStep found, keep original data
+          return step;
+        });
+
+        // Update phase userStatus based on its steps
+        const phaseUserStatus = this.calculatePhaseUserStatus(enhancedSteps);
+        const phaseUserStatusStyle = this.getStatusStyle(phaseUserStatus);
+
+        return {
+          ...phase,
+          userStatus: phaseUserStatus,
+          userStatusStyle: phaseUserStatusStyle,
+          steps: enhancedSteps,
+        };
+      });
+
+      return enhancedPhases;
+    } catch (error) {
+      logger.error(
+        `Error enhancing phases with project steps: ${error.message}`
+      );
+      return phases; // Return original phases if enhancement fails
+    }
+  }
+
+  /**
+   * Build actions array from ProgramProjectStep data
+   * @param {Object} projectStep - ProgramProjectStep data
+   * @param {Object} originalStep - Original step data
+   * @param {string} lang - Language code (fr, en)
+   * @returns {Array} Actions array
+   */
+  buildActionsFromProjectStep(projectStep, originalStep, lang) {
+    // If projectStep has actions populated, use them
+    if (projectStep.actions && projectStep.actions.length > 0) {
+      return projectStep.actions;
+    }
+
+    // Otherwise, build actions based on step name and status
+    return this.buildDefaultActionsForStep(projectStep, originalStep, lang);
+  }
+
+  /**
+   * Build default actions for a step based on its status
+   * @param {Object} projectStep - ProgramProjectStep data
+   * @param {Object} originalStep - Original step data
+   * @param {string} lang - Language code (fr, en)
+   * @returns {Array} Default actions array
+   */
+  buildDefaultActionsForStep(projectStep, originalStep, lang) {
+    const actions = [];
+    const stepName = originalStep.name;
+
+    // Get translations for the current language
+    const translations = this.getActionTranslations(lang);
+
+    switch (projectStep.status) {
+      case "pending_action":
+        // Phase 1: Identification of the Beneficiaries
+        if (stepName === "Candidature") {
+          actions.push({
+            label: translations.fillForm.label,
+            status: "enabled",
+            actionState: translations.fillForm.actionState,
+            type: "OPEN_APPLICATION_MODAL",
+            params: { programProjectId: projectStep.programProjectId },
+          });
+        } else if (stepName === "Pre-selected") {
+          actions.push({
+            label: translations.startEvaluation.label,
+            status: "enabled",
+            actionState: translations.startEvaluation.actionState,
+            type: "GOTO_EVALUATION_FORM",
+            params: { projectId: projectStep.programProjectId },
+          });
+        } else if (stepName === "Selected") {
+          actions.push({
+            label: translations.submitNeeds.label,
+            status: "enabled",
+            actionState: translations.submitNeeds.actionState,
+            type: "GOTO_NEEDS_FORM",
+            params: { programProjectId: projectStep.programProjectId },
+          });
+        }
+        // Phase 2: Pre Financing Support
+        else if (stepName === "Objectif definition setting") {
+          actions.push({
+            label: translations.defineObjectives.label,
+            status: "enabled",
+            actionState: translations.defineObjectives.actionState,
+            type: "GOTO_OBJECTIVES_FORM",
+            params: { programProjectId: projectStep.programProjectId },
+          });
+        } else if (stepName === "Controler requested") {
+          actions.push({
+            label: translations.requestController.label,
+            status: "enabled",
+            actionState: translations.requestController.actionState,
+            type: "REQUEST_CONTROLLER",
+            params: { programProjectId: projectStep.programProjectId },
+          });
+        }
+        // Phase 3: Financing Support
+        else if (
+          stepName.includes("stellled") ||
+          stepName.includes("Equipment acquired")
+        ) {
+          actions.push({
+            label: translations.submitDocs.label,
+            status: "enabled",
+            actionState: translations.submitDocs.actionState,
+            type: "SUBMIT_SETTLEMENT_DOCS",
+            params: { programProjectId: projectStep.programProjectId },
+          });
+        }
+        // Actions génériques pour les autres étapes
+        else {
+          actions.push({
+            label: translations.continue.label,
+            status: "enabled",
+            actionState: translations.continue.actionState,
+            type: "GOTO_STEP_FORM",
+            params: {
+              programProjectId: projectStep.programProjectId,
+              stepId: projectStep.stepId,
+            },
+          });
+        }
+        break;
+
+      case "pending_review":
+        if (stepName === "Candidature") {
+          actions.push({
+            label: translations.viewApplication.label,
+            status: "enabled",
+            actionState: translations.viewApplication.actionStateReview,
+            type: "OPEN_VIEW_SUBMISSION_MODAL",
+          });
+        } else if (stepName === "Selected") {
+          actions.push({
+            label: translations.viewNeeds.label,
+            status: "enabled",
+            actionState: translations.viewNeeds.actionState,
+            type: "GOTO_VIEW_NEEDS",
+            params: { programProjectId: projectStep.programProjectId },
+          });
+        } else if (stepName.includes("audit")) {
+          actions.push({
+            label: translations.viewAuditStatus.label,
+            status: "enabled",
+            actionState: translations.viewAuditStatus.actionState,
+            type: "VIEW_AUDIT_STATUS",
+            params: { programProjectId: projectStep.programProjectId },
+          });
+        } else {
+          actions.push({
+            label: translations.viewStatus.label,
+            status: "enabled",
+            actionState: translations.viewStatus.actionState,
+            type: "VIEW_STEP_STATUS",
+            params: {
+              programProjectId: projectStep.programProjectId,
+              stepId: projectStep.stepId,
+            },
+          });
+        }
+        break;
+
+      case "completed":
+        if (stepName === "Candidature") {
+          actions.push({
+            label: translations.viewApplication.label,
+            status: "enabled",
+            actionState: translations.viewApplication.actionStateValidated,
+            type: "OPEN_VIEW_SUBMISSION_MODAL",
+          });
+        } else if (stepName === "Pre-selected") {
+          const score =
+            projectStep.metadata?.confidenceIndex ||
+            projectStep.metadata?.globalIndex ||
+            0;
+          actions.push({
+            label: translations.viewConfidenceIndex.label,
+            status: "enabled",
+            actionState: translations.viewConfidenceIndex.actionState.replace(
+              "{score}",
+              Math.round(score)
+            ),
+            type: "GOTO_EVALUATION_RESULTS",
+            params: {
+              projectId: projectStep.programProjectId,
+              examId: projectStep.metadata?.examId,
+            },
+          });
+        } else if (stepName === "Selected") {
+          actions.push({
+            label: translations.viewSelection.label,
+            status: "enabled",
+            actionState: translations.viewSelection.actionState,
+            type: "VIEW_SELECTION_STATUS",
+            params: { programProjectId: projectStep.programProjectId },
+          });
+        } else if (
+          stepName.includes("contract") ||
+          stepName.includes("signed")
+        ) {
+          actions.push({
+            label: translations.downloadContract.label,
+            status: "enabled",
+            actionState: translations.downloadContract.actionState,
+            type: "DOWNLOAD_CONTRACT",
+            params: { programProjectId: projectStep.programProjectId },
+          });
+        } else if (stepName.includes("audit")) {
+          actions.push({
+            label: translations.viewAuditReport.label,
+            status: "enabled",
+            actionState: translations.viewAuditReport.actionState,
+            type: "VIEW_AUDIT_REPORT",
+            params: { programProjectId: projectStep.programProjectId },
+          });
+        } else if (stepName.includes("terminated")) {
+          actions.push({
+            label: translations.downloadFinalReport.label,
+            status: "enabled",
+            actionState: translations.downloadFinalReport.actionState,
+            type: "DOWNLOAD_FINAL_REPORT",
+            params: { programProjectId: projectStep.programProjectId },
+          });
+        } else {
+          actions.push({
+            label: translations.viewDetails.label,
+            status: "enabled",
+            actionState: translations.viewDetails.actionState,
+            type: "VIEW_STEP_DETAILS",
+            params: {
+              programProjectId: projectStep.programProjectId,
+              stepId: projectStep.stepId,
+            },
+          });
+        }
+        break;
+
+      case "rejected":
+        actions.push({
+          label: translations.viewRejectionReason.label,
+          status: "enabled",
+          actionState:
+            projectStep.rejectionReason ||
+            translations.viewRejectionReason.actionState,
+          type: "VIEW_REJECTION_REASON",
+          params: {
+            programProjectId: projectStep.programProjectId,
+            stepId: projectStep.stepId,
+          },
+        });
+        break;
+
+      case "locked":
+        // No actions for locked steps
+        break;
+    }
+
+    return actions;
+  }
+
+  /**
+   * Calculate phase userStatus based on its steps
+   * @param {Array} steps - Array of steps
+   * @returns {string} Phase user status
+   */
+  calculatePhaseUserStatus(steps) {
+    if (steps.some((step) => step.userStatus === "rejected")) {
+      return "rejected";
+    }
+    if (steps.every((step) => step.userStatus === "completed")) {
+      return "completed";
+    }
+    if (steps.some((step) => step.userStatus === "pending_review")) {
+      return "pending_review";
+    }
+    if (steps.some((step) => step.userStatus === "pending_action")) {
+      return "pending_action";
+    }
+    return "locked";
+  }
+
+  /**
+   * Get status style configuration
+   * @param {string} status - Status string
+   * @returns {Object} Status style object
+   */
+  getStatusStyle(status) {
+    const statusStyles = {
+      locked: {
+        textColor: "#6B7280",
+        backgroundColor: "#F3F4F6",
+        borderColor: "#E5E7EB",
+      },
+      pending_action: {
+        textColor: "#2563EB",
+        backgroundColor: "#DBEAFE",
+        borderColor: "#3B82F6",
+      },
+      pending_review: {
+        textColor: "#D97706",
+        backgroundColor: "#FEF3C7",
+        borderColor: "#FBBF24",
+      },
+      completed: {
+        textColor: "#059669",
+        backgroundColor: "#D1FAE5",
+        borderColor: "#10B981",
+      },
+      rejected: {
+        textColor: "#DC2626",
+        backgroundColor: "#FEE2E2",
+        borderColor: "#EF4444",
+      },
+    };
+
+    return statusStyles[status] || statusStyles.locked;
+  }
+
+  /**
+   * Get action translations for different languages
+   * @param {string} lang - Language code (fr, en)
+   * @returns {Object} Translations object
+   */
+  getActionTranslations(lang) {
+    const translations = {
+      fr: {
+        // Phase 1: Identification of the Beneficiaries
+        fillForm: {
+          label: "Remplir le formulaire",
+          actionState: "Veuillez soumettre votre formulaire.",
+        },
+        startEvaluation: {
+          label: "Commencer l'évaluation",
+          actionState: "Une évaluation est requise.",
+        },
+        submitNeeds: {
+          label: "Soumettre mes besoins",
+          actionState: "Soumettez vos besoins avant le jury.",
+        },
+        viewApplication: {
+          label: "Voir ma candidature",
+          actionStateReview: "Candidature en cours d'examen.",
+          actionStateValidated: "Votre candidature a été validée.",
+        },
+        viewNeeds: {
+          label: "Voir mes besoins soumis",
+          actionState: "En attente de validation.",
+        },
+        viewConfidenceIndex: {
+          label: "Voir mon indice de confiance",
+          actionState: "Évaluation terminée. Indice : {score}.",
+        },
+        viewSelection: {
+          label: "Voir ma sélection",
+          actionState: "Vous avez été sélectionné.",
+        },
+        // Phase 2: Pre Financing Support
+        defineObjectives: {
+          label: "Définir les objectifs",
+          actionState: "Définissez les objectifs de votre projet.",
+        },
+        requestController: {
+          label: "Demander un contrôleur",
+          actionState: "Demandez l'assignation d'un contrôleur.",
+        },
+        downloadContract: {
+          label: "Télécharger le contrat",
+          actionState: "Contrat signé avec succès.",
+        },
+        // Phase 3: Financing Support
+        submitDocs: {
+          label: "Soumettre les justificatifs",
+          actionState: "Soumettez les documents requis.",
+        },
+        viewAuditStatus: {
+          label: "Voir le statut d'audit",
+          actionState: "Audit en cours d'examen.",
+        },
+        viewAuditReport: {
+          label: "Voir le rapport d'audit",
+          actionState: "Audit terminé avec succès.",
+        },
+        // Phase 4: Post Financing Support
+        downloadFinalReport: {
+          label: "Télécharger le rapport final",
+          actionState: "Programme terminé avec succès.",
+        },
+        // Generic actions
+        continue: {
+          label: "Continuer",
+          actionState: "Action requise pour cette étape.",
+        },
+        viewStatus: {
+          label: "Voir le statut",
+          actionState: "En attente de validation.",
+        },
+        viewDetails: {
+          label: "Voir les détails",
+          actionState: "Étape terminée avec succès.",
+        },
+        viewRejectionReason: {
+          label: "Voir la raison du rejet",
+          actionState: "Étape rejetée.",
+        },
+      },
+      en: {
+        // Phase 1: Identification of the Beneficiaries
+        fillForm: {
+          label: "Fill the form",
+          actionState: "Please submit your form.",
+        },
+        startEvaluation: {
+          label: "Start evaluation",
+          actionState: "An evaluation is required.",
+        },
+        submitNeeds: {
+          label: "Submit my needs",
+          actionState: "Submit your needs before the jury.",
+        },
+        viewApplication: {
+          label: "View my application",
+          actionStateReview: "Application under review.",
+          actionStateValidated: "Your application has been validated.",
+        },
+        viewNeeds: {
+          label: "View my submitted needs",
+          actionState: "Pending validation.",
+        },
+        viewConfidenceIndex: {
+          label: "View my confidence index",
+          actionState: "Evaluation completed. Index: {score}.",
+        },
+        viewSelection: {
+          label: "View my selection",
+          actionState: "You have been selected.",
+        },
+        // Phase 2: Pre Financing Support
+        defineObjectives: {
+          label: "Define objectives",
+          actionState: "Define your project objectives.",
+        },
+        requestController: {
+          label: "Request controller",
+          actionState: "Request controller assignment.",
+        },
+        downloadContract: {
+          label: "Download contract",
+          actionState: "Contract signed successfully.",
+        },
+        // Phase 3: Financing Support
+        submitDocs: {
+          label: "Submit documents",
+          actionState: "Submit required documents.",
+        },
+        viewAuditStatus: {
+          label: "View audit status",
+          actionState: "Audit under review.",
+        },
+        viewAuditReport: {
+          label: "View audit report",
+          actionState: "Audit completed successfully.",
+        },
+        // Phase 4: Post Financing Support
+        downloadFinalReport: {
+          label: "Download final report",
+          actionState: "Program completed successfully.",
+        },
+        // Generic actions
+        continue: {
+          label: "Continue",
+          actionState: "Action required for this step.",
+        },
+        viewStatus: {
+          label: "View status",
+          actionState: "Pending validation.",
+        },
+        viewDetails: {
+          label: "View details",
+          actionState: "Step completed successfully.",
+        },
+        viewRejectionReason: {
+          label: "View rejection reason",
+          actionState: "Step rejected.",
+        },
+      },
+    };
+
+    return translations[lang] || translations["fr"];
   }
 
   /**
@@ -874,32 +1443,34 @@ class ProgramController {
   async getProgramDemographicStats(req, res) {
     try {
       const { programId } = req.params;
-      
+
       if (!programId) {
         return res.status(400).json({
           success: false,
           code: "MISSING_PROGRAM_ID",
-          message: "The program ID is required"
+          message: "The program ID is required",
         });
       }
-      
+
       const stats = await ProgramService.getProgramDemographicStats(programId);
       return res.status(200).json(stats);
     } catch (error) {
-      logger.error(`Error in getProgramDemographicStats controller: ${error.message}`);
-      
+      logger.error(
+        `Error in getProgramDemographicStats controller: ${error.message}`
+      );
+
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "fr"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr")
+          message: internalError.getMessage(req.lang || "fr"),
         });
       }
     }
@@ -913,32 +1484,36 @@ class ProgramController {
   async getProgramParticipantsByPhaseAndStep(req, res) {
     try {
       const { programId } = req.params;
-      
+
       if (!programId) {
         return res.status(400).json({
           success: false,
           code: "MISSING_PROGRAM_ID",
-          message: "The program ID is required"
+          message: "The program ID is required",
         });
       }
-      
-      const stats = await ProgramService.getProgramParticipantsByPhaseAndStep(programId);
+
+      const stats = await ProgramService.getProgramParticipantsByPhaseAndStep(
+        programId
+      );
       return res.status(200).json(stats);
     } catch (error) {
-      logger.error(`Erreur dans getProgramParticipantsByPhaseAndStep controller: ${error.message}`);
-      
+      logger.error(
+        `Erreur dans getProgramParticipantsByPhaseAndStep controller: ${error.message}`
+      );
+
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "fr"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr")
+          message: internalError.getMessage(req.lang || "fr"),
         });
       }
     }
@@ -952,32 +1527,36 @@ class ProgramController {
   async getProgramPhasesWithStepsAndStatuses(req, res) {
     try {
       const { programId } = req.params;
-      
+
       if (!programId) {
         return res.status(400).json({
           success: false,
           code: "MISSING_PROGRAM_ID",
-          message: "Program ID is required"
+          message: "Program ID is required",
         });
       }
-      
-      const phases = await ProgramService.getProgramPhasesWithStepsAndStatuses(programId);
+
+      const phases = await ProgramService.getProgramPhasesWithStepsAndStatuses(
+        programId
+      );
       return res.status(200).json(phases);
     } catch (error) {
-      logger.error(`Error in getProgramPhasesWithStepsAndStatuses controller: ${error.message}`);
-      
+      logger.error(
+        `Error in getProgramPhasesWithStepsAndStatuses controller: ${error.message}`
+      );
+
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "en")
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "en")
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
@@ -986,34 +1565,34 @@ class ProgramController {
   async deleteProgram(req, res) {
     try {
       const { id } = req.params;
-      
+
       // Validate MongoDB ObjectId
-      const mongoose = require('mongoose');
+      const mongoose = require("mongoose");
       if (!mongoose.Types.ObjectId.isValid(id)) {
         throw new InvalidProgramIdFormatError();
       }
 
       const result = await ProgramService.deleteProgram(id);
-      
+
       return res.status(200).json({
         success: true,
-        message: result.message
+        message: result.message,
       });
     } catch (error) {
       logger.error("Error deleting program:", error);
-      
+
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "en")
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "en")
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }

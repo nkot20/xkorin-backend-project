@@ -329,7 +329,9 @@ class ProgramSetupController {
   async updateCompleteProgram(req, res) {
     try {
       const { programId } = req.params;
-      logger.info(`Request received for updating complete program setup ${programId}`);
+      logger.info(
+        `Request received for updating complete program setup ${programId}`
+      );
 
       // Process uploaded files for the general info section
       const payload = { ...req.body };
@@ -364,7 +366,10 @@ class ProgramSetupController {
       }
 
       // Call service
-      const result = await programSetupService.updateCompleteProgram(programId, payload);
+      const result = await programSetupService.updateCompleteProgram(
+        programId,
+        payload
+      );
 
       // Return response
       return res.status(200).json({
@@ -413,7 +418,10 @@ class ProgramSetupController {
       }
 
       // Handle InvalidProgramDatesError and ProgramSetupInvalidDatesError
-      if (error instanceof InvalidProgramDatesError || error instanceof ProgramSetupInvalidDatesError) {
+      if (
+        error instanceof InvalidProgramDatesError ||
+        error instanceof ProgramSetupInvalidDatesError
+      ) {
         return res.status(400).json({
           status: false,
           message: error.getMessage(
@@ -471,6 +479,954 @@ class ProgramSetupController {
       });
     }
   }
+
+  /**
+   * Handles creation of a new program with simplified structure (without PhaseProgram)
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
+   */
+  async createNewProgram(req, res) {
+    try {
+      logger.info(
+        "Request received for creating new program with simplified structure"
+      );
+
+      // Process uploaded files
+      const payload = { ...req.body };
+
+      // Handle uploaded files if they exist
+      if (req.files) {
+        // Process logo file if uploaded
+        if (req.files.logoProgram && req.files.logoProgram.length > 0) {
+          const logoFile = req.files.logoProgram[0];
+          // Store relative path to the logo file
+          payload.generalInformation.logoUrl = `/${logoFile.path.replace(
+            /\\/g,
+            "/"
+          )}`;
+        }
+      }
+
+      // Extract user info from request (assuming user is in req.user from auth middleware)
+      const creatorUser = req.user || null;
+      const organizationId = req.body.organizationId || null; // Should be passed in request
+
+      // Call service to create the new program
+      const program = await programSetupService.createNewProgram(
+        payload,
+        creatorUser,
+        organizationId
+      );
+
+      // Return response
+      return res.status(201).json({
+        status: true,
+        message: "Program created successfully",
+        data: program,
+      });
+    } catch (error) {
+      logger.error(`Error creating new program: ${error.message}`);
+
+      // Handle InvalidProgramDatesError specifically
+      if (error instanceof InvalidProgramDatesError) {
+        return res.status(400).json({
+          status: false,
+          message: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      // Handle ImprintNotFoundError specifically
+      if (error instanceof ImprintNotFoundError) {
+        return res.status(404).json({
+          status: false,
+          message: "One or more selected imprints do not exist",
+          error: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      // Handle other CustomErrors
+      if (error instanceof CustomError) {
+        return res.status(error.status || 500).json({
+          status: false,
+          message: error.getMessage(
+            req.headers["accept-language"] === "fr" ? "fr" : "en"
+          ),
+        });
+      }
+
+      // Default error handling
+      return res.status(500).json({
+        status: false,
+        message: "An error occurred while creating the program",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Add stakeholders to a program (Step 2)
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async addProgramStakeholders(req, res) {
+    try {
+      logger.info("Request received for adding program stakeholders");
+
+      const { programId } = req.params;
+      const { program_In_Actors } = req.body;
+      const creatorUser = req.user;
+      const organizationId =
+        req.body.organizationId || req.user?.organizationId;
+
+      const result = await programSetupService.addProgramStakeholders(
+        programId,
+        program_In_Actors,
+        creatorUser,
+        organizationId
+      );
+
+      return res.status(200).json({
+        status: true,
+        message: "Program stakeholders added successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error(`Error adding program stakeholders: ${error.message}`);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          error: error.message,
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "An error occurred while adding program stakeholders",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Setup program planning with steps (Step 5)
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async setupProgramPlanning(req, res) {
+    try {
+      logger.info("Request received for setting up program planning");
+
+      const { programId } = req.params;
+      const { planning, programSteps } = req.body;
+
+      const result = await programSetupService.setupProgramPlanning(
+        programId,
+        planning,
+        programSteps
+      );
+
+      return res.status(200).json({
+        status: true,
+        message: "Program planning setup successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error(`Error setting up program planning: ${error.message}`);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          error: error.message,
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "An error occurred while setting up program planning",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get available standard fields for eligibility criteria
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getStandardFields(req, res) {
+    try {
+      logger.info("Request received for getting standard fields");
+
+      const standardFields = await programSetupService.getStandardFields();
+
+      return res.status(200).json({
+        status: true,
+        message: "Standard fields retrieved successfully",
+        data: standardFields,
+      });
+    } catch (error) {
+      logger.error(`Error getting standard fields: ${error.message}`);
+
+      return res.status(500).json({
+        status: false,
+        message: "An error occurred while getting standard fields",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Create a complete program with all steps in one operation
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async createCompleteProgram(req, res) {
+    try {
+      logger.info("Request received for creating complete program");
+
+      // Process logo upload
+      let logoProgram = null;
+      if (req.files && req.files.logoProgram) {
+        const logoFile = Array.isArray(req.files.logoProgram)
+          ? req.files.logoProgram[0]
+          : req.files.logoProgram;
+        logoProgram = logoFile.filename;
+        logger.info(`Logo uploaded: ${logoProgram}`);
+      }
+
+      const payload = { ...req.body, logoProgram };
+      const creatorUser = req.user;
+      const organizationId =
+        req.body.organizationId || req.user?.organizationId;
+
+      const result = await programSetupService.createCompleteProgram(
+        payload,
+        creatorUser,
+        organizationId
+      );
+
+      return res.status(201).json({
+        status: true,
+        message: "Complete program created successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error(`Error creating complete program: ${error.message}`);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode || 500).json({
+          status: false,
+          message: error.message,
+          error: error.message,
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "An error occurred while creating the complete program",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get available currencies
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getCurrencies(req, res) {
+    try {
+      logger.info("Request received for getting currencies");
+
+      const currencies = await programSetupService.getCurrencies();
+
+      return res.status(200).json({
+        status: true,
+        message: "Currencies retrieved successfully",
+        data: currencies,
+        total: currencies.length,
+      });
+    } catch (error) {
+      logger.error(`Error getting currencies: ${error.message}`);
+
+      return res.status(500).json({
+        status: false,
+        message: "An error occurred while getting currencies",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get specific currency by ISO code
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getCurrencyByCode(req, res) {
+    try {
+      logger.info(
+        `Request received for getting currency: ${req.params.currencyCode}`
+      );
+
+      const { currencyCode } = req.params;
+
+      if (!currencyCode) {
+        return res.status(400).json({
+          status: false,
+          message: "Currency code is required",
+        });
+      }
+
+      const currency = await programSetupService.validateCurrency(currencyCode);
+
+      return res.status(200).json({
+        status: true,
+        message: "Currency retrieved successfully",
+        data: currency,
+      });
+    } catch (error) {
+      logger.error("Error in getCurrencyByCode:", error);
+
+      if (error.message.includes("not found")) {
+        return res.status(404).json({
+          status: false,
+          message: error.message,
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "An error occurred while getting currency",
+        error: error.message,
+      });
+    }
+  }
+
+  // ===== NEW STEP-BY-STEP PROGRAM CREATION METHODS =====
+
+  /**
+   * Step 1: Creates program general information
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
+   */
+  async createProgramStep1(req, res) {
+    try {
+      logger.info(
+        "Request received for Step 1: Creating program general information"
+      );
+
+      // Process uploaded files
+      const payload = { ...req.body };
+
+      // Handle uploaded files if they exist
+      if (req.files) {
+        // Process logo file if uploaded
+        if (req.files.logoProgram && req.files.logoProgram.length > 0) {
+          const logoFile = req.files.logoProgram[0];
+          payload.logoProgram = `/${logoFile.path.replace(/\\/g, "/")}`;
+        }
+      }
+
+      // Get user information for creator
+      const creatorUser = req.user;
+
+      // Call service to create Step 1
+      const program = await programSetupService.createProgramStep1(
+        payload,
+        creatorUser
+      );
+
+      return res.status(201).json({
+        status: true,
+        message: "Program Step 1 - General information created successfully",
+        data: {
+          program,
+          nextStep: 2,
+          completedSteps: [1],
+          totalSteps: 5,
+        },
+      });
+    } catch (error) {
+      logger.error("Error in createProgramStep1:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          errors: error.errors || [],
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "Internal server error during program Step 1 creation",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Step 2: Adds stakeholders to the program using Prog_Int_Actors
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
+   */
+  async addProgramStep2Stakeholders(req, res) {
+    try {
+      logger.info("Request received for Step 2: Adding program stakeholders");
+
+      const { programId } = req.params;
+      const { stakeholders } = req.body;
+      const creatorUser = req.user;
+
+      // Call service to add stakeholders
+      const result = await programSetupService.addProgramStep2Stakeholders(
+        programId,
+        stakeholders,
+        creatorUser
+      );
+
+      return res.status(200).json({
+        status: true,
+        message: "Program Step 2 - Stakeholders added successfully",
+        data: {
+          ...result,
+          nextStep: 3,
+          completedSteps: [1, 2],
+          totalSteps: 5,
+        },
+      });
+    } catch (error) {
+      logger.error("Error in addProgramStep2Stakeholders:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          errors: error.errors || [],
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "Internal server error during program Step 2 - Stakeholders",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Step 3: Sets eligibility criteria for the program
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
+   */
+  async setProgramStep3Eligibility(req, res) {
+    try {
+      logger.info(
+        "Request received for Step 3: Setting program eligibility criteria"
+      );
+
+      const { programId } = req.params;
+      const eligibilityData = req.body;
+
+      // Call service to set eligibility
+      const result = await programSetupService.setProgramStep3Eligibility(
+        programId,
+        eligibilityData
+      );
+
+      return res.status(200).json({
+        status: true,
+        message: "Program Step 3 - Eligibility criteria set successfully",
+        data: {
+          ...result,
+          nextStep: 4,
+          completedSteps: [1, 2, 3],
+          totalSteps: 5,
+        },
+      });
+    } catch (error) {
+      logger.error("Error in setProgramStep3Eligibility:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          errors: error.errors || [],
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "Internal server error during program Step 3 - Eligibility",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Step 4: Sets evaluation criteria for the program
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
+   */
+  async setProgramStep4Evaluation(req, res) {
+    try {
+      logger.info(
+        "Request received for Step 4: Setting program evaluation criteria"
+      );
+
+      const { programId } = req.params;
+      const evaluationData = req.body;
+
+      // Call service to set evaluation criteria
+      const result = await programSetupService.setProgramStep4Evaluation(
+        programId,
+        evaluationData
+      );
+
+      return res.status(200).json({
+        status: true,
+        message: "Program Step 4 - Evaluation criteria set successfully",
+        data: {
+          ...result,
+          nextStep: 5,
+          completedSteps: [1, 2, 3, 4],
+          totalSteps: 5,
+        },
+      });
+    } catch (error) {
+      logger.error("Error in setProgramStep4Evaluation:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          errors: error.errors || [],
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "Internal server error during program Step 4 - Evaluation",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Step 5: Sets program planning and program steps
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
+   */
+  async setProgramStep5Planning(req, res) {
+    try {
+      logger.info("Request received for Step 5: Setting program planning");
+
+      const { programId } = req.params;
+      const planningData = req.body;
+
+      // Call service to set planning
+      const result = await programSetupService.setProgramStep5Planning(
+        programId,
+        planningData
+      );
+
+      return res.status(200).json({
+        status: true,
+        message:
+          "Program Step 5 - Planning set successfully. Program creation completed!",
+        data: {
+          ...result,
+          nextStep: null,
+          completedSteps: [1, 2, 3, 4, 5],
+          totalSteps: 5,
+          programCompleted: true,
+        },
+      });
+    } catch (error) {
+      logger.error("Error in setProgramStep5Planning:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          errors: error.errors || [],
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "Internal server error during program Step 5 - Planning",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get the current status/progress of program creation
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
+   */
+  async getProgramCreationStatus(req, res) {
+    try {
+      logger.info("Request received for getting program creation status");
+
+      const { programId } = req.params;
+
+      // Call service to get status
+      const status = await programSetupService.getProgramCreationStatus(
+        programId
+      );
+
+      return res.status(200).json({
+        status: true,
+        message: "Program creation status retrieved successfully",
+        data: status,
+      });
+    } catch (error) {
+      logger.error("Error in getProgramCreationStatus:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          errors: error.errors || [],
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "Internal server error during status retrieval",
+        error: error.message,
+      });
+    }
+  }
+
+  // ===== UPDATE METHODS FOR EACH STEP =====
+
+  /**
+   * Update Step 1: General information
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
+   */
+  async updateProgramStep1(req, res) {
+    try {
+      logger.info("Request received for updating Step 1: General information");
+
+      const { programId } = req.params;
+      const payload = { ...req.body };
+
+      // Handle uploaded files if they exist
+      if (req.files) {
+        if (req.files.logoProgram && req.files.logoProgram.length > 0) {
+          const logoFile = req.files.logoProgram[0];
+          payload.logoProgram = `/${logoFile.path.replace(/\\/g, "/")}`;
+        }
+      }
+
+      // Call service to update Step 1
+      const result = await programSetupService.updateProgramStep1(
+        programId,
+        payload
+      );
+
+      return res.status(200).json({
+        status: true,
+        message: "Program Step 1 - General information updated successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error("Error in updateProgramStep1:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          errors: error.errors || [],
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "Internal server error during program Step 1 update",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Update Step 2: Stakeholders
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
+   */
+  async updateProgramStep2Stakeholders(req, res) {
+    try {
+      logger.info("Request received for updating Step 2: Stakeholders");
+
+      const { programId } = req.params;
+      const { stakeholders } = req.body;
+      const creatorUser = req.user;
+
+      // Call service to update stakeholders
+      const result = await programSetupService.updateProgramStep2Stakeholders(
+        programId,
+        stakeholders,
+        creatorUser
+      );
+
+      return res.status(200).json({
+        status: true,
+        message: "Program Step 2 - Stakeholders updated successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error("Error in updateProgramStep2Stakeholders:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          errors: error.errors || [],
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "Internal server error during program Step 2 update",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Update Step 3: Eligibility criteria
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
+   */
+  async updateProgramStep3Eligibility(req, res) {
+    try {
+      logger.info("Request received for updating Step 3: Eligibility criteria");
+
+      const { programId } = req.params;
+      const eligibilityData = req.body;
+
+      // Call service to update eligibility
+      const result = await programSetupService.updateProgramStep3Eligibility(
+        programId,
+        eligibilityData
+      );
+
+      return res.status(200).json({
+        status: true,
+        message: "Program Step 3 - Eligibility criteria updated successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error("Error in updateProgramStep3Eligibility:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          errors: error.errors || [],
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "Internal server error during program Step 3 update",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Update Step 4: Evaluation criteria
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
+   */
+  async updateProgramStep4Evaluation(req, res) {
+    try {
+      logger.info("Request received for updating Step 4: Evaluation criteria");
+
+      const { programId } = req.params;
+      const evaluationData = req.body;
+
+      // Call service to update evaluation criteria
+      const result = await programSetupService.updateProgramStep4Evaluation(
+        programId,
+        evaluationData
+      );
+
+      return res.status(200).json({
+        status: true,
+        message: "Program Step 4 - Evaluation criteria updated successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error("Error in updateProgramStep4Evaluation:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          errors: error.errors || [],
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "Internal server error during program Step 4 update",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Update Step 5: Planning and program steps
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
+   */
+  async updateProgramStep5Planning(req, res) {
+    try {
+      logger.info("Request received for updating Step 5: Planning");
+
+      const { programId } = req.params;
+      const planningData = req.body;
+
+      // Call service to update planning
+      const result = await programSetupService.updateProgramStep5Planning(
+        programId,
+        planningData
+      );
+
+      return res.status(200).json({
+        status: true,
+        message: "Program Step 5 - Planning updated successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error("Error in updateProgramStep5Planning:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          errors: error.errors || [],
+        });
+      }
+
+      return res.status(500).json({
+        status: false,
+        message: "Internal server error during program Step 5 update",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get current program status with phase and step information
+   * @param {Object} req - Request object
+   * @param {Object} res - Response object
+   */
+  async getProgramCurrentStatus(req, res) {
+    try {
+      logger.info("Getting current program status", {
+        programId: req.params.programId,
+      });
+
+      const { programId } = req.params;
+
+      const statusResult = await programSetupService.getProgramCurrentStatus(
+        programId
+      );
+
+      res.status(200).json({
+        status: true,
+        message: "Program current status retrieved successfully",
+        data: statusResult,
+      });
+    } catch (error) {
+      logger.error("Error getting program current status:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          error: error.name,
+        });
+      }
+
+      res.status(500).json({
+        status: false,
+        message: "Internal server error while getting program current status",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Create a complete program in one request (all 5 steps)
+   * @param {Object} req - Request object
+   * @param {Object} res - Response object
+   */
+  async createCompleteProgram(req, res) {
+    try {
+      // Debug: Check if user is authenticated
+      logger.info("createCompleteProgram - req.user:", req.user);
+
+      if (!req.user) {
+        return res.status(401).json({
+          status: false,
+          message: "User not authenticated",
+          error: "AUTHENTICATION_REQUIRED",
+        });
+      }
+
+      // Parse JSON data from FormData
+      const programData = JSON.parse(req.body.programData);
+
+      // Get uploaded logo if present
+      const logoFile = req.files && req.files.length > 0 ? req.files[0] : null;
+
+      const result = await programSetupService.createCompleteProgram(
+        programData,
+        logoFile,
+        req.user
+      );
+
+      res.status(201).json({
+        status: true,
+        message:
+          "Complete program created successfully! All 5 steps completed.",
+        data: result,
+      });
+    } catch (error) {
+      logger.error("Error creating complete program:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          error: error.name,
+        });
+      }
+
+      res.status(500).json({
+        status: false,
+        message: "Internal server error while creating complete program",
+        error: error.message,
+      });
+    }
+  }
+
+  // ===== END NEW STEP-BY-STEP METHODS =====
 }
 
 module.exports = new ProgramSetupController();

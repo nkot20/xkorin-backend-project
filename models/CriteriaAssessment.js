@@ -3,7 +3,8 @@ const Schema = mongoose.Schema;
 
 /**
  * Criteria Assessment schema
- * Represents a criteria assessment linked to a program
+ * Represents evaluation criteria for a program
+ * Updated to include title for UI display while keeping optionId system
  */
 const CriteriaAssessmentSchema = new Schema(
   {
@@ -12,14 +13,24 @@ const CriteriaAssessmentSchema = new Schema(
       ref: "Program",
       required: true,
     },
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+    },
     optionId: {
       type: Schema.Types.ObjectId,
       ref: "option",
-      required: true,
+      required: true, // Required - contains the importance level
     },
     description: {
       type: String,
       required: true,
+      trim: true,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
     },
   },
   {
@@ -30,5 +41,6 @@ const CriteriaAssessmentSchema = new Schema(
 // Create indexes for performance
 CriteriaAssessmentSchema.index({ programId: 1 });
 CriteriaAssessmentSchema.index({ programId: 1, optionId: 1 });
+CriteriaAssessmentSchema.index({ programId: 1, isActive: 1 });
 
 module.exports = mongoose.model("CriteriaAssessment", CriteriaAssessmentSchema);

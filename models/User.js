@@ -4,6 +4,7 @@ const bcrypt = require("bcrypt");
 const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
 const { Schema } = require("mongoose");
 const Roles = require("../config/role");
+const { UserType } = require("../utils/enum");
 const logger = require("../logger");
 const config = require("dotenv").config();
 
@@ -85,6 +86,24 @@ const UserSchema = new mongoose.Schema(
     },
     resetPasswordExpires: {
       type: Date,
+    },
+    salt: {
+      type: String,
+    },
+    cityId: {
+      type: Schema.Types.ObjectId,
+      ref: "city",
+      required: false,
+    },
+    adresseId: {
+      type: Schema.Types.ObjectId,
+      ref: "adresse",
+      required: false,
+    },
+    type: {
+      type: String,
+      enum: Object.values(UserType),
+      required: true,
     },
   },
   { timestamps: true }

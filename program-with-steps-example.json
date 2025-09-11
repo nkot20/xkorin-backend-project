@@ -1,0 +1,117 @@
+{
+  "generalInformation": {
+    "name": "Programme de Financement Innovant 2025 avec Phases",
+    "acronym": "PFI2025-PHASES",
+    "category": "financing",
+    "description": "Programme complet de financement avec gestion des phases et étapes détaillées",
+    "generalObjective": "Soutenir l'écosystème entrepreneurial avec un suivi par phases",
+    "specificObjectives": [
+      "Financer 100 startups technologiques sur 12 mois",
+      "Créer 2000 emplois directs et indirects",
+      "Développer 5 hubs d'innovation régionaux"
+    ],
+    "totalAmountAllocated": "50000000",
+    "currency": "XAF",
+    "participantCount": "150",
+    "location": "Douala, Yaoundé, Garoua - Cameroun"
+  },
+  "program_In_Actors": [
+    {
+      "role": "coordinator",
+      "name": "Marie-Ange NGUEMA",
+      "email": "marie.nguema@xkorin.com",
+      "phone": "+237690123456"
+    },
+    {
+      "role": "evaluator",
+      "name": "Dr. Jean-Baptiste MBALLA",
+      "email": "jb.mballa@xkorin.com",
+      "phone": "+237677654321"
+    }
+  ],
+  "eligibility": {
+    "applicantType": "legalEntity",
+    "criteria": [
+      {
+        "entity": "applicant",
+        "standardFieldId": "company_sector",
+        "condition": "in",
+        "value": ["Agriculture", "Technologie"]
+      },
+      {
+        "entity": "applicant",
+        "standardFieldId": "company_age",
+        "condition": "less_than_or_equal_to",
+        "value": "5"
+      }
+    ]
+  },
+  "evaluation": {
+    "criteria": [
+      {
+        "optionId": "667813eb4333d59588d42d08",
+        "description": "Viabilité économique et modèle d'affaires"
+      },
+      {
+        "optionId": "667814644333d59588d42d10",
+        "description": "Innovation et différenciation technologique"
+      }
+    ]
+  },
+  "imprints": ["6637b3d79884508404082ce7", "663a050bc986d59858066e92"],
+  "planning": {
+    "startDate": "2025-03-01T00:00:00.000Z",
+    "durationInDays": 365
+  },
+  "organizationId": "679a5449d3b0c56c166b58e1",
+  "programSteps": [
+    {
+      "stepId": "67ee5e43c7ae04ebe100a02d",
+      "startDate": "2025-03-01T00:00:00.000Z",
+      "endDate": "2025-03-31T23:59:59.999Z",
+      "status": "active"
+    },
+    {
+      "stepId": "67ee5e55c7ae04ebe100a02e",
+      "startDate": "2025-04-01T00:00:00.000Z",
+      "endDate": "2025-04-30T23:59:59.999Z",
+      "status": "pending"
+    },
+    {
+      "stepId": "67ee5e91c7ae04ebe100a031",
+      "startDate": "2025-05-01T00:00:00.000Z",
+      "endDate": "2025-05-31T23:59:59.999Z",
+      "status": "pending"
+    },
+    {
+      "stepId": "67e209fafcaf986a824946ba",
+      "startDate": "2025-06-01T00:00:00.000Z",
+      "endDate": "2025-06-30T23:59:59.999Z",
+      "status": "pending"
+    },
+    {
+      "stepId": "67ee5f0cc7ae04ebe100a036",
+      "startDate": "2025-07-01T00:00:00.000Z",
+      "endDate": "2025-07-31T23:59:59.999Z",
+      "status": "pending"
+    },
+    {
+      "stepId": "67ee5fa2c7ae04ebe100a037",
+      "startDate": "2025-08-01T00:00:00.000Z",
+      "endDate": "2025-08-15T23:59:59.999Z",
+      "status": "pending"
+    },
+    {
+      "stepId": "67ee5fb0c7ae04ebe100a038",
+      "startDate": "2025-08-16T00:00:00.000Z",
+      "endDate": "2025-09-30T23:59:59.999Z",
+      "status": "pending"
+    },
+    {
+      "stepId": "67ee5fc2c7ae04ebe100a039",
+      "startDate": "2025-10-01T00:00:00.000Z",
+      "endDate": "2025-10-31T23:59:59.999Z",
+      "status": "pending"
+    }
+  ]
+}

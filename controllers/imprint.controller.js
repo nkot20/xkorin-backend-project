@@ -386,9 +386,15 @@ class ImprintController {
         isoCode
       );
 
+      // Convert local path to public URL
+      const publicUrl = ImprintController.convertPathToPublicUrl(
+        certificatePath,
+        req
+      );
+
       return res.status(200).json({
         success: true,
-        certificatePath,
+        certificatePath: publicUrl,
       });
     } catch (error) {
       if (error instanceof CustomError) {
@@ -405,6 +411,42 @@ class ImprintController {
         });
       }
     }
+  }
+
+  /**
+   * Convert a local file path to a public URL
+   * @param {string} filePath - Local file path
+   * @param {Request} req - Express request for getting base URL
+   * @returns {string} Public URL
+   */
+  convertPathToPublicUrl(filePath, req) {
+    // Remove leading './' and convert to public URL
+    const relativePath = filePath.replace(/^\.\//, "");
+
+    // Get the base URL from the request
+    const protocol = req.protocol;
+    const host = req.get("host");
+    const baseUrl = `${protocol}://${host}`;
+
+    return `${baseUrl}/${relativePath}`;
+  }
+
+  /**
+   * Static helper method to convert a local file path to a public URL
+   * @param {string} filePath - Local file path
+   * @param {Request} req - Express request for getting base URL
+   * @returns {string} Public URL
+   */
+  static convertPathToPublicUrl(filePath, req) {
+    // Remove leading './' and convert to public URL
+    const relativePath = filePath.replace(/^\.\//, "");
+
+    // Get the base URL from the request
+    const protocol = req.protocol;
+    const host = req.get("host");
+    const baseUrl = `${protocol}://${host}`;
+
+    return `${baseUrl}/${relativePath}`;
   }
 
   /**
@@ -525,9 +567,15 @@ class ImprintController {
           isoCode
         );
 
+      // Convert local path to public URL
+      const publicUrl = ImprintController.convertPathToPublicUrl(
+        certificatePath,
+        req
+      );
+
       return res.status(200).json({
         success: true,
-        certificatePath,
+        certificatePath: publicUrl,
       });
     } catch (error) {
       if (error instanceof CustomError) {
@@ -564,9 +612,15 @@ class ImprintController {
           isoCode
         );
 
+      // Convert local path to public URL
+      const publicUrl = ImprintController.convertPathToPublicUrl(
+        certificatePath,
+        req
+      );
+
       return res.status(200).json({
         success: true,
-        certificatePath,
+        certificatePath: publicUrl,
         message:
           isoCode === "fr"
             ? "Certificat d'indice généré avec succès"
@@ -670,6 +724,102 @@ class ImprintController {
             (isoCode === "fr"
               ? "Une erreur est survenue lors du calcul de l'index de l'empreinte."
               : "An error occurred while calculating the imprint index."),
+        });
+      }
+    }
+  }
+
+  /**
+   * Generate an index certificate for a specific imprint (without program context)
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async generateImprintIndexCertificate(req, res) {
+    const isoCode = req.lang || "fr";
+    try {
+      const { examId, imprintId } = req.params;
+
+      const certificatePath =
+        await imprintService.generateImprintIndexCertificate(
+          examId,
+          imprintId,
+          isoCode
+        );
+
+      // Convert local path to public URL
+      const publicUrl = ImprintController.convertPathToPublicUrl(
+        certificatePath,
+        req
+      );
+
+      return res.status(200).json({
+        success: true,
+        certificatePath: publicUrl,
+        message:
+          isoCode === "fr"
+            ? "Certificat d'index d'empreinte généré avec succès"
+            : "Imprint index certificate generated successfully",
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors de la génération du certificat d'index d'empreinte."
+              : "An error occurred while generating the imprint index certificate."),
+        });
+      }
+    }
+  }
+
+  /**
+   * Generate an index certificate from exam data (without program context)
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async generateIndexCertificateFromExam(req, res) {
+    const isoCode = req.lang || "fr";
+    try {
+      const { examId } = req.params;
+
+      const certificatePath =
+        await imprintService.generateIndexCertificateFromExam(examId, isoCode);
+
+      // Convert local path to public URL
+      const publicUrl = ImprintController.convertPathToPublicUrl(
+        certificatePath,
+        req
+      );
+
+      return res.status(200).json({
+        success: true,
+        certificatePath: publicUrl,
+        message:
+          isoCode === "fr"
+            ? "Certificat d'index global généré avec succès"
+            : "Global index certificate generated successfully",
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors de la génération du certificat d'index global."
+              : "An error occurred while generating the global index certificate."),
         });
       }
     }

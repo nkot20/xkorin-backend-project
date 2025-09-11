@@ -25,6 +25,10 @@ const PhaseProgram = require("../models/PhaseProgram");
 const Imprint = require("../models/Imprint");
 const InvalidIdError = require("../exceptions/InvalidIdError");
 const mongoose = require("mongoose");
+const ProgramStep = require("../models/ProgramStep");
+const Phase = require("../models/Phase");
+const Step = require("../models/Step");
+const Action = require("../models/Action");
 
 class ProgramService {
   async create(payload) {
@@ -663,7 +667,7 @@ class ProgramService {
   /**
    * Get detailed information about a specific candidature (application)
    * @param {string} programProjectId - The ID of the program-project relationship
-   * @returns {Object} Detailed information about the candidature
+   * @returns {Object} Detailed information about the candidature with phases and steps
    */
   async getCandidatureDetail(programProjectId) {
     try {
@@ -672,20 +676,412 @@ class ProgramService {
         programProjectId
       );
 
-      // Get program details, but only select what we need
-      const programDetails = await this.getProgramDetailsForCandidature(
-        candidatureDetail.program._id
-      );
+      // Build phases array according to specifications
+      const phasesArray = [];
 
-      // Combine the information without duplicate phases
+      if (candidatureDetail.currentPhase) {
+        const currentPhase = candidatureDetail.currentPhase;
+
+        // Build phase object according to specifications
+        const phaseData = {
+          name: currentPhase.name,
+          description: currentPhase.description || "",
+          programStatus: this.mapOldStatusToProgramStatus(currentPhase.status),
+          userStatus: this.determineUserStatusFromSteps(currentPhase.steps),
+          programStatusStyle: this.getProgramStatusStyle(
+            this.mapOldStatusToProgramStatus(currentPhase.status)
+          ),
+          userStatusStyle: this.getUserStatusStyle(
+            this.determineUserStatusFromSteps(currentPhase.steps)
+          ),
+          steps: [],
+        };
+
+        // Process each step in the phase
+        if (currentPhase.steps && currentPhase.steps.length > 0) {
+          for (const step of currentPhase.steps) {
+            const stepProgramStatus = this.mapOldStatusToProgramStatus(
+              step.status
+            );
+            const stepUserStatus = this.mapOldStatusToUserStatus(
+              step.status,
+              step.isCurrentStep
+            );
+
+            // Generate actions based on step name and status
+            const actions = this.generateDefaultActionsFromCurrentStep(
+              step,
+              candidatureDetail
+            );
+
+            const stepData = {
+              name: step.name,
+              description: step.description || "",
+              programStatus: stepProgramStatus,
+              userStatus: stepUserStatus,
+              programStatusStyle: this.getProgramStatusStyle(stepProgramStatus),
+              userStatusStyle: this.getUserStatusStyle(stepUserStatus),
+              actions: actions,
+              data: {
+                stepId: step._id,
+                startDate: step.startDate,
+                endDate: step.endDate,
+                isCurrentStep: step.isCurrentStep,
+                number: step.number,
+              },
+            };
+
+            phaseData.steps.push(stepData);
+          }
+        }
+
+        phasesArray.push(phaseData);
+      }
+
+      // Return the new structure according to specifications
       return {
         ...candidatureDetail,
-        programDetail: programDetails,
+        phases: phasesArray,
       };
     } catch (error) {
       logger.error(`Error getting candidature details: ${error.message}`);
-      throw error; // Propagate the error to be handled by the controller
+      throw error;
     }
+  }
+
+  /**
+   * Map old status format to new programStatus format
+   * @param {string} oldStatus - Old status from database
+   * @returns {string} New program status
+   */
+  mapOldStatusToProgramStatus(oldStatus) {
+    const statusMap = {
+      pending: "Not Started",
+      "in progress": "In Progress",
+      completed: "Closed",
+      cancelled: "Closed",
+      locked: "Not Started",
+    };
+    return statusMap[oldStatus] || "Not Started";
+  }
+
+  /**
+   * Map old status to userStatus format
+   * @param {string} oldStatus - Old status from database
+   * @param {boolean} isCurrentStep - Whether this is the current step
+   * @returns {string} User status
+   */
+  mapOldStatusToUserStatus(oldStatus, isCurrentStep = false) {
+    if (isCurrentStep && oldStatus === "in progress") {
+      return "pending_action";
+    }
+
+    const statusMap = {
+      pending: "locked",
+      "in progress": "pending_action",
+      completed: "completed",
+      cancelled: "rejected",
+      locked: "locked",
+    };
+    return statusMap[oldStatus] || "locked";
+  }
+
+  /**
+   * Determine user status for phase based on steps
+   * @param {Array} steps - Array of steps
+   * @returns {string} User status for phase
+   */
+  determineUserStatusFromSteps(steps) {
+    if (!steps || steps.length === 0) return "locked";
+
+    // If any step is in progress, phase is pending_action
+    if (steps.some((step) => step.status === "in progress")) {
+      return "pending_action";
+    }
+
+    // If all steps are completed, phase is completed
+    if (steps.every((step) => step.status === "completed")) {
+      return "completed";
+    }
+
+    // If any step is rejected/cancelled, phase might be rejected
+    if (steps.some((step) => step.status === "cancelled")) {
+      return "rejected";
+    }
+
+    // Default to locked
+    return "locked";
+  }
+
+  /**
+   * Calculate program status based on ProgramStep status (legacy method)
+   * @param {string} programStepStatus - Status from ProgramStep
+   * @returns {string} Program status
+   */
+  calculateProgramStatus(programStepStatus) {
+    return this.mapOldStatusToProgramStatus(programStepStatus);
+  }
+
+  /**
+   * Calculate user status based on ProgramStep status (legacy method)
+   * @param {string} programStepStatus - Status from ProgramStep
+   * @returns {string} User status
+   */
+  calculateUserStatus(programStepStatus) {
+    return this.mapOldStatusToUserStatus(programStepStatus);
+  }
+
+  /**
+   * Get style object for program status
+   * @param {string} programStatus - Program status
+   * @returns {object} Style object
+   */
+  getProgramStatusStyle(programStatus) {
+    const styles = {
+      "Not Started": {
+        textColor: "#6B7280",
+        backgroundColor: "#F3F4F6",
+        borderColor: "#E5E7EB",
+      },
+      "In Progress": {
+        textColor: "#2563EB",
+        backgroundColor: "#DBEAFE",
+        borderColor: "#3B82F6",
+      },
+      Closed: {
+        textColor: "#059669",
+        backgroundColor: "#D1FAE5",
+        borderColor: "#10B981",
+      },
+    };
+    return styles[programStatus] || styles["Not Started"];
+  }
+
+  /**
+   * Get style object for user status
+   * @param {string} userStatus - User status
+   * @returns {object} Style object
+   */
+  getUserStatusStyle(userStatus) {
+    const styles = {
+      locked: {
+        textColor: "#6B7280",
+        backgroundColor: "#F3F4F6",
+        borderColor: "#E5E7EB",
+      },
+      pending_action: {
+        textColor: "#2563EB",
+        backgroundColor: "#DBEAFE",
+        borderColor: "#3B82F6",
+      },
+      pending_review: {
+        textColor: "#D97706",
+        backgroundColor: "#FEF3C7",
+        borderColor: "#FBBF24",
+      },
+      completed: {
+        textColor: "#059669",
+        backgroundColor: "#D1FAE5",
+        borderColor: "#10B981",
+      },
+      rejected: {
+        textColor: "#DC2626",
+        backgroundColor: "#FEE2E2",
+        borderColor: "#EF4444",
+      },
+    };
+    return styles[userStatus] || styles["locked"];
+  }
+
+  /**
+   * Generate default actions based on current step structure
+   * @param {Object} step - Current step object from repository
+   * @param {Object} candidatureDetail - Candidature details
+   * @returns {Array} Array of actions
+   */
+  generateDefaultActionsFromCurrentStep(step, candidatureDetail) {
+    const stepName = step.name.toLowerCase();
+    const stepStatus = step.status;
+    const isCurrentStep = step.isCurrentStep;
+    const actions = [];
+
+    // actions for the step "Candidature" (Application)
+    if (stepName.includes("candidature") || stepName.includes("application")) {
+      if (stepStatus === "in progress" && isCurrentStep) {
+        actions.push({
+          label: "Fill the form",
+          status: "enabled",
+          actionState: "Please submit your form.",
+          type: "OPEN_APPLICATION_MODAL",
+          params: {
+            programProjectId: candidatureDetail.programProject?._id,
+          },
+        });
+      } else if (stepStatus === "completed") {
+        actions.push({
+          label: "View my candidature",
+          status: "enabled",
+          actionState: "Your candidature has been validated.",
+          type: "OPEN_VIEW_SUBMISSION_MODAL",
+          params: {
+            programProjectId: candidatureDetail.programProject?._id,
+          },
+        });
+      }
+    }
+
+    // actions for the step "Présélection" (Pre-selection)
+    if (
+      stepName.includes("présélection") ||
+      stepName.includes("preselection") ||
+      stepName.includes("pre-selected")
+    ) {
+      if (stepStatus === "in progress" && isCurrentStep) {
+        actions.push({
+          label: "Start the evaluation",
+          status: "enabled",
+          actionState: "An evaluation is required.",
+          type: "GOTO_EVALUATION_FORM",
+          params: {
+            projectId: candidatureDetail.project?._id,
+          },
+        });
+      } else if (stepStatus === "completed") {
+        actions.push({
+          label: "View my confidence index",
+          status: "enabled",
+          actionState: "Evaluation completed. Index: 85.",
+          type: "GOTO_EVALUATION_RESULTS",
+          params: {
+            projectId: candidatureDetail.project?._id,
+          },
+        });
+      }
+    }
+
+    // actions for the step "Sélection" (Selection)
+    if (
+      stepName.includes("sélection") ||
+      stepName.includes("selection") ||
+      stepName.includes("selected")
+    ) {
+      if (stepStatus === "in progress" && isCurrentStep) {
+        actions.push({
+          label: "Submit my needs",
+          status: "enabled",
+          actionState: "Submit your needs before the jury.",
+          type: "GOTO_NEEDS_FORM",
+          params: {
+            candidatureId: candidatureDetail.programProject?._id,
+          },
+        });
+      } else if (stepStatus === "pending") {
+        actions.push({
+          label: "View my submitted needs",
+          status: "disabled",
+          actionState: "Date of passage: 25/09/2025.",
+          type: "GOTO_VIEW_NEEDS",
+          params: {
+            programId: candidatureDetail.program?._id,
+          },
+        });
+      }
+    }
+
+    return actions;
+  }
+
+  /**
+   * Generate default actions based on step status and context (legacy method)
+   * @param {Object} programStep - Program step object
+   * @param {Object} candidatureDetail - Candidature details
+   * @returns {Array} Array of actions
+   */
+  generateDefaultActions(programStep, candidatureDetail) {
+    const stepName = programStep.step.name.toLowerCase();
+    const stepStatus = programStep.statut;
+    const actions = [];
+
+    // actions for the step "Candidature" (Application)
+    if (stepName.includes("candidature") || stepName.includes("application")) {
+      if (stepStatus === "pending") {
+        actions.push({
+          label: "Fill the form",
+          status: "enabled",
+          actionState: "Please submit your form.",
+          type: "OPEN_APPLICATION_MODAL",
+          params: {
+            programProjectId: candidatureDetail._id,
+          },
+        });
+      } else if (stepStatus === "completed") {
+        actions.push({
+          label: "View my candidature",
+          status: "enabled",
+          actionState: "Your candidature has been validated.",
+          type: "OPEN_VIEW_SUBMISSION_MODAL",
+          params: {
+            programProjectId: candidatureDetail._id,
+          },
+        });
+      }
+    }
+
+    // actions for the step "Présélection" (Pre-selection)
+    if (
+      stepName.includes("présélection") ||
+      stepName.includes("preselection") ||
+      stepName.includes("pre-selection")
+    ) {
+      if (stepStatus === "active") {
+        actions.push({
+          label: "Start the evaluation",
+          status: "enabled",
+          actionState: "An evaluation is required.",
+          type: "GOTO_EVALUATION_FORM",
+          params: {
+            projectId: candidatureDetail.project?._id,
+          },
+        });
+      } else if (stepStatus === "completed") {
+        actions.push({
+          label: "View my confidence index",
+          status: "enabled",
+          actionState: "Evaluation completed. Index: 85.",
+          type: "GOTO_EVALUATION_RESULTS",
+          params: {
+            projectId: candidatureDetail.project?._id,
+          },
+        });
+      }
+    }
+
+    // actions for the step "Sélection" (Selection)
+    if (stepName.includes("sélection") || stepName.includes("selection")) {
+      if (stepStatus === "active") {
+        actions.push({
+          label: "Submit my needs",
+          status: "enabled",
+          actionState: "Submit your needs before the jury.",
+          type: "GOTO_NEEDS_FORM",
+          params: {
+            candidatureId: candidatureDetail._id,
+          },
+        });
+      } else if (stepStatus === "pending") {
+        actions.push({
+          label: "View my submitted needs",
+          status: "disabled",
+          actionState: "Date of passage: 25/09/2025.",
+          type: "GOTO_VIEW_NEEDS",
+          params: {
+            programId: candidatureDetail.program._id,
+          },
+        });
+      }
+    }
+
+    return actions;
   }
 
   /**
@@ -1691,7 +2087,9 @@ class ProgramService {
 
       // Check if program has associated data (participants, projects, etc.)
       // This is a safety check before deletion
-      const programProjects = await require("../models/ProgramProject").find({ programId: id });
+      const programProjects = await require("../models/ProgramProject").find({
+        programId: id,
+      });
       if (programProjects.length > 0) {
         throw new ProgramHasParticipantsError();
       }
@@ -1699,18 +2097,22 @@ class ProgramService {
       // Delete associated data first
       try {
         await Promise.all([
-          require("../models/CriteriaEligibility").deleteMany({ programId: id }),
+          require("../models/CriteriaEligibility").deleteMany({
+            programId: id,
+          }),
           require("../models/CriteriaAssessment").deleteMany({ programId: id }),
           require("../models/PhaseProgram").deleteMany({ programId: id }),
         ]);
       } catch (cascadeError) {
-        logger.error(`Failed to delete associated data for program ${id}: ${cascadeError.message}`);
+        logger.error(
+          `Failed to delete associated data for program ${id}: ${cascadeError.message}`
+        );
         throw new ProgramDeletionCascadeFailedError();
       }
 
       // Delete the program
       const deletedProgram = await programRepository.deleteById(id);
-      
+
       if (!deletedProgram) {
         throw new ProgramDeleteFailedError();
       }
@@ -1719,10 +2121,12 @@ class ProgramService {
       return { success: true, message: "Program deleted successfully" };
     } catch (error) {
       logger.error(`Error deleting program ${id}: ${error.message}`);
-      if (error instanceof ProgramNotFoundError || 
-          error instanceof ProgramDeleteFailedError ||
-          error instanceof ProgramHasParticipantsError ||
-          error instanceof ProgramDeletionCascadeFailedError) {
+      if (
+        error instanceof ProgramNotFoundError ||
+        error instanceof ProgramDeleteFailedError ||
+        error instanceof ProgramHasParticipantsError ||
+        error instanceof ProgramDeletionCascadeFailedError
+      ) {
         throw error;
       }
       throw new GeneralInternalServerError();
