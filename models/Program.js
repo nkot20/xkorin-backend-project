@@ -5,10 +5,69 @@ const { Schema } = mongoose;
 
 const programSchema = Schema(
   {
-    institutionId: { type: Schema.Types.ObjectId, ref: "institutions" },
+    imprintIds: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "imprint",
+      },
+    ],
     name: {
       type: String,
       required: true,
+    },
+    acronym: {
+      type: String,
+    },
+    category: {
+      type: String,
+      enum: ["Financing", "Training", "Support"],
+      required: true,
+    },
+    description: {
+      type: String,
+      required: true,
+    },
+    generalObjective: {
+      type: String,
+    },
+    specificObjectives: {
+      type: [String],
+    },
+    totalAmountAllocated: {
+      type: Number,
+    },
+    currency: {
+      type: Schema.Types.ObjectId,
+      ref: "currency",
+    },
+    participantCount: {
+      type: Number,
+    },
+    location: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "programLocation",
+      },
+    ],
+    eligibility: {
+      applicantType: {
+        type: String,
+        enum: ["naturalPerson", "legalEntity"],
+      },
+      criteria: [
+        {
+          type: Schema.Types.ObjectId,
+          ref: "CriteriaEligibility",
+        },
+      ],
+    },
+    criteriaAssessmentIds: {
+      criteria: [
+        {
+          type: Schema.Types.ObjectId,
+          ref: "CriteriaAssessment",
+        },
+      ],
     },
     archived: {
       type: Boolean,
@@ -33,13 +92,6 @@ const programSchema = Schema(
       enum: Object.values(AimType),
       required: true,
     },
-    code: {
-      type: String,
-      unique: true,
-    },
-    acronym: {
-      type: String,
-    },
     startDate: {
       type: Date,
     },
@@ -49,48 +101,18 @@ const programSchema = Schema(
     logoProgram: {
       type: String,
     },
-    coordinatorName: {
-      type: String,
-    },
-    description: {
-      type: String,
-    },
-    projectManagerName: {
-      type: String,
-    },
-    projectBeneficiaries: {
-      type: String,
-    },
     executionLocation: {
       type: String,
     },
-    coordinatorSignature: {
-      type: String,
-    },
-    generalObjectives: {
-      type: String,
-      required: true,
-    },
-    specificObjectives: {
-      type: String,
-    },
-    imprintIds: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: "imprint",
-      },
-    ],
-    targetInstitutionId: { type: Schema.Types.ObjectId, ref: "institutions" },
     numberOfEvaluationsForParticipant: {
       type: Number,
       default: 0,
     },
-    usagers: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: "Usager",
-      },
-    ],
+    code: {
+      type: String,
+      unique: true,
+      sparse: true, // Allows multiple null values but unique non-null values
+    },
   },
   { timestamps: true }
 );
@@ -107,7 +129,7 @@ function generateRandomString(length) {
 }
 
 programSchema.pre("save", async function (next) {
-  // Validate dates
+  // Validate legacy dates
   if (this.startDate && this.endDate) {
     if (this.endDate < this.startDate) {
       const InvalidProgramDatesError = require("../exceptions/programs/InvalidProgramDatesError");
@@ -115,12 +137,66 @@ programSchema.pre("save", async function (next) {
     }
   }
 
-  // Auto-set status based on start date if creating a new program
-  if (this.isNew && this.startDate) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0); // Reset time to beginning of day
+  // Validate new planning structure
+  if (
+    this.planning &&
+    this.planning.startDate &&
+    this.planning.durationInDays
+  ) {
+    if (this.planning.durationInDays <= 0) {
+      const error = new Error("Duration in days must be positive");
+      error.name = "ValidationError";
+      return next(error);
+    }
+  }
 
-    const startDate = new Date(this.startDate);
+  // Note: Validation for programCoordinator role should be handled at Prog_Int_Actors level
+  // The program_In_Actors now references Prog_Int_Actors documents
+  // Allow empty actors during creation, but validate on update
+  if (
+    this.program_In_Actors &&
+    this.program_In_Actors.length === 0 &&
+    !this.isNew
+  ) {
+    const error = new Error(
+      "At least one program actor (Prog_Int_Actors) is required"
+    );
+    error.name = "ValidationError";
+    return next(error);
+  }
+
+  // Validate that evaluation criteria has at least one element if defined
+  if (
+    this.evaluation &&
+    this.evaluation.criteria &&
+    this.evaluation.criteria.length === 0
+  ) {
+    const error = new Error(
+      "At least one evaluation criterion (CriteriaAssessment) is required"
+    );
+    error.name = "ValidationError";
+    return next(error);
+  }
+
+  // Validate currency is required if totalAmountAllocated is provided
+  if (this.totalAmountAllocated && !this.currency) {
+    const error = new Error(
+      "Currency is required when totalAmountAllocated is specified"
+    );
+    error.name = "ValidationError";
+    return next(error);
+  }
+
+  // Auto-set status based on start date if creating a new program
+  const startDateToCheck =
+    this.planning && this.planning.startDate
+      ? this.planning.startDate
+      : this.startDate;
+  if (this.isNew && startDateToCheck) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const startDate = new Date(startDateToCheck);
     startDate.setHours(0, 0, 0, 0);
 
     if (startDate.getTime() === today.getTime()) {

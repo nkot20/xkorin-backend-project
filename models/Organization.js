@@ -1,78 +1,74 @@
-const mongoose = require('mongoose');
-const crypto = require('crypto');
+const mongoose = require("mongoose");
+const crypto = require("crypto");
 
 const { Schema } = mongoose;
-const aggregatePaginate = require('mongoose-aggregate-paginate-v2');
+const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
 
-const organizationSchema = Schema({
-    adminId: [{ type: Schema.Types.ObjectId, ref: 'users' }],
-    name: {
-        type: String,
-        required: true,
+const organizationSchema = Schema(
+  {
+    self_organization: {
+      type: Boolean,
+      default: false,
+    },
+    legalName: {
+      type: String,
+      required: true,
+    },
+    commercialName: {
+      type: String,
+    },
+    acronym: {
+      type: String,
     },
     address: {
-        type: String,
-        required: true,
-    },
-    additionalAddress: {
-        type: String,
-        required: false,
-    },
-    legalForm: {
-        type: String,
-        required: true,
+      type: Object,
+      required: true,
     },
     email: {
-        type: String,
-        required: true,
+      type: String,
+      required: true,
     },
-    status: {
-        type: String,
-        enum: ['Active', 'Inactive', 'NeedsValidation'],
-        default: 'active',
-        required: true,
+    phone: {
+      type: String,
+      required: true,
     },
-    phoneNumber: {
-        type: String,
-        required: true,
+    websiteUrl: {
+      type: String,
     },
-    customization: {
-        primaryColor: {
-            type: String,
-            default: '',
-        },
-        secondaryColor: {
-            type: String,
-            default: '',
-        },
-        logo: {
-            type: String,
-            default: '',
-        },
-        backgroundImage: {
-            type: String,
-            default: '',
-        },
-        bannerImage: {
-            type: String,
-            default: '',
-        },
-    },
-    domain: {
-        type: String,
-    },
-    ville: {
-        type: [String],
-    },
-    agreements: {
-        type: Boolean,
+    logoUrl: {
+      type: String,
     },
     description: {
-        type: String,
-    }
+      type: String,
+    },
+    registrationNumber: {
+      type: String,
+    },
+    taxId: {
+      type: String,
+    },
+    foundingDate: {
+      type: Date,
+    },
+    status: {
+      type: String,
+      enum: ["Active", "Inactive", "NeedsValidation"],
+      default: "Active",
+      required: true,
+    },
+  },
+  { timestamps: true }
+);
 
-}, { timestamps: true });
+// static methods
+organizationSchema.statics.create = async function (data) {
+  const organization = new this(data);
+  return await organization.save();
+};
 
+organizationSchema.statics.update = async function (id, data) {
+  return await this.findByIdAndUpdate(id, data, { new: true });
+};
 
 organizationSchema.plugin(aggregatePaginate);
-module.exports = company = mongoose.model('organization', organizationSchema);
+module.exports = mongoose.model("organization", organizationSchema);

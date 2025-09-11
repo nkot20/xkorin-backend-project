@@ -240,6 +240,23 @@ class CandidaterService {
         programProjectData
       );
 
+      // Initialize program project steps
+      try {
+        const ProgramProjectStepService = require("./ProgramProjectStepService");
+        await ProgramProjectStepService.initializeStepsForProject(
+          programProject._id,
+          programId
+        );
+        logger.info(
+          `Initialized steps for program project ${programProject._id}`
+        );
+      } catch (stepError) {
+        logger.error(
+          `Error initializing steps for program project ${programProject._id}: ${stepError.message}`
+        );
+        // Don't fail the entire application process if step initialization fails
+      }
+
       // 12. Update program with user
       await candidaterRepository.updateProgramAddUser(programId, usager._id);
 
@@ -267,6 +284,7 @@ class CandidaterService {
 
       return {
         participantId: participant._id,
+        programProject: programProject, // Return full programProject object
         programProjectId: programProject._id,
         phases: phases_status,
         eligibilityPercentage: eligibilityPercentage,
@@ -521,7 +539,6 @@ class CandidaterService {
         let totalWeight = 0; // total in Python
         let passedWeight = 0; // passed in Python
 
-
         groupCriteria.forEach((criterion) => {
           const fieldName = criterion.standardFieldId.name;
           const fieldValue = userData[fieldName];
@@ -529,9 +546,7 @@ class CandidaterService {
 
           totalWeight += weight;
 
-
-
-                    // Check if criterion is satisfied (ALL rules must pass)
+          // Check if criterion is satisfied (ALL rules must pass)
           let criterionPassed = true;
           criterion.validationRules.forEach((rule, ruleIndex) => {
             const ruleResult = this.evaluateRule(
@@ -539,7 +554,6 @@ class CandidaterService {
               fieldValue,
               criterion.standardFieldId.type
             );
-
 
             if (!ruleResult) {
               criterionPassed = false;
@@ -549,22 +563,17 @@ class CandidaterService {
           if (criterionPassed) {
             passedWeight += weight;
           }
-
-
         });
 
         // Calculate group percentage: (passed/total)*100
         const groupPercentage =
           totalWeight > 0 ? (passedWeight / totalWeight) * 100 : 0;
 
-
-
         // Take the maximum percentage across all groups
         if (groupPercentage > maxPercentage) {
           maxPercentage = groupPercentage;
         }
       });
-
 
       return Math.round(maxPercentage);
     } catch (error) {
@@ -685,13 +694,12 @@ class CandidaterService {
    * @returns {boolean} - Whether rule is satisfied
    */
   evaluateRule(rule, value, fieldType) {
-          // Implicit required: any missing value fails the criterion
-      if (value === undefined || value === null || value === "") {
-        return false;
-      }
+    // Implicit required: any missing value fails the criterion
+    if (value === undefined || value === null || value === "") {
+      return false;
+    }
 
     switch (rule.type) {
-      
       case "EQUALS": // equals function in Python
         return value === rule.value;
 
@@ -722,7 +730,7 @@ class CandidaterService {
       case "MAX_VALUE": // Equivalent to less_or_equals
         return parseFloat(value) <= parseFloat(rule.value);
 
-            case "BETWEEN": 
+      case "BETWEEN":
         if (rule.values && rule.values.length === 2) {
           const minVal = parseFloat(rule.values[0]);
           const maxVal = parseFloat(rule.values[1]);
@@ -730,7 +738,7 @@ class CandidaterService {
           return numVal >= minVal && numVal <= maxVal;
         }
         return false;
-      
+
       default:
         return false; // Unknown rule type should not pass
     }

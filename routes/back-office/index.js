@@ -19,7 +19,9 @@ const certificateTemplateRoutes = require("./CertificateTemplate");
 const adminRouter = require("./Auth");
 const phaseTransitionRouter = require("./PhaseTransition");
 const programStatusRouter = require("../admin/programStatus.routes");
-
+const currencyRouter = require("./Currency");
+const organizationRouter = require("./Organization");
+const standardFieldRouter = require("./StandardField");
 router.use("/imprints", imprintRouter);
 router.use("/imprints-no-program", imprintNoProgramRouter);
 router.use("/variable", variableRouter);
@@ -39,5 +41,7 @@ router.use("/certificate-templates", certificateTemplateRoutes);
 router.use("/auth", adminRouter);
 router.use("/phase-transition", phaseTransitionRouter);
 router.use("/program-status", programStatusRouter);
-
+router.use("/currency", currencyRouter);
+router.use("/organization", organizationRouter);
+router.use("/standard-field", standardFieldRouter);
 module.exports = router;

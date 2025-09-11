@@ -35,6 +35,11 @@ const ParticipantStatus = Object.freeze({
   COMPLETED: "completed",
 });
 
+const UserType = Object.freeze({
+  INSTITUTION: "institution",
+  COMPANY: "company",
+});
+
 const Marginal_Category = [
   { name: "Explorer", threshold: 360 },
   { name: "Bronze", threshold: 626 },
@@ -75,4 +80,5 @@ module.exports = {
   OptionType,
   OptionPosition,
   ParticipantStatus,
+  UserType,
 };

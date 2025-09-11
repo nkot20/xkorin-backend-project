@@ -11,6 +11,11 @@ const StepSchema = new Schema(
       type: String,
       required: true,
     },
+    description: {
+      type: String,
+      required: false,
+      description: "Generic instructions for the user",
+    },
     phaseId: {
       type: Schema.Types.ObjectId,
       ref: "Phase",
@@ -18,6 +23,57 @@ const StepSchema = new Schema(
     },
     number: {
       type: Number,
+    },
+    userStatus: {
+      type: String,
+      enum: [
+        "locked",
+        "pending_action",
+        "pending_review",
+        "completed",
+        "rejected",
+      ],
+      default: "locked",
+      description: "User status for the step",
+    },
+    programStatusStyle: {
+      textColor: {
+        type: String,
+        default: "#6B7280",
+      },
+      backgroundColor: {
+        type: String,
+        default: "#F3F4F6",
+      },
+      borderColor: {
+        type: String,
+        default: "#E5E7EB",
+      },
+    },
+    userStatusStyle: {
+      textColor: {
+        type: String,
+        default: "#6B7280",
+      },
+      backgroundColor: {
+        type: String,
+        default: "#F3F4F6",
+      },
+      borderColor: {
+        type: String,
+        default: "#E5E7EB",
+      },
+    },
+    actions: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "Action",
+      },
+    ],
+    data: {
+      type: Schema.Types.Mixed,
+      required: false,
+      description: "Additional data for an action",
     },
   },
   {

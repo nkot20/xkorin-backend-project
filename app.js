@@ -71,11 +71,6 @@ app.use(
     resave: false,
     saveUninitialized: true,
     store: memoryStore,
-    cookie: {
-      httpOnly: true,
-      sameSite: "lax",
-      maxAge: 24 * 60 * 60 * 1000, // 24 hours
-    },
   })
 );
 
@@ -174,20 +169,6 @@ const waffConfig = {
 
 const waf = new expressWaf.ExpressWaf(waffConfig);
 app.use(waf.check);
-
-app.use((req, res, next) => {
-  const originalCookie = res.cookie;
-  res.cookie = function (name, value, options = {}) {
-    logger.info(`🍪 Setting cookie: ${name}`, {
-      sameSite: options.sameSite,
-      httpOnly: options.httpOnly,
-      maxAge: options.maxAge,
-      secure: options.secure,
-    });
-    return originalCookie.call(this, name, value, options);
-  };
-  next();
-});
 
 app.use(languageMiddleware);
 app.use("/assets", express.static("assets"));

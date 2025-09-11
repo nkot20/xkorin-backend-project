@@ -211,7 +211,7 @@ router.get(
 );
 
 /**
- * @route GET /certificate/:examId/:imprintId
+ * @route GET /certificate-imprint/:examId/:imprintId
  * @desc Generate certificate for a specific imprint
  * @access Public
  * @param {string} examId - ID for exam
@@ -219,12 +219,12 @@ router.get(
  * @returns {Object} Path to the generated certificate
  */
 router.get(
-  "/certificate/:examId/:imprintId",
+  "/certificate-imprint/:examId/:imprintId",
   asyncHandler(imprintController.generateImprintCertificate)
 );
 
 /**
- * @route GET /certificate-from-program/:examId/:imprintId
+ * @route GET /certificate-imprint-from-program/:examId/:imprintId
  * @desc Generate certificate from program
  * @access Public
  * @param {string} examId - ID for exam
@@ -232,7 +232,7 @@ router.get(
  * @returns {Object} Path to the generated certificate
  */
 router.get(
-  "/certificate-from-program/:examId/:imprintId",
+  "/certificate-imprint-from-program/:examId/:imprintId",
   asyncHandler(imprintController.generateImprintCertificateFromProgram)
 );
 
@@ -263,6 +263,31 @@ router.get(
 router.get(
   "/index-certificate/:examId",
   asyncHandler(imprintController.generateIndexCertificateFromProgram)
+);
+
+/**
+ * @route GET /imprint-index-certificate/:examId/:imprintId
+ * @desc Generate an index certificate for a specific imprint (without program context)
+ * @access Public
+ * @param {string} examId - ID of the exam
+ * @param {string} imprintId - ID of the specific imprint
+ * @returns {Object} Path to the generated imprint index certificate
+ */
+router.get(
+  "/imprint-index-certificate/:examId/:imprintId",
+  asyncHandler(imprintController.generateImprintIndexCertificate)
+);
+
+/**
+ * @route GET /exam-index-certificate/:examId
+ * @desc Generate an index certificate from exam data (without program context)
+ * @access Public
+ * @param {string} examId - ID of the exam
+ * @returns {Object} Path to the generated global index certificate
+ */
+router.get(
+  "/exam-index-certificate/:examId",
+  asyncHandler(imprintController.generateIndexCertificateFromExam)
 );
 
 module.exports = router;

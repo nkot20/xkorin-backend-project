@@ -7,64 +7,89 @@ const { InstitutionStatus, InstitutionType } = require("../utils/enum");
 
 const institutionSchema = new mongoose.Schema(
   {
-    subCategoryId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "subcategories",
-    },
-    name: {
+    champ: {
       type: String,
-      required: true,
-    },
-    email: {
-      type: String,
-    },
-    status: {
-      type: String,
-      enum: Object.values(InstitutionStatus),
-      default: InstitutionStatus.INACTIVE,
-      required: true,
     },
     type: {
       type: String,
       enum: Object.values(InstitutionType),
     },
-    phoneNumber: {
+    missionStatement: {
       type: String,
-        default: "",
     },
-    address: {
-      rue: { type: String },
-      rue2: { type: String }, // Address Line 2
-      city: { type: String },
-      state: { type: String },
-      country: { type: String },
-      postcode: { type: String },
+    visionStatement: {
+      type: String,
     },
-    customization: {
-      logo: {
-        type: String,
-        default: "",
-      },
-      signature: {
-        type: String,
-        default: "",
-      },
+    fundingSources: {
+      type: [String],
     },
-    agreements: {
+    geographicScope: {
+      type: String,
+    },
+    isNonProfit: {
       type: Boolean,
-    },
-    description: {
-      type: String,
-      default: "",
-    },
-    business_code: {
-      type: String,
+      default: false,
     },
   },
   { timestamps: true }
 );
 
-// Function to generate a random alphanumeric string of a given length
+// Inheritance of Organization
+institutionSchema.add({
+  // Base fields of Organization
+  self_organization: {
+    type: Boolean,
+    default: false,
+  },
+  legalName: {
+    type: String,
+    required: true,
+  },
+  commercialName: {
+    type: String,
+  },
+  acronym: {
+    type: String,
+  },
+  address: {
+    type: Object,
+    required: true,
+  },
+  email: {
+    type: String,
+    required: true,
+  },
+  phone: {
+    type: String,
+    required: true,
+  },
+  websiteUrl: {
+    type: String,
+  },
+  logoUrl: {
+    type: String,
+  },
+  description: {
+    type: String,
+  },
+  registrationNumber: {
+    type: String,
+  },
+  taxId: {
+    type: String,
+  },
+  foundingDate: {
+    type: Date,
+  },
+  status: {
+    type: String,
+    enum: Object.values(InstitutionStatus),
+    default: InstitutionStatus.INACTIVE,
+    required: true,
+  },
+});
+
+// function to generate a random alphanumeric string of a given length
 function generateRandomString(length) {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
   let result = "";
@@ -101,4 +126,4 @@ institutionSchema.pre("save", async function (next) {
 });
 
 institutionSchema.plugin(aggregatePaginate);
-module.exports = institution = mongoose.model("institution", institutionSchema);
+module.exports = mongoose.model("institution", institutionSchema);
