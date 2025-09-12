@@ -226,6 +226,6 @@ programSchema.pre("save", async function (next) {
   next();
 });
 programSchema.plugin(aggregatePaginate);
-const Program = mongoose.model("program", programSchema);
+const Program = mongoose.model("Program", programSchema);
 
 module.exports = Program;

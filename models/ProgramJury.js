@@ -13,7 +13,7 @@ const programJurySchema = new Schema(
     },
     programId: {
       type: Schema.Types.ObjectId,
-      ref: "program",
+      ref: "Program",
       required: true,
     },
     roles: [
@@ -123,7 +123,7 @@ programJurySchema.virtual("juryDetails", {
 });
 
 programJurySchema.virtual("programDetails", {
-  ref: "program",
+  ref: "Program",
   localField: "programId",
   foreignField: "_id",
   justOne: true,

@@ -6,7 +6,7 @@ const ProgramLocationSchema = new mongoose.Schema(
   {
     programId: {
       type: Schema.Types.ObjectId,
-      ref: "program",
+      ref: "Program",
       required: true,
     },
     cityId: {
