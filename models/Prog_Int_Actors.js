@@ -20,7 +20,7 @@ const ProgIntActorsSchema = new mongoose.Schema(
     },
     ProgramId: {
       type: Schema.Types.ObjectId,
-      ref: "program",
+      ref: "Program",
       required: false, // Can be null initially, updated later
     },
     created_date: {

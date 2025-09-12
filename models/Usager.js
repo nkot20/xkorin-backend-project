@@ -109,5 +109,5 @@ UsagerSchema.index({ location: "2dsphere" });
 
 UsagerSchema.plugin(aggregatePaginate);
 
-const usager = mongoose.model("usager", UsagerSchema);
-module.exports = usager;
+const Usager = mongoose.model("Usager", UsagerSchema);
+module.exports = Usager;
