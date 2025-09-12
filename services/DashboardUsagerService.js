@@ -1378,7 +1378,9 @@ class DashboardUsagerService {
       }
 
       // Get all projects for this user
-      const userProjects = await Project.find({ usagerId }).populate('usagerId');
+      const userProjects = await Project.find({ usagerId }).populate(
+        "usagerId"
+      );
       if (userProjects.length === 0) {
         return {
           score: 0,
@@ -1386,21 +1388,21 @@ class DashboardUsagerService {
           project: null,
           program: null,
           vsAveragePercentage: 0,
-          hasData: false
+          hasData: false,
         };
       }
 
-      const projectIds = userProjects.map(p => p._id);
+      const projectIds = userProjects.map((p) => p._id);
 
       // Get all program projects for these projects
       const ProgramProject = require("../models/ProgramProject");
       const Program = require("../models/Program");
-      
+
       const programProjects = await ProgramProject.find({
-        projectId: { $in: projectIds }
+        projectId: { $in: projectIds },
       })
-        .populate('projectId', 'title description')
-        .populate('programId', 'name acronym description')
+        .populate("projectId", "title description")
+        .populate("programId", "name acronym description")
         .sort({ updatedAt: -1 });
 
       if (programProjects.length === 0) {
@@ -1410,7 +1412,7 @@ class DashboardUsagerService {
           project: null,
           program: null,
           vsAveragePercentage: 0,
-          hasData: false
+          hasData: false,
         };
       }
 
@@ -1425,23 +1427,25 @@ class DashboardUsagerService {
 
         if (pp.lastIndex && pp.lastIndex.score) {
           currentScore = pp.lastIndex.score;
-          currentSource = 'lastIndex';
+          currentSource = "lastIndex";
         } else if (pp.auditedIndex && pp.auditedIndex.score) {
           currentScore = pp.auditedIndex.score;
-          currentSource = 'auditedIndex';
+          currentSource = "auditedIndex";
         } else if (pp.initialIndex && pp.initialIndex.score) {
           currentScore = pp.initialIndex.score;
-          currentSource = 'initialIndex';
+          currentSource = "initialIndex";
         } else {
           // If no score in ProgramProject, check if there's an exam with a score
           const exams = await Exam.find({
             projectId: pp.projectId._id,
-            score: { $exists: true, $ne: null }
-          }).sort({ createdAt: -1 }).limit(1);
+            score: { $exists: true, $ne: null },
+          })
+            .sort({ createdAt: -1 })
+            .limit(1);
 
           if (exams.length > 0) {
             currentScore = exams[0].score;
-            currentSource = 'exam';
+            currentSource = "exam";
           }
         }
 
@@ -1460,16 +1464,19 @@ class DashboardUsagerService {
           project: null,
           program: null,
           vsAveragePercentage: 0,
-          hasData: false
+          hasData: false,
         };
       }
 
       // Calculate average comparison (simplified for now)
       // In a real scenario, you would calculate the actual average from all users
       const averageScore = 4000; // Mock average confidence index
-      const vsAveragePercentage = averageScore > 0 
-        ? Math.round(((bestScore - averageScore) / averageScore) * 100 * 100) / 100
-        : 0;
+      const vsAveragePercentage =
+        averageScore > 0
+          ? Math.round(
+              ((bestScore - averageScore) / averageScore) * 100 * 100
+            ) / 100
+          : 0;
 
       const result = {
         score: Math.round(bestScore),
@@ -1477,23 +1484,24 @@ class DashboardUsagerService {
         project: {
           id: bestProgramProject.projectId._id,
           title: bestProgramProject.projectId.title,
-          description: bestProgramProject.projectId.description
+          description: bestProgramProject.projectId.description,
         },
         program: {
           id: bestProgramProject.programId._id,
           name: bestProgramProject.programId.name,
           acronym: bestProgramProject.programId.acronym,
-          description: bestProgramProject.programId.description
+          description: bestProgramProject.programId.description,
         },
         vsAveragePercentage: vsAveragePercentage,
         hasData: true,
         scoreSource: scoreSource,
-        lastUpdated: bestProgramProject.updatedAt
+        lastUpdated: bestProgramProject.updatedAt,
       };
 
-      logger.info(`Last confidence index retrieved for user: ${usagerId}, score: ${bestScore}`);
+      logger.info(
+        `Last confidence index retrieved for user: ${usagerId}, score: ${bestScore}`
+      );
       return result;
-
     } catch (error) {
       if (error instanceof CustomError) {
         throw error;

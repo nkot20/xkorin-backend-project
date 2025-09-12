@@ -14,7 +14,7 @@ const certificateTemplateSchema = new Schema(
     },
     programId: {
       type: Schema.Types.ObjectId,
-      ref: "program",
+      ref: "Program",
       required: false,
     },
     isDefault: {
