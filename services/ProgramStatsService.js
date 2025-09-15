@@ -8,6 +8,7 @@ const Project = require("../models/Project");
 const Program = require("../models/Program");
 const logger = require("../logger");
 const CustomError = require("../exceptions/CustomError");
+const { Marginal_Category } = require("../utils/enum");
 
 class ProgramStatsService {
   async getProgramStatistics(programId) {
@@ -1070,7 +1071,7 @@ class ProgramStatsService {
         "Explorer",
         "Bronze",
         "Silver",
-        "Cristal",
+        "Crystal",
         "Gold",
         "Diamond",
         "Ultimate",
@@ -1129,7 +1130,7 @@ class ProgramStatsService {
       Explorer: 0,
       Bronze: 0,
       Silver: 0,
-      Cristal: 0,
+      Crystal: 0,
       Gold: 0,
       Diamond: 0,
       Ultimate: 0,
@@ -1162,13 +1163,26 @@ class ProgramStatsService {
    * @returns {string} Category name
    */
   determineCategory(score) {
-    if (score >= 1000) return "Ultimate";
-    if (score >= 900) return "Diamond";
-    if (score >= 800) return "Gold";
-    if (score >= 700) return "Cristal";
-    if (score >= 600) return "Silver";
-    if (score >= 500) return "Bronze";
-    return "Explorer";
+    let left = 0;
+    let right = Marginal_Category.length - 1;
+
+    // Binary search to find the appropriate category
+    while (left <= right) {
+      const mid = Math.floor((left + right) / 2);
+      if (score < Marginal_Category[mid].threshold) {
+        right = mid - 1; // search in the left half
+      } else {
+        left = mid + 1; // search in the right half
+      }
+    }
+
+    // if the score is less than the first threshold, return the first category
+    if (right < 0) {
+      return Marginal_Category[0].name;
+    }
+
+    // return the corresponding category
+    return Marginal_Category[right].name;
   }
 
   /**
@@ -1256,12 +1270,12 @@ class ProgramStatsService {
         }
       });
 
-      // Convertir en array et trier par nombre de participants
+      // convert to array and sort by number of participants
       const organizationArray = Array.from(organizationStats.values()).sort(
         (a, b) => b.count - a.count
       );
 
-      // Calculer les pourcentages
+      // calculate percentages
       const distribution = organizationArray.map((org, index) => ({
         organizationName: org.name,
         participantCount: org.count,
@@ -1273,7 +1287,7 @@ class ProgramStatsService {
         participants: org.participants,
       }));
 
-      // Calculer les statistiques de couverture organisationnelle
+      // calculate organization coverage statistics
       const organizationCoverage =
         totalParticipants > 0
           ? Math.round(

@@ -1662,7 +1662,11 @@ class DashboardInstitutionService {
           institutionName: institution.name,
           averageIndex: 0,
           category: "O-D",
-          counts: { programs: programs.length, programProjects: 0, projectsWithIndex: 0 },
+          counts: {
+            programs: programs.length,
+            programProjects: 0,
+            projectsWithIndex: 0,
+          },
           details: [],
         };
       }
@@ -1680,8 +1684,10 @@ class DashboardInstitutionService {
 
         let selected = null;
         if (typeof last === "number" && !isNaN(last)) selected = last;
-        else if (typeof audited === "number" && !isNaN(audited)) selected = audited;
-        else if (typeof initial === "number" && !isNaN(initial)) selected = initial;
+        else if (typeof audited === "number" && !isNaN(audited))
+          selected = audited;
+        else if (typeof initial === "number" && !isNaN(initial))
+          selected = initial;
 
         if (selected !== null) {
           indices.push(selected);
@@ -1728,7 +1734,9 @@ class DashboardInstitutionService {
           if (value !== null) {
             indices.push(value);
             details.push({
-              programId: programProjects.find((p) => p.projectId?.toString?.() === pid)?.programId,
+              programId: programProjects.find(
+                (p) => p.projectId?.toString?.() === pid
+              )?.programId,
               projectId: pid,
               score: value,
               source: "exam.score",
@@ -1744,9 +1752,8 @@ class DashboardInstitutionService {
             ) / 100
           : 0;
 
-      const category = ImprintRepository.determineGlobalIndexCategory(
-        averageIndex
-      );
+      const category =
+        ImprintRepository.determineGlobalIndexCategory(averageIndex);
 
       const result = {
         institutionId,
@@ -1769,9 +1776,7 @@ class DashboardInstitutionService {
       if (error instanceof CustomError) {
         throw error;
       }
-      logger.error(
-        `Error getting average institution index: ${error.message}`
-      );
+      logger.error(`Error getting average institution index: ${error.message}`);
       throw new CustomError("AVERAGE_INSTITUTION_INDEX_FAILED", 500, {
         en: "Failed to retrieve average institution index",
         fr: "Échec de la récupération de l'indice moyen de l'institution",
@@ -2098,19 +2103,19 @@ class DashboardInstitutionService {
       if (programIds.length > 0) {
         const programProjects = await ProgramProject.find({
           programId: { $in: programIds },
-        }).populate('projectId');
+        }).populate("projectId");
 
         for (const programProject of programProjects) {
           if (!programProject.projectId) continue;
-          
+
           const exams = await Exam.find({
             projectId: programProject.projectId._id,
-            score: { $exists: true, $ne: null }
+            score: { $exists: true, $ne: null },
           });
 
           for (const exam of exams) {
             try {
-              if (exam.score && typeof exam.score === 'number') {
+              if (exam.score && typeof exam.score === "number") {
                 institutionScores.push(exam.score);
               } else {
                 const program = programs.find(
@@ -2146,23 +2151,24 @@ class DashboardInstitutionService {
       if (allProgramIds.length > 0) {
         const allProgramProjects = await ProgramProject.find({
           programId: { $in: allProgramIds },
-        }).populate('projectId');
+        }).populate("projectId");
 
         for (const programProject of allProgramProjects) {
           if (!programProject.projectId) continue;
-          
+
           const exams = await Exam.find({
             projectId: programProject.projectId._id,
-            score: { $exists: true, $ne: null }
+            score: { $exists: true, $ne: null },
           });
 
           for (const exam of exams) {
             try {
-              if (exam.score && typeof exam.score === 'number') {
+              if (exam.score && typeof exam.score === "number") {
                 xkorinScores.push(exam.score);
               } else {
                 const program = allPrograms.find(
-                  (p) => p._id.toString() === programProject.programId.toString()
+                  (p) =>
+                    p._id.toString() === programProject.programId.toString()
                 );
                 const imprintIds = program?.imprintIds || [];
 
@@ -2186,7 +2192,15 @@ class DashboardInstitutionService {
         }
       }
 
-      const categories = ["Explorer", "Bronze", "Silver", "Cristal", "Gold", "Diamond", "Ultimate"];
+      const categories = [
+        "Explorer",
+        "Bronze",
+        "Silver",
+        "Crystal",
+        "Gold",
+        "Diamond",
+        "Ultimate",
+      ];
       const institutionDistribution =
         this.calculateCategoryDistribution(institutionScores);
       const xkorinDistribution =
@@ -2241,7 +2255,7 @@ class DashboardInstitutionService {
       Explorer: 0,
       Bronze: 0,
       Silver: 0,
-      Cristal: 0,
+      Crystal: 0,
       Gold: 0,
       Diamond: 0,
       Ultimate: 0,
@@ -2296,7 +2310,9 @@ class DashboardInstitutionService {
    */
   async getResourcesRequestsAnalysis(institutionId) {
     try {
-      logger.info(`Getting resources requests analysis for institution: ${institutionId}`);
+      logger.info(
+        `Getting resources requests analysis for institution: ${institutionId}`
+      );
 
       if (!institutionId || !this.isValidObjectId(institutionId)) {
         logger.warn(`Invalid institution ID format: ${institutionId}`);
@@ -2316,8 +2332,11 @@ class DashboardInstitutionService {
       }
 
       // Get institution data
-      const institutionData = await this.calculateResourcesRequests(institutionId, true);
-      
+      const institutionData = await this.calculateResourcesRequests(
+        institutionId,
+        true
+      );
+
       // Get all Xkorin programs data
       const xkorinData = await this.calculateResourcesRequests(null, false);
 
@@ -2328,33 +2347,42 @@ class DashboardInstitutionService {
         chartData: [
           {
             category: "Me",
-            requestApproved: institutionData.financial.approved + institutionData.material.approved,
-            requestRejected: institutionData.financial.rejected + institutionData.material.rejected,
+            requestApproved:
+              institutionData.financial.approved +
+              institutionData.material.approved,
+            requestRejected:
+              institutionData.financial.rejected +
+              institutionData.material.rejected,
             financialApproved: institutionData.financial.approved,
             financialRejected: institutionData.financial.rejected,
             materialApproved: institutionData.material.approved,
-            materialRejected: institutionData.material.rejected
+            materialRejected: institutionData.material.rejected,
           },
           {
             category: "All Xkorin Programs",
-            requestApproved: xkorinData.financial.approved + xkorinData.material.approved,
-            requestRejected: xkorinData.financial.rejected + xkorinData.material.rejected,
+            requestApproved:
+              xkorinData.financial.approved + xkorinData.material.approved,
+            requestRejected:
+              xkorinData.financial.rejected + xkorinData.material.rejected,
             financialApproved: xkorinData.financial.approved,
             financialRejected: xkorinData.financial.rejected,
             materialApproved: xkorinData.material.approved,
-            materialRejected: xkorinData.material.rejected
-          }
-        ]
+            materialRejected: xkorinData.material.rejected,
+          },
+        ],
       };
 
-      logger.info(`Resources requests analysis retrieved for institution: ${institutionId}`);
+      logger.info(
+        `Resources requests analysis retrieved for institution: ${institutionId}`
+      );
       return result;
-
     } catch (error) {
       if (error instanceof CustomError) {
         throw error;
       }
-      logger.error(`Error getting resources requests analysis: ${error.message}`);
+      logger.error(
+        `Error getting resources requests analysis: ${error.message}`
+      );
       throw new CustomError("RESOURCES_REQUESTS_ANALYSIS_FAILED", 500, {
         en: "Failed to retrieve resources requests analysis",
         fr: "Échec de la récupération de l'analyse des demandes de ressources",
@@ -2370,41 +2398,46 @@ class DashboardInstitutionService {
    */
   async calculateResourcesRequests(institutionId, isInstitution) {
     const Programs = await Program.find(institutionId ? { institutionId } : {});
-    const programIds = Programs.map(p => p._id);
+    const programIds = Programs.map((p) => p._id);
 
     if (programIds.length === 0) {
       return {
         financial: { requested: 0, approved: 0, rejected: 0 },
-        material: { requested: 0, approved: 0, rejected: 0 }
+        material: { requested: 0, approved: 0, rejected: 0 },
       };
     }
 
     const ProgramProject = require("../models/ProgramProject");
     const programProjects = await ProgramProject.find({
-      programId: { $in: programIds }
+      programId: { $in: programIds },
     });
 
-    const programProjectIds = programProjects.map(pp => pp._id);
+    const programProjectIds = programProjects.map((pp) => pp._id);
 
     if (programProjectIds.length === 0) {
       return {
         financial: { requested: 0, approved: 0, rejected: 0 },
-        material: { requested: 0, approved: 0, rejected: 0 }
+        material: { requested: 0, approved: 0, rejected: 0 },
       };
     }
 
     const resources = await Resources.find({
-      programProjectId: { $in: programProjectIds }
+      programProjectId: { $in: programProjectIds },
     });
 
-    let financialRequested = 0, financialApproved = 0;
-    let materialRequested = 0, materialApproved = 0;
+    let financialRequested = 0,
+      financialApproved = 0;
+    let materialRequested = 0,
+      materialApproved = 0;
 
     for (const resource of resources) {
       if (resource.variables) {
         for (const variable of resource.variables) {
           // Financial resources analysis
-          if (variable.resourceType === 'financial' || variable.resourceType === 'both') {
+          if (
+            variable.resourceType === "financial" ||
+            variable.resourceType === "both"
+          ) {
             // Calculate requested amount from financialItems
             if (variable.financialItems) {
               for (const item of variable.financialItems) {
@@ -2419,14 +2452,19 @@ class DashboardInstitutionService {
             }
           }
 
-          // Material resources analysis  
-          if (variable.resourceType === 'material' || variable.resourceType === 'both') {
+          // Material resources analysis
+          if (
+            variable.resourceType === "material" ||
+            variable.resourceType === "both"
+          ) {
             if (variable.materialItems) {
               // Each material item represents a request
               materialRequested += variable.materialItems.length;
               // For simplicity, assume 70% approval rate for material items
               // In a real scenario, you'd have a status field indicating approval
-              materialApproved += Math.floor(variable.materialItems.length * 0.7);
+              materialApproved += Math.floor(
+                variable.materialItems.length * 0.7
+              );
             }
           }
         }
@@ -2437,13 +2475,13 @@ class DashboardInstitutionService {
       financial: {
         requested: financialRequested,
         approved: financialApproved,
-        rejected: Math.max(0, financialRequested - financialApproved)
+        rejected: Math.max(0, financialRequested - financialApproved),
       },
       material: {
         requested: materialRequested,
         approved: materialApproved,
-        rejected: Math.max(0, materialRequested - materialApproved)
-      }
+        rejected: Math.max(0, materialRequested - materialApproved),
+      },
     };
   }
 }
