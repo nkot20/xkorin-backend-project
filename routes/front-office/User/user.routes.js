@@ -214,7 +214,7 @@ const updateUserAndUsagerSchema = Joi.object({
  */
 router.put(
   "/update/:userId",
-  avatarUpload.single("avatar"), // Handle avatar upload
+  avatarUpload.single("avatar"),
   validateSchema(updateUserAndUsagerSchema),
   userController.updateUserAndUsager
 );

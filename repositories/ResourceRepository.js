@@ -17,7 +17,9 @@ class ResourceRepository {
     try {
       return await Resources.findOne({ programProjectId });
     } catch (error) {
-      logger.error(`Error in ResourceRepository.findByProgramProjectId: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.findByProgramProjectId: ${error.stack}`
+      );
       throw error;
     }
   }
@@ -28,19 +30,24 @@ class ResourceRepository {
    * @param {string|Array} populateFields - Fields to populate
    * @returns {Promise<Object|null>} Populated resource data or null if not found
    */
-  async findByProgramProjectIdWithPopulate(programProjectId, populateFields = []) {
+  async findByProgramProjectIdWithPopulate(
+    programProjectId,
+    populateFields = []
+  ) {
     try {
       let query = Resources.findOne({ programProjectId });
-      
+
       if (populateFields.length > 0) {
-        populateFields.forEach(field => {
+        populateFields.forEach((field) => {
           query = query.populate(field);
         });
       }
-      
+
       return await query.exec();
     } catch (error) {
-      logger.error(`Error in ResourceRepository.findByProgramProjectIdWithPopulate: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.findByProgramProjectIdWithPopulate: ${error.stack}`
+      );
       throw error;
     }
   }
@@ -54,7 +61,9 @@ class ResourceRepository {
     try {
       return await ProgramProject.findById(programProjectId);
     } catch (error) {
-      logger.error(`Error in ResourceRepository.findProgramProjectById: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.findProgramProjectById: ${error.stack}`
+      );
       throw error;
     }
   }
@@ -88,7 +97,9 @@ class ResourceRepository {
         { new: true, runValidators: true }
       );
     } catch (error) {
-      logger.error(`Error in ResourceRepository.updateByProgramProjectId: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.updateByProgramProjectId: ${error.stack}`
+      );
       throw error;
     }
   }
@@ -102,7 +113,9 @@ class ResourceRepository {
     try {
       return await Resources.findOneAndDelete({ programProjectId });
     } catch (error) {
-      logger.error(`Error in ResourceRepository.deleteByProgramProjectId: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.deleteByProgramProjectId: ${error.stack}`
+      );
       throw error;
     }
   }
@@ -119,25 +132,22 @@ class ResourceRepository {
         page = 1,
         limit = 10,
         sort = { createdAt: -1 },
-        populate = []
+        populate = [],
       } = options;
 
       const skip = (page - 1) * limit;
 
-      let query = Resources.find(filter)
-        .sort(sort)
-        .skip(skip)
-        .limit(limit);
+      let query = Resources.find(filter).sort(sort).skip(skip).limit(limit);
 
       if (populate.length > 0) {
-        populate.forEach(field => {
+        populate.forEach((field) => {
           query = query.populate(field);
         });
       }
 
       const [resources, total] = await Promise.all([
         query.exec(),
-        Resources.countDocuments(filter)
+        Resources.countDocuments(filter),
       ]);
 
       return {
@@ -146,11 +156,13 @@ class ResourceRepository {
           currentPage: page,
           totalPages: Math.ceil(total / limit),
           totalItems: total,
-          itemsPerPage: limit
-        }
+          itemsPerPage: limit,
+        },
       };
     } catch (error) {
-      logger.error(`Error in ResourceRepository.findAllWithPagination: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.findAllWithPagination: ${error.stack}`
+      );
       throw error;
     }
   }
@@ -169,7 +181,9 @@ class ResourceRepository {
         { new: true, runValidators: true }
       );
     } catch (error) {
-      logger.error(`Error in ResourceRepository.addVariableToResource: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.addVariableToResource: ${error.stack}`
+      );
       throw error;
     }
   }
@@ -184,20 +198,22 @@ class ResourceRepository {
   async updateVariableInResource(programProjectId, variableId, updateData) {
     try {
       const updateFields = {};
-      Object.keys(updateData).forEach(key => {
+      Object.keys(updateData).forEach((key) => {
         updateFields[`variables.$.${key}`] = updateData[key];
       });
 
       return await Resources.findOneAndUpdate(
-        { 
+        {
           programProjectId,
-          "variables._id": variableId
+          "variables._id": variableId,
         },
         { $set: updateFields },
         { new: true, runValidators: true }
       );
     } catch (error) {
-      logger.error(`Error in ResourceRepository.updateVariableInResource: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.updateVariableInResource: ${error.stack}`
+      );
       throw error;
     }
   }
@@ -216,7 +232,9 @@ class ResourceRepository {
         { new: true }
       );
     } catch (error) {
-      logger.error(`Error in ResourceRepository.removeVariableFromResource: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.removeVariableFromResource: ${error.stack}`
+      );
       throw error;
     }
   }
@@ -239,22 +257,22 @@ class ResourceRepository {
     try {
       // Find all ProgramProjects for the given programId
       const programProjects = await ProgramProject.find({ programId });
-      
+
       if (programProjects.length === 0) {
         return {
           totalEstimated: 0,
           totalAudited: 0,
           totalAllowed: 0,
-          projectCount: 0
+          projectCount: 0,
         };
       }
 
       // Extract programProject IDs
-      const programProjectIds = programProjects.map(pp => pp._id);
+      const programProjectIds = programProjects.map((pp) => pp._id);
 
       // Find all resources for these programProjects
-      const resources = await Resources.find({ 
-        programProjectId: { $in: programProjectIds } 
+      const resources = await Resources.find({
+        programProjectId: { $in: programProjectIds },
       });
 
       // Calculate cumulative totals
@@ -262,8 +280,8 @@ class ResourceRepository {
       let totalAudited = 0;
       let totalAllowed = 0;
 
-      resources.forEach(resource => {
-        resource.variables.forEach(variable => {
+      resources.forEach((resource) => {
+        resource.variables.forEach((variable) => {
           if (variable.financial_needs) {
             totalEstimated += variable.financial_needs.estimated || 0;
             totalAudited += variable.financial_needs.audited || 0;
@@ -277,10 +295,12 @@ class ResourceRepository {
         totalAudited,
         totalAllowed,
         projectCount: programProjects.length,
-        resourceCount: resources.length
+        resourceCount: resources.length,
       };
     } catch (error) {
-      logger.error(`Error in ResourceRepository.getCumulativeFinancialNeedsByProgramId: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.getCumulativeFinancialNeedsByProgramId: ${error.stack}`
+      );
       throw error;
     }
   }
@@ -294,7 +314,9 @@ class ResourceRepository {
     try {
       return await ProgramProject.find({ programId });
     } catch (error) {
-      logger.error(`Error in ResourceRepository.findProgramProjectsByProgramId: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.findProgramProjectsByProgramId: ${error.stack}`
+      );
       throw error;
     }
   }
@@ -306,16 +328,17 @@ class ResourceRepository {
    */
   async findResourcesByProgramProjectIds(programProjectIds) {
     try {
-      return await Resources.find({ 
-        programProjectId: { $in: programProjectIds } 
+      return await Resources.find({
+        programProjectId: { $in: programProjectIds },
       });
     } catch (error) {
-      logger.error(`Error in ResourceRepository.findResourcesByProgramProjectIds: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.findResourcesByProgramProjectIds: ${error.stack}`
+      );
       throw error;
     }
   }
 
-  
   /**
    * Find program projects by program ID and time period
    * @param {string} programId - ID of the program
@@ -329,13 +352,15 @@ class ResourceRepository {
         programId,
         createdAt: {
           $gte: startDate,
-          $lte: endDate
-        }
+          $lte: endDate,
+        },
       });
 
       return programProjects;
     } catch (error) {
-      logger.error(`Error in ResourceRepository.findProgramProjectsByProgramIdAndPeriod: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.findProgramProjectsByProgramIdAndPeriod: ${error.stack}`
+      );
       throw error;
     }
   }
@@ -351,13 +376,15 @@ class ResourceRepository {
       const programProjects = await ProgramProject.find({
         createdAt: {
           $gte: startDate,
-          $lte: endDate
-        }
+          $lte: endDate,
+        },
       });
 
       return programProjects;
     } catch (error) {
-      logger.error(`Error in ResourceRepository.findAllProgramProjectsByPeriod: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.findAllProgramProjectsByPeriod: ${error.stack}`
+      );
       throw error;
     }
   }
@@ -371,10 +398,12 @@ class ResourceRepository {
       const programProjects = await ProgramProject.find({});
       return programProjects;
     } catch (error) {
-      logger.error(`Error in ResourceRepository.findAllProgramProjects: ${error.stack}`);
+      logger.error(
+        `Error in ResourceRepository.findAllProgramProjects: ${error.stack}`
+      );
       throw error;
     }
   }
 }
 
-module.exports = new ResourceRepository(); 
+module.exports = new ResourceRepository();

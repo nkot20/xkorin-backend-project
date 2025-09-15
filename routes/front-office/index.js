@@ -27,6 +27,7 @@ const juryRouter = require("./Jury");
 const dashboardUsagerRouter = require("./dashboard-usager");
 const dashboardInstitutionRouter = require("./dashboard-institution");
 const programProjectStepRouter = require("./ProgramProjectStep");
+const programStatsRouter = require("./program-stats");
 router.use("/category", categoryRouter);
 router.use("/sub-category", subCategoryRouter);
 router.use("/profil", profilRouter);
@@ -54,5 +55,5 @@ router.use("/jury", juryRouter);
 router.use("/dashboard-usager", dashboardUsagerRouter.dashboardUsagerRoutes);
 router.use("/dashboard-institution", dashboardInstitutionRouter);
 router.use("/program-project-step", programProjectStepRouter);
-
+router.use("/program-stats", programStatsRouter);
 module.exports = router;
