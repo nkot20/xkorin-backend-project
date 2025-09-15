@@ -19,7 +19,7 @@ const ImprintCategory = Object.freeze({
   EXPLORER: "Explorer",
   BRONZE: "Bronze",
   SILVER: "Silver",
-  Crystal: "Crystal",
+  CRYSTAL: "Crystal",
   GOLD: "Gold",
   DIAMOND: "Diamond",
   ULTIMATE: "Ultimate",

@@ -1228,7 +1228,6 @@ class ProgramStatsService {
         });
       }
 
-      // Récupérer les données démographiques enrichies avec les organisations
       const participantsDemographics =
         await programStatsRepository.getParticipantsDemographics(programId);
 
