@@ -302,7 +302,7 @@ class UserController {
       const companyUpdates = {};
       const userOrgUpdates = {};
 
-      // Filtrer les mises à jour
+      // Filter updates
       Object.keys(updates).forEach((key) => {
         if (userFields.includes(key)) {
           userUpdates[key] = updates[key];
@@ -396,7 +396,6 @@ class UserController {
             adminAccessToken
           );
         } catch (keycloakError) {
-          // Log l'erreur mais ne fait pas échouer la requête
           logger.warn(
             "Failed to update Keycloak (non blocking):",
             keycloakError.message
