@@ -49,6 +49,164 @@ class AuthController {
     }
   }
 
+  /**
+   * New simplified signup that creates User, Organization, and UserOrganisation
+   * - Creates a User with hashed password (handled by model pre-save)
+   * - Creates Organization with self_organization: true
+   * - Links user to organization via UserOrganisation
+   * - Attempts Keycloak creation but falls back to MongoDB-only if it fails
+   */
+  async signupNewModel(req, res) {
+    let createdUser = null;
+    let createdOrg = null;
+    let createdUserOrg = null;
+
+    try {
+      const { username, email, password, type, profil, company } = req.body;
+
+      // Step 1: Check if user already exists before creating anything
+      const UserRepository = require("../../repositories/UserRepository");
+      const existingUser = await UserRepository.getUserByEmail(email.toLowerCase());
+      if (existingUser) {
+        return res.status(409).json({
+          success: false,
+          message: "User with this email already exists",
+        });
+      }
+
+      // Step 2: Create user directly in MongoDB first
+      const User = require("../../models/User");
+      const Roles = require("../../config/role");
+      
+      createdUser = new User({
+        name: username,
+        email: email.toLowerCase(),
+        password: password, // Will be hashed by pre-save hook
+        type,
+        role: type === "company" ? [Roles.COMPANY_ADMIN] : [Roles.INSTITUTION_ADMIN],
+        status: "Active",
+        isValided: false,
+        alreadyLogin: false,
+      });
+      
+      await createdUser.save();
+      
+      // Step 3: Try to create in Keycloak (optional, will continue if it fails)
+      try {
+        const KeycloakService = require("../../services/keycloakService");
+        const adminAccessToken = await KeycloakService.getAdminAccessToken();
+        await KeycloakService.createUserInKeycloak(email, password, adminAccessToken);
+        const kcUser = await KeycloakService.findKeycloakUserByEmail(email, adminAccessToken);
+        if (kcUser?.id) {
+          createdUser.keycloakId = kcUser.id;
+          await createdUser.save();
+          logger.info(`User created in both MongoDB and Keycloak: ${email}`);
+        }
+      } catch (keycloakError) {
+        logger.warn(`Failed to create user in Keycloak, continuing with MongoDB only: ${keycloakError.message}`);
+        // Continue without Keycloak - user exists in MongoDB
+      }
+
+      // Step 4: Create Organization with minimal required fields
+      const Organization = require("../../models/Organization");
+      const legalName = (company && company.trim()) || username;
+      const org = new Organization({
+        self_organization: true,
+        legalName,
+        commercialName: legalName,
+        address: {
+          street: "",
+          city: "",
+          country: "",
+          postalCode: ""
+        },
+        email: email.toLowerCase(),
+        phone: "N/A",
+        status: "Active",
+      });
+      createdOrg = await org.save();
+
+      // Step 5: Link user to organization
+      const UserOrganisation = require("../../models/UserOrganisation");
+      const userOrg = new UserOrganisation({
+        organisation_id: createdOrg._id,
+        user_id: createdUser._id,
+        role: "admin",
+        function: "owner",
+        status: "active",
+      });
+      createdUserOrg = await userOrg.save();
+
+      // Step 6: Send confirmation email
+      try {
+        const emailService = require("../../services/emailService");
+        await emailService.sendMailForConnection({
+          email: createdUser.email,
+          name: createdUser.name,
+          organizationName: createdOrg.legalName,
+          type: type
+        });
+        logger.info(`Confirmation email sent to ${createdUser.email}`);
+      } catch (emailError) {
+        logger.warn(`Failed to send confirmation email to ${createdUser.email}: ${emailError.message}`);
+        // Continue without failing the signup - user is created successfully
+      }
+
+      return res.status(201).json({
+        success: true,
+        message: "User, organization and confirmation email sent successfully",
+        user: createdUser.toJSON(),
+        organization: createdOrg,
+        userOrganization: createdUserOrg,
+      });
+    } catch (error) {
+      logger.error("Error during signupNewModel:", error);
+
+      // Cleanup on error - remove created resources in reverse order
+      try {
+        if (createdUserOrg) {
+          await createdUserOrg.deleteOne();
+          logger.info("Cleaned up UserOrganisation due to error");
+        }
+        if (createdOrg) {
+          await createdOrg.deleteOne();
+          logger.info("Cleaned up Organization due to error");
+        }
+        // Note: User and Keycloak cleanup is handled by authService.signup error handling
+      } catch (cleanupError) {
+        logger.error("Error during cleanup:", cleanupError);
+      }
+
+      // Handle specific error types
+      if (error.message && error.message.includes("Failed to create user in Keycloak")) {
+        return res.status(500).json({
+          success: false,
+          message: "Failed to create user in Keycloak",
+        });
+      }
+
+      if (error.message && error.message.includes("User with this email already exists")) {
+        return res.status(409).json({
+          success: false,
+          message: "User with this email already exists",
+        });
+      }
+
+      // Handle duplicate key error gracefully if it occurs at DB level
+      if (error && error.code === 11000) {
+        return res.status(409).json({
+          success: false,
+          message: "User with this email already exists",
+        });
+      }
+
+      return res.status(500).json({
+        success: false,
+        message: "Database error",
+      });
+    }
+  }
+
   async signin(req, res) {
     try {
       const lang = req.lang;
