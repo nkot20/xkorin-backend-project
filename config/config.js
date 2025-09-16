@@ -8,7 +8,7 @@ module.exports = {
     realm: process.env.KEYCLOAK_REALM,
     clientId: process.env.KEYCLOAK_CLIENT_ID,
     clientSecret: process.env.KEYCLOAK_CLIENT_SECRET,
-    adminClientId: process.env.ADMIN_CLIENT_ID,       // Assurez-vous de définir ces variables dans votre .env
-    adminClientSecret: process.env.ADMIN_CLIENT_SECRET
+    adminClientId: process.env.KEYCLOAK_CLIENT_ID,  // Use main client for admin operations
+    adminClientSecret: process.env.KEYCLOAK_CLIENT_SECRET
   }
 };

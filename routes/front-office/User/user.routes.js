@@ -207,9 +207,62 @@ const updateUserAndUsagerSchema = Joi.object({
   }).optional(),
 }).min(1); // At least one field must be provided
 
+// Schema for updating user and company information
+const updateUserAndCompanySchema = Joi.object({
+  // User fields
+  email: Joi.string().email().optional(),
+  name: Joi.string().min(1).max(100).optional(),
+  status: Joi.string().optional(),
+  avatar: Joi.string().optional(),
+  role: Joi.array().items(Joi.number()).optional(),
+  isValided: Joi.boolean().optional(),
+  alreadyLogin: Joi.boolean().optional(),
+  mobile_no: Joi.string()
+    .pattern(/^\+?[1-9]\d{1,14}$/)
+    .optional()
+    .allow("", null),
+  gender: Joi.string().optional(),
+  user_address: Joi.string().optional(),
+
+  // Company/Organization fields
+  legalName: Joi.string().min(2).max(200).optional(),
+  commercialName: Joi.string().max(200).optional(),
+  acronym: Joi.string().max(50).optional(),
+  address: Joi.object({
+    rue: Joi.string().max(200).optional(),
+    rue2: Joi.string().max(200).optional(),
+    city: Joi.string().max(100).optional(),
+    state: Joi.string().max(100).optional(),
+    country: Joi.string().max(100).optional(),
+    postcode: Joi.string().max(20).optional(),
+  }).optional(),
+  phone: Joi.string()
+    .pattern(/^\+?[1-9]\d{1,14}$/)
+    .optional(),
+  websiteUrl: Joi.string().uri().optional(),
+  logoUrl: Joi.string().uri().optional(),
+  description: Joi.string().max(2000).optional(),
+  registrationNumber: Joi.string().max(100).optional(),
+  taxId: Joi.string().max(100).optional(),
+  foundingDate: Joi.date().max("now").optional(),
+
+  // Company-specific fields
+  sector: Joi.string().max(100).optional(),
+  industryCode: Joi.string().max(20).optional(),
+  numberOfEmployees: Joi.number().integer().min(0).optional(),
+  annualRevenue: Joi.number().min(0).optional(),
+  currency: Joi.string().max(10).optional(),
+  capital: Joi.number().min(0).optional(),
+  stockTicker: Joi.string().max(20).optional(),
+
+  // UserOrganisation fields
+  function: Joi.string().max(100).optional(),
+  role: Joi.string().max(100).optional(),
+}).min(1); // At least one field must be provided
+
 /**
  * @route PUT /update/:userId
- * @desc Update user and usager information
+ * @desc Update user and usager information (legacy route)
  * @access Private
  */
 router.put(
@@ -220,8 +273,20 @@ router.put(
 );
 
 /**
+ * @route PUT /update/company/:userId
+ * @desc Update user and company information
+ * @access Private
+ */
+router.put(
+  "/update/company/:userId",
+  avatarUpload.single("avatar"),
+  validateSchema(updateUserAndCompanySchema),
+  userController.updateUserAndCompany
+);
+
+/**
  * @route GET /me/:userId
- * @desc Get user information with company details
+ * @desc Get user information with organization details (company or institution)
  * @access Private
  */
 router.get("/me/:userId", userController.getUserWithCompany);

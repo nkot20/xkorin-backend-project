@@ -36,6 +36,18 @@ const StandardFieldSchema = new Schema(
       type: [String],
       default: [],
     },
+    applicableFor: {
+      type: [String],
+      enum: ["naturalPerson", "legalEntity"],
+      default: ["naturalPerson", "legalEntity"],
+      required: true,
+    },
+    entity: {
+      type: [String],
+      enum: ["applicant", "project"],
+      default: ["applicant", "project"],
+      required: true,
+    },
   },
   {
     timestamps: true,

@@ -62,7 +62,7 @@ class AuthService {
       );
 
       // 2. Create the user in MongoDB
-      newUser = await this.createMongoUser(username, email, kcUser.id);
+      newUser = await this.createMongoUser(username, email, kcUser.id, type);
 
       // 3. No longer creating Usager or entities during signup
       // Users will create their entities later during profile completion
@@ -91,10 +91,27 @@ class AuthService {
         newUser,
         newUsager,
       });
-      // Re-throw specific known errors
+      
+      // Re-throw specific known errors with better error messages
       if (error instanceof AuthUserExistsError) {
         throw error;
       }
+      
+      // Check for Keycloak-specific errors
+      if (error.response && error.response.status === 409) {
+        throw new Error("User with this email already exists in Keycloak");
+      }
+      
+      if (error.response && error.response.status === 400) {
+        logger.error("Keycloak validation error:", error.response.data);
+        throw new Error("Invalid user data provided to Keycloak");
+      }
+      
+      if (error.message && error.message.includes("Keycloak")) {
+        throw new Error("Failed to create user in Keycloak");
+      }
+      
+      logger.error("Unexpected error during signup:", error);
       throw new GeneralInternalServerError();
     }
   }
@@ -182,11 +199,12 @@ class AuthService {
     return kcUser;
   }
 
-  async createMongoUser(username, email, keycloakId) {
+  async createMongoUser(username, email, keycloakId, type) {
     return UserRepository.createUser({
       name: username,
       email: email.toLowerCase(),
       keycloakId,
+      type, // ensure required enum is set
       role: [Roles.USER],
       status: "Active",
       otp: "0",
