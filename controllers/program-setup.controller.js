@@ -1401,10 +1401,14 @@ class ProgramSetupController {
         req.user
       );
 
+      const completedStepsCount = result.completedSteps.length;
+      const message = result.allStepsCompleted 
+        ? "Complete program created successfully! All 5 steps completed."
+        : `Program created successfully! ${completedStepsCount}/5 steps completed (Steps 1 and 2 are mandatory, steps 3-5 are optional).`;
+
       res.status(201).json({
         status: true,
-        message:
-          "Complete program created successfully! All 5 steps completed.",
+        message: message,
         data: result,
       });
     } catch (error) {
@@ -1421,6 +1425,85 @@ class ProgramSetupController {
       res.status(500).json({
         status: false,
         message: "Internal server error while creating complete program",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get standard fields with optional filtering by applicant type and entity
+   * @param {Object} req - HTTP Request
+   * @param {Object} res - HTTP Response
+   */
+  async getStandardFields(req, res) {
+    try {
+      const { applicantType, entity } = req.query;
+      
+      // Validate applicantType if provided
+      if (applicantType && !["naturalPerson", "legalEntity"].includes(applicantType)) {
+        return res.status(400).json({
+          status: false,
+          message: "Invalid applicantType. Must be 'naturalPerson' or 'legalEntity'",
+        });
+      }
+
+      // Validate entity if provided
+      if (entity && !["applicant", "project"].includes(entity)) {
+        return res.status(400).json({
+          status: false,
+          message: "Invalid entity. Must be 'applicant' or 'project'",
+        });
+      }
+
+      const StandardField = require("../models/StandardField");
+      
+      // Build query - filter by applicantType and/or entity if provided
+      const query = {};
+      if (applicantType) {
+        query.applicableFor = { $in: [applicantType] };
+      }
+      if (entity) {
+        query.entity = { $in: [entity] };
+      }
+      
+      const standardFields = await StandardField.find(query).sort({ name: 1 });
+
+      // Build message based on filters
+      let message = "Standard fields retrieved successfully";
+      const filters = [];
+      if (applicantType) filters.push(`applicantType: ${applicantType}`);
+      if (entity) filters.push(`entity: ${entity}`);
+      
+      if (filters.length > 0) {
+        message = `Standard fields filtered by ${filters.join(', ')} retrieved successfully`;
+      }
+
+      logger.info(`Found ${standardFields.length} standard fields${filters.length > 0 ? ` with filters: ${filters.join(', ')}` : ''}`);
+
+      res.status(200).json({
+        status: true,
+        message,
+        data: {
+          ...(applicantType && { applicantType }),
+          ...(entity && { entity }),
+          count: standardFields.length,
+          standardFields
+        },
+      });
+    } catch (error) {
+      logger.error("Error getting standard fields:", error);
+
+      if (error instanceof CustomError) {
+        return res.status(error.statusCode).json({
+          status: false,
+          message: error.message,
+          error: error.name,
+        });
+      }
+
+      res.status(500).json({
+        status: false,
+        message: "Internal server error while getting standard fields",
         error: error.message,
       });
     }

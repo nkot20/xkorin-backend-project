@@ -173,7 +173,7 @@ router.post(
   "/signup",
   validateSchema(signupSchema),
   asyncHandler(async (req, res) => {
-    await authController.signup(req, res);
+    await authController.signupNewModel(req, res);
   })
 );
 

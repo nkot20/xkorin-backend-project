@@ -3246,16 +3246,10 @@ class ProgramSetupService {
     try {
       logger.info("Creating complete program with all 5 steps");
 
-      // Validate required data structure
-      if (
-        !programData.step1 ||
-        !programData.step2 ||
-        !programData.step3 ||
-        !programData.step4 ||
-        !programData.step5
-      ) {
+      // Validate required data structure - Only steps 1 and 2 are mandatory
+      if (!programData.step1 || !programData.step2) {
         throw new Error(
-          "All 5 steps data are required (step1, step2, step3, step4, step5)"
+          "Steps 1 and 2 are required (step1: General Information, step2: Stakeholders)"
         );
       }
 
@@ -3270,9 +3264,17 @@ class ProgramSetupService {
         step1Data.logoProgram = logoFile.filename;
       }
 
-      // Add organizationId if provided in programData
-      if (programData.organizationId) {
+      // Handle organizationId priority: step1.organizationId > root organizationId
+      if (!step1Data.organizationId && programData.organizationId) {
         step1Data.organizationId = programData.organizationId;
+        logger.info("Using organizationId from root level as fallback");
+      } else if (step1Data.organizationId) {
+        logger.info("Using organizationId from step1");
+      }
+
+      // Validate that organizationId is provided
+      if (!step1Data.organizationId) {
+        throw new Error("organizationId is required - provide it either in step1.organizationId or root organizationId");
       }
 
       // STEP 2: Create stakeholders first (needed for program creation)
@@ -3328,34 +3330,54 @@ class ProgramSetupService {
         totalStakeholders: createdStakeholders.length,
       };
 
-      // STEP 3: Set eligibility criteria
-      logger.info("Executing Step 3: Eligibility Criteria");
-      step3Result = await this.setProgramStep3Eligibility(
-        programId,
-        programData.step3
-      );
+      // STEP 3: Set eligibility criteria (optional)
+      if (programData.step3) {
+        logger.info("Executing Step 3: Eligibility Criteria");
+        step3Result = await this.setProgramStep3Eligibility(
+          programId,
+          programData.step3
+        );
+      } else {
+        logger.info("Step 3 skipped - Eligibility criteria not provided");
+        step3Result = null;
+      }
 
-      // STEP 4: Set evaluation criteria
-      logger.info("Executing Step 4: Evaluation Criteria");
-      step4Result = await this.setProgramStep4Evaluation(
-        programId,
-        programData.step4
-      );
+      // STEP 4: Set evaluation criteria (optional)
+      if (programData.step4) {
+        logger.info("Executing Step 4: Evaluation Criteria");
+        step4Result = await this.setProgramStep4Evaluation(
+          programId,
+          programData.step4
+        );
+      } else {
+        logger.info("Step 4 skipped - Evaluation criteria not provided");
+        step4Result = null;
+      }
 
-      // STEP 5: Set planning and program steps
-      logger.info("Executing Step 5: Planning");
-      step5Result = await this.setProgramStep5Planning(
-        programId,
-        programData.step5
-      );
+      // STEP 5: Set planning and program steps (optional)
+      if (programData.step5) {
+        logger.info("Executing Step 5: Planning");
+        step5Result = await this.setProgramStep5Planning(
+          programId,
+          programData.step5
+        );
+      } else {
+        logger.info("Step 5 skipped - Planning not provided");
+        step5Result = null;
+      }
+
+      const completedSteps = ['step1', 'step2'];
+      if (step3Result) completedSteps.push('step3');
+      if (step4Result) completedSteps.push('step4');
+      if (step5Result) completedSteps.push('step5');
 
       logger.info(
-        `Successfully created complete program ${programId} with all 5 steps`
+        `Successfully created program ${programId} with steps: ${completedSteps.join(', ')}`
       );
 
-      return {
+      const result = {
         programId: programId,
-        program: step5Result.program,
+        program: step5Result?.program || step1Result, // Use the latest available program data
         step1: {
           generalInfo: step1Result.generalInfo,
           locations: step1Result.locations,
@@ -3365,16 +3387,29 @@ class ProgramSetupService {
           stakeholders: step2Result.stakeholders,
           totalStakeholders: step2Result.totalStakeholders,
         },
-        step3: {
+        completedAt: new Date(),
+        completedSteps: completedSteps,
+        allStepsCompleted: completedSteps.length === 5,
+      };
+
+      // Add optional steps only if they were completed
+      if (step3Result) {
+        result.step3 = {
           eligibility: step3Result.eligibility,
           applicantType: step3Result.applicantType,
           totalCriteria: step3Result.totalCriteria,
-        },
-        step4: {
+        };
+      }
+
+      if (step4Result) {
+        result.step4 = {
           evaluationCriteria: step4Result.criteria,
           totalCriteria: step4Result.totalCriteria,
-        },
-        step5: {
+        };
+      }
+
+      if (step5Result) {
+        result.step5 = {
           programStartDate: step5Result.programStartDate,
           programEndDate: step5Result.programEndDate,
           totalProgramDuration: step5Result.totalProgramDuration,
@@ -3384,10 +3419,10 @@ class ProgramSetupService {
           totalSteps: step5Result.totalSteps,
           currentPhase: step5Result.currentPhase,
           currentStep: step5Result.currentStep,
-        },
-        completedAt: new Date(),
-        allStepsCompleted: true,
-      };
+        };
+      }
+
+      return result;
     } catch (error) {
       logger.error("Error creating complete program:", error);
 

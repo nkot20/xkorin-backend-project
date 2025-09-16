@@ -114,9 +114,14 @@ class AuthController {
         self_organization: true,
         legalName,
         commercialName: legalName,
-        address: {},
+        address: {
+          street: "",
+          city: "",
+          country: "",
+          postalCode: ""
+        },
         email: email.toLowerCase(),
-        phone: "",
+        phone: "N/A",
         status: "Active",
       });
       createdOrg = await org.save();
@@ -132,8 +137,24 @@ class AuthController {
       });
       createdUserOrg = await userOrg.save();
 
+      // Step 6: Send confirmation email
+      try {
+        const emailService = require("../../services/emailService");
+        await emailService.sendMailForConnection({
+          email: createdUser.email,
+          name: createdUser.name,
+          organizationName: createdOrg.legalName,
+          type: type
+        });
+        logger.info(`Confirmation email sent to ${createdUser.email}`);
+      } catch (emailError) {
+        logger.warn(`Failed to send confirmation email to ${createdUser.email}: ${emailError.message}`);
+        // Continue without failing the signup - user is created successfully
+      }
+
       return res.status(201).json({
         success: true,
+        message: "User, organization and confirmation email sent successfully",
         user: createdUser.toJSON(),
         organization: createdOrg,
         userOrganization: createdUserOrg,

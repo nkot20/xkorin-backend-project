@@ -835,7 +835,7 @@ router.get(
 
 /**
  * @route POST /api/program-setup/create-complete-program
- * @desc Create a complete program in one request (all 5 steps)
+ * @desc Create a program with flexible steps (steps 1-2 mandatory, steps 3-5 optional)
  * @access Private/Admin
  */
 router.post(
@@ -843,6 +843,19 @@ router.post(
   authenticateKeycloak,
   uploadProgramImages,
   programSetupController.createCompleteProgram
+);
+
+/**
+ * @route GET /api/program-setup/standard-fields
+ * @desc Get standard fields with optional filtering by applicant type and entity
+ * @query applicantType - Optional filter: "naturalPerson" or "legalEntity" 
+ * @query entity - Optional filter: "applicant" or "project"
+ * @access Private/Admin
+ */
+router.get(
+  "/standard-fields",
+  authenticateKeycloak,
+  programSetupController.getStandardFields
 );
 
 /**
