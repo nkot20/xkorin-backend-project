@@ -29,7 +29,8 @@ const examCreateSchema = Joi.object({
  * @swagger
  * /front-office/exam/create:
  *   post:
- *     summary: Create an exam for a user's organization and link project to organization
+ *     summary: Create an exam using existing CorporateProject link
+ *     description: Creates an exam by finding the CorporateProject that links the given UserOrganisation and Project, then using that CorporateProject ID in the exam
  *     tags: [Exam]
  *     requestBody:
  *       required: true
@@ -47,15 +48,63 @@ const examCreateSchema = Joi.object({
  *                 description: ID of Project document
  *               aim:
  *                 type: string
+ *                 description: Optional exam aim/objective
  *               amount:
  *                 type: number
+ *                 description: Optional exam amount
  *     responses:
  *       201:
- *         description: Exam created and CorporateProject ensured
+ *         description: Exam created successfully using CorporateProject link
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 exam:
+ *                   type: object
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                     corporateProjectId:
+ *                       type: string
+ *                       description: ID of the CorporateProject linking UserOrganisation and Project
+ *                     status:
+ *                       type: string
+ *                       enum: [todo, "in progress", completed]
+ *                     audited:
+ *                       type: boolean
+ *                     score:
+ *                       type: number
+ *                     aim:
+ *                       type: string
+ *                     amount:
+ *                       type: number
+ *                     createdAt:
+ *                       type: string
+ *                       format: date-time
+ *                 corporateProject:
+ *                   type: object
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                     userOrganisationId:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                     projectId:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                     isOwner:
+ *                       type: boolean
  *       400:
  *         description: Missing or invalid parameters
  *       404:
- *         description: UserOrganisation or Project not found
+ *         description: UserOrganisation, Project, or CorporateProject link not found
+ *       500:
+ *         description: Internal server error
  */
 router.post(
   "/create",

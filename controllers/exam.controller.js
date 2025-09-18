@@ -100,27 +100,27 @@ class ExamController {
 
       const organizationId = userOrg.organisation_id;
 
-      // Ensure CorporateProject link exists
+      // Find CorporateProject that links this userOrganisation and project
       let corporateProject = await CorporateProject.findOne({
         userOrganisationId: userOrganisationId,
         projectId: projectId,
       });
 
       if (!corporateProject) {
-        corporateProject = await CorporateProject.create({
-          userOrganisationId: [userOrganisationId],
-          projectId: [projectId],
-          isOwner: true,
+        return res.status(404).json({
+          success: false,
+          message:
+            "No CorporateProject found linking this UserOrganisation and Project",
         });
       }
 
-      // Create the exam; status defaults handled by service
+      // Create the exam using only the CorporateProject ID
       const examPayload = {
-        projectId,
         corporateProjectId: corporateProject._id,
       };
       if (aim) examPayload.aim = aim;
       if (amount) examPayload.amount = amount;
+
       const createdExam = await ExamService.createExam(examPayload);
 
       return res.status(201).json({
