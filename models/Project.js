@@ -8,11 +8,11 @@ const Schema = mongoose.Schema;
 const ProjectSchema = new Schema(
   {
     // IsPromotor
-    usagerId: {
-      type: Schema.Types.ObjectId,
-      ref: "Usager",
-      required: true,
-    },
+    // usagerId: {
+    //   type: Schema.Types.ObjectId,
+    //   ref: "Usager",
+    //   required: true,
+    // },
     title: {
       type: String,
       required: true,

@@ -53,12 +53,168 @@ const projectUpdateSchema = Joi.object({
 });
 
 /**
- * @route POST /api/projects
- * @desc Create a new project
+ * @route POST /api/projects/:userOrganisationId
+ * @desc Create a new project with UserOrganisation and automatically create CorporateProject
  * @access Private
  */
+/**
+ * @swagger
+ * /front-office/project/{userOrganisationId}:
+ *   post:
+ *     summary: Create a new project for a user organization
+ *     tags: [Project]
+ *     parameters:
+ *       - in: path
+ *         name: userOrganisationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the UserOrganisation document
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [title, description, activitySector, location]
+ *             properties:
+ *               title:
+ *                 type: string
+ *                 description: Project title
+ *               description:
+ *                 type: string
+ *                 description: Project description
+ *               activitySector:
+ *                 type: string
+ *                 description: Activity sector ID
+ *               location:
+ *                 type: object
+ *                 properties:
+ *                   city:
+ *                     type: array
+ *                     items:
+ *                       type: string
+ *                   department:
+ *                     type: array
+ *                     items:
+ *                       type: string
+ *                   region:
+ *                     type: array
+ *                     items:
+ *                       type: string
+ *                   country:
+ *                     type: array
+ *                     items:
+ *                       type: string
+ *                   installationSites:
+ *                     type: array
+ *                     items:
+ *                       type: string
+ *               marketAvailability:
+ *                 type: object
+ *                 properties:
+ *                   local:
+ *                     type: boolean
+ *                     default: false
+ *                   departmental:
+ *                     type: boolean
+ *                     default: false
+ *                   regional:
+ *                     type: boolean
+ *                     default: false
+ *                   national:
+ *                     type: boolean
+ *                     default: false
+ *                   international:
+ *                     type: boolean
+ *                     default: false
+ *               hasBusinessPlan:
+ *                 type: boolean
+ *                 default: false
+ *               financingNeeds:
+ *                 type: number
+ *                 description: Required financing amount
+ *     responses:
+ *       201:
+ *         description: Project created successfully with CorporateProject link
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 project:
+ *                   type: object
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                     title:
+ *                       type: string
+ *                     description:
+ *                       type: string
+ *                     activitySector:
+ *                       type: string
+ *                     location:
+ *                       type: object
+ *                     marketAvailability:
+ *                       type: object
+ *                     hasBusinessPlan:
+ *                       type: boolean
+ *                     financingNeeds:
+ *                       type: number
+ *                     createdAt:
+ *                       type: string
+ *                       format: date-time
+ *                 corporateProject:
+ *                   type: object
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                     userOrganisationId:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                     projectId:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                     isOwner:
+ *                       type: boolean
+ *                 userOrganisation:
+ *                   type: object
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                     organisation_id:
+ *                       type: string
+ *                     user_id:
+ *                       type: string
+ *                     role:
+ *                       type: string
+ *                     function:
+ *                       type: string
+ *       404:
+ *         description: UserOrganisation not found
+ *       400:
+ *         description: Invalid request data
+ *       500:
+ *         description: Internal server error
+ */
 router.post(
-  "/:usagerId",
+  "/:userOrganisationId",
+  validateSchema(projectCreateSchema),
+  asyncHandler(ProjectController.createProjectWithUserOrganisation)
+);
+
+/**
+ * @route POST /api/projects/legacy/:usagerId
+ * @desc Create a new project (legacy route with usagerId)
+ * @access Private
+ * @deprecated Use /:userOrganisationId instead
+ */
+router.post(
+  "/legacy/:usagerId",
   validateSchema(projectCreateSchema),
   asyncHandler(ProjectController.createProject)
 );
@@ -71,19 +227,94 @@ router.post(
 router.get("/", asyncHandler(ProjectController.getAllProjects));
 
 /**
- * @route GET /api/projects/usager
- * @desc Get all projects for the current usager
+ * @route GET /api/projects/userOrganisation/:userOrganisationId
+ * @desc Get all projects for a specific user organization
  * @access Private
  */
-router.get("/usager", asyncHandler(ProjectController.getUsagerProjects));
+/**
+ * @swagger
+ * /front-office/project/userOrganisation/{userOrganisationId}:
+ *   get:
+ *     summary: Get all projects for a specific user organization
+ *     tags: [Project]
+ *     parameters:
+ *       - in: path
+ *         name: userOrganisationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the UserOrganisation document
+ *     responses:
+ *       200:
+ *         description: List of projects for the user organization
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 count:
+ *                   type: number
+ *                   description: Number of projects found
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       _id:
+ *                         type: string
+ *                       title:
+ *                         type: string
+ *                       description:
+ *                         type: string
+ *                       activitySector:
+ *                         type: string
+ *                       location:
+ *                         type: object
+ *                       marketAvailability:
+ *                         type: object
+ *                       hasBusinessPlan:
+ *                         type: boolean
+ *                       financingNeeds:
+ *                         type: number
+ *                       createdAt:
+ *                         type: string
+ *                         format: date-time
+ *                       updatedAt:
+ *                         type: string
+ *                         format: date-time
+ *                 userOrganisation:
+ *                   type: object
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                     organisation_id:
+ *                       type: string
+ *                     user_id:
+ *                       type: string
+ *                     role:
+ *                       type: string
+ *                     function:
+ *                       type: string
+ *       404:
+ *         description: UserOrganisation not found
+ *       500:
+ *         description: Internal server error
+ */
+router.get(
+  "/userOrganisation/:userOrganisationId",
+  asyncHandler(ProjectController.getProjectsByUserOrganisation)
+);
 
 /**
  * @route GET /api/projects/usager/:usagerId
- * @desc Get all projects for a specific usager by ID
+ * @desc Get all projects for a specific usager by ID (LEGACY)
  * @access Private
+ * @deprecated Use /organisation/:userOrganisationId instead
  */
 router.get(
-  "/usager/:usagerId",
+  "/legacy/usager/:usagerId",
   asyncHandler(ProjectController.getProjectsByUsagerId)
 );
 
@@ -126,20 +357,171 @@ router.get(
 );
 
 /**
- * @route PUT /api/projects/:id
- * @desc Update a project
+ * @route PUT /api/projects/:id/userOrganisation/:userOrganisationId
+ * @desc Update a project using UserOrganisation
  * @access Private
  */
+/**
+ * @swagger
+ * /front-office/project/{id}/userOrganisation/{userOrganisationId}:
+ *   put:
+ *     summary: Update a project for a user organization
+ *     tags: [Project]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the project to update
+ *       - in: path
+ *         name: userOrganisationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the UserOrganisation document
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               title:
+ *                 type: string
+ *                 description: Project title
+ *               description:
+ *                 type: string
+ *                 description: Project description
+ *               activitySector:
+ *                 type: string
+ *                 description: Activity sector ID
+ *               location:
+ *                 type: object
+ *                 properties:
+ *                   city:
+ *                     type: array
+ *                     items:
+ *                       type: string
+ *                   department:
+ *                     type: array
+ *                     items:
+ *                       type: string
+ *                   region:
+ *                     type: array
+ *                     items:
+ *                       type: string
+ *                   country:
+ *                     type: array
+ *                     items:
+ *                       type: string
+ *                   installationSites:
+ *                     type: array
+ *                     items:
+ *                       type: string
+ *               marketAvailability:
+ *                 type: object
+ *                 properties:
+ *                   local:
+ *                     type: boolean
+ *                   departmental:
+ *                     type: boolean
+ *                   regional:
+ *                     type: boolean
+ *                   national:
+ *                     type: boolean
+ *                   international:
+ *                     type: boolean
+ *               hasBusinessPlan:
+ *                 type: boolean
+ *               financingNeeds:
+ *                 type: number
+ *                 description: Required financing amount
+ *     responses:
+ *       200:
+ *         description: Project updated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 project:
+ *                   type: object
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                     title:
+ *                       type: string
+ *                     description:
+ *                       type: string
+ *                     activitySector:
+ *                       type: string
+ *                     location:
+ *                       type: object
+ *                     marketAvailability:
+ *                       type: object
+ *                     hasBusinessPlan:
+ *                       type: boolean
+ *                     financingNeeds:
+ *                       type: number
+ *                     updatedAt:
+ *                       type: string
+ *                       format: date-time
+ *                 userOrganisation:
+ *                   type: object
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                     organisation_id:
+ *                       type: string
+ *                     user_id:
+ *                       type: string
+ *                     role:
+ *                       type: string
+ *                     function:
+ *                       type: string
+ *       400:
+ *         description: Invalid request data
+ *       403:
+ *         description: Not authorized to update this project
+ *       404:
+ *         description: Project or UserOrganisation not found
+ *       500:
+ *         description: Internal server error
+ */
 router.put(
-  "/:id",
+  "/:id/userOrganisation/:userOrganisationId",
   validateSchema(projectUpdateSchema),
-  asyncHandler(ProjectController.updateProject)
+  asyncHandler(ProjectController.updateProjectWithUserOrganisation)
 );
 
 /**
  * @route DELETE /api/projects/:id
  * @desc Delete a project
  * @access Private
+ */
+/**
+ * @swagger
+ * /front-office/project/{id}:
+ *   delete:
+ *     summary: Delete a project by ID
+ *     tags: [Project]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the project to delete
+ *     responses:
+ *       204:
+ *         description: Project deleted successfully (no content)
+ *       404:
+ *         description: Project not found
+ *       500:
+ *         description: Internal server error
  */
 router.delete("/:id", asyncHandler(ProjectController.deleteProject));
 

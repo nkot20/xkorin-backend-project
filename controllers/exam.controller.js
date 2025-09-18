@@ -100,27 +100,27 @@ class ExamController {
 
       const organizationId = userOrg.organisation_id;
 
-      // Ensure CorporateProject link exists
+      // Find CorporateProject that links this userOrganisation and project
       let corporateProject = await CorporateProject.findOne({
-        corporateId: organizationId,
+        userOrganisationId: userOrganisationId,
         projectId: projectId,
       });
 
       if (!corporateProject) {
-        corporateProject = await CorporateProject.create({
-          corporateId: [organizationId],
-          projectId: [projectId],
-          isOwner: true,
+        return res.status(404).json({
+          success: false,
+          message:
+            "No CorporateProject found linking this UserOrganisation and Project",
         });
       }
 
-      // Create the exam; status defaults handled by service
+      // Create the exam using only the CorporateProject ID
       const examPayload = {
-        projectId,
         corporateProjectId: corporateProject._id,
       };
       if (aim) examPayload.aim = aim;
       if (amount) examPayload.amount = amount;
+
       const createdExam = await ExamService.createExam(examPayload);
 
       return res.status(201).json({
@@ -211,9 +211,10 @@ class ExamController {
           .json({ success: false, message: "UserOrganisation not found" });
       }
 
-      const orgId = userOrg.organisation_id;
-      // Find projects linked to this organization
-      const corpLinks = await CorporateProject.find({ corporateId: orgId })
+      // Find projects linked to this user organization
+      const corpLinks = await CorporateProject.find({
+        userOrganisationId: userOrganisationId,
+      })
         .select("projectId")
         .lean();
       const projectIds = [
@@ -260,10 +261,10 @@ class ExamController {
           .status(404)
           .json({ success: false, message: "UserOrganisation not found" });
       }
-      const orgId = userOrg.organisation_id;
-
-      // Get projects for this organisation
-      const corpLinks = await CorporateProject.find({ corporateId: orgId })
+      // Get projects for this user organisation
+      const corpLinks = await CorporateProject.find({
+        userOrganisationId: userOrganisationId,
+      })
         .select("projectId")
         .lean();
       const projectIds = [

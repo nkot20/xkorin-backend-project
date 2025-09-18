@@ -91,26 +91,26 @@ class AuthService {
         newUser,
         newUsager,
       });
-      
+
       // Re-throw specific known errors with better error messages
       if (error instanceof AuthUserExistsError) {
         throw error;
       }
-      
+
       // Check for Keycloak-specific errors
       if (error.response && error.response.status === 409) {
         throw new Error("User with this email already exists in Keycloak");
       }
-      
+
       if (error.response && error.response.status === 400) {
         logger.error("Keycloak validation error:", error.response.data);
         throw new Error("Invalid user data provided to Keycloak");
       }
-      
+
       if (error.message && error.message.includes("Keycloak")) {
         throw new Error("Failed to create user in Keycloak");
       }
-      
+
       logger.error("Unexpected error during signup:", error);
       throw new GeneralInternalServerError();
     }
@@ -324,7 +324,7 @@ class AuthService {
 
       // Create user data without sensitive fields
       const userData = { ...user._doc };
-      
+
       // Remove sensitive fields from user data
       delete userData.password;
       delete userData.salt;
@@ -332,7 +332,7 @@ class AuthService {
       delete userData.resetTokenExpiration;
       delete userData.validationToken;
       delete userData.validationExpirationToken;
-      
+
       let responseData = {
         user: userData,
         tokens: tokens, // Keep tokens for setting cookies in controller
@@ -349,6 +349,38 @@ class AuthService {
           ", "
         )}`
       );
+
+      // Add UserOrganisation information if available
+      try {
+        const UserOrganisation = require("../models/UserOrganisation");
+        const userOrganisation = await UserOrganisation.findOne({
+          user_id: user._id,
+        })
+          .populate("organisation_id")
+          .lean();
+
+        if (userOrganisation) {
+          responseData.user.userOrganisationId = userOrganisation._id;
+          responseData.user.organisationId =
+            userOrganisation.organisation_id._id ||
+            userOrganisation.organisation_id;
+          responseData.user.organisation = userOrganisation.organisation_id;
+          responseData.user.organisationRole = userOrganisation.role;
+          responseData.user.organisationFunction = userOrganisation.function;
+          logger.info(
+            `👥 User has organisation: ${
+              userOrganisation.organisation_id.legalName || "Unknown"
+            }`
+          );
+        } else {
+          logger.info(`👤 User has no organisation association`);
+        }
+      } catch (error) {
+        logger.warn(
+          `Could not fetch UserOrganisation for user ${user.email}:`,
+          error.message
+        );
+      }
 
       // Handle role-specific data only if entities exist (for existing users)
       if (
@@ -512,12 +544,22 @@ class AuthService {
         }),
         { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
       );
-      
+
       // Log token expiration times for debugging
       logger.info(`🔄 Token refresh successful`);
-      logger.info(`🔑 New access token expires in: ${tokenResponse.data.expires_in} seconds (${Math.floor(tokenResponse.data.expires_in/60)} minutes)`);
-      logger.info(`🔄 New refresh token expires in: ${tokenResponse.data.refresh_expires_in} seconds (${Math.floor(tokenResponse.data.refresh_expires_in/(60*60*24))} days)`);
-      
+      logger.info(
+        `🔑 New access token expires in: ${
+          tokenResponse.data.expires_in
+        } seconds (${Math.floor(tokenResponse.data.expires_in / 60)} minutes)`
+      );
+      logger.info(
+        `🔄 New refresh token expires in: ${
+          tokenResponse.data.refresh_expires_in
+        } seconds (${Math.floor(
+          tokenResponse.data.refresh_expires_in / (60 * 60 * 24)
+        )} days)`
+      );
+
       return tokenResponse.data;
     } catch (error) {
       logger.error("Keycloak token refresh error:", {
@@ -525,7 +567,10 @@ class AuthService {
         data: error.response?.data,
       });
 
-      if (error.response && (error.response.status === 401 || error.response.status === 400)) {
+      if (
+        error.response &&
+        (error.response.status === 401 || error.response.status === 400)
+      ) {
         throw new AuthInvalidCredentialsError();
       }
 

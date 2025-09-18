@@ -13,6 +13,9 @@ const { clearCache } = require("../common/cache");
 const Question = require("../models/Question");
 const Answer = require("../models/Answer");
 const Option = require("../models/Option");
+const UserOrganisation = require("../models/UserOrganisation");
+const CorporateProject = require("../models/CorporateProject");
+const projectRepository = require("../repositories/ProjectRepository");
 
 // Setup a simple cache for evaluation data and programProjects
 const projectCache = {
@@ -400,6 +403,144 @@ class ProjectController {
       res.status(201).json(project);
     } catch (error) {
       logger.error("Error in createProject controller:", error);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        res.status(internalError.status).json({
+          code: internalError.code,
+          message: internalError.getMessage(req.lang),
+        });
+      }
+    }
+  }
+
+  /**
+   * Create a new project using UserOrganisation and automatically create CorporateProject
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async createProjectWithUserOrganisation(req, res) {
+    try {
+      const projectData = req.body;
+      const { userOrganisationId } = req.params;
+
+      // Validate UserOrganisation exists
+      const userOrg = await UserOrganisation.findById(
+        userOrganisationId
+      ).lean();
+      if (!userOrg) {
+        return res.status(404).json({
+          success: false,
+          message: "UserOrganisation not found",
+        });
+      }
+
+      // Create the project directly without usager validation
+      // Verify activitySector is a valid ID
+      if (
+        !projectData.activitySector ||
+        !require("mongoose").Types.ObjectId.isValid(projectData.activitySector)
+      ) {
+        logger.error(
+          `Invalid activitySector ID: ${projectData.activitySector}`
+        );
+        return res.status(400).json({
+          success: false,
+          message: "Invalid activitySector ID",
+        });
+      }
+
+      const project = await projectRepository.create(projectData);
+      if (!project) {
+        return res.status(500).json({
+          success: false,
+          message: "Failed to create project",
+        });
+      }
+
+      // Create CorporateProject link
+      const corporateProject = await CorporateProject.create({
+        userOrganisationId: [userOrganisationId],
+        projectId: [project._id],
+        isOwner: true,
+      });
+
+      logger.info(
+        `Project created with UserOrganisation: ${project._id} linked to organization: ${userOrg.organisation_id}`
+      );
+
+      res.status(201).json({
+        success: true,
+        project,
+        corporateProject,
+        userOrganisation: userOrg,
+      });
+    } catch (error) {
+      logger.error(
+        "Error in createProjectWithUserOrganisation controller:",
+        error
+      );
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        const internalError = new GeneralInternalServerError();
+        res.status(internalError.status).json({
+          code: internalError.code,
+          message: internalError.getMessage(req.lang),
+        });
+      }
+    }
+  }
+
+  /**
+   * Get all projects for a UserOrganisation
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProjectsByUserOrganisation(req, res) {
+    try {
+      const { userOrganisationId } = req.params;
+
+      // Validate UserOrganisation exists
+      const userOrg = await UserOrganisation.findById(
+        userOrganisationId
+      ).lean();
+      if (!userOrg) {
+        return res.status(404).json({
+          success: false,
+          message: "UserOrganisation not found",
+        });
+      }
+
+      // Find all CorporateProjects for this user organization
+      const corporateProjects = await CorporateProject.find({
+        userOrganisationId: userOrganisationId,
+      })
+        .populate("projectId")
+        .lean();
+
+      // Extract project data
+      const projects = corporateProjects
+        .flatMap((cp) =>
+          Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]
+        )
+        .filter((project) => project); // Remove any null/undefined projects
+
+      res.status(200).json({
+        success: true,
+        count: projects.length,
+        data: projects,
+        userOrganisation: userOrg,
+      });
+    } catch (error) {
+      logger.error("Error in getProjectsByUserOrganisation controller:", error);
       if (error instanceof CustomError) {
         res.status(error.status).json({
           code: error.code,
@@ -837,6 +978,121 @@ class ProjectController {
         return res.status(internalError.status).json({
           code: internalError.code,
           message: internalError.getMessage(req.lang),
+        });
+      }
+    }
+  }
+
+  /**
+   * Update project using UserOrganisation
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async updateProjectWithUserOrganisation(req, res) {
+    try {
+      const { id, userOrganisationId } = req.params;
+      const updateData = req.body;
+
+      // Check if request body is empty
+      if (!updateData || Object.keys(updateData).length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Update data is required",
+        });
+      }
+
+      // Check if project ID is a valid MongoDB ObjectId
+      const mongoose = require("mongoose");
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        logger.warn(`Invalid project ID format: ${id}`);
+        return res.status(404).json({
+          success: false,
+          message: "Project not found",
+        });
+      }
+
+      // Validate UserOrganisation exists
+      const userOrg = await UserOrganisation.findById(
+        userOrganisationId
+      ).lean();
+      if (!userOrg) {
+        return res.status(404).json({
+          success: false,
+          message: "UserOrganisation not found",
+        });
+      }
+
+      // Check if project exists
+      let project;
+      try {
+        project = await ProjectService.getProjectById(id);
+      } catch (error) {
+        logger.warn(`Project not found: ${id}`);
+        return res.status(404).json({
+          success: false,
+          message: "Project not found",
+        });
+      }
+
+      // Verify that the UserOrganisation has access to this project via CorporateProject
+      const corporateProject = await CorporateProject.findOne({
+        userOrganisationId: userOrganisationId,
+        projectId: id,
+      }).lean();
+
+      if (!corporateProject) {
+        logger.warn(
+          `Unauthorized update attempt: UserOrganisation ${userOrganisationId} does not have access to project ${id}`
+        );
+        return res.status(403).json({
+          success: false,
+          message: "You are not authorized to update this project",
+        });
+      }
+
+      // Verify activitySector is valid if being updated
+      if (
+        updateData.activitySector &&
+        !mongoose.Types.ObjectId.isValid(updateData.activitySector)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid activitySector ID",
+        });
+      }
+
+      // Update the project directly using repository
+      const updatedProject = await projectRepository.update(id, updateData);
+      if (!updatedProject) {
+        return res.status(500).json({
+          success: false,
+          message: "Failed to update project",
+        });
+      }
+
+      logger.info(
+        `Project ${id} updated by UserOrganisation ${userOrganisationId}`
+      );
+
+      return res.status(200).json({
+        success: true,
+        project: updatedProject,
+        userOrganisation: userOrg,
+      });
+    } catch (error) {
+      logger.error(
+        "Error in updateProjectWithUserOrganisation controller:",
+        error
+      );
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message: "Internal server error",
         });
       }
     }

@@ -11,8 +11,8 @@ const ExamStatus = {
 };
 
 const examSchema = Schema({
-  projectId: { type: Schema.Types.ObjectId, ref: "Project" },
-  usagerId: { type: Schema.Types.ObjectId, ref: "Usager" },
+  // projectId: { type: Schema.Types.ObjectId, ref: "Project" },
+  // usagerId: { type: Schema.Types.ObjectId, ref: "Usager" },
   corporateProjectId: { type: Schema.Types.ObjectId, ref: "corporateProject" },
   audited: {
     type: Boolean,
