@@ -29,6 +29,10 @@ const ProgramStep = require("../models/ProgramStep");
 const Phase = require("../models/Phase");
 const Step = require("../models/Step");
 const Action = require("../models/Action");
+const UserOrganizationRepository = require("../repositories/UserOrganizationRepository");
+const ProgIntActors = require("../models/Prog_Int_Actors");
+const ProgramProject = require("../models/ProgramProject");
+const CorporateProject = require("../models/CorporateProject");
 
 class ProgramService {
   async create(payload) {
@@ -338,6 +342,64 @@ class ProgramService {
       logger.error(
         `Error in getProgramsAffiliatedByUsagerId: ${error.message}`
       );
+      throw error;
+    }
+  }
+
+  /**
+   * Get programs affiliated to a user via UserOrganisation and Prog_Int_Actors
+   * @param {string} userId - Users._id
+   * @returns {Promise<Object>} Programs grouped by status
+   */
+  async getProgramsAffiliatedByUserId(userId) {
+    try {
+      // Affiliation definition:
+      // A program is affiliated to the user if any project owned by one of
+      // the user's organizations appears in ProgramProject for that program.
+
+      // 1) Find user's active organization memberships
+      const userOrgs = await UserOrganizationRepository.findByUser(userId);
+      if (!userOrgs || userOrgs.length === 0) return {};
+      const orgIds = userOrgs.map((uo) => uo.organisation_id);
+
+      // 2) Find projects linked to those organizations (CorporateProject)
+      const corpLinks = await CorporateProject.find({
+        corporateId: { $in: orgIds },
+      })
+        .select("projectId")
+        .lean();
+
+      const projectIds = [
+        ...new Set(
+          corpLinks
+            .flatMap((cp) => (Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]))
+            .filter((id) => id)
+        ),
+      ];
+      if (projectIds.length === 0) return {};
+
+      // 3) Find ProgramProject entries for these projects
+      const programProjects = await ProgramProject.find({
+        projectId: { $in: projectIds },
+      })
+        .select("programId")
+        .lean();
+      const programIds = [
+        ...new Set(programProjects.map((pp) => pp.programId).filter((id) => id)),
+      ];
+      if (programIds.length === 0) return {};
+
+      // 4) Load programs and group by status
+      const programs = await this.getByIds(programIds);
+      const grouped = programs.reduce((acc, program) => {
+        const status = program.status || "UNKNOWN";
+        if (!acc[status]) acc[status] = [];
+        acc[status].push(program);
+        return acc;
+      }, {});
+      return grouped;
+    } catch (error) {
+      logger.error(`Error in getProgramsAffiliatedByUserId: ${error.message}`);
       throw error;
     }
   }
@@ -1159,6 +1221,95 @@ class ProgramService {
   }
 
   /**
+   * Get candidatures for a user (via UserOrganisation -> CorporateProject)
+   * @param {string} programId
+   * @param {string} userId
+   */
+  async getUserCandidaturesByUser(programId, userId) {
+    // Find organizations for user
+    const userOrgs = await UserOrganizationRepository.findByUser(userId);
+    if (!userOrgs || userOrgs.length === 0) return [];
+
+    const orgIds = userOrgs.map((uo) => uo.organisation_id);
+
+    // Find projects linked to these organizations
+    const corpLinks = await CorporateProject.find({
+      corporateId: { $in: orgIds },
+    })
+      .select("projectId")
+      .lean();
+
+    const projectIds = [
+      ...new Set(
+        corpLinks
+          .flatMap((cp) => (Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]))
+          .filter((id) => id)
+      ),
+    ];
+
+    if (projectIds.length === 0) return [];
+
+    // Fetch program-project associations for this program and user's projects
+    const pps = await ProgramProject.find({
+      programId,
+      projectId: { $in: projectIds },
+    })
+      .populate({
+        path: "projectId",
+        select: "title financingNeeds createdAt",
+      })
+      .populate({
+        path: "programId",
+        select: "name acronym logoProgram institutionId",
+        populate: { path: "institutionId", select: "name" },
+      })
+      .populate({ path: "phases_status.phaseId", select: "name" })
+      .populate({ path: "phases_status.steps.stepId", select: "name" });
+
+    return pps.map((pp) => {
+      const currentPhase =
+        pp.phases_status.find((p) => p.status === "in progress") ||
+        pp.phases_status[0];
+      const currentStep =
+        (currentPhase &&
+          currentPhase.steps.find((s) => s.status === "in progress")) ||
+        (currentPhase && currentPhase.steps[0]);
+
+      return {
+        programProjectId: pp._id,
+        programId: pp.programId._id,
+        programName: pp.programId.name,
+        programAcronym: pp.programId.acronym,
+        programLogo: pp.programId.logoProgram,
+        institutionName: pp.programId.institutionId
+          ? pp.programId.institutionId.name
+          : null,
+        projectId: pp.projectId._id,
+        projectTitle: pp.projectId.title,
+        submissionDate: pp.projectId.createdAt,
+        requestedAmount: pp.projectId.financingNeeds,
+        currentPhase: currentPhase
+          ? {
+              phaseId: currentPhase.phaseId._id,
+              phaseName: currentPhase.phaseId.name,
+              phaseStatus: currentPhase.status,
+            }
+          : null,
+        currentStep: currentStep
+          ? {
+              stepId: currentStep.stepId._id,
+              stepName: currentStep.stepId.name,
+              stepStatus: currentStep.status,
+            }
+          : null,
+        initialIndex: pp.initialIndex,
+        auditedIndex: pp.auditedIndex,
+        lastIndex: pp.lastIndex,
+      };
+    });
+  }
+
+  /**
    * Get all candidatures of a user across all programs
    * @param {string} usagerId - User ID
    * @returns {Array} List of all candidatures with detailed information
@@ -1170,6 +1321,139 @@ class ProgramService {
       logger.error(`Error getting user candidatures: ${error.message}`);
       throw error; // Propagate the error to be handled by the controller
     }
+  }
+
+  /**
+   * Get all candidatures for a user (via UserOrganisation -> CorporateProject)
+   * @param {string} userId
+   */
+  async getAllUserCandidaturesByUser(userId) {
+    // 1. orgs for user
+    const userOrgs = await UserOrganizationRepository.findByUser(userId);
+    if (!userOrgs || userOrgs.length === 0) return [];
+    const orgIds = userOrgs.map((uo) => uo.organisation_id);
+
+    // 2. projects owned by these orgs
+    const corpLinks = await CorporateProject.find({
+      corporateId: { $in: orgIds },
+    })
+      .select("projectId")
+      .lean();
+    const projectIds = [
+      ...new Set(
+        corpLinks
+          .flatMap((cp) => (Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]))
+          .filter((id) => id)
+      ),
+    ];
+    if (projectIds.length === 0) return [];
+
+    // 3. program-projects for these projects
+    const programProjects = await ProgramProject.find({
+      projectId: { $in: projectIds },
+    });
+    if (!programProjects || programProjects.length === 0) return [];
+
+    // 4. replicate mapping logic similar to repository.getAllUserCandidatures
+    const programIds = programProjects.map((pp) => pp.programId);
+    const programs = await Program.find({ _id: { $in: programIds } }).select(
+      "_id name acronym logoProgram institutionId"
+    );
+    const programsMap = {};
+    programs.forEach((p) => (programsMap[p._id.toString()] = p));
+
+    const institutionIds = programs
+      .filter((p) => p.institutionId)
+      .map((p) => p.institutionId);
+    const institutions = await mongoose.connection
+      .collection("institutions")
+      .find({ _id: { $in: institutionIds } })
+      .toArray();
+    const institutionsMap = {};
+    institutions.forEach((i) => (institutionsMap[i._id.toString()] = i));
+
+    const phaseIds = [];
+    const stepIds = [];
+    programProjects.forEach((pp) => {
+      if (pp.phases_status && pp.phases_status.length > 0) {
+        pp.phases_status.forEach((phase) => {
+          if (phase.phaseId) phaseIds.push(phase.phaseId);
+          if (phase.steps && phase.steps.length > 0) {
+            phase.steps.forEach((step) => {
+              if (step.stepId) stepIds.push(step.stepId);
+            });
+          }
+        });
+      }
+    });
+
+    const phases = await mongoose.connection
+      .collection("phases")
+      .find({ _id: { $in: phaseIds } })
+      .toArray();
+    const steps = await mongoose.connection
+      .collection("steps")
+      .find({ _id: { $in: stepIds } })
+      .toArray();
+
+    const phasesMap = {};
+    phases.forEach((ph) => (phasesMap[ph._id.toString()] = ph));
+    const stepsMap = {};
+    steps.forEach((st) => (stepsMap[st._id.toString()] = st));
+
+    const projects = await mongoose.connection
+      .collection("projects")
+      .find({ _id: { $in: projectIds } })
+      .toArray();
+    const projectsMap = {};
+    projects.forEach((pr) => (projectsMap[pr._id.toString()] = pr));
+
+    return programProjects.map((pp) => {
+      const program = programsMap[pp.programId.toString()];
+      const project = projectsMap[pp.projectId.toString()];
+      const institution = program && program.institutionId
+        ? institutionsMap[program.institutionId.toString()]
+        : null;
+
+      const currentPhase =
+        pp.phases_status.find((p) => p.status === "in progress") ||
+        pp.phases_status[0];
+      const currentStep =
+        (currentPhase &&
+          currentPhase.steps.find((s) => s.status === "in progress")) ||
+        (currentPhase && currentPhase.steps[0]);
+
+      return {
+        programProjectId: pp._id,
+        programId: pp.programId,
+        programName: program ? program.name : null,
+        programAcronym: program ? program.acronym : null,
+        programLogo: program ? program.logoProgram : null,
+        institutionName: institution ? institution.name : null,
+        projectId: pp.projectId,
+        projectTitle: project ? project.title : null,
+        submissionDate: project ? project.createdAt : null,
+        requestedAmount: project ? project.financingNeeds : null,
+        currentPhase: currentPhase
+          ? {
+              phaseId: currentPhase.phaseId,
+              phaseName:
+                phasesMap[currentPhase.phaseId?.toString()]?.name || null,
+              phaseStatus: currentPhase.status,
+            }
+          : null,
+        currentStep: currentStep
+          ? {
+              stepId: currentStep.stepId,
+              stepName: stepsMap[currentStep.stepId?.toString()]?.name || null,
+              stepStatus: currentStep.status,
+            }
+          : null,
+        initialIndex: pp.initialIndex,
+        auditedIndex: pp.auditedIndex,
+        lastIndex: pp.lastIndex,
+      };
+    });
   }
 
   /**
@@ -2075,6 +2359,195 @@ class ProgramService {
       logger.error(`Error getting important variables: ${error.message}`);
       throw error;
     }
+  }
+
+  /**
+   * Get important variables for a user (via organizations' projects)
+   * Falls back to project-only filter when no usager linkage exists
+   */
+  async getImportantVariablesByUser(programId, userId) {
+    // Get program-projects
+    const program = await this.getById(programId);
+    if (!program) throw new ProgramNotFoundError();
+
+    const pps = await ProgramProject.find({ programId })
+      .select("projectId")
+      .lean();
+    if (!pps || pps.length === 0) {
+      return { program: { id: program._id, name: program.name }, imprints: [] };
+    }
+    const programProjectIds = pps.map((pp) => pp.projectId);
+
+    // Find user's organizations and corporate projects
+    const userOrgs = await UserOrganizationRepository.findByUser(userId);
+    if (!userOrgs || userOrgs.length === 0) {
+      return { program: { id: program._id, name: program.name }, imprints: [] };
+    }
+    const orgIds = userOrgs.map((uo) => uo.organisation_id);
+
+    const corpLinks = await CorporateProject.find({
+      corporateId: { $in: orgIds },
+    })
+      .select("projectId")
+      .lean();
+    const userProjectIds = [
+      ...new Set(
+        corpLinks
+          .flatMap((cp) => (Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]))
+          .filter((id) => id)
+      ),
+    ];
+
+    // Intersect with program's project IDs
+    const targetProjectIds = userProjectIds.filter((id) =>
+      programProjectIds.some((ppId) => ppId.toString() === id.toString())
+    );
+    if (targetProjectIds.length === 0) {
+      return { program: { id: program._id, name: program.name }, imprints: [] };
+    }
+
+    // Get all exams for these projects (no usager filter due to new model)
+    const Exam = require("../models/Exam");
+    const exams = await Exam.find({ projectId: { $in: targetProjectIds } })
+      .select("_id")
+      .lean();
+    if (!exams || exams.length === 0) {
+      return { program: { id: program._id, name: program.name }, imprints: [] };
+    }
+    const examIds = exams.map((e) => e._id);
+
+    // Reuse downstream of existing method
+    const Answer = require("../models/Answer");
+    const answers = await Answer.find({ examId: { $in: examIds } })
+      .select("optionId questionId")
+      .lean();
+    const Question = require("../models/Question");
+    const questions = await Question.find({
+      _id: { $in: [...new Set(answers.map((a) => a.questionId))] },
+    })
+      .select("variableId")
+      .lean();
+    const questionsMap = questions.reduce((m, q) => {
+      m[q._id.toString()] = q;
+      return m;
+    }, {});
+    const Variable = require("../models/Variable");
+    const variables = await Variable.find({
+      _id: {
+        $in: questions
+          .map((q) => q.variableId)
+          .filter((id) => id),
+      },
+      children: { $size: 0 },
+    })
+      .select("name parent children imprintId")
+      .lean();
+    const variablesMap = variables.reduce((m, v) => {
+      m[v._id.toString()] = v;
+      return m;
+    }, {});
+    const Imprint = require("../models/Imprint");
+    const imprintsDocs = await Imprint.find({
+      _id: { $in: variables.map((v) => v.imprintId).filter((id) => id) },
+    })
+      .select("name")
+      .lean();
+    const imprintsMap = imprintsDocs.reduce((m, d) => {
+      m[d._id.toString()] = d;
+      return m;
+    }, {});
+    const Option = require("../models/Option");
+    const options = await Option.find({
+      _id: {
+        $in: [
+          ...new Set(answers.map((a) => a.optionId).filter((id) => id)),
+        ],
+      },
+      value: { $gte: 5 },
+      isItImportant: true,
+    }).lean();
+    const optionsMap = options.reduce((m, o) => {
+      m[o._id.toString()] = o;
+      return m;
+    }, {});
+
+    const validAnswers = answers
+      .filter((a) => {
+        const q = questionsMap[a.questionId?.toString()];
+        if (!q) return false;
+        const v = q.variableId ? variablesMap[q.variableId?.toString()] : null;
+        if (!v || !v.imprintId) return false;
+        const opt = a.optionId ? optionsMap[a.optionId?.toString()] : null;
+        return !!opt;
+      })
+      .map((a) => {
+        const q = questionsMap[a.questionId.toString()];
+        const v = variablesMap[q.variableId.toString()];
+        const im = imprintsMap[v.imprintId.toString()];
+        const opt = optionsMap[a.optionId.toString()];
+        return { variable: v, imprint: im, option: opt };
+      });
+    if (validAnswers.length === 0) {
+      return { program: { id: program._id, name: program.name }, imprints: [] };
+    }
+
+    const parentIds = [
+      ...new Set(
+        validAnswers.map((ans) => ans.variable.parent).filter((id) => id)
+      ),
+    ];
+    const parentVariables = {};
+    if (parentIds.length > 0) {
+      const parents = await Variable.find({
+        _id: { $in: parentIds },
+        parent: null,
+      })
+        .select("_id name")
+        .lean();
+      parents.forEach((p) => (parentVariables[p._id.toString()] = p));
+    }
+
+    const result = {};
+    validAnswers.forEach((ans) => {
+      const variable = ans.variable;
+      const imprint = ans.imprint;
+      const option = ans.option;
+      const imprintId = imprint._id.toString();
+      if (!result[imprintId]) {
+        result[imprintId] = {
+          imprint: { id: imprint._id, name: imprint.name || "Unknown Imprint" },
+          dimensions: {},
+        };
+      }
+      let dimVar = variable;
+      if (variable.parent && parentVariables[variable.parent.toString()]) {
+        dimVar = parentVariables[variable.parent.toString()];
+      }
+      const dimId = dimVar._id.toString();
+      if (!result[imprintId].dimensions[dimId]) {
+        result[imprintId].dimensions[dimId] = {
+          dimension: { id: dimVar._id, name: dimVar.name || "Unknown Dimension" },
+          importantVariables: [],
+        };
+      }
+      const exists = result[imprintId].dimensions[dimId].importantVariables.find(
+        (v) => v.id.toString() === variable._id.toString()
+      );
+      if (!exists) {
+        result[imprintId].dimensions[dimId].importantVariables.push({
+          id: variable._id,
+          name: variable.name || "Unknown Variable",
+          value: option.value,
+          isItImportant: option.isItImportant,
+        });
+      }
+    });
+
+    const imprints = Object.values(result).map((imprintData) => ({
+      ...imprintData,
+      dimensions: Object.values(imprintData.dimensions),
+    }));
+    return { program: { id: program._id, name: program.name }, imprints };
   }
 
   async deleteProgram(id) {

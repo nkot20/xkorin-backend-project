@@ -152,6 +152,28 @@ const hasRole = (roles, role) => {
 // =====================
 
 /**
+ * @swagger
+ * /auth/signin:
+ *   post:
+ *     summary: Authenticate user and set tokens in httpOnly cookies
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/SigninRequest'
+ *     responses:
+ *       200:
+ *         description: Authentication successful; tokens set in cookies; response returns user data
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/SigninResponse'
+ *       401:
+ *         description: Invalid credentials
+ */
+/**
  * @route POST /signin
  * @desc Authenticate user and return access and refresh tokens
  * @access Public
@@ -164,6 +186,37 @@ router.post(
   })
 );
 
+/**
+ * @swagger
+ * tags:
+ *   name: Auth
+ *   description: Authentication and user management
+ */
+
+/**
+ * @swagger
+ * /auth/signup:
+ *   post:
+ *     summary: Signup a new user using Keycloak + Mongo and create Organization link
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/SignupRequest'
+ *     responses:
+ *       201:
+ *         description: User created
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/SignupResponse'
+ *       409:
+ *         description: User already exists
+ *       500:
+ *         description: Internal server error
+ */
 /**
  * @route POST /signup
  * @desc Register a new user (alternative route)

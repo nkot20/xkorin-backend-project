@@ -8,7 +8,7 @@ const organizationSchema = Schema(
   {
     self_organization: {
       type: Boolean,
-      default: false,
+      default: true,
     },
     legalName: {
       type: String,

@@ -164,10 +164,39 @@ router.get(
     "/stats/status-counts",
     asyncHandler(ProgramController.countProgramsByStatus)
   ),
-  router.get(
-    "/affiliatedProgramsByUsagerId/:usagerId",
-    asyncHandler(ProgramController.getProgramsAffiliatedByUsagerId)
-  );
+  // router.get(
+  //   "/affiliatedProgramsByUsagerId/:usagerId",
+  //   asyncHandler(ProgramController.getProgramsAffiliatedByUsagerId)
+  // );
+// New alias using userId (UserOrganisation-based)
+router.get(
+  "/affiliatedProgramsByUserId/:userId",
+  asyncHandler(ProgramController.getProgramsAffiliatedByUsagerId)
+);
+
+/**
+ * @swagger
+ * tags:
+ *   name: Program (Front Office)
+ *   description: Program related endpoints (front-office)
+ */
+
+/**
+ * @swagger
+ * /front-office/program/affiliatedProgramsByUserId/{userId}:
+ *   get:
+ *     summary: List programs affiliated to a user
+ *     tags: [Program (Front Office)]
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Grouped programs by status
+ */
 
 /**
  * @route POST /:programId/candidater
@@ -180,6 +209,7 @@ router.post(
   "/:programId/candidater/:usagerId",
   asyncHandler(candidaterController)
 );
+// New alias using userId
 
 /**
  * @route GET /participants/:id
@@ -258,28 +288,68 @@ router.get(
   asyncHandler(ProgramController.listProgramsWithParticipantCount)
 );
 
-/**
- * @route GET /:programId/candidatures/:usagerId
- * @desc Get list of candidatures of a user for a program with detailed information
- * @access Public
- * @param {string} programId - The ID of the program
- * @param {string} usagerId - The ID of the user
- */
+
+// router.get(
+//   "/:programId/candidatures/:usagerId",
+//   asyncHandler(ProgramController.getUserCandidatures)
+// );
+// New alias using userId
 router.get(
-  "/:programId/candidatures/:usagerId",
+  "/:programId/candidatures/user/:userId",
   asyncHandler(ProgramController.getUserCandidatures)
 );
 
+
 /**
- * @route GET /application/:usagerId
- * @desc Get list of all application of a user across all programs with detailed information
- * @access Public
- * @param {string} usagerId - The ID of the user
+ * @swagger
+ * /front-office/program/{programId}/candidatures/user/{userId}:
+ *   get:
+ *     summary: List candidatures of a user for a program
+ *     tags: [Program (Front Office)]
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: List of candidatures
  */
+
+
+// router.get(
+//   "/application/:usagerId",
+//   asyncHandler(ProgramController.getAllUserCandidatures)
+// );
+// New alias using userId
 router.get(
-  "/application/:usagerId",
+  "/application/user/:userId",
   asyncHandler(ProgramController.getAllUserCandidatures)
 );
+
+
+/**
+ * @swagger
+ * /front-office/program/application/user/{userId}:
+ *   get:
+ *     summary: List all candidatures of a user across programs
+ *     tags: [Program (Front Office)]
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: List of candidatures
+ */
 
 /**
  * @route GET /application/:programProjectId/detail
@@ -324,15 +394,39 @@ router.get(
   asyncHandler(ProgramController.getProgramPhasesWithStepsAndStatuses)
 );
 
-/**
- * @route GET /:programId/user/:usagerId/important-variables
- * @desc Get important variables for a program and user
- * @access Public
- */
+
+// router.get(
+//   "/:programId/user/:usagerId/important-variables",
+//   asyncHandler(ProgramController.getImportantVariables)
+// );
+// New alias using userId
 router.get(
-  "/:programId/user/:usagerId/important-variables",
+  "/:programId/user/:userId/important-variables",
   asyncHandler(ProgramController.getImportantVariables)
 );
+
+
+/**
+ * @swagger
+ * /front-office/program/{programId}/user/{userId}/important-variables:
+ *   get:
+ *     summary: Get important variables for a user in a program
+ *     tags: [Program (Front Office)]
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Important variables grouped by imprint and dimension
+ */
 
 /**
  * @route GET /:programId/demographic-stats

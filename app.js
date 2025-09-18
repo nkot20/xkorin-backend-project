@@ -176,6 +176,13 @@ app.use("/public", express.static(path.join(__dirname, "public")));
 
 app.use("/xkorin/api/v1", indexRouter);
 
+// Swagger docs (disabled in production)
+if (process.env.NODE_ENV !== 'production') {
+  const swaggerUi = require('swagger-ui-express');
+  const swaggerSpec = require('./docs/swagger');
+  app.use('/xkorin/api/v1/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, { explorer: true }));
+}
+
 // Catch 404 and forward to error handler
 app.use(errorHandler);
 

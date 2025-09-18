@@ -12,6 +12,7 @@ const Usager = require("../models/Usager");
 const PhaseProgram = require("../models/PhaseProgram");
 const Program = require("../models/Program");
 const ProgramProjectStepService = require("../services/ProgramProjectStepService");
+const mongoose = require("mongoose");
 const handleErrorResponse = (res, error, lang = "fr") => {
   const statusCode = error.statusCode || 500;
   const message =
@@ -326,11 +327,20 @@ class ProgramController {
 
   async getProgramsAffiliatedByUsagerId(req, res) {
     try {
-      const usagerId = req.params.usagerId;
-
-      const response = await ProgramService.getProgramsAffiliatedByUsagerId(
-        usagerId
-      );
+      const usagerId = req.params.userId || req.params.usagerId;
+      let response;
+      // If param corresponds to a User, use new UserOrganisation-based flow
+      const maybeUser =
+        mongoose.Types.ObjectId.isValid(usagerId)
+          ? await User.findById(usagerId).lean()
+          : null;
+      if (maybeUser) {
+        response = await ProgramService.getProgramsAffiliatedByUserId(
+          maybeUser._id
+        );
+      } else {
+        response = await ProgramService.getProgramsAffiliatedByUsagerId(usagerId);
+      }
 
       res.status(200).json(response);
     } catch (error) {
@@ -682,11 +692,21 @@ class ProgramController {
    */
   async getUserCandidatures(req, res) {
     try {
-      const { programId, usagerId } = req.params;
-      const candidatures = await ProgramService.getUserCandidatures(
-        programId,
-        usagerId
-      );
+      const programId = req.params.programId;
+      const usagerId = req.params.userId || req.params.usagerId;
+      let candidatures;
+      const maybeUser =
+        mongoose.Types.ObjectId.isValid(usagerId)
+          ? await User.findById(usagerId).lean()
+          : null;
+      if (maybeUser) {
+        candidatures = await ProgramService.getUserCandidaturesByUser(
+          programId,
+          maybeUser._id
+        );
+      } else {
+        candidatures = await ProgramService.getUserCandidatures(programId, usagerId);
+      }
       res.status(200).json({ candidatures });
     } catch (error) {
       logger.error("Error fetching user candidatures:", error);
@@ -704,10 +724,19 @@ class ProgramController {
    */
   async getAllUserCandidatures(req, res) {
     try {
-      const { usagerId } = req.params;
-      const candidatures = await ProgramService.getAllUserCandidatures(
-        usagerId
-      );
+      const usagerId = req.params.userId || req.params.usagerId;
+      let candidatures;
+      const maybeUser =
+        mongoose.Types.ObjectId.isValid(usagerId)
+          ? await User.findById(usagerId).lean()
+          : null;
+      if (maybeUser) {
+        candidatures = await ProgramService.getAllUserCandidaturesByUser(
+          maybeUser._id
+        );
+      } else {
+        candidatures = await ProgramService.getAllUserCandidatures(usagerId);
+      }
       res.status(200).json({ candidatures });
     } catch (error) {
       logger.error("Error fetching all user candidatures:", error);
@@ -1389,7 +1418,8 @@ class ProgramController {
    */
   async getImportantVariables(req, res) {
     try {
-      const { programId, usagerId } = req.params;
+      const programId = req.params.programId;
+      const usagerId = req.params.userId || req.params.usagerId;
 
       if (!programId || !usagerId) {
         return res.status(400).json({
@@ -1399,14 +1429,24 @@ class ProgramController {
         });
       }
 
-      logger.info(
-        `Request to get important variables for program: ${programId}, user: ${usagerId}`
-      );
+      logger.info(`Request to get important variables for program: ${programId}, user: ${usagerId}`);
 
-      const importantVariables = await ProgramService.getImportantVariables(
-        programId,
-        usagerId
-      );
+      let importantVariables;
+      const maybeUser =
+        mongoose.Types.ObjectId.isValid(usagerId)
+          ? await User.findById(usagerId).lean()
+          : null;
+      if (maybeUser) {
+        importantVariables = await ProgramService.getImportantVariablesByUser(
+          programId,
+          maybeUser._id
+        );
+      } else {
+        importantVariables = await ProgramService.getImportantVariables(
+          programId,
+          usagerId
+        );
+      }
 
       logger.info(`Successfully retrieved important variables`);
 
