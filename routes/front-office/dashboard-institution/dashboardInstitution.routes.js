@@ -47,9 +47,9 @@ router.get(
  * @access Public (you might want to add authentication middleware)
  */
 router.get(
-  "/programs/status-comparison",
+  "/programs/status-comparison/:institutionId",
   asyncHandler(async (req, res) => {
-    await DashboardInstitutionController.getProgramStatusComparison(req, res);
+    await DashboardInstitutionController.getProgramStatusDistribution(req, res);
   })
 );
 
