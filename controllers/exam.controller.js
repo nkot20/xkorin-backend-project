@@ -102,13 +102,13 @@ class ExamController {
 
       // Ensure CorporateProject link exists
       let corporateProject = await CorporateProject.findOne({
-        corporateId: organizationId,
+        userOrganisationId: userOrganisationId,
         projectId: projectId,
       });
 
       if (!corporateProject) {
         corporateProject = await CorporateProject.create({
-          corporateId: [organizationId],
+          userOrganisationId: [userOrganisationId],
           projectId: [projectId],
           isOwner: true,
         });
@@ -211,9 +211,10 @@ class ExamController {
           .json({ success: false, message: "UserOrganisation not found" });
       }
 
-      const orgId = userOrg.organisation_id;
-      // Find projects linked to this organization
-      const corpLinks = await CorporateProject.find({ corporateId: orgId })
+      // Find projects linked to this user organization
+      const corpLinks = await CorporateProject.find({
+        userOrganisationId: userOrganisationId,
+      })
         .select("projectId")
         .lean();
       const projectIds = [
@@ -260,10 +261,10 @@ class ExamController {
           .status(404)
           .json({ success: false, message: "UserOrganisation not found" });
       }
-      const orgId = userOrg.organisation_id;
-
-      // Get projects for this organisation
-      const corpLinks = await CorporateProject.find({ corporateId: orgId })
+      // Get projects for this user organisation
+      const corpLinks = await CorporateProject.find({
+        userOrganisationId: userOrganisationId,
+      })
         .select("projectId")
         .lean();
       const projectIds = [

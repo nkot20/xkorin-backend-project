@@ -4,17 +4,17 @@ const { Schema } = require("mongoose");
 
 const CorporateProjectSchema = new mongoose.Schema(
   {
-    corporateId: [
+    userOrganisationId: [
       {
         type: Schema.Types.ObjectId,
-        ref: "organization",
+        ref: "userOrganization",
         required: true,
       },
     ],
     projectId: [
       {
         type: Schema.Types.ObjectId,
-        ref: "project",
+        ref: "Project",
         required: true,
       },
     ],
