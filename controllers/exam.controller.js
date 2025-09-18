@@ -15,6 +15,31 @@ const CorporateProject = require("../models/CorporateProject");
 const Exam = require("../models/Exam");
 
 class ExamController {
+  /**
+   * Helper method to get user ID from UserOrganisation
+   * @param {string} userOrganisationId - The UserOrganisation ID
+   * @returns {Promise<Object>} Object containing userId and userOrg
+   * @throws {Error} If UserOrganisation not found or no user associated
+   */
+  async getUserFromOrganisation(userOrganisationId) {
+    const userOrg = await UserOrganisation.findById(userOrganisationId)
+      .populate("user_id")
+      .lean();
+    if (!userOrg) {
+      throw new Error("UserOrganisation not found");
+    }
+
+    const userId = userOrg.user_id[0] || userOrg.user_id;
+    if (!userId) {
+      throw new Error("No user associated with this organization");
+    }
+
+    return {
+      userId: userId._id || userId,
+      userOrg,
+    };
+  }
+
   async createExam(req, res) {
     try {
       const examData = {
@@ -56,15 +81,21 @@ class ExamController {
       }
 
       // Validate user-organization link
-      const userOrg = await UserOrganisation.findById(userOrganisationId).lean();
+      const userOrg = await UserOrganisation.findById(
+        userOrganisationId
+      ).lean();
       if (!userOrg) {
-        return res.status(404).json({ success: false, message: "UserOrganisation not found" });
+        return res
+          .status(404)
+          .json({ success: false, message: "UserOrganisation not found" });
       }
 
       // Ensure the project exists
       const project = await Project.findById(projectId).lean();
       if (!project) {
-        return res.status(404).json({ success: false, message: "Project not found" });
+        return res
+          .status(404)
+          .json({ success: false, message: "Project not found" });
       }
 
       const organizationId = userOrg.organisation_id;
@@ -84,7 +115,10 @@ class ExamController {
       }
 
       // Create the exam; status defaults handled by service
-      const examPayload = { projectId, corporateProjectId: corporateProject._id };
+      const examPayload = {
+        projectId,
+        corporateProjectId: corporateProject._id,
+      };
       if (aim) examPayload.aim = aim;
       if (amount) examPayload.amount = amount;
       const createdExam = await ExamService.createExam(examPayload);
@@ -168,7 +202,9 @@ class ExamController {
     try {
       const { userOrganisationId } = req.params;
 
-      const userOrg = await UserOrganisation.findById(userOrganisationId).lean();
+      const userOrg = await UserOrganisation.findById(
+        userOrganisationId
+      ).lean();
       if (!userOrg) {
         return res
           .status(404)
@@ -183,7 +219,9 @@ class ExamController {
       const projectIds = [
         ...new Set(
           corpLinks
-            .flatMap((cp) => (Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]))
+            .flatMap((cp) =>
+              Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]
+            )
             .filter((id) => id)
         ),
       ];
@@ -214,7 +252,9 @@ class ExamController {
     try {
       const { userOrganisationId } = req.params;
 
-      const userOrg = await UserOrganisation.findById(userOrganisationId).lean();
+      const userOrg = await UserOrganisation.findById(
+        userOrganisationId
+      ).lean();
       if (!userOrg) {
         return res
           .status(404)
@@ -229,7 +269,9 @@ class ExamController {
       const projectIds = [
         ...new Set(
           corpLinks
-            .flatMap((cp) => (Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]))
+            .flatMap((cp) =>
+              Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]
+            )
             .filter((id) => id)
         ),
       ];
@@ -240,7 +282,10 @@ class ExamController {
         projectId: { $in: projectIds },
       })
         .populate({ path: "programId", select: "name acronym logoProgram" })
-        .populate({ path: "projectId", select: "title createdAt financingNeeds" })
+        .populate({
+          path: "projectId",
+          select: "title createdAt financingNeeds",
+        })
         .lean();
 
       const exams = await Exam.find({ projectId: { $in: projectIds } })
@@ -263,7 +308,10 @@ class ExamController {
 
       return res.status(200).json(result);
     } catch (error) {
-      logger.error("Error in getExamsProgramProjectsByUserOrganisation:", error);
+      logger.error(
+        "Error in getExamsProgramProjectsByUserOrganisation:",
+        error
+      );
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           code: error.code,
@@ -663,6 +711,52 @@ class ExamController {
     }
   }
 
+  /**
+   * Get all exams with their categories for a specific user organization
+   * @route GET /user-organisations/:userOrganisationId/categories
+   */
+  async getExamsWithCategoriesByUserOrganisation(req, res) {
+    try {
+      const { userOrganisationId } = req.params;
+
+      // Get user from organization using helper
+      const { userId } = await this.getUserFromOrganisation(userOrganisationId);
+      const examsWithCategories = await ExamService.getExamsWithCategories(
+        userId
+      );
+
+      return res.status(200).json(examsWithCategories);
+    } catch (error) {
+      if (error.message === "UserOrganisation not found") {
+        return res.status(404).json({
+          success: false,
+          message: "UserOrganisation not found",
+        });
+      }
+
+      if (error.message === "No user associated with this organization") {
+        return res.status(404).json({
+          success: false,
+          message: "No user associated with this organization",
+        });
+      }
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      }
+
+      logger.error(
+        `Error in getExamsWithCategoriesByUserOrganisation: ${error.message}`
+      );
+      return res.status(500).json({
+        message: "Internal server error while retrieving exams with categories",
+      });
+    }
+  }
+
   async getExamsProgramProjects(req, res) {
     try {
       const { usagerId } = req.params;
@@ -736,6 +830,66 @@ class ExamController {
       logger.error(`Error fetching user applied programs: ${error.message}`, {
         error,
       });
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          success: false,
+          code: error.code,
+          message: error.getMessage(),
+        });
+      }
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to fetch user applied programs",
+        error: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get programs that a user organization has applied to with their statuses
+   *
+   * @param {Object} req - Request object
+   * @param {Object} res - Response object
+   * @returns {Object} List of programs the user has applied to with statuses
+   */
+  async getUserAppliedProgramsByUserOrganisation(req, res) {
+    try {
+      const { userOrganisationId } = req.params;
+
+      // Get user from organization using helper
+      const { userId } = await this.getUserFromOrganisation(userOrganisationId);
+
+      const candidatureService = require("../services/CandidatureService");
+      const result = await candidatureService.getUserAppliedPrograms(userId);
+
+      return res.status(200).json({
+        success: true,
+        count: result.count,
+        data: result.data,
+      });
+    } catch (error) {
+      if (error.message === "UserOrganisation not found") {
+        return res.status(404).json({
+          success: false,
+          message: "UserOrganisation not found",
+        });
+      }
+
+      if (error.message === "No user associated with this organization") {
+        return res.status(404).json({
+          success: false,
+          message: "No user associated with this organization",
+        });
+      }
+
+      logger.error(
+        `Error fetching user applied programs by organization: ${error.message}`,
+        {
+          error,
+        }
+      );
 
       if (error instanceof CustomError) {
         return res.status(error.status).json({

@@ -64,19 +64,104 @@ router.post(
 );
 
 /**
- * @route GET /:usagerId
- * @desc Get all exams for a specific person
+ * @route GET /:userOrganisationId/user-organisation
+ * @desc Get all exams for a specific user organization
  * @access Public
  */
+/**
+ * @swagger
+ * /front-office/exam/{userOrganisationId}/user-organisation:
+ *   get:
+ *     summary: Get all exams for a specific user organization
+ *     tags: [Exam]
+ *     parameters:
+ *       - in: path
+ *         name: userOrganisationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of UserOrganisation document
+ *     responses:
+ *       200:
+ *         description: List of exams for the user organization
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   _id:
+ *                     type: string
+ *                   projectId:
+ *                     type: string
+ *                   status:
+ *                     type: string
+ *                   score:
+ *                     type: number
+ *                   audited:
+ *                     type: boolean
+ *                   createdAt:
+ *                     type: string
+ *                     format: date-time
+ *       404:
+ *         description: UserOrganisation not found
+ *       500:
+ *         description: Internal server error
+ */
 router.get(
-  "/:usagerId/usager",
-  asyncHandler(examController.getExamsByUsagerId)
+  "/:userOrganisationId/user-organisation",
+  asyncHandler(examController.getExamsByUserOrganisationId)
 );
 
 /**
  * @route GET /details/:examId
  * @desc Get details of an exam by ID
  * @access Public
+ */
+/**
+ * @swagger
+ * /front-office/exam/details/{examId}:
+ *   get:
+ *     summary: Get details of an exam by ID
+ *     tags: [Exam]
+ *     parameters:
+ *       - in: path
+ *         name: examId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the exam
+ *     responses:
+ *       200:
+ *         description: Exam details retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 _id:
+ *                   type: string
+ *                 projectId:
+ *                   type: string
+ *                 usagerId:
+ *                   type: string
+ *                 corporateProjectId:
+ *                   type: string
+ *                 status:
+ *                   type: string
+ *                   enum: [todo, "in progress", completed]
+ *                 score:
+ *                   type: number
+ *                 audited:
+ *                   type: boolean
+ *                 createdAt:
+ *                   type: string
+ *                   format: date-time
+ *       404:
+ *         description: Exam not found
+ *       500:
+ *         description: Internal server error
  */
 router.get("/details/:examId", asyncHandler(examController.getExamDetailsById));
 
@@ -85,6 +170,43 @@ router.get("/details/:examId", asyncHandler(examController.getExamDetailsById));
  * @desc Get all exams
  * @access Public
  */
+/**
+ * @swagger
+ * /front-office/exam/all/exams:
+ *   get:
+ *     summary: Get all exams
+ *     tags: [Exam]
+ *     responses:
+ *       200:
+ *         description: List of all exams retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   _id:
+ *                     type: string
+ *                   projectId:
+ *                     type: string
+ *                   usagerId:
+ *                     type: string
+ *                   corporateProjectId:
+ *                     type: string
+ *                   status:
+ *                     type: string
+ *                     enum: [todo, "in progress", completed]
+ *                   score:
+ *                     type: number
+ *                   audited:
+ *                     type: boolean
+ *                   createdAt:
+ *                     type: string
+ *                     format: date-time
+ *       500:
+ *         description: Internal server error
+ */
 router.get("/all/exams", asyncHandler(examController.getAllExams));
 
 /**
@@ -92,15 +214,93 @@ router.get("/all/exams", asyncHandler(examController.getAllExams));
  * @desc Get all exams related to an institution
  * @access Public
  */
+/**
+ * @swagger
+ * /front-office/exam/all/{institutionId}:
+ *   get:
+ *     summary: Get all exams related to an institution
+ *     tags: [Exam]
+ *     parameters:
+ *       - in: path
+ *         name: institutionId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the institution
+ *     responses:
+ *       200:
+ *         description: List of exams related to the institution
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   _id:
+ *                     type: string
+ *                   projectId:
+ *                     type: string
+ *                   usagerId:
+ *                     type: string
+ *                   corporateProjectId:
+ *                     type: string
+ *                   status:
+ *                     type: string
+ *                     enum: [todo, "in progress", completed]
+ *                   score:
+ *                     type: number
+ *                   audited:
+ *                     type: boolean
+ *                   createdAt:
+ *                     type: string
+ *                     format: date-time
+ *       400:
+ *         description: Bad request
+ *       500:
+ *         description: Internal server error
+ */
 router.get(
   "/all/:institutionId",
   asyncHandler(examController.getExamsByInstitution)
 );
 
 /**
- * @route GET /programs/:programId/users/cci
+ * @route GET /programs/:programId/users/confidence-index
  * @desc Get CCI for all users in a specific program
  * @access Public
+ */
+/**
+ * @swagger
+ * /front-office/exam/programs/{programId}/users/confidence-index:
+ *   get:
+ *     summary: Get Confidence Index for all users in a specific program
+ *     tags: [Exam]
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the program
+ *     responses:
+ *       200:
+ *         description: Confidence indices for all users in the program
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   usagerId:
+ *                     type: string
+ *                   confidenceIndex:
+ *                     type: number
+ *                   userName:
+ *                     type: string
+ *       500:
+ *         description: Internal server error
  */
 router.get(
   "/programs/:programId/users/confidence-index",
@@ -116,6 +316,66 @@ router.get(
  *  - global: {totalProjects, statusDistribution} for all projects
  * Each statusDistribution contains count and percentage for each status (completed, in progress, audited)
  */
+/**
+ * @swagger
+ * /front-office/exam/project-stats/{usagerId}:
+ *   get:
+ *     summary: Get project statistics for a specific user and global statistics
+ *     tags: [Exam]
+ *     parameters:
+ *       - in: path
+ *         name: usagerId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the user
+ *     responses:
+ *       200:
+ *         description: Project statistics for user and global
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 user:
+ *                   type: object
+ *                   properties:
+ *                     totalProjects:
+ *                       type: number
+ *                     statusDistribution:
+ *                       type: object
+ *                       properties:
+ *                         completed:
+ *                           type: object
+ *                           properties:
+ *                             count:
+ *                               type: number
+ *                             percentage:
+ *                               type: number
+ *                         inProgress:
+ *                           type: object
+ *                           properties:
+ *                             count:
+ *                               type: number
+ *                             percentage:
+ *                               type: number
+ *                         audited:
+ *                           type: object
+ *                           properties:
+ *                             count:
+ *                               type: number
+ *                             percentage:
+ *                               type: number
+ *                 global:
+ *                   type: object
+ *                   properties:
+ *                     totalProjects:
+ *                       type: number
+ *                     statusDistribution:
+ *                       type: object
+ *       500:
+ *         description: Internal server error
+ */
 router.get(
   "/project-stats/:usagerId",
   asyncHandler(examController.getProjectStatistics)
@@ -128,6 +388,58 @@ router.get(
  * @desc if programId and projectId are not provided: global indices for all exams
  * @access Public
  * @returns {Object} Monthly data containing min, max, avg and user-specific CCI values
+ */
+/**
+ * @swagger
+ * /front-office/exam/confidence-index-evolution/{usagerId}/{programId}/{projectId}:
+ *   get:
+ *     summary: Get evolution of the confidence index (min, max, avg, user)
+ *     tags: [Exam]
+ *     parameters:
+ *       - in: path
+ *         name: usagerId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the user
+ *       - in: path
+ *         name: programId
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Optional ID of the program
+ *       - in: path
+ *         name: projectId
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Optional ID of the project
+ *     responses:
+ *       200:
+ *         description: Monthly confidence index evolution data
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   month:
+ *                     type: string
+ *                   year:
+ *                     type: number
+ *                   min:
+ *                     type: number
+ *                   max:
+ *                     type: number
+ *                   avg:
+ *                     type: number
+ *                   user:
+ *                     type: number
+ *       400:
+ *         description: usagerId is required
+ *       500:
+ *         description: Internal server error
  */
 router.get(
   "/confidence-index-evolution/:usagerId/:programId?/:projectId?",
@@ -142,6 +454,60 @@ router.get(
  *  - user: User's initialIndex, auditedIndex, lastIndex and graduated (change from last) if usagerId provided
  *  - global: Global stats with average initialIndex, auditedIndex, lastIndex and graduated for all users
  */
+/**
+ * @swagger
+ * /front-office/exam/programs/{programId}/confidence-indices/{usagerId}:
+ *   get:
+ *     summary: Get comprehensive confidence indices for a program
+ *     tags: [Exam]
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the program
+ *       - in: path
+ *         name: usagerId
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Optional ID of the user
+ *     responses:
+ *       200:
+ *         description: Comprehensive confidence indices for the program
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 user:
+ *                   type: object
+ *                   properties:
+ *                     initialIndex:
+ *                       type: number
+ *                     auditedIndex:
+ *                       type: number
+ *                     lastIndex:
+ *                       type: number
+ *                     graduated:
+ *                       type: number
+ *                 global:
+ *                   type: object
+ *                   properties:
+ *                     initialIndex:
+ *                       type: number
+ *                     auditedIndex:
+ *                       type: number
+ *                     lastIndex:
+ *                       type: number
+ *                     graduated:
+ *                       type: number
+ *       400:
+ *         description: programId is required
+ *       500:
+ *         description: Internal server error
+ */
 router.get(
   "/programs/:programId/confidence-indices/:usagerId?",
   asyncHandler(examController.getProgramConfidenceIndices)
@@ -155,6 +521,66 @@ router.get(
  *  - user: User's initialIndex, auditedIndex, lastIndex and graduated (change from last) if usagerId provided
  *  - global: Global stats with average initialIndex, auditedIndex, lastIndex and graduated for all users
  */
+/**
+ * @swagger
+ * /front-office/exam/programs/{programId}/projects/{projectId}/confidence-indices/{usagerId}:
+ *   get:
+ *     summary: Get comprehensive confidence indices for a specific program and project
+ *     tags: [Exam]
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the program
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the project
+ *       - in: path
+ *         name: usagerId
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Optional ID of the user
+ *     responses:
+ *       200:
+ *         description: Comprehensive confidence indices for the program and project
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 user:
+ *                   type: object
+ *                   properties:
+ *                     initialIndex:
+ *                       type: number
+ *                     auditedIndex:
+ *                       type: number
+ *                     lastIndex:
+ *                       type: number
+ *                     graduated:
+ *                       type: number
+ *                 global:
+ *                   type: object
+ *                   properties:
+ *                     initialIndex:
+ *                       type: number
+ *                     auditedIndex:
+ *                       type: number
+ *                     lastIndex:
+ *                       type: number
+ *                     graduated:
+ *                       type: number
+ *       400:
+ *         description: programId and projectId are required
+ *       500:
+ *         description: Internal server error
+ */
 router.get(
   "/programs/:programId/projects/:projectId/confidence-indices/:usagerId?",
   asyncHandler(examController.getProgramProjectConfidenceIndices)
@@ -165,19 +591,192 @@ router.get(
  * @desc Get all exams with their categories for a specific user
  * @access Public
  */
+/**
+ * @swagger
+ * /front-office/exam/usagers/{usagerId}/categories:
+ *   get:
+ *     summary: Get all exams with their categories for a specific user
+ *     tags: [Exam]
+ *     parameters:
+ *       - in: path
+ *         name: usagerId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the user
+ *     responses:
+ *       200:
+ *         description: List of exams with their categories
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   _id:
+ *                     type: string
+ *                   projectId:
+ *                     type: string
+ *                   usagerId:
+ *                     type: string
+ *                   status:
+ *                     type: string
+ *                   score:
+ *                     type: number
+ *                   categories:
+ *                     type: array
+ *                     items:
+ *                       type: object
+ *                       properties:
+ *                         _id:
+ *                           type: string
+ *                         name:
+ *                           type: string
+ *       500:
+ *         description: Internal server error
+ */
 router.get(
   "/usagers/:usagerId/categories",
   asyncHandler(examController.getExamsWithCategories)
 );
 
 /**
- * @route GET /usagers/:usagerId/program-projects
- * @desc Get all exams with their program-project relationships for a specific user
+ * @route GET /user-organisations/:userOrganisationId/categories
+ * @desc Get all exams with their categories for a specific user organization
  * @access Public
  */
+/**
+ * @swagger
+ * /front-office/exam/user-organisations/{userOrganisationId}/categories:
+ *   get:
+ *     summary: Get all exams with their categories for a user organization
+ *     tags: [Exam]
+ *     parameters:
+ *       - in: path
+ *         name: userOrganisationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of UserOrganisation document
+ *     responses:
+ *       200:
+ *         description: List of exams with their categories
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   _id:
+ *                     type: string
+ *                   projectId:
+ *                     type: string
+ *                   usagerId:
+ *                     type: string
+ *                   status:
+ *                     type: string
+ *                   score:
+ *                     type: number
+ *                   categories:
+ *                     type: array
+ *                     items:
+ *                       type: object
+ *                       properties:
+ *                         _id:
+ *                           type: string
+ *                         name:
+ *                           type: string
+ *       404:
+ *         description: UserOrganisation not found
+ *       500:
+ *         description: Internal server error
+ */
 router.get(
-  "/usagers/:usagerId/program-projects",
-  asyncHandler(examController.getExamsProgramProjects)
+  "/user-organisations/:userOrganisationId/categories",
+  asyncHandler(examController.getExamsWithCategoriesByUserOrganisation)
+);
+
+/**
+ * @route GET /user-organisations/:userOrganisationId/program-projects
+ * @desc Get all exams with their program-project relationships for a specific user organization
+ * @access Public
+ */
+/**
+ * @swagger
+ * /front-office/exam/user-organisations/{userOrganisationId}/program-projects:
+ *   get:
+ *     summary: Get all exams with their program-project relationships for a user organization
+ *     tags: [Exam]
+ *     parameters:
+ *       - in: path
+ *         name: userOrganisationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of UserOrganisation document
+ *     responses:
+ *       200:
+ *         description: List of exams with program-project relationships
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   programProjectId:
+ *                     type: string
+ *                   program:
+ *                     type: object
+ *                     properties:
+ *                       _id:
+ *                         type: string
+ *                       name:
+ *                         type: string
+ *                       acronym:
+ *                         type: string
+ *                       logoProgram:
+ *                         type: string
+ *                   project:
+ *                     type: object
+ *                     properties:
+ *                       _id:
+ *                         type: string
+ *                       title:
+ *                         type: string
+ *                       createdAt:
+ *                         type: string
+ *                         format: date-time
+ *                       financingNeeds:
+ *                         type: number
+ *                   phases_status:
+ *                     type: object
+ *                   exams:
+ *                     type: array
+ *                     items:
+ *                       type: object
+ *                       properties:
+ *                         _id:
+ *                           type: string
+ *                         projectId:
+ *                           type: string
+ *                         status:
+ *                           type: string
+ *                         score:
+ *                           type: number
+ *                         createdAt:
+ *                           type: string
+ *                           format: date-time
+ *       404:
+ *         description: UserOrganisation not found
+ *       500:
+ *         description: Internal server error
+ */
+router.get(
+  "/user-organisations/:userOrganisationId/program-projects",
+  asyncHandler(examController.getExamsProgramProjectsByUserOrganisation)
 );
 
 /**
@@ -185,9 +784,105 @@ router.get(
  * @desc Get all programs that a user has applied to with their statuses
  * @access Public
  */
+/**
+ * @swagger
+ * /front-office/exam/usagers/{usagerId}/applied-programs:
+ *   get:
+ *     summary: Get all programs that a user has applied to with their statuses
+ *     tags: [Exam]
+ *     parameters:
+ *       - in: path
+ *         name: usagerId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the user
+ *     responses:
+ *       200:
+ *         description: List of programs the user has applied to
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 count:
+ *                   type: number
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       programId:
+ *                         type: string
+ *                       programName:
+ *                         type: string
+ *                       status:
+ *                         type: string
+ *                       appliedAt:
+ *                         type: string
+ *                         format: date-time
+ *       500:
+ *         description: Internal server error
+ */
 router.get(
   "/usagers/:usagerId/applied-programs",
   asyncHandler(examController.getUserAppliedPrograms)
+);
+
+/**
+ * @route GET /user-organisations/:userOrganisationId/applied-programs
+ * @desc Get all programs that a user organization has applied to with their statuses
+ * @access Public
+ */
+/**
+ * @swagger
+ * /front-office/exam/user-organisations/{userOrganisationId}/applied-programs:
+ *   get:
+ *     summary: Get all programs that a user organization has applied to
+ *     tags: [Exam]
+ *     parameters:
+ *       - in: path
+ *         name: userOrganisationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of UserOrganisation document
+ *     responses:
+ *       200:
+ *         description: List of programs the user organization has applied to
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 count:
+ *                   type: number
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       programId:
+ *                         type: string
+ *                       programName:
+ *                         type: string
+ *                       status:
+ *                         type: string
+ *                       appliedAt:
+ *                         type: string
+ *                         format: date-time
+ *       404:
+ *         description: UserOrganisation not found
+ *       500:
+ *         description: Internal server error
+ */
+router.get(
+  "/user-organisations/:userOrganisationId/applied-programs",
+  asyncHandler(examController.getUserAppliedProgramsByUserOrganisation)
 );
 
 module.exports = router;
