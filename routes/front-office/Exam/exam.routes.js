@@ -12,9 +12,12 @@ const authenticateKeycloak = require("../../../middlewares/keycloakAuth.middlewa
 
 router.use(authenticateKeycloak);
 const examCreateSchema = Joi.object({
-  usagerId: Joi.string().optional(),
-  projectId: Joi.string().optional(),
-});
+  userOrganisationId: Joi.string().length(24).required(),
+  projectId: Joi.string().length(24).required(),
+  // Optional extra fields
+  aim: Joi.string().optional(),
+  amount: Joi.number().optional(),
+}).unknown(false);
 
 /**
  * @route POST /create
@@ -22,10 +25,42 @@ const examCreateSchema = Joi.object({
  * @access Public
  * @param {Object} body - Exam data including institutionId, usagerId, aim, and amount
  */
+/**
+ * @swagger
+ * /front-office/exam/create:
+ *   post:
+ *     summary: Create an exam for a user's organization and link project to organization
+ *     tags: [Exam]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [userOrganisationId, projectId]
+ *             properties:
+ *               userOrganisationId:
+ *                 type: string
+ *                 description: ID of UserOrganisation document
+ *               projectId:
+ *                 type: string
+ *                 description: ID of Project document
+ *               aim:
+ *                 type: string
+ *               amount:
+ *                 type: number
+ *     responses:
+ *       201:
+ *         description: Exam created and CorporateProject ensured
+ *       400:
+ *         description: Missing or invalid parameters
+ *       404:
+ *         description: UserOrganisation or Project not found
+ */
 router.post(
   "/create",
   validateSchema(examCreateSchema), // Middleware de validation
-  asyncHandler(examController.createExam)
+  asyncHandler(examController.createExamForUserOrganisation)
 );
 
 /**
@@ -61,17 +96,6 @@ router.get(
   "/all/:institutionId",
   asyncHandler(examController.getExamsByInstitution)
 );
-//done
-router.get(
-  "/usagers/:usagerId/exams/count",
-  asyncHandler(examController.getExamCountByUsagerId)
-);
-
-//done
-router.get(
-  "/usagers/:usagerId/programs/:programId/confidence-index",
-  asyncHandler(examController.getConfidenceIndexByUsagerAndProgram)
-);
 
 /**
  * @route GET /programs/:programId/users/cci
@@ -81,18 +105,6 @@ router.get(
 router.get(
   "/programs/:programId/users/confidence-index",
   asyncHandler(examController.getAllUsersCCIForProgram)
-);
-
-router.get("/countAll", asyncHandler(examController.getTotalExam));
-
-router.get(
-  "/audit-percentage",
-  asyncHandler(examController.getAuditPercentage)
-);
-
-router.get(
-  "/audit-percentage/:usagerId",
-  asyncHandler(examController.getAuditPercentageByUsager)
 );
 
 /**
@@ -176,26 +188,6 @@ router.get(
 router.get(
   "/usagers/:usagerId/applied-programs",
   asyncHandler(examController.getUserAppliedPrograms)
-);
-
-router.get(
-  "/global-monthly-min-cci",
-  asyncHandler(examController.getGlobalMonthlyMinCCIForLast12Months)
-);
-
-router.get(
-  "/global-monthly-max-cci",
-  asyncHandler(examController.getGlobalMonthlyMaxCCIForLast12Months)
-);
-
-router.get(
-  "/global-monthly-avg-cci",
-  asyncHandler(examController.getGlobalMonthlyAvgCCIForLast12Months)
-);
-
-router.get(
-  "/user-monthly-cci/:usagerId",
-  asyncHandler(examController.getUserMonthlyCCIForLast12Months)
 );
 
 module.exports = router;

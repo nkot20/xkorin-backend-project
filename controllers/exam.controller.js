@@ -10,6 +10,9 @@ const Participant = require("../models/Participant");
 const UserNotFoundError = require("../exceptions/UserNotFoundError");
 const User = require("../models/User");
 const Program = require("../models/Program");
+const UserOrganisation = require("../models/UserOrganisation");
+const CorporateProject = require("../models/CorporateProject");
+const Exam = require("../models/Exam");
 
 class ExamController {
   async createExam(req, res) {
@@ -32,6 +35,74 @@ class ExamController {
       } else {
         throw new GeneralInternalServerError();
       }
+    }
+  }
+
+  /**
+   * Create an exam for a user's organization and link project to organization
+   * Required body: { userOrganisationId, projectId }
+   * - Ensures a CorporateProject document exists linking organization to project
+   * - Creates an Exam for the given project (no usager dependency)
+   */
+  async createExamForUserOrganisation(req, res) {
+    try {
+      const { userOrganisationId, projectId, aim, amount } = req.body;
+
+      if (!userOrganisationId || !projectId) {
+        return res.status(400).json({
+          success: false,
+          message: "userOrganisationId and projectId are required",
+        });
+      }
+
+      // Validate user-organization link
+      const userOrg = await UserOrganisation.findById(userOrganisationId).lean();
+      if (!userOrg) {
+        return res.status(404).json({ success: false, message: "UserOrganisation not found" });
+      }
+
+      // Ensure the project exists
+      const project = await Project.findById(projectId).lean();
+      if (!project) {
+        return res.status(404).json({ success: false, message: "Project not found" });
+      }
+
+      const organizationId = userOrg.organisation_id;
+
+      // Ensure CorporateProject link exists
+      let corporateProject = await CorporateProject.findOne({
+        corporateId: organizationId,
+        projectId: projectId,
+      });
+
+      if (!corporateProject) {
+        corporateProject = await CorporateProject.create({
+          corporateId: [organizationId],
+          projectId: [projectId],
+          isOwner: true,
+        });
+      }
+
+      // Create the exam; status defaults handled by service
+      const examPayload = { projectId, corporateProjectId: corporateProject._id };
+      if (aim) examPayload.aim = aim;
+      if (amount) examPayload.amount = amount;
+      const createdExam = await ExamService.createExam(examPayload);
+
+      return res.status(201).json({
+        success: true,
+        exam: createdExam,
+        corporateProject,
+      });
+    } catch (error) {
+      logger.error("Error in createExamForUserOrganisation controller:", error);
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      }
+      throw new GeneralInternalServerError();
     }
   }
 
@@ -86,6 +157,120 @@ class ExamController {
         throw new GeneralInternalServerError();
       }
       res.status(404).json({ message: error.message });
+    }
+  }
+
+  /**
+   * List exams for a user's organization via UserOrganisation
+   * @route GET /front-office/exam/:userOrganisationId/user-organisation
+   */
+  async getExamsByUserOrganisationId(req, res) {
+    try {
+      const { userOrganisationId } = req.params;
+
+      const userOrg = await UserOrganisation.findById(userOrganisationId).lean();
+      if (!userOrg) {
+        return res
+          .status(404)
+          .json({ success: false, message: "UserOrganisation not found" });
+      }
+
+      const orgId = userOrg.organisation_id;
+      // Find projects linked to this organization
+      const corpLinks = await CorporateProject.find({ corporateId: orgId })
+        .select("projectId")
+        .lean();
+      const projectIds = [
+        ...new Set(
+          corpLinks
+            .flatMap((cp) => (Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]))
+            .filter((id) => id)
+        ),
+      ];
+
+      if (projectIds.length === 0) {
+        return res.status(200).json([]);
+      }
+
+      const exams = await Exam.find({ projectId: { $in: projectIds } }).lean();
+      return res.status(200).json(exams);
+    } catch (error) {
+      logger.error("Error in getExamsByUserOrganisationId:", error);
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * List exams with their program-project relationships for a user's organization
+   * @route GET /front-office/exam/user-organisations/:userOrganisationId/program-projects
+   */
+  async getExamsProgramProjectsByUserOrganisation(req, res) {
+    try {
+      const { userOrganisationId } = req.params;
+
+      const userOrg = await UserOrganisation.findById(userOrganisationId).lean();
+      if (!userOrg) {
+        return res
+          .status(404)
+          .json({ success: false, message: "UserOrganisation not found" });
+      }
+      const orgId = userOrg.organisation_id;
+
+      // Get projects for this organisation
+      const corpLinks = await CorporateProject.find({ corporateId: orgId })
+        .select("projectId")
+        .lean();
+      const projectIds = [
+        ...new Set(
+          corpLinks
+            .flatMap((cp) => (Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]))
+            .filter((id) => id)
+        ),
+      ];
+      if (projectIds.length === 0) return res.status(200).json([]);
+
+      // Join ProgramProject + Exams for these projects
+      const programProjects = await ProgramProject.find({
+        projectId: { $in: projectIds },
+      })
+        .populate({ path: "programId", select: "name acronym logoProgram" })
+        .populate({ path: "projectId", select: "title createdAt financingNeeds" })
+        .lean();
+
+      const exams = await Exam.find({ projectId: { $in: projectIds } })
+        .select("projectId status score createdAt")
+        .lean();
+      const examsByProject = exams.reduce((acc, e) => {
+        const key = e.projectId.toString();
+        if (!acc[key]) acc[key] = [];
+        acc[key].push(e);
+        return acc;
+      }, {});
+
+      const result = programProjects.map((pp) => ({
+        programProjectId: pp._id,
+        program: pp.programId,
+        project: pp.projectId,
+        phases_status: pp.phases_status,
+        exams: examsByProject[pp.projectId._id.toString()] || [],
+      }));
+
+      return res.status(200).json(result);
+    } catch (error) {
+      logger.error("Error in getExamsProgramProjectsByUserOrganisation:", error);
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "fr"),
+        });
+      }
+      throw new GeneralInternalServerError();
     }
   }
 

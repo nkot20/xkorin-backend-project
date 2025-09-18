@@ -21,6 +21,10 @@ class ExamRepository {
     return await Exam.find().exec();
   }
 
+  async findByProjectIds(projectIds) {
+    return await Exam.find({ projectId: { $in: projectIds } }).exec();
+  }
+
   async findByPersonId(personId) {
     return await Exam.find({ personId }).sort({ createdAt: -1 }).exec();
   }
