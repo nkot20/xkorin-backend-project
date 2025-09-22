@@ -25,7 +25,7 @@ const Currency = require("./Currency");
 const ProgramAmount = require("./ProgramAmount");
 
 // Program actors management model
-const ProgIntActors = require("./Prog_Int_Actors");
+const { ProgIntActors } = require("./Prog_Int_Actors");
 
 // Corporate project management model
 const CorporateProject = require("./CorporateProject");

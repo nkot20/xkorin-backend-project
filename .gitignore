@@ -87,3 +87,5 @@ scripts/test-program-status.js
 
 /scripts/recreate-standard-fields.js
 /scripts/test-program-status.js
+/examples/repository-usage-examples.js
+/examples/stakeholder-usage-examples.js
