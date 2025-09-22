@@ -589,7 +589,7 @@ router.put(
  * /stakeholder/{stakeholderId}:
  *   delete:
  *     summary: Supprimer un stakeholder
- *     description: Supprime un stakeholder d'un programme
+ *     description: Supprime un stakeholder d'un programme avec option de suppression en cascade
  *     tags: [Stakeholder Management]
  *     security:
  *       - bearerAuth: []
@@ -599,11 +599,35 @@ router.put(
  *         required: true
  *         schema:
  *           type: string
+ *         description: ID du stakeholder à supprimer
+ *       - in: query
+ *         name: cascadeDelete
+ *         required: false
+ *         schema:
+ *           type: boolean
+ *           default: false
+ *         description: Si true, supprime également l'utilisateur et l'organisation utilisateur associés
  *     responses:
  *       200:
  *         description: Stakeholder supprimé avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: "Stakeholder removed successfully"
+ *                 cascadeDelete:
+ *                   type: boolean
+ *                   example: false
  *       404:
  *         description: Stakeholder non trouvé
+ *       500:
+ *         description: Erreur serveur lors de la suppression
  */
 router.delete(
   "/:stakeholderId",

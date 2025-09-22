@@ -519,24 +519,112 @@ class StakeholderService {
   }
 
   /**
-   * Remove stakeholder from program
+   * Remove stakeholder from program with cascade deletion
    * @param {string} stakeholderId - Stakeholder ID
+   * @param {boolean} cascadeDelete - Whether to delete associated User and UserOrganisation (default: false)
    * @returns {Promise<boolean>} Success status
    */
-  async removeStakeholder(stakeholderId) {
+  async removeStakeholder(stakeholderId, cascadeDelete = false) {
     try {
-      const result = await stakeholderRepository.findByIdAndDelete(
-        stakeholderId
-      );
+      // First, get the stakeholder with populated data
+      const stakeholder = await stakeholderRepository.findById(stakeholderId, {
+        populate: ["UserOrganisationId"],
+      });
 
-      if (!result) {
+      if (!stakeholder) {
         throw new Error("Stakeholder not found");
       }
 
+      // Delete the stakeholder entry
+      await stakeholderRepository.findByIdAndDelete(stakeholderId);
       logger.info(`Stakeholder removed: ${stakeholderId}`);
+
+      // If cascade delete is enabled, clean up associated data
+      if (cascadeDelete && stakeholder.UserOrganisationId) {
+        await this.cleanupAssociatedData(stakeholder.UserOrganisationId);
+      }
+
       return true;
     } catch (error) {
       logger.error(`Error removing stakeholder: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Clean up associated User and UserOrganisation data
+   * @param {string} userOrganisationId - UserOrganisation ID to clean up
+   * @private
+   */
+  async cleanupAssociatedData(userOrganisationId) {
+    try {
+      const UserOrganisation = require("../models/UserOrganisation");
+      const UserRepository = require("../repositories/UserRepository");
+
+      // Get the UserOrganisation with populated user data
+      const userOrg = await UserOrganisation.findById(
+        userOrganisationId
+      ).populate("user_id");
+
+      if (!userOrg) {
+        logger.warn(`UserOrganisation not found: ${userOrganisationId}`);
+        return;
+      }
+
+      // Check if this UserOrganisation is referenced by other stakeholders
+      const otherStakeholders =
+        await stakeholderRepository.findByUserOrganisation(userOrganisationId);
+
+      if (otherStakeholders.length > 0) {
+        logger.info(
+          `UserOrganisation ${userOrganisationId} is still referenced by ${otherStakeholders.length} other stakeholders. Skipping deletion.`
+        );
+        return;
+      }
+
+      // Delete the UserOrganisation entry
+      await UserOrganisation.findByIdAndDelete(userOrganisationId);
+      logger.info(`UserOrganisation deleted: ${userOrganisationId}`);
+
+      // Check if the user is referenced by other UserOrganisations
+      if (userOrg.user_id) {
+        const otherUserOrgs = await UserOrganisation.find({
+          user_id: userOrg.user_id._id,
+        });
+
+        if (otherUserOrgs.length > 0) {
+          logger.info(
+            `User ${userOrg.user_id._id} is still referenced by ${otherUserOrgs.length} other UserOrganisations. Skipping user deletion.`
+          );
+          return;
+        }
+
+        // Delete the User entry
+        await UserRepository.deleteUser(userOrg.user_id._id);
+        logger.info(`User deleted: ${userOrg.user_id._id}`);
+
+        // Also clean up from Keycloak if keycloakId exists
+        if (userOrg.user_id.keycloakId) {
+          try {
+            const KeycloakService = require("./keycloakService");
+            const adminAccessToken =
+              await KeycloakService.getAdminAccessToken();
+            await KeycloakService.deleteUserFromKeycloak(
+              userOrg.user_id.keycloakId,
+              adminAccessToken
+            );
+            logger.info(
+              `User deleted from Keycloak: ${userOrg.user_id.keycloakId}`
+            );
+          } catch (kcError) {
+            logger.warn(
+              `Could not delete user from Keycloak: ${kcError.message}`
+            );
+          }
+        }
+      }
+    } catch (error) {
+      logger.error(`Error during cleanup of associated data: ${error.message}`);
       throw error;
     }
   }
@@ -721,8 +809,10 @@ class StakeholderService {
       logger.error("Error sending stakeholder invitation email:", error);
       // Don't throw error to avoid breaking the main flow
       logger.info(
-        `Invitation details for manual sending: Email=${data.user?.email || 'unknown'}, Token=${
-          data.stakeholder?.invitationToken || 'unknown'
+        `Invitation details for manual sending: Email=${
+          data.user?.email || "unknown"
+        }, Token=${
+          data.stakeholder?.invitationToken || "unknown"
         }, TempPassword=${data.tempPassword || "N/A"}`
       );
     }
@@ -763,7 +853,10 @@ class StakeholderService {
       // If user was created in Keycloak, remove it
       if (kcUser && adminAccessToken && newUser) {
         try {
-          await KeycloakService.deleteUserFromKeycloak(kcUser.id, adminAccessToken);
+          await KeycloakService.deleteUserFromKeycloak(
+            kcUser.id,
+            adminAccessToken
+          );
           logger.info(`Cleaned up user from Keycloak: ${email}`);
         } catch (kcError) {
           logger.warn(

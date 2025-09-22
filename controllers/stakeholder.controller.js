@@ -296,12 +296,25 @@ class StakeholderController {
   async removeStakeholder(req, res) {
     try {
       const { stakeholderId } = req.params;
+      const { cascadeDelete } = req.query; // Optional parameter for cascade deletion
 
-      await stakeholderService.removeStakeholder(stakeholderId);
+      // Convert string to boolean
+      const shouldCascadeDelete =
+        cascadeDelete === "true" || cascadeDelete === true;
+
+      await stakeholderService.removeStakeholder(
+        stakeholderId,
+        shouldCascadeDelete
+      );
+
+      const message = shouldCascadeDelete
+        ? "Stakeholder and associated data removed successfully"
+        : "Stakeholder removed successfully";
 
       res.status(200).json({
         success: true,
-        message: "Stakeholder removed successfully",
+        message: message,
+        cascadeDelete: shouldCascadeDelete,
       });
     } catch (error) {
       logger.error(`Error removing stakeholder: ${error.message}`);

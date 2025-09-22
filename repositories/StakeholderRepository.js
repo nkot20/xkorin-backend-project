@@ -475,6 +475,28 @@ class StakeholderRepository {
       throw error;
     }
   }
+
+  /**
+   * Find stakeholders by UserOrganisation ID
+   * @param {string} userOrganisationId - UserOrganisation ID
+   * @returns {Promise<Array>} List of stakeholders
+   */
+  async findByUserOrganisation(userOrganisationId) {
+    try {
+      const stakeholders = await ProgIntActors.find({
+        UserOrganisationId: userOrganisationId,
+      });
+      logger.info(
+        `Found ${stakeholders.length} stakeholders for UserOrganisation: ${userOrganisationId}`
+      );
+      return stakeholders;
+    } catch (error) {
+      logger.error(
+        `Error finding stakeholders by UserOrganisation: ${error.message}`
+      );
+      throw error;
+    }
+  }
 }
 
 module.exports = new StakeholderRepository();
