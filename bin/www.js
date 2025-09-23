@@ -7,6 +7,7 @@
 let app = require("../app");
 let debug = require("debug")("m4m:server");
 let http = require("http");
+const logger = require("../logger");
 require("dotenv").config();
 
 /**
@@ -91,11 +92,11 @@ async function onListening() {
   try {
     const KeycloakService = require("../services/keycloakService");
     await KeycloakService.configureClientRefreshTokenLifetime();
-    console.log(
+    logger.info(
       "✅ Keycloak client configured for 2 weeks refresh token lifetime"
     );
   } catch (error) {
-    console.warn(
+    logger.warn(
       "⚠️  Failed to configure Keycloak client refresh token lifetime:",
       error.message
     );

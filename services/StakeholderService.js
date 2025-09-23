@@ -57,12 +57,12 @@ class StakeholderService {
         );
       }
 
-      // Validation de la combinaison rôle/sous-rôle
+      // Validate role/sub-role combination
       if (!this.isValidRoleCombination(role, subRole)) {
         throw new Error(`Invalid sub-role '${subRole}' for role '${role}'`);
       }
 
-      // Vérifier que le programme existe
+      // Check if program exists
       await this.validateProgram(programId);
 
       // Check if phone number is already in use by another user
@@ -343,10 +343,10 @@ class StakeholderService {
         }
       }
 
-      // Préparer les données de mise à jour
+      // Prepare update data
       const updateData = { ...additionalData };
 
-      // Mise à jour des rôles et permissions si nécessaire
+      // Update roles and permissions if necessary
       if (newRole || newSubRole) {
         const newPermissions = StakeholderUtils.getPermissions(
           roleToUpdate,

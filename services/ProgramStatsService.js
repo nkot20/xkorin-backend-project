@@ -1017,11 +1017,11 @@ class ProgramStatsService {
         }
       }
 
-      // 2. OPTIMISATION: Utiliser une requête agrégée pour les scores Xkorin
-      logger.info("Calculating Xkorin average scores using optimized aggregation");
+      logger.info(
+        "Calculating Xkorin average scores using optimized aggregation"
+      );
       const xkorinScores = await this.getXkorinAverageScoresOptimized();
 
-      // 3. Calculer les distributions par catégorie
       const categories = [
         "Explorer",
         "Bronze",
@@ -1086,44 +1086,46 @@ class ProgramStatsService {
         {
           $lookup: {
             from: "programprojects",
-            localField: "_id", 
+            localField: "_id",
             foreignField: "programId",
-            as: "programProjects"
-          }
+            as: "programProjects",
+          },
         },
         {
-          $unwind: "$programProjects"
+          $unwind: "$programProjects",
         },
         {
           $lookup: {
             from: "exams",
             localField: "programProjects.projectId",
-            foreignField: "projectId", 
-            as: "exams"
-          }
+            foreignField: "projectId",
+            as: "exams",
+          },
         },
         {
-          $unwind: "$exams"
+          $unwind: "$exams",
         },
         {
           $match: {
-            "exams.score": { $exists: true, $ne: null, $type: "number" }
-          }
+            "exams.score": { $exists: true, $ne: null, $type: "number" },
+          },
         },
         {
           $project: {
-            score: "$exams.score"
-          }
+            score: "$exams.score",
+          },
         },
         {
-          $limit: 10000 // Limit to prevent infinite processing
-        }
+          $limit: 10000, // Limit to prevent infinite processing
+        },
       ];
 
       const result = await Program.aggregate(pipeline);
-      return result.map(item => item.score).filter(score => score != null);
+      return result.map((item) => item.score).filter((score) => score != null);
     } catch (error) {
-      logger.warn(`Error in optimized Xkorin scores calculation: ${error.message}`);
+      logger.warn(
+        `Error in optimized Xkorin scores calculation: ${error.message}`
+      );
       // Fallback to a simplified calculation with limited data
       return await this.getFallbackXkorinScores();
     }
@@ -1137,24 +1139,28 @@ class ProgramStatsService {
     try {
       // Get a sample of programs instead of all programs
       const samplePrograms = await Program.find({}).limit(50);
-      const programIds = samplePrograms.map(p => p._id);
+      const programIds = samplePrograms.map((p) => p._id);
       const scores = [];
 
       if (programIds.length > 0) {
         const programProjects = await ProgramProject.find({
-          programId: { $in: programIds }
-        }).populate("projectId").limit(1000);
+          programId: { $in: programIds },
+        })
+          .populate("projectId")
+          .limit(1000);
 
         for (const programProject of programProjects) {
           if (!programProject.projectId) continue;
 
           const exams = await Exam.find({
             projectId: programProject.projectId._id,
-            score: { $exists: true, $ne: null, $type: "number" }
+            score: { $exists: true, $ne: null, $type: "number" },
           }).limit(100);
 
-          scores.push(...exams.map(exam => exam.score).filter(score => score != null));
-          
+          scores.push(
+            ...exams.map((exam) => exam.score).filter((score) => score != null)
+          );
+
           // Break if we have enough scores for a representative sample
           if (scores.length >= 1000) break;
         }

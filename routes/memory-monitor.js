@@ -31,8 +31,8 @@ router.get("/stats", (req, res) => {
 
     res.json(response);
   } catch (error) {
-    logger.error("Erreur lors de la récupération des stats mémoire:", error);
-    res.status(500).json({ error: "Impossible de récupérer les statistiques" });
+    logger.error("Error in memory monitor", error);
+    res.status(500).json({ error: "Impossible to get memory stats" });
   }
 });
 
@@ -85,10 +85,13 @@ router.get("/health", (req, res) => {
 
     res.json(response);
   } catch (error) {
-    logger.error("Erreur lors de la vérification de santé mémoire:", error);
+    logger.error(
+      "Error in health check: Impossible to check memory health:",
+      error
+    );
     res.status(500).json({
       status: "error",
-      error: "Impossible de vérifier l'état de santé",
+      error: "Impossible to check memory health",
     });
   }
 });
@@ -107,9 +110,9 @@ router.post("/gc/force", (req, res) => {
       const memoryFreed = beforeGc.heapUsed - afterGc.heapUsed;
 
       logger.info(
-        `🗑️ GC forcé manuellement: ${Math.round(
+        `🗑️ GC forced manually: ${Math.round(
           memoryFreed / 1024 / 1024
-        )}MB libérés`
+        )}MB freed`
       );
 
       res.json({
@@ -129,14 +132,14 @@ router.post("/gc/force", (req, res) => {
     } else {
       res.status(400).json({
         success: false,
-        error: "GC non disponible. Démarrez avec --expose-gc",
+        error: "GC not available. Start with --expose-gc",
       });
     }
   } catch (error) {
-    logger.error("Erreur lors du GC forcé:", error);
+    logger.error("Error in force GC", error);
     res.status(500).json({
       success: false,
-      error: "Erreur lors du garbage collection",
+      error: "Error in garbage collection",
     });
   }
 });
@@ -149,18 +152,18 @@ router.post("/cache/clear", (req, res) => {
   try {
     memoryManager.triggerEmergencyCleanup();
 
-    logger.info("🧹 Nettoyage des caches déclenché manuellement");
+    logger.info("🧹 Manual cache cleanup triggered");
 
     res.json({
       success: true,
-      message: "Caches vidés avec succès",
+      message: "Caches cleared successfully",
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
-    logger.error("Erreur lors du vidage des caches:", error);
+    logger.error("Error in cache cleanup", error);
     res.status(500).json({
       success: false,
-      error: "Erreur lors du vidage des caches",
+      error: "Error in cache cleanup",
     });
   }
 });
@@ -176,7 +179,7 @@ router.get("/dashboard", (req, res) => {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>XKorin - Monitoring Mémoire</title>
+    <title>XKorin - Memory Monitoring</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { 
@@ -361,7 +364,6 @@ router.get("/dashboard", (req, res) => {
                 addLog('✅ Données mises à jour avec succès');
 
             } catch (error) {
-                console.error('Erreur:', error);
                 addLog('❌ Erreur: ' + error.message);
                 showError('Impossible de charger les données. Vérifiez que le serveur fonctionne.');
             } finally {
