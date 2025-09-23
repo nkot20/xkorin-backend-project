@@ -1402,9 +1402,9 @@ class ProgramSetupController {
       );
 
       const completedStepsCount = result.completedSteps.length;
-      const message = result.allStepsCompleted 
+      const message = result.allStepsCompleted
         ? "Complete program created successfully! All 5 steps completed."
-        : `Program created successfully! ${completedStepsCount}/5 steps completed (Steps 1 and 2 are mandatory, steps 3-5 are optional).`;
+        : `Program created successfully! ${completedStepsCount}/5 steps completed (Steps 1, 2, 3, and 5 are mandatory, step 4 is optional).`;
 
       res.status(201).json({
         status: true,
@@ -1438,12 +1438,16 @@ class ProgramSetupController {
   async getStandardFields(req, res) {
     try {
       const { applicantType, entity } = req.query;
-      
+
       // Validate applicantType if provided
-      if (applicantType && !["naturalPerson", "legalEntity"].includes(applicantType)) {
+      if (
+        applicantType &&
+        !["naturalPerson", "legalEntity"].includes(applicantType)
+      ) {
         return res.status(400).json({
           status: false,
-          message: "Invalid applicantType. Must be 'naturalPerson' or 'legalEntity'",
+          message:
+            "Invalid applicantType. Must be 'naturalPerson' or 'legalEntity'",
         });
       }
 
@@ -1456,7 +1460,7 @@ class ProgramSetupController {
       }
 
       const StandardField = require("../models/StandardField");
-      
+
       // Build query - filter by applicantType and/or entity if provided
       const query = {};
       if (applicantType) {
@@ -1465,7 +1469,7 @@ class ProgramSetupController {
       if (entity) {
         query.entity = { $in: [entity] };
       }
-      
+
       const standardFields = await StandardField.find(query).sort({ name: 1 });
 
       // Build message based on filters
@@ -1473,12 +1477,18 @@ class ProgramSetupController {
       const filters = [];
       if (applicantType) filters.push(`applicantType: ${applicantType}`);
       if (entity) filters.push(`entity: ${entity}`);
-      
+
       if (filters.length > 0) {
-        message = `Standard fields filtered by ${filters.join(', ')} retrieved successfully`;
+        message = `Standard fields filtered by ${filters.join(
+          ", "
+        )} retrieved successfully`;
       }
 
-      logger.info(`Found ${standardFields.length} standard fields${filters.length > 0 ? ` with filters: ${filters.join(', ')}` : ''}`);
+      logger.info(
+        `Found ${standardFields.length} standard fields${
+          filters.length > 0 ? ` with filters: ${filters.join(", ")}` : ""
+        }`
+      );
 
       res.status(200).json({
         status: true,
@@ -1487,7 +1497,7 @@ class ProgramSetupController {
           ...(applicantType && { applicantType }),
           ...(entity && { entity }),
           count: standardFields.length,
-          standardFields
+          standardFields,
         },
       });
     } catch (error) {

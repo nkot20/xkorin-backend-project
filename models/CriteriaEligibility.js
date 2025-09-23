@@ -67,7 +67,7 @@ const CriteriaEligibilitySchema = new Schema(
     optionId: {
       type: Schema.Types.ObjectId,
       ref: "option",
-      required: true,
+      required: false,
     },
     name: {
       type: String,

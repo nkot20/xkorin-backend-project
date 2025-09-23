@@ -7,7 +7,7 @@ const programStepSchema = new Schema(
   {
     step: {
       type: Schema.Types.ObjectId,
-      ref: "step",
+      ref: "Step",
       required: true,
     },
     programId: {
