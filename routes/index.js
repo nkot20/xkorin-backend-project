@@ -9,4 +9,7 @@ router.use("/back-office", backOfficeRoutes);
 router.use("/front-office", frontOfficeRoutes);
 router.use("/auth", authRouter);
 
+// Route pour le monitoring de la mémoire
+router.use("/memory-monitor", require("./memory-monitor"));
+
 module.exports = router;

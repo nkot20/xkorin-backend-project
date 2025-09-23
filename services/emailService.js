@@ -617,6 +617,145 @@ class EmailService {
   };
 
   /**
+   * Send stakeholder invitation email
+   * @param {Object} data - Email data containing stakeholder invitation details
+   * @returns {Promise} - Promise that resolves when email is sent
+   */
+  sendStakeholderInvitationEmail = async (data) => {
+    try {
+      const {
+        to,
+        subject,
+        userName,
+        programName,
+        role,
+        subRole,
+        organizationName,
+        invitationToken,
+        isNewUser,
+        tempPassword,
+        loginUrl,
+        acceptInvitationUrl,
+        language = "fr",
+      } = data;
+
+      // Create email content based on language
+      let emailContent;
+      if (language === "fr") {
+        emailContent = `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+            <h2 style="color: #333;">Invitation en tant que Stakeholder</h2>
+            <p>Bonjour ${userName},</p>
+            <p>Vous avez été invité(e) à participer au programme <strong>${programName}</strong> en tant que <strong>${role}</strong>${
+          subRole ? ` (${subRole})` : ""
+        } pour l'organisation <strong>${organizationName}</strong>.</p>
+            
+            ${
+              isNewUser
+                ? `
+            <div style="background-color: #f0f8ff; padding: 15px; border-radius: 5px; margin: 20px 0;">
+              <h3 style="color: #0066cc; margin-top: 0;">Nouveau compte créé</h3>
+              <p>Un compte a été créé pour vous avec les informations suivantes :</p>
+              <p><strong>Email :</strong> ${to}</p>
+              <p><strong>Mot de passe temporaire :</strong> ${tempPassword}</p>
+              <p style="color: #ff6600;"><strong>Important :</strong> Vous devrez changer ce mot de passe lors de votre première connexion.</p>
+            </div>
+            `
+                : `
+            <p>Votre compte existant sera utilisé pour cette invitation.</p>
+            `
+            }
+            
+            <div style="text-align: center; margin: 30px 0;">
+              <a href="${acceptInvitationUrl}" 
+                 style="background-color: #007bff; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; display: inline-block;">
+                Accepter l'invitation
+              </a>
+            </div>
+            
+            <p>Ou copiez-collez ce lien dans votre navigateur :</p>
+            <p style="word-break: break-all; color: #666;">${acceptInvitationUrl}</p>
+            
+            <p>Si vous avez des questions, n'hésitez pas à nous contacter.</p>
+            <p>Cordialement,<br>L'équipe XKorin</p>
+          </div>
+        `;
+      } else {
+        emailContent = `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+            <h2 style="color: #333;">Stakeholder Invitation</h2>
+            <p>Hello ${userName},</p>
+            <p>You have been invited to participate in the program <strong>${programName}</strong> as a <strong>${role}</strong>${
+          subRole ? ` (${subRole})` : ""
+        } for the organization <strong>${organizationName}</strong>.</p>
+            
+            ${
+              isNewUser
+                ? `
+            <div style="background-color: #f0f8ff; padding: 15px; border-radius: 5px; margin: 20px 0;">
+              <h3 style="color: #0066cc; margin-top: 0;">New Account Created</h3>
+              <p>A new account has been created for you with the following information:</p>
+              <p><strong>Email:</strong> ${to}</p>
+              <p><strong>Temporary Password:</strong> ${tempPassword}</p>
+              <p style="color: #ff6600;"><strong>Important:</strong> You will need to change this password on your first login.</p>
+            </div>
+            `
+                : `
+            <p>Your existing account will be used for this invitation.</p>
+            `
+            }
+            
+            <div style="text-align: center; margin: 30px 0;">
+              <a href="${acceptInvitationUrl}" 
+                 style="background-color: #007bff; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; display: inline-block;">
+                Accept Invitation
+              </a>
+            </div>
+            
+            <p>Or copy-paste this link in your browser:</p>
+            <p style="word-break: break-all; color: #666;">${acceptInvitationUrl}</p>
+            
+            <p>If you have any questions, please don't hesitate to contact us.</p>
+            <p>Best regards,<br>The XKorin Team</p>
+          </div>
+        `;
+      }
+
+      const mailOptions = {
+        from: process.env.MAIL_SOURCE,
+        to: to,
+        subject:
+          subject ||
+          (language === "fr"
+            ? `Invitation Stakeholder - ${programName}`
+            : `Stakeholder Invitation - ${programName}`),
+        html: emailContent,
+      };
+
+      return new Promise((resolve, reject) => {
+        this.transporter.sendMail(mailOptions, (error, info) => {
+          if (error) {
+            logger.error(
+              "Error while sending stakeholder invitation email:",
+              error
+            );
+            reject(error);
+          } else {
+            logger.info(
+              `Stakeholder invitation email sent to ${to}:`,
+              info.response
+            );
+            resolve(info);
+          }
+        });
+      });
+    } catch (error) {
+      logger.error("Error in sendStakeholderInvitationEmail:", error);
+      throw error;
+    }
+  };
+
+  /**
    * Generic send email method for backward compatibility
    * @param {Object} emailData - Email data with template type
    * @returns {Promise} - Promise that resolves when email is sent
@@ -640,6 +779,8 @@ class EmailService {
           return await this.sendRejectionEmail(data);
         case "preselection":
           return await this.sendPreselectionEmail(data);
+        case "stakeholder-invitation":
+          return await this.sendStakeholderInvitationEmail(data);
         default:
           throw new Error(`Unknown template type: ${template}`);
       }

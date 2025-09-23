@@ -41,13 +41,11 @@ router.get(
 
 router.get(
   "/imprint-scores-distribution/:programId",
-  validateSchema(programStatsSchema, "params"),
   asyncHandler(programStatsController.getImprintScoresDistribution)
 );
 
 router.get(
   "/organization-distribution/:programId",
-  validateSchema(programStatsSchema, "params"),
   asyncHandler(programStatsController.getProgramOrganizationDistribution)
 );
 

@@ -4,33 +4,34 @@
  * Module dependencies.
  */
 
-let app = require('../app');
-let debug = require('debug')('m4m:server');
-let http = require('http');
-require('dotenv').config();
+let app = require("../app");
+let debug = require("debug")("m4m:server");
+let http = require("http");
+const logger = require("../logger");
+require("dotenv").config();
 
 /**
  * Get port from environment and store in Express.
  */
 
-let port = normalizePort(process.env.PORT || '9000');
-app.set('port', port);
+let port = normalizePort(process.env.PORT || "4005");
+app.set("port", port);
 
 /**
  * Create HTTP server.
  */
 
-let server = http.createServer({keepAlive: false}, app);
+let server = http.createServer({ keepAlive: false }, app);
 
 /**
  * Listen on provided port, on all network interfaces.
  */
 
 server.listen(port, () => {
-  console.log("server is listen on PORT ", port)
+  console.log("server is listen on PORT ", port);
 });
-server.on('error', onError);
-server.on('listening', onListening);
+server.on("error", onError);
+server.on("listening", onListening);
 
 /**
  * Normalize a port into a number, string, or false.
@@ -57,22 +58,20 @@ function normalizePort(val) {
  */
 
 function onError(error) {
-  if (error.syscall !== 'listen') {
+  if (error.syscall !== "listen") {
     throw error;
   }
 
-  const bind = typeof port === 'string'
-    ? 'Pipe ' + port
-    : 'Port ' + port;
+  const bind = typeof port === "string" ? "Pipe " + port : "Port " + port;
 
   // handle specific listen errors with friendly messages
   switch (error.code) {
-    case 'EACCES':
-      console.error(bind + ' requires elevated privileges');
+    case "EACCES":
+      console.error(bind + " requires elevated privileges");
       process.exit(1);
       break;
-    case 'EADDRINUSE':
-      console.error(bind + ' is already in use');
+    case "EADDRINUSE":
+      console.error(bind + " is already in use");
       process.exit(1);
       break;
     default:
@@ -86,17 +85,20 @@ function onError(error) {
 
 async function onListening() {
   const addr = server.address();
-  const bind = typeof addr === 'string'
-    ? 'pipe ' + addr
-    : 'port ' + addr.port;
-  debug('Listening on ' + bind);
-  
+  const bind = typeof addr === "string" ? "pipe " + addr : "port " + addr.port;
+  debug("Listening on " + bind);
+
   // Configure Keycloak client for 2 weeks refresh token lifetime
   try {
-    const KeycloakService = require('../services/keycloakService');
+    const KeycloakService = require("../services/keycloakService");
     await KeycloakService.configureClientRefreshTokenLifetime();
-    console.log('✅ Keycloak client configured for 2 weeks refresh token lifetime');
+    logger.info(
+      "✅ Keycloak client configured for 2 weeks refresh token lifetime"
+    );
   } catch (error) {
-    console.warn('⚠️  Failed to configure Keycloak client refresh token lifetime:', error.message);
+    logger.warn(
+      "⚠️  Failed to configure Keycloak client refresh token lifetime:",
+      error.message
+    );
   }
 }

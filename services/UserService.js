@@ -5,9 +5,10 @@ const ServerInternalError = require("../exceptions/ServerInternalError");
 const ValidationError = require("../exceptions/ValidationError"); // Custom error for invalid data
 const InvalidLocationError = require("../exceptions/usager/InvalidLocationError");
 const UserRepository = require("../repositories/UserRepository");
+const InstitutionRepository = require("../repositories/InstitutionRepository");
+// Legacy repositories - deprecated, use new User/Organization structure instead
 const UsagerRepository = require("../repositories/UsagerRepository");
 const EmployeeRepository = require("../repositories/EmployeeRepository");
-const InstitutionRepository = require("../repositories/InstitutionRepository");
 const UserNotEmployeeError = require("../exceptions/UserNotEmployeeError");
 const AccessDeniedAdminRequiredError = require("../exceptions/AccessDeniedAdminRequiredError");
 const InstitutionNotFoundForEmployeeError = require("../exceptions/InstitutionNotFoundForEmployeeError");
@@ -146,10 +147,19 @@ class UserService {
     }
   }
 
+  /**
+   * @deprecated This method uses the old Usager model which has been replaced by User + UserOrganisation + Organization
+   * Use the new updateUser method with appropriate organization updates instead
+   */
   async updateUserAndUsager(keycloakId, updates, userId) {
     if (!keycloakId) {
       throw new Error("Keycloak ID is required.");
     }
+
+    // Legacy method - this should be migrated to use new User/Organization structure
+    logger.warn(
+      "updateUserAndUsager is deprecated. Please use the new User/Organization structure."
+    );
 
     try {
       // Retrieve user and usager in parallel
@@ -297,11 +307,17 @@ class UserService {
 
   /**
    * Update institution profile (admin only)
+   * @deprecated This method uses the old Employee model. Use the new User/Organization structure instead
    * @param {string} userId - ID of the user making the request
    * @param {Object} updates - Institution data to update
    * @returns {Object} Updated institution data
    */
   async updateInstitutionProfile(userId, updates) {
+    // Legacy method - this should be migrated to use new User/Organization structure
+    logger.warn(
+      "updateInstitutionProfile is deprecated. Please use the new User/Organization structure."
+    );
+
     try {
       // Check if user is an employee and admin
       const employee = await EmployeeRepository.getEmployeeByUserId(userId);
@@ -389,10 +405,16 @@ class UserService {
 
   /**
    * Get institution profile with employee info
+   * @deprecated This method uses the old Employee model. Use the new User/Organization structure instead
    * @param {string} userId - ID of the user
    * @returns {Object} Institution and employee data
    */
   async getInstitutionProfile(userId) {
+    // Legacy method - this should be migrated to use new User/Organization structure
+    logger.warn(
+      "getInstitutionProfile is deprecated. Please use the new User/Organization structure."
+    );
+
     try {
       // Get employee data with institution populated
       const employee = await EmployeeRepository.getEmployeeByUserId(userId);
@@ -428,12 +450,18 @@ class UserService {
 
   /**
    * Update employee profile (basic user info + employee specific data)
+   * @deprecated This method uses the old Employee model. Use the new User/Organization structure instead
    * @param {string} keycloakId - Keycloak ID of the user
    * @param {string} userId - User ID
    * @param {Object} updates - Data to update
    * @returns {Object} Updated user and employee data
    */
   async updateEmployeeProfile(keycloakId, userId, updates) {
+    // Legacy method - this should be migrated to use new User/Organization structure
+    logger.warn(
+      "updateEmployeeProfile is deprecated. Please use the new User/Organization structure."
+    );
+
     try {
       // Get employee to verify user is an employee
       const employee = await EmployeeRepository.getEmployeeByUserId(userId);
@@ -499,19 +527,36 @@ class UserService {
         throw new UserNotFoundError();
       }
 
-      // Check if user is an employee
-      const employee = await EmployeeRepository.getEmployeeByUserId(userId);
+      // Get user organization relationship
+      const UserOrganisation = require("../models/UserOrganisation");
+      const Organization = require("../models/Organization");
 
-      // Check if user is a usager
-      const usager = await UsagerRepository.getUsagerByUserId(userId);
+      const userOrganisation = await UserOrganisation.findOne({
+        user_id: userId,
+        status: "active",
+      }).populate("organisation_id");
 
-      if (employee) {
-        return this.calculateEmployeeProfileCompletion(user, employee, lang);
-      } else if (usager) {
-        return this.calculateUsagerProfileCompletion(user, usager, lang);
-      } else {
-        return this.calculateBasicUserProfileCompletion(user, lang);
+      if (userOrganisation && userOrganisation.organisation_id) {
+        // User has organization - check user type to determine calculation method
+        if (user.type === "company") {
+          return this.calculateCompanyProfileCompletion(
+            user,
+            userOrganisation,
+            userOrganisation.organisation_id,
+            lang
+          );
+        } else if (user.type === "institution") {
+          return this.calculateInstitutionProfileCompletion(
+            user,
+            userOrganisation,
+            userOrganisation.organisation_id,
+            lang
+          );
+        }
       }
+
+      // Fallback to basic user profile completion
+      return this.calculateBasicUserProfileCompletion(user, lang);
     } catch (error) {
       logger.error("Error getting profile completion status:", error);
       throw error;
@@ -519,29 +564,50 @@ class UserService {
   }
 
   /**
-   * Calculate profile completion for employee
+   * Calculate profile completion for institution
    * @param {Object} user - User data
-   * @param {Object} employee - Employee data
+   * @param {Object} userOrganisation - UserOrganisation data
+   * @param {Object} organization - Organization data
    * @param {string} lang - Language preference (en/fr)
    * @returns {Object} Completion status
    */
-  calculateEmployeeProfileCompletion(user, employee, lang = "en") {
+  calculateInstitutionProfileCompletion(
+    user,
+    userOrganisation,
+    organization,
+    lang = "en"
+  ) {
     const requiredFields = {
       // User required fields
       name: user.name,
       email: user.email,
-      // Employee required fields
-      function: employee.function,
+      // Organization required fields
+      legalName: organization.legalName,
+      address:
+        organization.address?.rue ||
+        organization.address?.city ||
+        organization.address?.country,
+      phone: organization.phone,
+      // UserOrganisation required fields
+      function: userOrganisation.function,
     };
 
     const optionalFields = {
       // User optional fields
       avatar: user.avatar,
-      // Employee optional fields
-      address:
-        employee.address?.rue ||
-        employee.address?.city ||
-        employee.address?.country,
+      mobile_no: user.mobile_no,
+      gender: user.gender,
+      // Organization optional fields
+      commercialName: organization.commercialName,
+      acronym: organization.acronym,
+      websiteUrl: organization.websiteUrl,
+      logoUrl: organization.logoUrl,
+      description: organization.description,
+      registrationNumber: organization.registrationNumber,
+      taxId: organization.taxId,
+      foundingDate: organization.foundingDate,
+      // UserOrganisation optional fields
+      role: userOrganisation.role,
     };
 
     const requiredCount = Object.keys(requiredFields).length;
@@ -569,7 +635,7 @@ class UserService {
     );
 
     return {
-      userType: "employee",
+      userType: "institution",
       isComplete: missingRequired.length === 0,
       completionPercentage,
       totalFields,
@@ -584,7 +650,7 @@ class UserService {
         completed: optionalCompleted,
         missing: missingOptional,
       },
-      recommendations: this.getEmployeeRecommendations(
+      recommendations: this.getInstitutionRecommendations(
         missingRequired,
         missingOptional,
         lang
@@ -593,31 +659,51 @@ class UserService {
   }
 
   /**
-   * Calculate profile completion for usager
+   * Calculate profile completion for company
    * @param {Object} user - User data
-   * @param {Object} usager - Usager data
+   * @param {Object} userOrganisation - UserOrganisation data
+   * @param {Object} organization - Organization data
    * @param {string} lang - Language preference (en/fr)
    * @returns {Object} Completion status
    */
-  calculateUsagerProfileCompletion(user, usager, lang = "en") {
+  calculateCompanyProfileCompletion(
+    user,
+    userOrganisation,
+    organization,
+    lang = "en"
+  ) {
     const requiredFields = {
       // User required fields
       name: user.name,
       email: user.email,
-      // Usager required fields
-      mobile_no: usager.mobile_no,
-      gender: usager.gender,
+      // Organization required fields
+      legalName: organization.legalName,
+      address:
+        organization.address?.rue ||
+        organization.address?.city ||
+        organization.address?.country,
+      phone: organization.phone,
+      // UserOrganisation required fields
+      function: userOrganisation.function,
     };
 
     const optionalFields = {
       // User optional fields
       avatar: user.avatar,
-      // Usager optional fields
-      matrimonial_status: usager.matrimonial_status,
-      level_of_education: usager.level_of_education,
-      birthdate: usager.birthdate,
-      location: usager.location?.name,
-      function: usager.function,
+      mobile_no: user.mobile_no,
+      gender: user.gender,
+      user_address: user.user_address,
+      // Organization optional fields
+      commercialName: organization.commercialName,
+      acronym: organization.acronym,
+      websiteUrl: organization.websiteUrl,
+      logoUrl: organization.logoUrl,
+      description: organization.description,
+      registrationNumber: organization.registrationNumber,
+      taxId: organization.taxId,
+      foundingDate: organization.foundingDate,
+      // UserOrganisation optional fields
+      role: userOrganisation.role,
     };
 
     const requiredCount = Object.keys(requiredFields).length;
@@ -645,7 +731,7 @@ class UserService {
     );
 
     return {
-      userType: "usager",
+      userType: "company",
       isComplete: missingRequired.length === 0,
       completionPercentage,
       totalFields,
@@ -660,7 +746,7 @@ class UserService {
         completed: optionalCompleted,
         missing: missingOptional,
       },
-      recommendations: this.getUsagerRecommendations(
+      recommendations: this.getCompanyRecommendations(
         missingRequired,
         missingOptional,
         lang
@@ -733,13 +819,13 @@ class UserService {
   }
 
   /**
-   * Get recommendations for employee profile completion
+   * Get recommendations for institution profile completion
    * @param {Array} missingRequired - Missing required fields
    * @param {Array} missingOptional - Missing optional fields
    * @param {string} lang - Language preference (en/fr)
    * @returns {Array} Recommendations
    */
-  getEmployeeRecommendations(missingRequired, missingOptional, lang = "en") {
+  getInstitutionRecommendations(missingRequired, missingOptional, lang = "en") {
     const recommendations = [];
 
     const messages = {
@@ -751,44 +837,54 @@ class UserService {
         en: "Please add your email address",
         fr: "Veuillez ajouter votre adresse email",
       },
+      legalName: {
+        en: "Please add the institution's legal name",
+        fr: "Veuillez ajouter la raison sociale de l'institution",
+      },
+      address: {
+        en: "Complete the institution's address information",
+        fr: "Complétez les informations d'adresse de l'institution",
+      },
+      phone: {
+        en: "Please add the institution's phone number",
+        fr: "Veuillez ajouter le numéro de téléphone de l'institution",
+      },
       function: {
-        en: "Please specify your job function",
-        fr: "Veuillez spécifier votre fonction",
+        en: "Please specify your function within the institution",
+        fr: "Veuillez spécifier votre fonction au sein de l'institution",
       },
       avatar: {
         en: "Add a profile picture to personalize your account",
         fr: "Ajoutez une photo de profil pour personnaliser votre compte",
       },
-      address: {
-        en: "Complete your address information",
-        fr: "Complétez vos informations d'adresse",
+      logoUrl: {
+        en: "Add your institution's logo",
+        fr: "Ajoutez le logo de votre institution",
+      },
+      description: {
+        en: "Add a description of your institution",
+        fr: "Ajoutez une description de votre institution",
+      },
+      websiteUrl: {
+        en: "Add your institution's website",
+        fr: "Ajoutez le site web de votre institution",
       },
     };
 
-    if (missingRequired.includes("name")) {
-      recommendations.push({
-        priority: "high",
-        field: "name",
-        label: messages.name[lang] || messages.name.en,
-      });
-    }
+    // Required field recommendations (high priority)
+    ["name", "email", "legalName", "address", "phone", "function"].forEach(
+      (field) => {
+        if (missingRequired.includes(field)) {
+          recommendations.push({
+            priority: "high",
+            field: field,
+            label: messages[field][lang] || messages[field].en,
+          });
+        }
+      }
+    );
 
-    if (missingRequired.includes("email")) {
-      recommendations.push({
-        priority: "high",
-        field: "email",
-        label: messages.email[lang] || messages.email.en,
-      });
-    }
-
-    if (missingRequired.includes("function")) {
-      recommendations.push({
-        priority: "high",
-        field: "function",
-        label: messages.function[lang] || messages.function.en,
-      });
-    }
-
+    // Optional field recommendations (medium/low priority)
     if (missingOptional.includes("avatar")) {
       recommendations.push({
         priority: "medium",
@@ -797,25 +893,27 @@ class UserService {
       });
     }
 
-    if (missingOptional.includes("address")) {
-      recommendations.push({
-        priority: "low",
-        field: "address",
-        label: messages.address[lang] || messages.address.en,
-      });
-    }
+    ["logoUrl", "description", "websiteUrl"].forEach((field) => {
+      if (missingOptional.includes(field)) {
+        recommendations.push({
+          priority: "low",
+          field: field,
+          label: messages[field][lang] || messages[field].en,
+        });
+      }
+    });
 
     return recommendations;
   }
 
   /**
-   * Get recommendations for usager profile completion
+   * Get recommendations for company profile completion
    * @param {Array} missingRequired - Missing required fields
    * @param {Array} missingOptional - Missing optional fields
    * @param {string} lang - Language preference (en/fr)
    * @returns {Array} Recommendations
    */
-  getUsagerRecommendations(missingRequired, missingOptional, lang = "en") {
+  getCompanyRecommendations(missingRequired, missingOptional, lang = "en") {
     const recommendations = [];
 
     const messages = {
@@ -827,83 +925,83 @@ class UserService {
         en: "Please add your email address",
         fr: "Veuillez ajouter votre adresse email",
       },
-      mobile_no: {
-        en: "Please add your mobile phone number",
-        fr: "Veuillez ajouter votre numéro de téléphone mobile",
+      legalName: {
+        en: "Please add the company's legal name",
+        fr: "Veuillez ajouter la raison sociale de l'entreprise",
       },
-      gender: {
-        en: "Please specify your gender",
-        fr: "Veuillez spécifier votre genre",
+      address: {
+        en: "Complete the company's address information",
+        fr: "Complétez les informations d'adresse de l'entreprise",
+      },
+      phone: {
+        en: "Please add the company's phone number",
+        fr: "Veuillez ajouter le numéro de téléphone de l'entreprise",
+      },
+      function: {
+        en: "Please specify your function within the company",
+        fr: "Veuillez spécifier votre fonction au sein de l'entreprise",
       },
       avatar: {
         en: "Add a profile picture to personalize your account",
         fr: "Ajoutez une photo de profil pour personnaliser votre compte",
       },
-      birthdate: {
-        en: "Add your birth date for better personalization",
-        fr: "Ajoutez votre date de naissance pour une meilleure personnalisation",
+      mobile_no: {
+        en: "Add your mobile phone number",
+        fr: "Ajoutez votre numéro de téléphone mobile",
       },
-      location: {
-        en: "Add your location to find relevant opportunities",
-        fr: "Ajoutez votre localisation pour trouver des opportunités pertinentes",
+      logoUrl: {
+        en: "Add your company's logo",
+        fr: "Ajoutez le logo de votre entreprise",
+      },
+      description: {
+        en: "Add a description of your company",
+        fr: "Ajoutez une description de votre entreprise",
+      },
+      websiteUrl: {
+        en: "Add your company's website",
+        fr: "Ajoutez le site web de votre entreprise",
+      },
+      registrationNumber: {
+        en: "Add your company's registration number",
+        fr: "Ajoutez le numéro d'enregistrement de votre entreprise",
       },
     };
 
-    if (missingRequired.includes("name")) {
-      recommendations.push({
-        priority: "high",
-        field: "name",
-        label: messages.name[lang] || messages.name.en,
-      });
-    }
+    // Required field recommendations (high priority)
+    ["name", "email", "legalName", "address", "phone", "function"].forEach(
+      (field) => {
+        if (missingRequired.includes(field)) {
+          recommendations.push({
+            priority: "high",
+            field: field,
+            label: messages[field][lang] || messages[field].en,
+          });
+        }
+      }
+    );
 
-    if (missingRequired.includes("email")) {
-      recommendations.push({
-        priority: "high",
-        field: "email",
-        label: messages.email[lang] || messages.email.en,
-      });
-    }
+    // Optional field recommendations (medium/low priority)
+    ["avatar", "mobile_no"].forEach((field) => {
+      if (missingOptional.includes(field)) {
+        recommendations.push({
+          priority: "medium",
+          field: field,
+          label: messages[field][lang] || messages[field].en,
+        });
+      }
+    });
 
-    if (missingRequired.includes("mobile_no")) {
-      recommendations.push({
-        priority: "high",
-        field: "mobile_no",
-        label: messages.mobile_no[lang] || messages.mobile_no.en,
-      });
-    }
-
-    if (missingRequired.includes("gender")) {
-      recommendations.push({
-        priority: "high",
-        field: "gender",
-        label: messages.gender[lang] || messages.gender.en,
-      });
-    }
-
-    if (missingOptional.includes("avatar")) {
-      recommendations.push({
-        priority: "medium",
-        field: "avatar",
-        label: messages.avatar[lang] || messages.avatar.en,
-      });
-    }
-
-    if (missingOptional.includes("birthdate")) {
-      recommendations.push({
-        priority: "medium",
-        field: "birthdate",
-        label: messages.birthdate[lang] || messages.birthdate.en,
-      });
-    }
-
-    if (missingOptional.includes("location")) {
-      recommendations.push({
-        priority: "medium",
-        field: "location",
-        label: messages.location[lang] || messages.location.en,
-      });
-    }
+    ["logoUrl", "description", "websiteUrl", "registrationNumber"].forEach(
+      (field) => {
+        if (missingOptional.includes(field)) {
+          recommendations.push({
+            priority: "low",
+            field: field,
+            label: messages[field][lang] || messages[field].en,
+          });
+        }
+      }
+    );
 
     return recommendations;
   }

@@ -273,6 +273,344 @@ router.put(
 );
 
 /**
+ * @swagger
+ * /user/update/company/{userId}:
+ *   put:
+ *     summary: Mettre à jour les informations utilisateur et entreprise
+ *     description: Met à jour les informations d'un utilisateur et de son entreprise associée. Supporte l'upload d'avatar et la mise à jour des données utilisateur et entreprise.
+ *     tags: [User Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID MongoDB de l'utilisateur
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               # Champs utilisateur
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 description: Adresse email de l'utilisateur
+ *               name:
+ *                 type: string
+ *                 minLength: 1
+ *                 maxLength: 100
+ *                 description: Nom de l'utilisateur
+ *               status:
+ *                 type: string
+ *                 description: Statut de l'utilisateur
+ *               avatar:
+ *                 type: string
+ *                 format: binary
+ *                 description: Fichier avatar de l'utilisateur (image, max 2MB)
+ *               role:
+ *                 type: array
+ *                 items:
+ *                   type: integer
+ *                 description: Rôles de l'utilisateur
+ *               isValided:
+ *                 type: boolean
+ *                 description: Utilisateur validé ou non
+ *               alreadyLogin:
+ *                 type: boolean
+ *                 description: Premier login effectué ou non
+ *               mobile_no:
+ *                 type: string
+ *                 pattern: '^\+?[1-9]\d{1,14}$'
+ *                 description: Numéro de téléphone mobile
+ *               gender:
+ *                 type: string
+ *                 description: Genre de l'utilisateur
+ *               user_address:
+ *                 type: string
+ *                 description: Adresse de l'utilisateur
+ *               # Champs entreprise
+ *               legalName:
+ *                 type: string
+ *                 minLength: 2
+ *                 maxLength: 200
+ *                 description: Nom légal de l'entreprise
+ *               commercialName:
+ *                 type: string
+ *                 maxLength: 200
+ *                 description: Nom commercial de l'entreprise
+ *               acronym:
+ *                 type: string
+ *                 maxLength: 50
+ *                 description: Acronyme de l'entreprise
+ *               address:
+ *                 type: object
+ *                 properties:
+ *                   rue:
+ *                     type: string
+ *                     maxLength: 200
+ *                     description: Rue principale
+ *                   rue2:
+ *                     type: string
+ *                     maxLength: 200
+ *                     description: Complément d'adresse
+ *                   city:
+ *                     type: string
+ *                     maxLength: 100
+ *                     description: Ville
+ *                   state:
+ *                     type: string
+ *                     maxLength: 100
+ *                     description: État/Région
+ *                   country:
+ *                     type: string
+ *                     maxLength: 100
+ *                     description: Pays
+ *                   postcode:
+ *                     type: string
+ *                     maxLength: 20
+ *                     description: Code postal
+ *                 description: Adresse de l'entreprise
+ *               phone:
+ *                 type: string
+ *                 pattern: '^\+?[1-9]\d{1,14}$'
+ *                 description: Téléphone de l'entreprise
+ *               websiteUrl:
+ *                 type: string
+ *                 format: uri
+ *                 description: URL du site web
+ *               logoUrl:
+ *                 type: string
+ *                 format: uri
+ *                 description: URL du logo
+ *               description:
+ *                 type: string
+ *                 maxLength: 2000
+ *                 description: Description de l'entreprise
+ *               registrationNumber:
+ *                 type: string
+ *                 maxLength: 100
+ *                 description: Numéro d'enregistrement
+ *               taxId:
+ *                 type: string
+ *                 maxLength: 100
+ *                 description: Identifiant fiscal
+ *               foundingDate:
+ *                 type: string
+ *                 format: date
+ *                 description: Date de fondation
+ *               sector:
+ *                 type: string
+ *                 maxLength: 100
+ *                 description: Secteur d'activité
+ *               industryCode:
+ *                 type: string
+ *                 maxLength: 20
+ *                 description: Code industrie
+ *               numberOfEmployees:
+ *                 type: integer
+ *                 minimum: 0
+ *                 description: Nombre d'employés
+ *               annualRevenue:
+ *                 type: number
+ *                 minimum: 0
+ *                 description: Chiffre d'affaires annuel
+ *               currency:
+ *                 type: string
+ *                 maxLength: 10
+ *                 description: Devise
+ *               capital:
+ *                 type: number
+ *                 minimum: 0
+ *                 description: Capital social
+ *               stockTicker:
+ *                 type: string
+ *                 maxLength: 20
+ *                 description: Symbole boursier
+ *               # Champs UserOrganisation
+ *               function:
+ *                 type: string
+ *                 maxLength: 100
+ *                 description: Fonction dans l'entreprise
+ *               role:
+ *                 type: string
+ *                 maxLength: 100
+ *                 description: Rôle dans l'entreprise
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               # Champs utilisateur
+ *               email:
+ *                 type: string
+ *                 format: email
+ *               name:
+ *                 type: string
+ *                 minLength: 1
+ *                 maxLength: 100
+ *               status:
+ *                 type: string
+ *               avatar:
+ *                 type: string
+ *               role:
+ *                 type: array
+ *                 items:
+ *                   type: integer
+ *               isValided:
+ *                 type: boolean
+ *               alreadyLogin:
+ *                 type: boolean
+ *               mobile_no:
+ *                 type: string
+ *                 pattern: '^\+?[1-9]\d{1,14}$'
+ *               gender:
+ *                 type: string
+ *               user_address:
+ *                 type: string
+ *               # Champs entreprise
+ *               legalName:
+ *                 type: string
+ *                 minLength: 2
+ *                 maxLength: 200
+ *               commercialName:
+ *                 type: string
+ *                 maxLength: 200
+ *               acronym:
+ *                 type: string
+ *                 maxLength: 50
+ *               address:
+ *                 type: object
+ *                 properties:
+ *                   rue:
+ *                     type: string
+ *                     maxLength: 200
+ *                   rue2:
+ *                     type: string
+ *                     maxLength: 200
+ *                   city:
+ *                     type: string
+ *                     maxLength: 100
+ *                   state:
+ *                     type: string
+ *                     maxLength: 100
+ *                   country:
+ *                     type: string
+ *                     maxLength: 100
+ *                   postcode:
+ *                     type: string
+ *                     maxLength: 20
+ *               phone:
+ *                 type: string
+ *                 pattern: '^\+?[1-9]\d{1,14}$'
+ *               websiteUrl:
+ *                 type: string
+ *                 format: uri
+ *               logoUrl:
+ *                 type: string
+ *                 format: uri
+ *               description:
+ *                 type: string
+ *                 maxLength: 2000
+ *               registrationNumber:
+ *                 type: string
+ *                 maxLength: 100
+ *               taxId:
+ *                 type: string
+ *                 maxLength: 100
+ *               foundingDate:
+ *                 type: string
+ *                 format: date
+ *               sector:
+ *                 type: string
+ *                 maxLength: 100
+ *               industryCode:
+ *                 type: string
+ *                 maxLength: 20
+ *               numberOfEmployees:
+ *                 type: integer
+ *                 minimum: 0
+ *               annualRevenue:
+ *                 type: number
+ *                 minimum: 0
+ *               currency:
+ *                 type: string
+ *                 maxLength: 10
+ *               capital:
+ *                 type: number
+ *                 minimum: 0
+ *               stockTicker:
+ *                 type: string
+ *                 maxLength: 20
+ *               # Champs UserOrganisation
+ *               function:
+ *                 type: string
+ *                 maxLength: 100
+ *               role:
+ *                 type: string
+ *                 maxLength: 100
+ *     responses:
+ *       200:
+ *         description: Informations utilisateur et entreprise mises à jour avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: "User and company information updated successfully"
+ *                 user:
+ *                   type: object
+ *                   description: Informations utilisateur mises à jour
+ *                 company:
+ *                   type: object
+ *                   description: Informations entreprise mises à jour
+ *       400:
+ *         description: Données de requête invalides
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Validation error"
+ *                 details:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       field:
+ *                         type: string
+ *                       message:
+ *                         type: string
+ *       404:
+ *         description: Utilisateur non trouvé
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "User not found"
+ *       500:
+ *         description: Erreur serveur interne
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Internal server error"
+ */
+
+/**
  * @route PUT /update/company/:userId
  * @desc Update user and company information
  * @access Private
@@ -282,6 +620,409 @@ router.put(
   avatarUpload.single("avatar"),
   validateSchema(updateUserAndCompanySchema),
   userController.updateUserAndCompany
+);
+
+// Schema for updating user and institution information
+const updateUserAndInstitutionSchema = Joi.object({
+  // User fields
+  email: Joi.string().email().optional(),
+  name: Joi.string().min(1).max(100).optional(),
+  status: Joi.string().optional(),
+  avatar: Joi.string().optional(),
+  role: Joi.array().items(Joi.number()).optional(),
+  isValided: Joi.boolean().optional(),
+  alreadyLogin: Joi.boolean().optional(),
+  mobile_no: Joi.string()
+    .pattern(/^\+?[1-9]\d{1,14}$/)
+    .optional()
+    .allow("", null),
+  gender: Joi.string().optional(),
+  user_address: Joi.string().optional(),
+
+  // Institution/Organization fields
+  legalName: Joi.string().min(2).max(200).optional(),
+  commercialName: Joi.string().max(200).optional(),
+  acronym: Joi.string().max(50).optional(),
+  address: Joi.object({
+    rue: Joi.string().max(200).optional(),
+    rue2: Joi.string().max(200).optional(),
+    city: Joi.string().max(100).optional(),
+    state: Joi.string().max(100).optional(),
+    country: Joi.string().max(100).optional(),
+    postcode: Joi.string().max(20).optional(),
+  }).optional(),
+  phone: Joi.string()
+    .pattern(/^\+?[1-9]\d{1,14}$/)
+    .optional(),
+  websiteUrl: Joi.string().uri().optional(),
+  logoUrl: Joi.string().uri().optional(),
+  description: Joi.string().max(2000).optional(),
+  registrationNumber: Joi.string().max(100).optional(),
+  taxId: Joi.string().max(100).optional(),
+  foundingDate: Joi.date().max("now").optional(),
+
+  // Institution-specific fields
+  type: Joi.string().valid("Financing", "Grant", "Support").optional(),
+  champ: Joi.string().max(200).optional(),
+  missionStatement: Joi.string().max(2000).optional(),
+  visionStatement: Joi.string().max(2000).optional(),
+  fundingSources: Joi.array().items(Joi.string()).optional(),
+  geographicScope: Joi.string().max(500).optional(),
+  isNonProfit: Joi.boolean().optional(),
+
+  // UserOrganisation fields
+  function: Joi.string().max(100).optional(),
+  role: Joi.string().max(100).optional(),
+}).min(1); // At least one field must be provided
+
+/**
+ * @swagger
+ * /user/update/institution/{userId}:
+ *   put:
+ *     summary: Mettre à jour les informations utilisateur et institution
+ *     description: Met à jour les informations d'un utilisateur et de son institution associée. Supporte l'upload d'avatar et la mise à jour des données utilisateur et institution.
+ *     tags: [User Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID MongoDB de l'utilisateur
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               # Champs utilisateur
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 description: Adresse email de l'utilisateur
+ *               name:
+ *                 type: string
+ *                 minLength: 1
+ *                 maxLength: 100
+ *                 description: Nom de l'utilisateur
+ *               status:
+ *                 type: string
+ *                 description: Statut de l'utilisateur
+ *               avatar:
+ *                 type: string
+ *                 format: binary
+ *                 description: Fichier avatar de l'utilisateur (image, max 2MB)
+ *               role:
+ *                 type: array
+ *                 items:
+ *                   type: integer
+ *                 description: Rôles de l'utilisateur
+ *               isValided:
+ *                 type: boolean
+ *                 description: Utilisateur validé ou non
+ *               alreadyLogin:
+ *                 type: boolean
+ *                 description: Premier login effectué ou non
+ *               mobile_no:
+ *                 type: string
+ *                 pattern: '^\+?[1-9]\d{1,14}$'
+ *                 description: Numéro de téléphone mobile
+ *               gender:
+ *                 type: string
+ *                 description: Genre de l'utilisateur
+ *               user_address:
+ *                 type: string
+ *                 description: Adresse de l'utilisateur
+ *               # Champs institution
+ *               legalName:
+ *                 type: string
+ *                 minLength: 2
+ *                 maxLength: 200
+ *                 description: Nom légal de l'institution
+ *               commercialName:
+ *                 type: string
+ *                 maxLength: 200
+ *                 description: Nom commercial de l'institution
+ *               acronym:
+ *                 type: string
+ *                 maxLength: 50
+ *                 description: Acronyme de l'institution
+ *               address:
+ *                 type: object
+ *                 properties:
+ *                   rue:
+ *                     type: string
+ *                     maxLength: 200
+ *                     description: Rue principale
+ *                   rue2:
+ *                     type: string
+ *                     maxLength: 200
+ *                     description: Complément d'adresse
+ *                   city:
+ *                     type: string
+ *                     maxLength: 100
+ *                     description: Ville
+ *                   state:
+ *                     type: string
+ *                     maxLength: 100
+ *                     description: État/Région
+ *                   country:
+ *                     type: string
+ *                     maxLength: 100
+ *                     description: Pays
+ *                   postcode:
+ *                     type: string
+ *                     maxLength: 20
+ *                     description: Code postal
+ *                 description: Adresse de l'institution
+ *               phone:
+ *                 type: string
+ *                 pattern: '^\+?[1-9]\d{1,14}$'
+ *                 description: Téléphone de l'institution
+ *               websiteUrl:
+ *                 type: string
+ *                 format: uri
+ *                 description: URL du site web
+ *               logoUrl:
+ *                 type: string
+ *                 format: uri
+ *                 description: URL du logo
+ *               description:
+ *                 type: string
+ *                 maxLength: 2000
+ *                 description: Description de l'institution
+ *               registrationNumber:
+ *                 type: string
+ *                 maxLength: 100
+ *                 description: Numéro d'enregistrement
+ *               taxId:
+ *                 type: string
+ *                 maxLength: 100
+ *                 description: Identifiant fiscal
+ *               foundingDate:
+ *                 type: string
+ *                 format: date
+ *                 description: Date de fondation
+ *               type:
+ *                 type: string
+ *                 enum: ["Financing", "Grant", "Support"]
+ *                 description: Type d'institution
+ *               champ:
+ *                 type: string
+ *                 maxLength: 200
+ *                 description: Champ d'activité de l'institution
+ *               missionStatement:
+ *                 type: string
+ *                 maxLength: 2000
+ *                 description: Déclaration de mission
+ *               visionStatement:
+ *                 type: string
+ *                 maxLength: 2000
+ *                 description: Déclaration de vision
+ *               fundingSources:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                 description: Sources de financement
+ *               geographicScope:
+ *                 type: string
+ *                 maxLength: 500
+ *                 description: Portée géographique
+ *               isNonProfit:
+ *                 type: boolean
+ *                 description: Organisation à but non lucratif
+ *               # Champs UserOrganisation
+ *               function:
+ *                 type: string
+ *                 maxLength: 100
+ *                 description: Fonction dans l'institution
+ *               role:
+ *                 type: string
+ *                 maxLength: 100
+ *                 description: Rôle dans l'institution
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               # Champs utilisateur
+ *               email:
+ *                 type: string
+ *                 format: email
+ *               name:
+ *                 type: string
+ *                 minLength: 1
+ *                 maxLength: 100
+ *               status:
+ *                 type: string
+ *               avatar:
+ *                 type: string
+ *               role:
+ *                 type: array
+ *                 items:
+ *                   type: integer
+ *               isValided:
+ *                 type: boolean
+ *               alreadyLogin:
+ *                 type: boolean
+ *               mobile_no:
+ *                 type: string
+ *                 pattern: '^\+?[1-9]\d{1,14}$'
+ *               gender:
+ *                 type: string
+ *               user_address:
+ *                 type: string
+ *               # Champs institution
+ *               legalName:
+ *                 type: string
+ *                 minLength: 2
+ *                 maxLength: 200
+ *               commercialName:
+ *                 type: string
+ *                 maxLength: 200
+ *               acronym:
+ *                 type: string
+ *                 maxLength: 50
+ *               address:
+ *                 type: object
+ *                 properties:
+ *                   rue:
+ *                     type: string
+ *                     maxLength: 200
+ *                   rue2:
+ *                     type: string
+ *                     maxLength: 200
+ *                   city:
+ *                     type: string
+ *                     maxLength: 100
+ *                   state:
+ *                     type: string
+ *                     maxLength: 100
+ *                   country:
+ *                     type: string
+ *                     maxLength: 100
+ *                   postcode:
+ *                     type: string
+ *                     maxLength: 20
+ *               phone:
+ *                 type: string
+ *                 pattern: '^\+?[1-9]\d{1,14}$'
+ *               websiteUrl:
+ *                 type: string
+ *                 format: uri
+ *               logoUrl:
+ *                 type: string
+ *                 format: uri
+ *               description:
+ *                 type: string
+ *                 maxLength: 2000
+ *               registrationNumber:
+ *                 type: string
+ *                 maxLength: 100
+ *               taxId:
+ *                 type: string
+ *                 maxLength: 100
+ *               foundingDate:
+ *                 type: string
+ *                 format: date
+ *               type:
+ *                 type: string
+ *                 enum: ["Financing", "Grant", "Support"]
+ *               champ:
+ *                 type: string
+ *                 maxLength: 200
+ *               missionStatement:
+ *                 type: string
+ *                 maxLength: 2000
+ *               visionStatement:
+ *                 type: string
+ *                 maxLength: 2000
+ *               fundingSources:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *               geographicScope:
+ *                 type: string
+ *                 maxLength: 500
+ *               isNonProfit:
+ *                 type: boolean
+ *               # Champs UserOrganisation
+ *               function:
+ *                 type: string
+ *                 maxLength: 100
+ *               role:
+ *                 type: string
+ *                 maxLength: 100
+ *     responses:
+ *       200:
+ *         description: Informations utilisateur et institution mises à jour avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: "User and institution information updated successfully"
+ *                 user:
+ *                   type: object
+ *                   description: Informations utilisateur mises à jour
+ *                 institution:
+ *                   type: object
+ *                   description: Informations institution mises à jour
+ *       400:
+ *         description: Données de requête invalides
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Validation error"
+ *                 details:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       field:
+ *                         type: string
+ *                       message:
+ *                         type: string
+ *       404:
+ *         description: Utilisateur non trouvé
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "User not found"
+ *       500:
+ *         description: Erreur serveur interne
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Internal server error"
+ */
+
+/**
+ * @route PUT /update/institution/:userId
+ * @desc Update user and institution information
+ * @access Private
+ */
+router.put(
+  "/update/institution/:userId",
+  avatarUpload.single("avatar"),
+  validateSchema(updateUserAndInstitutionSchema),
+  userController.updateUserAndInstitution
 );
 
 /**
@@ -489,9 +1230,162 @@ router.delete(
 );
 
 /**
- * @route GET /profile/completion/:userId
- * @desc get profile completion status for user (usager or employee)
- * @access Private
+ * @swagger
+ * /user/profile/completion/{userId}:
+ *   get:
+ *     summary: Obtenir le statut de complétude du profil utilisateur
+ *     description: Récupère le pourcentage de complétude du profil d'un utilisateur avec des recommandations pour améliorer le profil. Supporte les types d'utilisateurs company et institution avec la nouvelle structure User/UserOrganisation/Organization.
+ *     tags: [User Profile]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID MongoDB de l'utilisateur
+ *       - in: query
+ *         name: lang
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum: [en, fr]
+ *           default: en
+ *         description: Langue pour les recommandations (anglais ou français)
+ *     responses:
+ *       200:
+ *         description: Statut de complétude du profil récupéré avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 userType:
+ *                   type: string
+ *                   enum: [company, institution, basic]
+ *                   description: Type d'utilisateur déterminé par le champ User.type
+ *                 isComplete:
+ *                   type: boolean
+ *                   description: Indique si tous les champs requis sont remplis
+ *                 completionPercentage:
+ *                   type: integer
+ *                   minimum: 0
+ *                   maximum: 100
+ *                   description: Pourcentage de complétude du profil
+ *                 totalFields:
+ *                   type: integer
+ *                   description: Nombre total de champs (requis + optionnels)
+ *                 completedFields:
+ *                   type: integer
+ *                   description: Nombre de champs complétés
+ *                 requiredFields:
+ *                   type: object
+ *                   properties:
+ *                     total:
+ *                       type: integer
+ *                       description: Nombre total de champs requis
+ *                     completed:
+ *                       type: integer
+ *                       description: Nombre de champs requis complétés
+ *                     missing:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                       description: Liste des champs requis manquants
+ *                 optionalFields:
+ *                   type: object
+ *                   properties:
+ *                     total:
+ *                       type: integer
+ *                       description: Nombre total de champs optionnels
+ *                     completed:
+ *                       type: integer
+ *                       description: Nombre de champs optionnels complétés
+ *                     missing:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                       description: Liste des champs optionnels manquants
+ *                 recommendations:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       priority:
+ *                         type: string
+ *                         enum: [high, medium, low]
+ *                         description: Priorité de la recommandation
+ *                       field:
+ *                         type: string
+ *                         description: Nom du champ à compléter
+ *                       label:
+ *                         type: string
+ *                         description: Message de recommandation dans la langue demandée
+ *             examples:
+ *               company_profile:
+ *                 summary: Exemple pour un profil d'entreprise
+ *                 value:
+ *                   userType: "company"
+ *                   isComplete: false
+ *                   completionPercentage: 70
+ *                   totalFields: 14
+ *                   completedFields: 10
+ *                   requiredFields:
+ *                     total: 6
+ *                     completed: 5
+ *                     missing: ["phone"]
+ *                   optionalFields:
+ *                     total: 8
+ *                     completed: 5
+ *                     missing: ["logoUrl", "description", "websiteUrl"]
+ *                   recommendations:
+ *                     - priority: "high"
+ *                       field: "phone"
+ *                       label: "Veuillez ajouter le numéro de téléphone de l'entreprise"
+ *                     - priority: "low"
+ *                       field: "logoUrl"
+ *                       label: "Ajoutez le logo de votre entreprise"
+ *               institution_profile:
+ *                 summary: Exemple pour un profil d'institution
+ *                 value:
+ *                   userType: "institution"
+ *                   isComplete: true
+ *                   completionPercentage: 85
+ *                   totalFields: 15
+ *                   completedFields: 13
+ *                   requiredFields:
+ *                     total: 6
+ *                     completed: 6
+ *                     missing: []
+ *                   optionalFields:
+ *                     total: 9
+ *                     completed: 7
+ *                     missing: ["registrationNumber", "taxId"]
+ *                   recommendations:
+ *                     - priority: "low"
+ *                       field: "registrationNumber"
+ *                       label: "Ajoutez le numéro d'enregistrement de votre institution"
+ *       404:
+ *         description: Utilisateur non trouvé
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "User not found"
+ *       500:
+ *         description: Erreur serveur interne
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Internal server error"
  */
 router.get(
   "/profile/completion/:userId",

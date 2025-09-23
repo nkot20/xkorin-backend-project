@@ -43,17 +43,64 @@ class KeycloakService {
 
   async getAdminAccessToken() {
     try {
-      const tokenResponse = await axios.post(
-        `${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/token`,
-        new URLSearchParams({
-          grant_type: "client_credentials",
-          client_id: this.clientId,
-          client_secret: this.clientSecret,
-        }),
-        { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
-      );
+      // Try with master realm admin first (most reliable for user management)
+      let tokenResponse;
+      try {
+        logger.info("Trying with master realm admin user");
+        tokenResponse = await axios.post(
+          `${this.baseUrl}/realms/master/protocol/openid-connect/token`,
+          new URLSearchParams({
+            grant_type: "password",
+            client_id: "admin-cli",
+            username: process.env.KEYCLOAK_ADMIN_USERNAME || "admin",
+            password: process.env.KEYCLOAK_ADMIN_PASSWORD || "admin",
+          }),
+          { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
+        );
+        logger.info("Access token obtained with master realm admin");
+      } catch (masterError) {
+        logger.warn(
+          "Failed to get token with master admin:",
+          masterError.response?.data || masterError.message
+        );
+
+        // Try with admin client second
+        try {
+          logger.info("Trying with realm admin client");
+          tokenResponse = await axios.post(
+            `${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/token`,
+            new URLSearchParams({
+              grant_type: "client_credentials",
+              client_id: this.adminClientId,
+              client_secret: this.adminClientSecret,
+            }),
+            { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
+          );
+          logger.info("Admin access token obtained with realm admin client");
+        } catch (adminError) {
+          logger.warn(
+            "Failed to get admin token with admin client:",
+            adminError.response?.data || adminError.message
+          );
+
+          // Fallback to main client if admin client fails
+          logger.info("Falling back to main client");
+          tokenResponse = await axios.post(
+            `${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/token`,
+            new URLSearchParams({
+              grant_type: "client_credentials",
+              client_id: this.clientId,
+              client_secret: this.clientSecret,
+            }),
+            { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
+          );
+          logger.info("Access token obtained with main client");
+        }
+      }
+
       return tokenResponse.data.access_token;
     } catch (error) {
+      logger.error("Failed to get admin access token:", error.response?.data || error.message);
       throw new KeycloakServiceUnavailableError();
     }
   }
@@ -98,13 +145,13 @@ class KeycloakService {
         `Creating user with temporary password in Keycloak: ${email}`
       );
 
-      await axios.post(
+      const response = await axios.post(
         `${this.baseUrl}/admin/realms/${this.realm}/users`,
         {
           username: email.toLowerCase(),
           email: email.toLowerCase(),
           enabled: true,
-          emailVerified: true, // Auto-verify email for jury members
+          emailVerified: true, // Auto-verify email for stakeholders
           credentials: [
             {
               type: "password",
@@ -125,11 +172,50 @@ class KeycloakService {
       logger.info(
         `User created successfully in Keycloak with temporary password: ${email}`
       );
+      return response.data;
     } catch (error) {
       logger.error(
         `Failed to create user with temporary password in Keycloak: ${email}`,
-        error.response?.data || error.message
+        {
+          status: error.response?.status,
+          statusText: error.response?.statusText,
+          data: error.response?.data,
+          message: error.message,
+          url: `${this.baseUrl}/admin/realms/${this.realm}/users`,
+          realm: this.realm,
+        }
       );
+
+      // If user already exists, try to find them instead of failing
+      if (error.response?.status === 409) {
+        logger.info(
+          `User ${email} already exists in Keycloak, attempting to find them`
+        );
+        try {
+          const existingUser = await this.findKeycloakUserByEmail(
+            email,
+            adminAccessToken
+          );
+          logger.info(`Found existing user in Keycloak: ${email}`);
+          return existingUser;
+        } catch (findError) {
+          logger.error(
+            `Failed to find existing user ${email}:`,
+            findError.message
+          );
+        }
+      }
+
+      // For 403 errors, provide more specific guidance
+      if (error.response?.status === 403) {
+        logger.error(
+          `Keycloak 403 Forbidden - Check admin permissions and token validity for realm: ${this.realm}`
+        );
+        throw new Error(
+          `Keycloak admin access denied. Please verify admin credentials and permissions for realm '${this.realm}'.`
+        );
+      }
+
       throw new KeycloakCreationFailedError();
     }
   }
@@ -429,7 +515,7 @@ class KeycloakService {
   async configureClientRefreshTokenLifetime() {
     try {
       const adminAccessToken = await this.getAdminAccessToken();
-      
+
       // Get current client configuration
       const clientsResponse = await axios.get(
         `${this.baseUrl}/admin/realms/${this.realm}/clients?clientId=${this.clientId}`,
@@ -447,10 +533,10 @@ class KeycloakService {
       }
 
       const clientInternalId = clientsResponse.data[0].id;
-      
+
       // Update client configuration for 2 weeks refresh token (1209600 seconds)
       const twoWeeksInSeconds = 14 * 24 * 60 * 60; // 1209600 seconds
-      
+
       await axios.put(
         `${this.baseUrl}/admin/realms/${this.realm}/clients/${clientInternalId}`,
         {
@@ -460,7 +546,7 @@ class KeycloakService {
             "client.offline.session.max.lifespan": twoWeeksInSeconds.toString(), // 2 weeks
             "client.session.idle.timeout": twoWeeksInSeconds.toString(), // 2 weeks
             "client.session.max.lifespan": twoWeeksInSeconds.toString(), // 2 weeks
-          }
+          },
         },
         {
           headers: {
@@ -470,7 +556,9 @@ class KeycloakService {
         }
       );
 
-      logger.info(`Client ${this.clientId} configured with 2 weeks refresh token lifetime`);
+      logger.info(
+        `Client ${this.clientId} configured with 2 weeks refresh token lifetime`
+      );
     } catch (error) {
       logger.error(
         `Failed to configure client refresh token lifetime:`,

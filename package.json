@@ -4,10 +4,16 @@
   "private": true,
   "scripts": {
     "start": "node ./bin/www",
+    "start:optimized": "./scripts/start-optimized.sh",
+    "start:prod": "NODE_ENV=production ./scripts/start-optimized.sh",
+    "start:dev": "NODE_ENV=development ./scripts/start-optimized.sh",
     "startnodemon": "nodemon ./bin/www",
     "lint": "./node_modules/.bin/eslint",
     "test": "jest --testTimeout=5000",
-    "test:mutation": "stryker run"
+    "test:mutation": "stryker run",
+    "memory:monitor": "open http://localhost:4005/xkorin/api/v1/memory-monitor/dashboard",
+    "memory:stats": "curl -s http://localhost:4005/xkorin/api/v1/memory-monitor/stats | jq",
+    "memory:health": "curl -s http://localhost:4005/xkorin/api/v1/memory-monitor/health | jq"
   },
   "config": {
     "exec": "docker compose exec -w /workspace app",

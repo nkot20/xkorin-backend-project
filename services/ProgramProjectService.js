@@ -64,10 +64,14 @@ const confidenceIndexCache = {
   },
 };
 
-// Clear cache every hour
-setInterval(() => {
-  confidenceIndexCache.cleanup();
-}, 3600000); // 1 hour to milliseconds
+// // Import memory manager for proper cleanup
+// const memoryManager = require("../utils/memoryManager");
+
+// // Register cache with memory manager and create managed interval for cleanup
+// memoryManager.registerCache(confidenceIndexCache);
+// const cacheCleanupInterval = memoryManager.createManagedInterval(() => {
+//   confidenceIndexCache.cleanup();
+// }, 3600000); // 1 hour to milliseconds
 
 /**
  * Service class for ProgramProject

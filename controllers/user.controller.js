@@ -88,10 +88,9 @@ class UserController {
       }
 
       // Retrieve user-organization relationship via UserOrganisation
-
       const userOrganisation = await UserOrganisation.findOne({
         user_id: userId,
-      }).populate("organisation_id");
+      });
 
       if (!userOrganisation) {
         return res.status(404).json({
@@ -101,25 +100,24 @@ class UserController {
 
       let organizationData = null;
 
-      // Depending on the user type, retrieve specific data
-      if (user.type === "company") {
-        // For companies, use the Company model (which inherits from Organization)
+      // First try to find the organization in the base Organization model
+      organizationData = await Organization.findById(
+        userOrganisation.organisation_id
+      );
 
-        organizationData = await Company.findById(
-          userOrganisation.organisation_id
-        );
-      } else if (user.type === "institution") {
-        // For institutions, use the Institution model (which inherits from Organization)
-
-        organizationData = await Institution.findById(
-          userOrganisation.organisation_id
-        );
-      } else {
-        // If the type is not recognized, use the base Organization
-
-        organizationData = await Organization.findById(
-          userOrganisation.organisation_id
-        );
+      // If not found in base model and user has specific type, try specialized models
+      if (!organizationData) {
+        if (user.type === "company") {
+          // For companies, use the Company model (which inherits from Organization)
+          organizationData = await Company.findById(
+            userOrganisation.organisation_id
+          );
+        } else if (user.type === "institution") {
+          // For institutions, use the Institution model (which inherits from Organization)
+          organizationData = await Institution.findById(
+            userOrganisation.organisation_id
+          );
+        }
       }
 
       if (!organizationData) {
@@ -158,17 +156,75 @@ class UserController {
       // Clean user data
       const cleanedUser = removeSensitiveFields(user.toObject());
 
-      // Remove sensitive fields from combined data
-      const cleanedCombinedUserData = removeSensitiveFields(combinedUserData);
-
-      // Retourner les informations combinées avec les formats séparés et combinés
-      return res.status(200).json({
+      // Structure the response for better frontend usage
+      const response = {
+        // User information (cleaned)
         user: cleanedUser,
-        organization: organizationData,
-        userOrganisation,
-        // Add combined data for compatibility with eligibility validation
-        combinedUserData: cleanedCombinedUserData,
-      });
+
+        // Organization information
+        organization: {
+          _id: organizationData._id,
+          self_organization: organizationData.self_organization,
+          legalName: organizationData.legalName,
+          commercialName: organizationData.commercialName,
+          acronym: organizationData.acronym,
+          address: organizationData.address,
+          email: organizationData.email,
+          phone: organizationData.phone,
+          websiteUrl: organizationData.websiteUrl,
+          logoUrl: organizationData.logoUrl,
+          description: organizationData.description,
+          registrationNumber: organizationData.registrationNumber,
+          taxId: organizationData.taxId,
+          foundingDate: organizationData.foundingDate,
+          status: organizationData.status,
+          createdAt: organizationData.createdAt,
+          updatedAt: organizationData.updatedAt,
+        },
+
+        // User-Organization relationship
+        userOrganisation: {
+          _id: userOrganisation._id,
+          function: userOrganisation.function,
+          role: userOrganisation.role,
+          status: userOrganisation.status,
+          created_date: userOrganisation.created_date,
+          updated_date: userOrganisation.updated_date,
+          createdAt: userOrganisation.createdAt,
+          updatedAt: userOrganisation.updatedAt,
+        },
+
+        // Combined data for compatibility (without populated organisation_id to avoid duplication)
+        combinedUserData: {
+          ...cleanedUser,
+          organization: {
+            _id: organizationData._id,
+            self_organization: organizationData.self_organization,
+            legalName: organizationData.legalName,
+            commercialName: organizationData.commercialName,
+            acronym: organizationData.acronym,
+            address: organizationData.address,
+            email: organizationData.email,
+            phone: organizationData.phone,
+            websiteUrl: organizationData.websiteUrl,
+            logoUrl: organizationData.logoUrl,
+            description: organizationData.description,
+            registrationNumber: organizationData.registrationNumber,
+            taxId: organizationData.taxId,
+            foundingDate: organizationData.foundingDate,
+            status: organizationData.status,
+            createdAt: organizationData.createdAt,
+            updatedAt: organizationData.updatedAt,
+          },
+          userOrganisation: {
+            function: userOrganisation.function,
+            role: userOrganisation.role,
+            status: userOrganisation.status,
+          },
+        },
+      };
+
+      return res.status(200).json(response);
     } catch (error) {
       logger.error("Error with getUserWithCompany:", error);
       next(new GeneralInternalServerError());
@@ -446,6 +502,239 @@ class UserController {
       } else {
         res.status(500).json({
           message: error.message || "Error updating user/company.",
+        });
+      }
+    }
+  }
+
+  async updateUserAndInstitution(req, res, next) {
+    try {
+      const { userId } = req.params;
+      let updates = { ...req.body };
+
+      // Handle avatar upload if present
+      if (req.file) {
+        const avatarPath = `/uploads/${req.file.filename}`;
+        updates.avatar = avatarPath;
+      }
+
+      // Retrieve user
+      const user = await UserRepository.getUserById(userId);
+      if (!user) {
+        return res.status(404).json({
+          message: "User not found.",
+        });
+      }
+
+      // Verify that the user is of type institution
+      if (user.type !== "institution") {
+        return res.status(400).json({
+          message: "This route is only for users of type institution.",
+        });
+      }
+
+      // Retrieve user-organization relationship
+      logger.info(`Search for UserOrganisation for userId: ${userId}`);
+      let userOrganisation = await UserOrganisation.findOne({
+        user_id: userId,
+      });
+
+      if (!userOrganisation) {
+        logger.warn(`No UserOrganisation found for userId: ${userId}`);
+        return res.status(404).json({
+          message:
+            "User-organization relationship not found. The user must first be associated with an organization.",
+        });
+      }
+
+      logger.info(
+        `UserOrganisation found: ${userOrganisation._id}, organisation_id: ${userOrganisation.organisation_id}`
+      );
+
+      // Separate update fields
+      const userFields = [
+        "email",
+        "name",
+        "status",
+        "avatar",
+        "isValided",
+        "alreadyLogin",
+        "mobile_no",
+        "gender",
+        "user_address",
+      ];
+
+      const institutionFields = [
+        "legalName",
+        "commercialName",
+        "acronym",
+        "address",
+        "phone",
+        "websiteUrl",
+        "logoUrl",
+        "description",
+        "registrationNumber",
+        "taxId",
+        "foundingDate",
+        "type",
+        "champ",
+        "missionStatement",
+        "visionStatement",
+        "fundingSources",
+        "geographicScope",
+        "isNonProfit",
+      ];
+
+      const userOrganisationFields = ["function", "role"];
+
+      const userUpdates = {};
+      const institutionUpdates = {};
+      const userOrgUpdates = {};
+
+      // Filter updates
+      Object.keys(updates).forEach((key) => {
+        if (userFields.includes(key)) {
+          userUpdates[key] = updates[key];
+        } else if (institutionFields.includes(key)) {
+          institutionUpdates[key] = updates[key];
+        } else if (userOrganisationFields.includes(key)) {
+          userOrgUpdates[key] = updates[key];
+        } else if (
+          key === "role" &&
+          Array.isArray(updates[key]) &&
+          typeof updates[key][0] === "number"
+        ) {
+          // Special handling for user role (array of numbers)
+          userUpdates[key] = updates[key];
+        }
+      });
+
+      // Update user first (without Keycloak to avoid errors)
+      if (Object.keys(userUpdates).length > 0) {
+        try {
+          logger.info(`Update user ${userId} with:`, userUpdates);
+
+          // Use directly the User model instead of the repository
+          const User = require("../models/User");
+          const updatedUser = await User.findByIdAndUpdate(
+            userId,
+            userUpdates,
+            { new: true, runValidators: true }
+          );
+
+          if (!updatedUser) {
+            logger.error(`User ${userId} not found for update`);
+            return res.status(404).json({
+              message: "User not found.",
+            });
+          }
+
+          logger.info(`User ${userId} updated successfully`);
+        } catch (error) {
+          logger.error("Error updating user:", error);
+          return res.status(500).json({
+            message: "Error updating user.",
+          });
+        }
+      }
+
+      // Update institution if necessary
+      if (Object.keys(institutionUpdates).length > 0) {
+        try {
+          await Institution.findByIdAndUpdate(
+            userOrganisation.organisation_id,
+            institutionUpdates,
+            { new: true }
+          );
+        } catch (error) {
+          logger.error("Error updating institution:", error);
+          return res.status(500).json({
+            message: "Error updating institution.",
+          });
+        }
+      }
+
+      // Update user-organization relationship if necessary
+      if (Object.keys(userOrgUpdates).length > 0) {
+        try {
+          await UserOrganisation.findByIdAndUpdate(
+            userOrganisation._id,
+            userOrgUpdates,
+            { new: true }
+          );
+        } catch (error) {
+          logger.error("Error updating user-organization relationship:", error);
+          return res.status(500).json({
+            message: "Error updating user-organization relationship.",
+          });
+        }
+      }
+
+      // Update Keycloak in background (without failing the request)
+      if (userUpdates.email || userUpdates.name) {
+        try {
+          const keycloakService = require("../services/keycloakService");
+          const adminAccessToken = await keycloakService.getAdminAccessToken();
+          const dataKeycloak = {};
+          if (userUpdates.email) dataKeycloak.email = userUpdates.email;
+          if (userUpdates.name) dataKeycloak.firstName = userUpdates.name;
+
+          await keycloakService.updateUserInKeycloak(
+            user.keycloakId,
+            dataKeycloak,
+            adminAccessToken
+          );
+        } catch (keycloakError) {
+          logger.warn(
+            "Failed to update Keycloak (non blocking):",
+            keycloakError.message
+          );
+        }
+      }
+
+      // Retrieve updated data
+      const updatedUser = await UserRepository.getUserById(userId);
+      const updatedInstitution = await Institution.findById(
+        userOrganisation.organisation_id
+      );
+      const updatedUserOrg = await UserOrganisation.findById(
+        userOrganisation._id
+      );
+
+      // Clean sensitive data
+      const removeSensitiveFields = (userObj) => {
+        const cleanedUser = { ...userObj };
+        delete cleanedUser.password;
+        delete cleanedUser.salt;
+        delete cleanedUser.resetToken;
+        delete cleanedUser.resetTokenExpiration;
+        delete cleanedUser.validationToken;
+        delete cleanedUser.validationExpirationToken;
+        delete cleanedUser.resetPasswordToken;
+        delete cleanedUser.resetPasswordExpires;
+        return cleanedUser;
+      };
+
+      const cleanedUser = removeSensitiveFields(updatedUser.toObject());
+
+      return res.status(200).json({
+        message: "User and institution updated successfully",
+        data: {
+          user: cleanedUser,
+          institution: updatedInstitution,
+          userOrganisation: updatedUserOrg,
+        },
+      });
+    } catch (error) {
+      logger.error("Error updating user/institution:", error);
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message: error.message || "Error updating user/institution.",
         });
       }
     }

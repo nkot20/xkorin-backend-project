@@ -38,6 +38,7 @@ const ParticipantStatus = Object.freeze({
 const UserType = Object.freeze({
   INSTITUTION: "institution",
   COMPANY: "company",
+  STAKEHOLDER: "stakeholder",
 });
 
 const Marginal_Category = [

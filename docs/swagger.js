@@ -65,6 +65,27 @@ const swaggerDefinition = {
             type: "string",
             description: "Function in the organization",
           },
+          // Profile completion fields (added during signin)
+          isProfileComplete: {
+            type: "boolean",
+            description:
+              "Indicates if all required profile fields are completed",
+          },
+          completionPercentage: {
+            type: "integer",
+            minimum: 0,
+            maximum: 100,
+            description: "Profile completion percentage",
+          },
+          missingFields: {
+            type: "array",
+            items: { type: "string" },
+            description: "List of missing required and optional fields",
+          },
+          profileCompletion: {
+            $ref: "#/components/schemas/ProfileCompletion",
+            description: "Detailed profile completion status",
+          },
         },
       },
       Organization: {
@@ -112,6 +133,92 @@ const swaggerDefinition = {
           user: { $ref: "#/components/schemas/User" },
           organization: { $ref: "#/components/schemas/Organization" },
           userOrganization: { $ref: "#/components/schemas/UserOrganisation" },
+        },
+      },
+      ProfileCompletion: {
+        type: "object",
+        properties: {
+          userType: {
+            type: "string",
+            enum: ["company", "institution", "basic"],
+            description: "Type of user determined by User.type",
+          },
+          isComplete: {
+            type: "boolean",
+            description: "Indicates if all required fields are completed",
+          },
+          completionPercentage: {
+            type: "integer",
+            minimum: 0,
+            maximum: 100,
+            description: "Percentage of profile completion",
+          },
+          totalFields: {
+            type: "integer",
+            description: "Total number of fields (required + optional)",
+          },
+          completedFields: {
+            type: "integer",
+            description: "Number of completed fields",
+          },
+          requiredFields: {
+            type: "object",
+            properties: {
+              total: {
+                type: "integer",
+                description: "Total number of required fields",
+              },
+              completed: {
+                type: "integer",
+                description: "Number of completed required fields",
+              },
+              missing: {
+                type: "array",
+                items: { type: "string" },
+                description: "List of missing required fields",
+              },
+            },
+          },
+          optionalFields: {
+            type: "object",
+            properties: {
+              total: {
+                type: "integer",
+                description: "Total number of optional fields",
+              },
+              completed: {
+                type: "integer",
+                description: "Number of completed optional fields",
+              },
+              missing: {
+                type: "array",
+                items: { type: "string" },
+                description: "List of missing optional fields",
+              },
+            },
+          },
+          recommendations: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                priority: {
+                  type: "string",
+                  enum: ["high", "medium", "low"],
+                  description: "Priority level of the recommendation",
+                },
+                field: {
+                  type: "string",
+                  description: "Name of the field to complete",
+                },
+                label: {
+                  type: "string",
+                  description: "Localized recommendation message",
+                },
+              },
+            },
+            description: "List of recommendations to improve the profile",
+          },
         },
       },
     },

@@ -511,6 +511,50 @@ class AuthService {
         }
       }
 
+      // Add profile completion status using new User/Organization structure
+      try {
+        const UserService = require("./UserService");
+        const userService = new UserService();
+        const profileCompletion = await userService.getProfileCompletionStatus(
+          user._id.toString(),
+          lang
+        );
+
+        responseData.user.profileCompletion = profileCompletion;
+        responseData.user.isProfileComplete = profileCompletion.isComplete;
+        responseData.user.completionPercentage =
+          profileCompletion.completionPercentage;
+
+        // Add missing fields for quick access
+        const allMissingFields = [
+          ...profileCompletion.requiredFields.missing,
+          ...profileCompletion.optionalFields.missing,
+        ];
+        responseData.user.missingFields = allMissingFields;
+
+        logger.info(
+          `📊 Profile completion for ${user.email}: ${profileCompletion.completionPercentage}% (${profileCompletion.userType})`
+        );
+
+        if (!profileCompletion.isComplete) {
+          logger.info(
+            `⚠️ Missing required fields: ${profileCompletion.requiredFields.missing.join(
+              ", "
+            )}`
+          );
+        }
+      } catch (error) {
+        logger.warn(
+          `Could not fetch profile completion for user ${user.email}:`,
+          error.message
+        );
+        // Don't fail signin if profile completion check fails
+        responseData.user.profileCompletion = null;
+        responseData.user.isProfileComplete = false;
+        responseData.user.completionPercentage = 0;
+        responseData.user.missingFields = [];
+      }
+
       return responseData;
     } catch (error) {
       // Remove the temporary password error handling since we now allow login
