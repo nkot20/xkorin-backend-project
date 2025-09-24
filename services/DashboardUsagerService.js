@@ -8,6 +8,7 @@ const CriteriaEligibility = require("../models/CriteriaEligibility");
 const logger = require("../logger");
 const CustomError = require("../exceptions/CustomError");
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
+const InvalidUsagerIdError = require("../exceptions/usager/InvalidUsagerIdError");
 const ProgramService = require("./ProgramService");
 const mongoose = require("mongoose");
 
@@ -275,7 +276,7 @@ class DashboardUsagerService {
       // Validate usagerId format
       if (!usagerId || !this.isValidObjectId(usagerId)) {
         logger.warn(`Invalid usager ID format: ${usagerId}`);
-        throw new UsagerNotFoundError();
+        throw new InvalidUsagerIdError();
       }
 
       // Check if usager exists
@@ -411,7 +412,7 @@ class DashboardUsagerService {
       // Validate usagerId format
       if (!usagerId || !this.isValidObjectId(usagerId)) {
         logger.warn(`Invalid usager ID format: ${usagerId}`);
-        throw new UsagerNotFoundError();
+        throw new InvalidUsagerIdError();
       }
 
       // Check if usager exists
@@ -513,7 +514,7 @@ class DashboardUsagerService {
       // Validate usagerId format
       if (!usagerId || !this.isValidObjectId(usagerId)) {
         logger.warn(`Invalid usager ID format: ${usagerId}`);
-        throw new UsagerNotFoundError();
+        throw new InvalidUsagerIdError();
       }
 
       // Check if usager exists
@@ -1188,10 +1189,7 @@ class DashboardUsagerService {
 
       if (!usagerId || !this.isValidObjectId(usagerId)) {
         logger.warn(`Invalid user ID format: ${usagerId}`);
-        throw new CustomError("INVALID_USAGER_ID", 400, {
-          en: "Invalid user ID format",
-          fr: "Format d'ID d'utilisateur invalide",
-        });
+        throw new InvalidUsagerIdError();
       }
 
       // Check if user exists
@@ -1364,10 +1362,7 @@ class DashboardUsagerService {
 
       if (!usagerId || !this.isValidObjectId(usagerId)) {
         logger.warn(`Invalid user ID format: ${usagerId}`);
-        throw new CustomError("INVALID_USAGER_ID", 400, {
-          en: "Invalid user ID format",
-          fr: "Format d'ID d'utilisateur invalide",
-        });
+        throw new InvalidUsagerIdError();
       }
 
       // Check if user exists

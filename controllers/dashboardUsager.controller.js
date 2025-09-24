@@ -2,6 +2,7 @@ const DashboardUsagerService = require("../services/DashboardUsagerService");
 const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
+const MissingUsagerIdError = require("../exceptions/usager/MissingUsagerIdError");
 const logger = require("../logger");
 
 /**
@@ -19,10 +20,11 @@ class DashboardUsagerController {
       const { usagerId } = req.params;
 
       if (!usagerId) {
-        return res.status(400).json({
+        const err = new MissingUsagerIdError(req.lang || "en");
+        return res.status(err.status).json({
           success: false,
-          code: "MISSING_USAGER_ID",
-          message: "Usager ID is required",
+          code: err.code,
+          message: err.getMessage(req.lang || "en"),
         });
       }
 
@@ -64,10 +66,11 @@ class DashboardUsagerController {
       const { usagerId } = req.params;
 
       if (!usagerId) {
-        return res.status(400).json({
+        const err = new MissingUsagerIdError(req.lang || "en");
+        return res.status(err.status).json({
           success: false,
-          code: "MISSING_USAGER_ID",
-          message: "Usager ID is required",
+          code: err.code,
+          message: err.getMessage(req.lang || "en"),
         });
       }
 
@@ -109,10 +112,11 @@ class DashboardUsagerController {
       const { usagerId } = req.params;
 
       if (!usagerId) {
-        return res.status(400).json({
+        const err = new MissingUsagerIdError(req.lang || "en");
+        return res.status(err.status).json({
           success: false,
-          code: "MISSING_USAGER_ID",
-          message: "Usager ID is required",
+          code: err.code,
+          message: err.getMessage(req.lang || "en"),
         });
       }
 
@@ -153,10 +157,11 @@ class DashboardUsagerController {
       const { usagerId } = req.params;
 
       if (!usagerId) {
-        return res.status(400).json({
+        const err = new MissingUsagerIdError(req.lang || "en");
+        return res.status(err.status).json({
           success: false,
-          code: "MISSING_USAGER_ID",
-          message: "Usager ID is required",
+          code: err.code,
+          message: err.getMessage(req.lang || "en"),
         });
       }
 
@@ -197,10 +202,11 @@ class DashboardUsagerController {
       const { usagerId } = req.params;
 
       if (!usagerId) {
-        return res.status(400).json({
+        const err = new MissingUsagerIdError(req.lang || "en");
+        return res.status(err.status).json({
           success: false,
-          code: "MISSING_USAGER_ID",
-          message: "Usager ID is required",
+          code: err.code,
+          message: err.getMessage(req.lang || "en"),
         });
       }
 
@@ -241,10 +247,11 @@ class DashboardUsagerController {
       const { usagerId } = req.params;
 
       if (!usagerId) {
-        return res.status(400).json({
+        const err = new MissingUsagerIdError(req.lang || "en");
+        return res.status(err.status).json({
           success: false,
-          code: "MISSING_USAGER_ID",
-          message: "Usager ID is required",
+          code: err.code,
+          message: err.getMessage(req.lang || "en"),
         });
       }
 
@@ -286,10 +293,11 @@ class DashboardUsagerController {
       const { usagerId } = req.params;
 
       if (!usagerId) {
-        return res.status(400).json({
+        const err = new MissingUsagerIdError(req.lang || "en");
+        return res.status(err.status).json({
           success: false,
-          code: "MISSING_USAGER_ID",
-          message: "Usager ID is required",
+          code: err.code,
+          message: err.getMessage(req.lang || "en"),
         });
       }
 

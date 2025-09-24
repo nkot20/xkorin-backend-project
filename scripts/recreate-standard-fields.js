@@ -19,45 +19,45 @@ async function connectDB() {
 const naturalPersonFields = [
   // User fields
   {
-    name: "Nom complet",
-    description: "Nom complet de la personne physique",
+    name: "Full Name",
+    description: "Full name of the natural person",
     type: "TEXT",
     applicableFor: ["naturalPerson"]
   },
   {
     name: "Email",
-    description: "Adresse email de la personne",
+    description: "Person's email address",
     type: "EMAIL",
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Genre",
-    description: "Genre de la personne",
+    name: "Gender",
+    description: "Person's gender",
     type: "SELECT",
-    options: ["Male", "Feminin", "Other"],
+    options: ["Male", "Female", "Other"],
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Numéro de téléphone",
-    description: "Numéro de téléphone mobile",
+    name: "Phone Number",
+    description: "Mobile phone number",
     type: "PHONE",
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Code pays",
-    description: "Code pays pour le numéro de téléphone",
+    name: "Country Code",
+    description: "Country code for phone number",
     type: "TEXT",
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Adresse",
-    description: "Adresse de résidence de la personne",
+    name: "Address",
+    description: "Person's residential address",
     type: "TEXT",
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Statut utilisateur",
-    description: "Statut actuel de l'utilisateur",
+    name: "User Status",
+    description: "Current user status",
     type: "SELECT",
     options: ["Active", "Inactive"],
     applicableFor: ["naturalPerson"]
@@ -65,69 +65,69 @@ const naturalPersonFields = [
   
   // Project fields
   {
-    name: "Titre du projet",
-    description: "Titre du projet proposé",
+    name: "Project Title",
+    description: "Title of the proposed project",
     type: "TEXT",
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Description du projet",
-    description: "Description détaillée du projet",
+    name: "Project Description",
+    description: "Detailed description of the project",
     type: "TEXT",
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Secteur d'activité",
-    description: "Secteur d'activité du projet",
+    name: "Activity Sector",
+    description: "Project activity sector",
     type: "SELECT",
-    options: ["Agriculture", "Industrie", "Services", "Commerce", "Technologie", "Éducation", "Santé", "Transport"],
+    options: ["Agriculture", "Industry", "Services", "Commerce", "Technology", "Education", "Health", "Transport"],
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Ville du projet",
-    description: "Ville(s) où le projet sera implémenté",
+    name: "Project City",
+    description: "City(ies) where the project will be implemented",
     type: "MULTI_SELECT",
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Région du projet",
-    description: "Région(s) du projet",
+    name: "Project Region",
+    description: "Project region(s)",
     type: "MULTI_SELECT",
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Pays du projet",
-    description: "Pays où le projet sera implémenté",
+    name: "Project Country",
+    description: "Country where the project will be implemented",
     type: "MULTI_SELECT",
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Marché local disponible",
-    description: "Le projet cible-t-il le marché local",
+    name: "Local Market Available",
+    description: "Does the project target the local market",
     type: "BOOLEAN",
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Marché national disponible",
-    description: "Le projet cible-t-il le marché national",
+    name: "National Market Available",
+    description: "Does the project target the national market",
     type: "BOOLEAN",
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Marché international disponible",
-    description: "Le projet cible-t-il le marché international",
+    name: "International Market Available",
+    description: "Does the project target the international market",
     type: "BOOLEAN",
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Plan d'affaires disponible",
-    description: "Le projet dispose-t-il d'un plan d'affaires",
+    name: "Business Plan Available",
+    description: "Does the project have a business plan",
     type: "BOOLEAN",
     applicableFor: ["naturalPerson"]
   },
   {
-    name: "Besoins de financement",
-    description: "Montant requis pour le financement du projet",
+    name: "Financing Needs",
+    description: "Amount required for project financing",
     type: "NUMBER",
     applicableFor: ["naturalPerson"]
   }
@@ -137,96 +137,96 @@ const naturalPersonFields = [
 const legalEntityFields = [
   // Organization fields
   {
-    name: "Nom légal de l'organisation",
-    description: "Nom légal officiel de l'organisation",
+    name: "Legal Organization Name",
+    description: "Official legal name of the organization",
     type: "TEXT",
     applicableFor: ["legalEntity"]
   },
   {
-    name: "Nom commercial",
-    description: "Nom commercial de l'organisation",
+    name: "Trade Name",
+    description: "Commercial name of the organization",
     type: "TEXT",
     applicableFor: ["legalEntity"]
   },
   {
-    name: "Acronyme",
-    description: "Acronyme ou sigle de l'organisation",
+    name: "Acronym",
+    description: "Organization acronym or abbreviation",
     type: "TEXT",
     applicableFor: ["legalEntity"]
   },
   {
-    name: "Email de l'organisation",
-    description: "Adresse email officielle de l'organisation",
+    name: "Organization Email",
+    description: "Official organization email address",
     type: "EMAIL",
     applicableFor: ["legalEntity"]
   },
   {
-    name: "Téléphone de l'organisation",
-    description: "Numéro de téléphone officiel de l'organisation",
+    name: "Organization Phone",
+    description: "Official organization phone number",
     type: "PHONE",
     applicableFor: ["legalEntity"]
   },
   {
-    name: "Site web",
-    description: "URL du site web de l'organisation",
+    name: "Website",
+    description: "Organization website URL",
     type: "URL",
     applicableFor: ["legalEntity"]
   },
   {
-    name: "Description de l'organisation",
-    description: "Description des activités de l'organisation",
+    name: "Organization Description",
+    description: "Description of organization activities",
     type: "TEXT",
     applicableFor: ["legalEntity"]
   },
   {
-    name: "Numéro d'enregistrement",
-    description: "Numéro d'enregistrement officiel de l'organisation",
+    name: "Registration Number",
+    description: "Official registration number of the organization",
     type: "TEXT",
     applicableFor: ["legalEntity"]
   },
   {
-    name: "Identifiant fiscal",
-    description: "Numéro d'identification fiscale",
+    name: "Tax ID",
+    description: "Tax identification number",
     type: "TEXT",
     applicableFor: ["legalEntity"]
   },
   {
-    name: "Date de création",
-    description: "Date de création/fondation de l'organisation",
+    name: "Incorporation Date",
+    description: "Date of organization creation/incorporation",
     type: "DATE",
     applicableFor: ["legalEntity"]
   },
   {
-    name: "Statut de l'organisation",
-    description: "Statut actuel de l'organisation",
+    name: "Organization Status",
+    description: "Current organization status",
     type: "SELECT",
     options: ["Active", "Inactive", "NeedsValidation"],
     applicableFor: ["legalEntity"]
   },
   {
-    name: "Adresse de l'organisation",
-    description: "Adresse complète du siège social",
+    name: "Organization Address",
+    description: "Complete headquarters address",
     type: "TEXT",
     applicableFor: ["legalEntity"]
   },
   
   // UserOrganisation fields
   {
-    name: "Fonction dans l'organisation",
-    description: "Fonction du représentant dans l'organisation",
+    name: "Position in Organization",
+    description: "Representative's position in the organization",
     type: "TEXT",
     applicableFor: ["legalEntity"]
   },
   {
-    name: "Rôle organisationnel",
-    description: "Rôle du représentant dans l'organisation",
+    name: "Organizational Role",
+    description: "Representative's role in the organization",
     type: "SELECT",
     options: ["admin", "manager", "employee", "owner", "director"],
     applicableFor: ["legalEntity"]
   },
   {
-    name: "Statut du représentant",
-    description: "Statut du représentant dans l'organisation",
+    name: "Representative Status",
+    description: "Representative's status in the organization",
     type: "SELECT",
     options: ["active", "inactive", "pending"],
     applicableFor: ["legalEntity"]

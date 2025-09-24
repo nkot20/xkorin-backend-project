@@ -2386,10 +2386,10 @@ class ProgramSetupService {
       if (eligibilityData.applicantType === "naturalPerson") {
         // Handle Natural Person criteria (using StandardFields)
         if (eligibilityData.criteria && eligibilityData.criteria.length > 0) {
-          // Récupérer tous les standardFields pour la validation
+          // Get all standardFields for validation
           const standardFields = await standardFieldRepository.findAll();
 
-          // Filtrer les critères optionnels (TEXT, URL, EMAIL, PHONE)
+          // Filter optional criteria (TEXT, URL, EMAIL, PHONE)
           const filteredCriteria = filterOptionalCriteria(
             eligibilityData.criteria,
             standardFields
@@ -2400,14 +2400,14 @@ class ProgramSetupService {
           );
 
           for (const criterion of filteredCriteria) {
-            // Valider le criterion data
+            // Validate criterion data
             if (!criterion.standardFieldId) {
               throw new Error(
                 "Standard field ID is required for natural person criteria"
               );
             }
 
-            // Récupérer le standardField pour validation
+            // Get standardField for validation
             const standardField = standardFields.find(
               (field) =>
                 field._id.toString() === criterion.standardFieldId.toString()
@@ -2419,18 +2419,18 @@ class ProgramSetupService {
               );
             }
 
-            // Validation adaptée selon le type de champ
+            // Validation adapted to the field type
             const validation = validateCriterion(criterion, standardField);
             if (!validation.isValid && !validation.isOptional) {
               throw new Error(validation.error || "Invalid criterion");
             }
 
-            // Validation du téléphone si c'est un champ PHONE
+            // Validation of the phone if it is a PHONE field
             if (standardField.type === "PHONE" && criterion.value) {
               const phoneValidation = validatePhoneNumber(
                 criterion.value,
                 "CM"
-              ); // Par défaut Cameroun
+              ); // Default Cameroon
               if (!phoneValidation.isValid) {
                 logger.warn(
                   `Invalid phone number in criterion: ${phoneValidation.error}`
@@ -3342,12 +3342,12 @@ class ProgramSetupService {
       // Create stakeholders directly without program reference first
       const createdStakeholders = [];
 
-      // 1. Ajouter automatiquement le créateur du programme comme stakeholder
+      // 1. Add automatically the program creator as stakeholder
       logger.info("Adding program creator as stakeholder with creator=true");
       const creatorStakeholder = new ProgIntActors({
-        role: "admin", // Le créateur est admin par défaut
+        role: "admin", // The creator is admin by default
         UserOrganisationId: userOrganization._id,
-        creator: true, // Marquer comme créateur
+        creator: true, // Mark as creator
         status: "active",
         isActive: true,
         // programId will be set after program creation
@@ -3355,12 +3355,12 @@ class ProgramSetupService {
       const savedCreatorStakeholder = await creatorStakeholder.save();
       createdStakeholders.push(savedCreatorStakeholder);
 
-      // 2. Ajouter les autres stakeholders du step2
+      // 2. Add the other stakeholders of step2
       for (const stakeholderData of stakeholdersData.stakeholders) {
         const stakeholder = new ProgIntActors({
           role: stakeholderData.role,
           UserOrganisationId: userOrganization._id,
-          creator: false, // Pas le créateur
+          creator: false, // Not the creator
           // programId will be set after program creation
         });
         const savedStakeholder = await stakeholder.save();
@@ -3380,7 +3380,7 @@ class ProgramSetupService {
       // Update stakeholders with the real program ID
       for (const stakeholder of createdStakeholders) {
         await ProgIntActors.findByIdAndUpdate(stakeholder._id, {
-          ProgramId: programId, // Corriger le nom du champ selon le modèle
+          ProgramId: programId, // Correct the field name according to the model
         });
       }
       logger.info(

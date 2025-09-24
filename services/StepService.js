@@ -2,6 +2,8 @@ const stepRepository = require("../repositories/StepRepository");
 const logger = require("../logger");
 const CustomError = require("../exceptions/CustomError");
 const StepNotFoundError = require("../exceptions/step/StepNotFoundError");
+const InvalidPhaseIdError = require("../exceptions/step/InvalidPhaseIdError");
+const InvalidStepIdError = require("../exceptions/step/InvalidStepIdError");
 
 /**
  * Service class for Step
@@ -18,10 +20,7 @@ class StepService {
       // Validate phaseId is a valid MongoDB ID
       if (!stepData.phaseId || !stepData.phaseId.match(/^[0-9a-fA-F]{24}$/)) {
         logger.error(`Invalid phaseId: ${stepData.phaseId}`);
-        throw new CustomError("INVALID_PHASE_ID", 400, {
-          en: "Invalid phaseId format",
-          fr: "Format d'identifiant de phase invalide",
-        });
+        throw new InvalidPhaseIdError();
       }
 
       logger.info(`Creating new step for phase: ${stepData.phaseId}`);
@@ -46,10 +45,7 @@ class StepService {
 
       if (!id || !id.match(/^[0-9a-fA-F]{24}$/)) {
         logger.error(`Invalid step ID: ${id}`);
-        throw new CustomError("INVALID_STEP_ID", 400, {
-          en: "Invalid step ID format",
-          fr: "Format d'identifiant d'étape invalide",
-        });
+        throw new InvalidStepIdError();
       }
 
       const step = await stepRepository.findById(id);
@@ -78,10 +74,7 @@ class StepService {
 
       if (!phaseId || !phaseId.match(/^[0-9a-fA-F]{24}$/)) {
         logger.error(`Invalid phase ID: ${phaseId}`);
-        throw new CustomError("INVALID_PHASE_ID", 400, {
-          en: "Invalid phase ID format",
-          fr: "Format d'identifiant de phase invalide",
-        });
+        throw new InvalidPhaseIdError();
       }
 
       return await stepRepository.findByPhaseId(phaseId);
@@ -117,10 +110,7 @@ class StepService {
 
       if (!id || !id.match(/^[0-9a-fA-F]{24}$/)) {
         logger.error(`Invalid step ID: ${id}`);
-        throw new CustomError("INVALID_STEP_ID", 400, {
-          en: "Invalid step ID format",
-          fr: "Format d'identifiant d'étape invalide",
-        });
+        throw new InvalidStepIdError();
       }
 
       // If phaseId is provided, validate it
@@ -129,10 +119,7 @@ class StepService {
         !updateData.phaseId.match(/^[0-9a-fA-F]{24}$/)
       ) {
         logger.error(`Invalid phaseId: ${updateData.phaseId}`);
-        throw new CustomError("INVALID_PHASE_ID", 400, {
-          en: "Invalid phase ID format",
-          fr: "Format d'identifiant de phase invalide",
-        });
+        throw new InvalidPhaseIdError();
       }
 
       // Verify step exists
@@ -165,10 +152,7 @@ class StepService {
 
       if (!id || !id.match(/^[0-9a-fA-F]{24}$/)) {
         logger.error(`Invalid step ID: ${id}`);
-        throw new CustomError("INVALID_STEP_ID", 400, {
-          en: "Invalid step ID format",
-          fr: "Format d'identifiant d'étape invalide",
-        });
+        throw new InvalidStepIdError();
       }
 
       // Verify step exists

@@ -66,6 +66,84 @@ const ERROR_CATALOG = {
     },
   },
 
+  // Criteria Assessment Errors
+  CRITERIA_NOT_FOUND: {
+    code: "CRITERIA_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Criteria assessment not found",
+      fr: "Critère d'évaluation introuvable",
+    },
+  },
+  CRITERIA_ALREADY_EXISTS: {
+    code: "CRITERIA_ALREADY_EXISTS",
+    status: 409,
+    messages: {
+      en: "Criteria assessment already exists for this option and program",
+      fr: "Un critère existe déjà pour cette option et ce programme",
+    },
+  },
+  INVALID_OPTION: {
+    code: "INVALID_OPTION",
+    status: 400,
+    messages: {
+      en: "Invalid option provided",
+      fr: "Option fournie invalide",
+    },
+  },
+  CRITERIA_UNAUTHORIZED: {
+    code: "CRITERIA_UNAUTHORIZED",
+    status: 403,
+    messages: {
+      en: "Only jury president can manage assessment criteria",
+      fr: "Seul le président du jury peut gérer les critères d'évaluation",
+    },
+  },
+
+  // Usager / Dashboard Usager
+  INVALID_USAGER_ID: {
+    code: "INVALID_USAGER_ID",
+    status: 400,
+    messages: {
+      en: "Invalid user ID format",
+      fr: "Format d'ID d'utilisateur invalide",
+    },
+  },
+  MISSING_USAGER_ID: {
+    code: "MISSING_USAGER_ID",
+    status: 400,
+    messages: {
+      en: "Usager ID is required",
+      fr: "L'ID de l'usager est requis",
+    },
+  },
+
+  // Dashboard / Institution Validation Errors
+  INVALID_INSTITUTION_ID: {
+    code: "INVALID_INSTITUTION_ID",
+    status: 400,
+    messages: {
+      en: "Invalid institution ID format",
+      fr: "Format d'ID d'institution invalide",
+    },
+  },
+  INVALID_DATE_FORMAT: {
+    code: "INVALID_DATE_FORMAT",
+    status: 400,
+    messages: {
+      en: "Invalid date format. Use YYYY-MM-DD",
+      fr: "Format de date invalide. Utilisez YYYY-MM-DD",
+    },
+  },
+  INVALID_FILTER: {
+    code: "INVALID_FILTER",
+    status: 400,
+    messages: {
+      en: "Invalid filter. Must be one of: country, city, continent, region",
+      fr: "Filtre invalide. Doit être un de: country, city, continent, region",
+    },
+  },
+
   // Sign-In Errors
   AUTH_INVALID_CREDENTIALS: {
     code: "AUTH_INVALID_CREDENTIALS",

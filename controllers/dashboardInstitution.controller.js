@@ -2,6 +2,7 @@ const DashboardInstitutionService = require("../services/DashboardInstitutionSer
 const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const logger = require("../logger");
+const InstitutionNotFoundError = require("../exceptions/Institution/InstitutionNotFoundError");
 
 /**
  * Controller class for Dashboard Institution
@@ -18,11 +19,8 @@ class DashboardInstitutionController {
       const { institutionId } = req.params;
 
       if (!institutionId) {
-        return res.status(400).json({
-          success: false,
-          code: "MISSING_INSTITUTION_ID",
-          message: "Institution ID is required",
-        });
+        logger.error("Institution ID is required");
+        throw new InstitutionNotFoundError();
       }
 
       const dashboardStats =
@@ -62,11 +60,7 @@ class DashboardInstitutionController {
       const { institutionId } = req.params;
 
       if (!institutionId) {
-        return res.status(400).json({
-          success: false,
-          code: "MISSING_INSTITUTION_ID",
-          message: "Institution ID is required",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const programsList = await DashboardInstitutionService.getProgramsList(
@@ -108,11 +102,7 @@ class DashboardInstitutionController {
       const { programId } = req.query; // Optional program filter
 
       if (!institutionId) {
-        return res.status(400).json({
-          success: false,
-          code: "MISSING_INSTITUTION_ID",
-          message: "Institution ID is required",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const genderDistribution =
@@ -155,11 +145,7 @@ class DashboardInstitutionController {
       const { institutionId } = req.params;
 
       if (!institutionId) {
-        return res.status(400).json({
-          success: false,
-          code: "MISSING_INSTITUTION_ID",
-          message: "Institution ID is required",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const statusDistribution =
@@ -201,11 +187,7 @@ class DashboardInstitutionController {
       const { institutionId } = req.params;
 
       if (!institutionId) {
-        return res.status(400).json({
-          success: false,
-          code: "MISSING_INSTITUTION_ID",
-          message: "Institution ID is required",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const resourcesComparison =
@@ -245,11 +227,7 @@ class DashboardInstitutionController {
       const { institutionId } = req.params;
 
       if (!institutionId) {
-        return res.status(400).json({
-          success: false,
-          code: "MISSING_INSTITUTION_ID",
-          message: "Institution ID is required",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const dashboardOverview =
@@ -289,11 +267,7 @@ class DashboardInstitutionController {
       const { institutionId } = req.params;
 
       if (!institutionId) {
-        return res.status(400).json({
-          success: false,
-          code: "MISSING_INSTITUTION_ID",
-          message: "Institution ID is required",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const leaveNoOneBehindData =
@@ -335,11 +309,7 @@ class DashboardInstitutionController {
       const { institutionId } = req.params;
 
       if (!institutionId) {
-        return res.status(400).json({
-          success: false,
-          code: "MISSING_INSTITUTION_ID",
-          message: "Institution ID is required",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const averageImprintScore =
@@ -379,11 +349,7 @@ class DashboardInstitutionController {
       const { institutionId } = req.params;
 
       if (!institutionId) {
-        return res.status(400).json({
-          success: false,
-          code: "MISSING_INSTITUTION_ID",
-          message: "Institution ID is required",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const result =
@@ -423,11 +389,7 @@ class DashboardInstitutionController {
       const { filter, value } = req.query;
 
       if (!institutionId) {
-        return res.status(400).json({
-          success: false,
-          code: "MISSING_INSTITUTION_ID",
-          message: "Institution ID is required",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const geographicDistribution =
@@ -471,11 +433,7 @@ class DashboardInstitutionController {
       const { institutionId } = req.params;
 
       if (!institutionId) {
-        return res.status(400).json({
-          success: false,
-          code: "MISSING_INSTITUTION_ID",
-          message: "Institution ID is required",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const imprintScoresDistribution =
@@ -517,11 +475,7 @@ class DashboardInstitutionController {
       const { institutionId } = req.params;
 
       if (!institutionId) {
-        return res.status(400).json({
-          success: false,
-          code: "MISSING_INSTITUTION_ID",
-          message: "Institution ID is required",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const resourcesRequestsAnalysis =

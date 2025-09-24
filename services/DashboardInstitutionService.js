@@ -4,6 +4,10 @@ const Resources = require("../models/Resources");
 const Institution = require("../models/Institution");
 const logger = require("../logger");
 const CustomError = require("../exceptions/CustomError");
+const InstitutionNotFoundError = require("../exceptions/imprints/InstitutionNotFoundError");
+const InvalidInstitutionIdError = require("../exceptions/imprints/InvalidInstitutionIdError");
+const InvalidDateFormatError = require("../exceptions/imprints/InvalidDateFormatError");
+const InvalidFilterError = require("../exceptions/imprints/InvalidFilterError");
 const mongoose = require("mongoose");
 const { ProgramStatus, ParticipantStatus } = require("../utils/enum");
 const { Marginal_Category } = require("../utils/enum");
@@ -34,20 +38,14 @@ class DashboardInstitutionService {
       // Validate institutionId format
       if (!institutionId || !this.isValidObjectId(institutionId)) {
         logger.warn(`Invalid institution ID format: ${institutionId}`);
-        throw new CustomError("INVALID_INSTITUTION_ID", 400, {
-          en: "Invalid institution ID format",
-          fr: "Format d'ID d'institution invalide",
-        });
+        throw new InvalidInstitutionIdError();
       }
 
       // Check if institution exists
       const institution = await Institution.findById(institutionId);
       if (!institution) {
         logger.warn(`Institution not found with ID: ${institutionId}`);
-        throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
-          en: "Institution not found",
-          fr: "Institution non trouvée",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       // Get all programs for this institution
@@ -357,20 +355,14 @@ class DashboardInstitutionService {
       // Validate institutionId format
       if (!institutionId || !this.isValidObjectId(institutionId)) {
         logger.warn(`Invalid institution ID format: ${institutionId}`);
-        throw new CustomError("INVALID_INSTITUTION_ID", 400, {
-          en: "Invalid institution ID format",
-          fr: "Format d'ID d'institution invalide",
-        });
+        throw new InvalidInstitutionIdError();
       }
 
       // Check if institution exists
       const institution = await Institution.findById(institutionId);
       if (!institution) {
         logger.warn(`Institution not found with ID: ${institutionId}`);
-        throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
-          en: "Institution not found",
-          fr: "Institution non trouvée",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       // Get all programs for this institution
@@ -487,10 +479,12 @@ class DashboardInstitutionService {
       // Validate programId if provided
       if (programId && !this.isValidObjectId(programId)) {
         logger.warn(`Invalid program ID format: ${programId}`);
-        throw new CustomError("INVALID_PROGRAM_ID", 400, {
-          en: "Invalid program ID format",
-          fr: "Format d'ID de programme invalide",
-        });
+        const { ERROR_CATALOG } = require("../utils/errorCatalog");
+        throw new CustomError(
+          ERROR_CATALOG.INVALID_PROGRAM_ID.code,
+          ERROR_CATALOG.INVALID_PROGRAM_ID.status,
+          ERROR_CATALOG.INVALID_PROGRAM_ID.messages
+        );
       }
 
       // Check if institution exists
@@ -511,10 +505,12 @@ class DashboardInstitutionService {
         // Verify program belongs to institution
         const program = await Program.findOne(programFilter);
         if (!program) {
-          throw new CustomError("PROGRAM_NOT_FOUND", 404, {
-            en: "Program not found or doesn't belong to this institution",
-            fr: "Programme non trouvé ou n'appartient pas à cette institution",
-          });
+          const { ERROR_CATALOG } = require("../utils/errorCatalog");
+          throw new CustomError(
+            ERROR_CATALOG.PROGRAM_NOT_FOUND.code,
+            ERROR_CATALOG.PROGRAM_NOT_FOUND.status,
+            ERROR_CATALOG.PROGRAM_NOT_FOUND.messages
+          );
         }
       }
 
@@ -665,20 +661,14 @@ class DashboardInstitutionService {
       // Validate date format
       const targetDateObj = new Date(targetDate);
       if (isNaN(targetDateObj.getTime())) {
-        throw new CustomError("INVALID_DATE_FORMAT", 400, {
-          en: "Invalid date format. Use YYYY-MM-DD",
-          fr: "Format de date invalide. Utilisez YYYY-MM-DD",
-        });
+        throw new InvalidDateFormatError();
       }
 
       // Build program filter
       let programFilter = {};
       if (institutionId) {
         if (!this.isValidObjectId(institutionId)) {
-          throw new CustomError("INVALID_INSTITUTION_ID", 400, {
-            en: "Invalid institution ID format",
-            fr: "Format d'ID d'institution invalide",
-          });
+          throw new InvalidInstitutionIdError();
         }
         programFilter.institutionId = institutionId;
       }
@@ -805,20 +795,14 @@ class DashboardInstitutionService {
       // Validate institutionId format
       if (!institutionId || !this.isValidObjectId(institutionId)) {
         logger.warn(`Invalid institution ID format: ${institutionId}`);
-        throw new CustomError("INVALID_INSTITUTION_ID", 400, {
-          en: "Invalid institution ID format",
-          fr: "Format d'ID d'institution invalide",
-        });
+        throw new InvalidInstitutionIdError();
       }
 
       // Check if institution exists
       const institution = await Institution.findById(institutionId);
       if (!institution) {
         logger.warn(`Institution not found with ID: ${institutionId}`);
-        throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
-          en: "Institution not found",
-          fr: "Institution non trouvée",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       // Get all programs for this institution
@@ -898,20 +882,14 @@ class DashboardInstitutionService {
       // Validate institutionId format
       if (!institutionId || !this.isValidObjectId(institutionId)) {
         logger.warn(`Invalid institution ID format: ${institutionId}`);
-        throw new CustomError("INVALID_INSTITUTION_ID", 400, {
-          en: "Invalid institution ID format",
-          fr: "Format d'ID d'institution invalide",
-        });
+        throw new InvalidInstitutionIdError();
       }
 
       // Check if institution exists
       const institution = await Institution.findById(institutionId);
       if (!institution) {
         logger.warn(`Institution not found with ID: ${institutionId}`);
-        throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
-          en: "Institution not found",
-          fr: "Institution non trouvée",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       // Get programs for this institution
@@ -1156,19 +1134,13 @@ class DashboardInstitutionService {
 
       if (!institutionId || !this.isValidObjectId(institutionId)) {
         logger.warn(`Invalid institution ID format: ${institutionId}`);
-        throw new CustomError("INVALID_INSTITUTION_ID", 400, {
-          en: "Invalid institution ID format",
-          fr: "Format d'ID d'institution invalide",
-        });
+        throw new InvalidInstitutionIdError();
       }
 
       const institution = await Institution.findById(institutionId);
       if (!institution) {
         logger.warn(`Institution not found with ID: ${institutionId}`);
-        throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
-          en: "Institution not found",
-          fr: "Institution non trouvée",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const programs = await Program.find({ institutionId });
@@ -1261,19 +1233,13 @@ class DashboardInstitutionService {
 
       if (!institutionId || !this.isValidObjectId(institutionId)) {
         logger.warn(`Invalid institution ID format: ${institutionId}`);
-        throw new CustomError("INVALID_INSTITUTION_ID", 400, {
-          en: "Invalid institution ID format",
-          fr: "Format d'ID d'institution invalide",
-        });
+        throw new InvalidInstitutionIdError();
       }
 
       const institution = await Institution.findById(institutionId);
       if (!institution) {
         logger.warn(`Institution not found with ID: ${institutionId}`);
-        throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
-          en: "Institution not found",
-          fr: "Institution non trouvée",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const programs = await Program.find({ institutionId });
@@ -1455,19 +1421,13 @@ class DashboardInstitutionService {
 
       if (!institutionId || !this.isValidObjectId(institutionId)) {
         logger.warn(`Invalid institution ID format: ${institutionId}`);
-        throw new CustomError("INVALID_INSTITUTION_ID", 400, {
-          en: "Invalid institution ID format",
-          fr: "Format d'ID d'institution invalide",
-        });
+        throw new InvalidInstitutionIdError();
       }
 
       const institution = await Institution.findById(institutionId);
       if (!institution) {
         logger.warn(`Institution not found with ID: ${institutionId}`);
-        throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
-          en: "Institution not found",
-          fr: "Institution non trouvée",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const programs = await Program.find({ institutionId });
@@ -1616,19 +1576,13 @@ class DashboardInstitutionService {
 
       if (!institutionId || !this.isValidObjectId(institutionId)) {
         logger.warn(`Invalid institution ID format: ${institutionId}`);
-        throw new CustomError("INVALID_INSTITUTION_ID", 400, {
-          en: "Invalid institution ID format",
-          fr: "Format d'ID d'institution invalide",
-        });
+        throw new InvalidInstitutionIdError();
       }
 
       const institution = await Institution.findById(institutionId);
       if (!institution) {
         logger.warn(`Institution not found with ID: ${institutionId}`);
-        throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
-          en: "Institution not found",
-          fr: "Institution non trouvée",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       // Fetch programs of this institution
@@ -1799,27 +1753,18 @@ class DashboardInstitutionService {
 
       if (!institutionId || !this.isValidObjectId(institutionId)) {
         logger.warn(`Invalid institution ID format: ${institutionId}`);
-        throw new CustomError("INVALID_INSTITUTION_ID", 400, {
-          en: "Invalid institution ID format",
-          fr: "Format d'ID d'institution invalide",
-        });
+        throw new InvalidInstitutionIdError();
       }
 
       const institution = await Institution.findById(institutionId);
       if (!institution) {
         logger.warn(`Institution not found with ID: ${institutionId}`);
-        throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
-          en: "Institution not found",
-          fr: "Institution non trouvée",
-        });
+        throw new InstitutionNotFoundError();
       }
 
       const validFilters = ["country", "city", "continent", "region"];
       if (filter && !validFilters.includes(filter)) {
-        throw new CustomError("INVALID_FILTER", 400, {
-          en: "Invalid filter. Must be one of: country, city, continent, region",
-          fr: "Filtre invalide. Doit être un de: country, city, continent, region",
-        });
+        throw new InvalidFilterError();
       }
 
       const programs = await Program.find({ institutionId });
