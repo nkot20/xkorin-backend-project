@@ -133,7 +133,7 @@ class ExamController {
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
       throw new GeneralInternalServerError();
@@ -238,7 +238,7 @@ class ExamController {
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
       throw new GeneralInternalServerError();
@@ -316,7 +316,7 @@ class ExamController {
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
       throw new GeneralInternalServerError();

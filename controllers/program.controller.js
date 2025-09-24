@@ -115,7 +115,7 @@ class ProgramController {
       if (error instanceof CustomError) {
         res.status(error.status).json({
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         res.status(500).json({
@@ -330,16 +330,17 @@ class ProgramController {
       const usagerId = req.params.userId || req.params.usagerId;
       let response;
       // If param corresponds to a User, use new UserOrganisation-based flow
-      const maybeUser =
-        mongoose.Types.ObjectId.isValid(usagerId)
-          ? await User.findById(usagerId).lean()
-          : null;
+      const maybeUser = mongoose.Types.ObjectId.isValid(usagerId)
+        ? await User.findById(usagerId).lean()
+        : null;
       if (maybeUser) {
         response = await ProgramService.getProgramsAffiliatedByUserId(
           maybeUser._id
         );
       } else {
-        response = await ProgramService.getProgramsAffiliatedByUsagerId(usagerId);
+        response = await ProgramService.getProgramsAffiliatedByUsagerId(
+          usagerId
+        );
       }
 
       res.status(200).json(response);
@@ -460,7 +461,7 @@ class ProgramController {
       if (error && typeof error === "object" && error instanceof CustomError) {
         return res.status(error.status).json({
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -695,17 +696,19 @@ class ProgramController {
       const programId = req.params.programId;
       const usagerId = req.params.userId || req.params.usagerId;
       let candidatures;
-      const maybeUser =
-        mongoose.Types.ObjectId.isValid(usagerId)
-          ? await User.findById(usagerId).lean()
-          : null;
+      const maybeUser = mongoose.Types.ObjectId.isValid(usagerId)
+        ? await User.findById(usagerId).lean()
+        : null;
       if (maybeUser) {
         candidatures = await ProgramService.getUserCandidaturesByUser(
           programId,
           maybeUser._id
         );
       } else {
-        candidatures = await ProgramService.getUserCandidatures(programId, usagerId);
+        candidatures = await ProgramService.getUserCandidatures(
+          programId,
+          usagerId
+        );
       }
       res.status(200).json({ candidatures });
     } catch (error) {
@@ -726,10 +729,9 @@ class ProgramController {
     try {
       const usagerId = req.params.userId || req.params.usagerId;
       let candidatures;
-      const maybeUser =
-        mongoose.Types.ObjectId.isValid(usagerId)
-          ? await User.findById(usagerId).lean()
-          : null;
+      const maybeUser = mongoose.Types.ObjectId.isValid(usagerId)
+        ? await User.findById(usagerId).lean()
+        : null;
       if (maybeUser) {
         candidatures = await ProgramService.getAllUserCandidaturesByUser(
           maybeUser._id
@@ -745,7 +747,7 @@ class ProgramController {
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -804,7 +806,7 @@ class ProgramController {
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -1398,14 +1400,14 @@ class ProgramController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
@@ -1429,13 +1431,14 @@ class ProgramController {
         });
       }
 
-      logger.info(`Request to get important variables for program: ${programId}, user: ${usagerId}`);
+      logger.info(
+        `Request to get important variables for program: ${programId}, user: ${usagerId}`
+      );
 
       let importantVariables;
-      const maybeUser =
-        mongoose.Types.ObjectId.isValid(usagerId)
-          ? await User.findById(usagerId).lean()
-          : null;
+      const maybeUser = mongoose.Types.ObjectId.isValid(usagerId)
+        ? await User.findById(usagerId).lean()
+        : null;
       if (maybeUser) {
         importantVariables = await ProgramService.getImportantVariablesByUser(
           programId,
@@ -1462,14 +1465,14 @@ class ProgramController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
@@ -1503,14 +1506,14 @@ class ProgramController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
@@ -1546,14 +1549,14 @@ class ProgramController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }

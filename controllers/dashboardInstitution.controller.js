@@ -39,7 +39,7 @@ class DashboardInstitutionController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -47,7 +47,7 @@ class DashboardInstitutionController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr"),
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -84,7 +84,7 @@ class DashboardInstitutionController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -92,7 +92,7 @@ class DashboardInstitutionController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr"),
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -132,7 +132,7 @@ class DashboardInstitutionController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -140,7 +140,7 @@ class DashboardInstitutionController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr"),
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -178,7 +178,7 @@ class DashboardInstitutionController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -186,7 +186,7 @@ class DashboardInstitutionController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr"),
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -222,7 +222,7 @@ class DashboardInstitutionController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -230,7 +230,7 @@ class DashboardInstitutionController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr"),
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -266,7 +266,7 @@ class DashboardInstitutionController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -274,7 +274,7 @@ class DashboardInstitutionController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr"),
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -312,7 +312,7 @@ class DashboardInstitutionController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -320,7 +320,7 @@ class DashboardInstitutionController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr"),
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -356,7 +356,7 @@ class DashboardInstitutionController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -364,7 +364,7 @@ class DashboardInstitutionController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr"),
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -399,7 +399,7 @@ class DashboardInstitutionController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -407,7 +407,7 @@ class DashboardInstitutionController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr"),
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -448,7 +448,7 @@ class DashboardInstitutionController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -456,7 +456,7 @@ class DashboardInstitutionController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr"),
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -494,7 +494,7 @@ class DashboardInstitutionController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -502,7 +502,7 @@ class DashboardInstitutionController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr"),
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -540,7 +540,7 @@ class DashboardInstitutionController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -548,7 +548,7 @@ class DashboardInstitutionController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr"),
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
