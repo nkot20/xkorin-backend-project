@@ -3,45 +3,22 @@ const OptionRepository = require("../repositories/OptionRepository");
 const ProgramRepository = require("../repositories/ProgramRepository");
 const JuryPermissions = require("../middlewares/juryPermissions");
 const logger = require("../logger");
+const CustomError = require("../exceptions/CustomError");
+const CriteriaNotFoundError = require("../exceptions/criteria/CriteriaNotFoundError");
+const CriteriaAlreadyExistsError = require("../exceptions/criteria/CriteriaAlreadyExistsError");
+const InvalidOptionError = require("../exceptions/criteria/InvalidOptionError");
+const UnauthorizedCriteriaAccessError = require("../exceptions/criteria/UnauthorizedCriteriaAccessError");
+const { ERROR_CATALOG } = require("../utils/errorCatalog");
 
-// Exception classes
-class CriteriaNotFoundError extends Error {
-  constructor() {
-    super("Criteria assessment not found");
-    this.name = "CriteriaNotFoundError";
-    this.statusCode = 404;
+// Note: ProgramNotFoundError exists in error catalog
+class ProgramNotFoundError extends CustomError {
+  constructor(lang = "en") {
+    const details = ERROR_CATALOG.PROGRAM_NOT_FOUND;
+    super(details.code, details.status, details.messages);
+    this.lang = lang;
   }
-}
-
-class CriteriaAlreadyExistsError extends Error {
-  constructor() {
-    super("Criteria assessment already exists for this option and program");
-    this.name = "CriteriaAlreadyExistsError";
-    this.statusCode = 409;
-  }
-}
-
-class InvalidOptionError extends Error {
-  constructor() {
-    super("Invalid option provided");
-    this.name = "InvalidOptionError";
-    this.statusCode = 400;
-  }
-}
-
-class ProgramNotFoundError extends Error {
-  constructor() {
-    super("Program not found");
-    this.name = "ProgramNotFoundError";
-    this.statusCode = 404;
-  }
-}
-
-class UnauthorizedError extends Error {
-  constructor(message = "Unauthorized access") {
-    super(message);
-    this.name = "UnauthorizedError";
-    this.statusCode = 403;
+  getMessage() {
+    return this.messages[this.lang] || this.messages["en"];
   }
 }
 
@@ -64,9 +41,7 @@ class CriteriaAssessmentService {
       programId
     );
     if (!isPresident) {
-      throw new UnauthorizedError(
-        "Only jury president can manage assessment criteria"
-      );
+      throw new UnauthorizedCriteriaAccessError();
     }
   }
 
@@ -440,5 +415,5 @@ module.exports = {
   CriteriaAlreadyExistsError,
   InvalidOptionError,
   ProgramNotFoundError,
-  UnauthorizedError,
+  UnauthorizedCriteriaAccessError,
 };

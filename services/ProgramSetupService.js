@@ -1,5 +1,11 @@
 const mongoose = require("mongoose");
 const logger = require("../logger");
+const { validatePhoneNumber } = require("../utils/phoneValidation");
+const {
+  validateCriterion,
+  filterOptionalCriteria,
+  requiresCriteria,
+} = require("../utils/criteriaValidation");
 const Program = require("../models/Program");
 const CriteriaEligibility = require("../models/CriteriaEligibility");
 const CriteriaAssessment = require("../models/CriteriaAssessment");
@@ -2380,20 +2386,56 @@ class ProgramSetupService {
       if (eligibilityData.applicantType === "naturalPerson") {
         // Handle Natural Person criteria (using StandardFields)
         if (eligibilityData.criteria && eligibilityData.criteria.length > 0) {
-          for (const criterion of eligibilityData.criteria) {
+          // Get all standardFields for validation
+          const standardFields = await standardFieldRepository.findAll();
+
+          // Filter optional criteria (TEXT, URL, EMAIL, PHONE)
+          const filteredCriteria = filterOptionalCriteria(
+            eligibilityData.criteria,
+            standardFields
+          );
+
+          logger.info(
+            `Original criteria: ${eligibilityData.criteria.length}, Filtered: ${filteredCriteria.length}`
+          );
+
+          for (const criterion of filteredCriteria) {
             // Validate criterion data
             if (!criterion.standardFieldId) {
               throw new Error(
                 "Standard field ID is required for natural person criteria"
               );
             }
-            if (!criterion.condition) {
+
+            // Get standardField for validation
+            const standardField = standardFields.find(
+              (field) =>
+                field._id.toString() === criterion.standardFieldId.toString()
+            );
+
+            if (!standardField) {
               throw new Error(
-                "Condition is required for natural person criteria"
+                `Standard field not found: ${criterion.standardFieldId}`
               );
             }
-            if (criterion.value === undefined || criterion.value === null) {
-              throw new Error("Value is required for natural person criteria");
+
+            // Validation adapted to the field type
+            const validation = validateCriterion(criterion, standardField);
+            if (!validation.isValid && !validation.isOptional) {
+              throw new Error(validation.error || "Invalid criterion");
+            }
+
+            // Validation of the phone if it is a PHONE field
+            if (standardField.type === "PHONE" && criterion.value) {
+              const phoneValidation = validatePhoneNumber(
+                criterion.value,
+                "CM"
+              ); // Default Cameroon
+              if (!phoneValidation.isValid) {
+                logger.warn(
+                  `Invalid phone number in criterion: ${phoneValidation.error}`
+                );
+              }
             }
 
             const criteriaPayload = {
@@ -3274,7 +3316,9 @@ class ProgramSetupService {
 
       // Validate that organizationId is provided
       if (!step1Data.organizationId) {
-        throw new Error("organizationId is required - provide it either in step1.organizationId or root organizationId");
+        throw new Error(
+          "organizationId is required - provide it either in step1.organizationId or root organizationId"
+        );
       }
 
       // STEP 2: Create stakeholders first (needed for program creation)
@@ -3297,10 +3341,26 @@ class ProgramSetupService {
 
       // Create stakeholders directly without program reference first
       const createdStakeholders = [];
+
+      // 1. Add automatically the program creator as stakeholder
+      logger.info("Adding program creator as stakeholder with creator=true");
+      const creatorStakeholder = new ProgIntActors({
+        role: "admin", // The creator is admin by default
+        UserOrganisationId: userOrganization._id,
+        creator: true, // Mark as creator
+        status: "active",
+        isActive: true,
+        // programId will be set after program creation
+      });
+      const savedCreatorStakeholder = await creatorStakeholder.save();
+      createdStakeholders.push(savedCreatorStakeholder);
+
+      // 2. Add the other stakeholders of step2
       for (const stakeholderData of stakeholdersData.stakeholders) {
         const stakeholder = new ProgIntActors({
           role: stakeholderData.role,
           UserOrganisationId: userOrganization._id,
+          creator: false, // Not the creator
           // programId will be set after program creation
         });
         const savedStakeholder = await stakeholder.save();
@@ -3320,9 +3380,12 @@ class ProgramSetupService {
       // Update stakeholders with the real program ID
       for (const stakeholder of createdStakeholders) {
         await ProgIntActors.findByIdAndUpdate(stakeholder._id, {
-          programId: programId,
+          ProgramId: programId, // Correct the field name according to the model
         });
       }
+      logger.info(
+        `Updated ${createdStakeholders.length} stakeholders with ProgramId: ${programId}`
+      );
 
       // Create step2Result for consistency
       step2Result = {
@@ -3366,13 +3429,15 @@ class ProgramSetupService {
         step5Result = null;
       }
 
-      const completedSteps = ['step1', 'step2'];
-      if (step3Result) completedSteps.push('step3');
-      if (step4Result) completedSteps.push('step4');
-      if (step5Result) completedSteps.push('step5');
+      const completedSteps = ["step1", "step2"];
+      if (step3Result) completedSteps.push("step3");
+      if (step4Result) completedSteps.push("step4");
+      if (step5Result) completedSteps.push("step5");
 
       logger.info(
-        `Successfully created program ${programId} with steps: ${completedSteps.join(', ')}`
+        `Successfully created program ${programId} with steps: ${completedSteps.join(
+          ", "
+        )}`
       );
 
       const result = {

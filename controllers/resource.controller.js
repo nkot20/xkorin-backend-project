@@ -36,14 +36,14 @@ class ResourceController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
@@ -78,14 +78,14 @@ class ResourceController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
@@ -121,20 +121,19 @@ class ResourceController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
   }
 
-  
   /**
    * Get resource ratios (allowed/estimated and allowed/audited) for a program
    * @param {Object} req - Express request object
@@ -144,11 +143,11 @@ class ResourceController {
     try {
       const { programId } = req.params;
 
-      logger.info(
-        `Retrieving resource ratios for program: ${programId}`
-      );
+      logger.info(`Retrieving resource ratios for program: ${programId}`);
 
-      const ratiosData = await ResourceService.getProgramResourceRatios(programId);
+      const ratiosData = await ResourceService.getProgramResourceRatios(
+        programId
+      );
 
       return res.status(200).json({
         success: true,
@@ -162,19 +161,18 @@ class ResourceController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
   }
-
 
   /**
    * Submit resource needs
@@ -198,6 +196,14 @@ class ResourceController {
         });
       }
 
+      // Remove imprintId from payload if provided (we'll get it from the variable)
+      if (payload.imprintId) {
+        delete payload.imprintId;
+        logger.info(
+          "Removed imprintId from payload - will be retrieved from variable"
+        );
+      }
+
       const result = await ResourceService.submitResourceNeeds(payload);
 
       return res.status(201).json({
@@ -207,6 +213,43 @@ class ResourceController {
       });
     } catch (error) {
       logger.error(`Error in submitResourceNeeds: ${error.message}`);
+      return res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  }
+
+  /**
+   * Get all resource needs for a program (all projects in the program)
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getResourcesByProgram(req, res) {
+    try {
+      const { programId } = req.params;
+      const { page = 1, limit = 20 } = req.query;
+
+      if (!programId) {
+        return res.status(400).json({
+          success: false,
+          message: "programId is required",
+        });
+      }
+
+      const result = await ResourceService.getResourcesByProgram(programId, {
+        page: parseInt(page),
+        limit: parseInt(limit),
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: "Resources retrieved successfully",
+        data: result.data,
+        pagination: result.pagination,
+      });
+    } catch (error) {
+      logger.error(`Error in getResourcesByProgram: ${error.message}`);
       return res.status(500).json({
         success: false,
         message: error.message,
@@ -353,7 +396,45 @@ class ResourceController {
     }
   }
 
-  
+  /**
+   * Get all resources created by a user through their organization projects
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getResourcesByUser(req, res) {
+    try {
+      const { userId } = req.params;
+      const { page = 1, limit = 20, includeExams = false } = req.query;
+
+      if (!userId) {
+        return res.status(400).json({
+          success: false,
+          message: "userId is required",
+        });
+      }
+
+      const result = await ResourceService.getResourcesByUser(userId, {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        includeExams: includeExams === "true" || includeExams === true,
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: "User resources retrieved successfully",
+        data: result.data,
+        pagination: result.pagination,
+        summary: result.summary,
+      });
+    } catch (error) {
+      logger.error(`Error in getResourcesByUser: ${error.message}`);
+      return res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  }
+
   /**
    * Get resource ratios evolution over the last 12 months for a program vs global average
    * @param {Object} req - Express request object
@@ -367,7 +448,9 @@ class ResourceController {
         `Retrieving resource ratios evolution for program: ${programId}`
       );
 
-      const evolutionData = await ResourceService.getResourceRatiosEvolution(programId);
+      const evolutionData = await ResourceService.getResourceRatiosEvolution(
+        programId
+      );
 
       return res.status(200).json({
         success: true,
@@ -381,14 +464,14 @@ class ResourceController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }

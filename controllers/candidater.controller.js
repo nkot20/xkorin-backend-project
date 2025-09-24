@@ -14,13 +14,13 @@ const ProgramProjectStepService = require("../services/ProgramProjectStepService
  */
 const candidaterController = async (req, res) => {
   try {
-    const { programId, usagerId } = req.params;
+    const { programId, userId } = req.params;
     const { projectId, formData } = req.body;
 
     // Call the service to handle the application
     const result = await candidaterService.applyToProgram(
       programId,
-      usagerId,
+      userId,
       projectId,
       formData
     );
@@ -33,7 +33,7 @@ const candidaterController = async (req, res) => {
           "CANDIDATURE_SUBMITTED",
           {
             candidatureData: formData,
-            submittedBy: usagerId,
+            submittedBy: userId,
             submittedAt: new Date(),
           }
         );

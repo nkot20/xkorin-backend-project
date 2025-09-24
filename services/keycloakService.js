@@ -100,7 +100,10 @@ class KeycloakService {
 
       return tokenResponse.data.access_token;
     } catch (error) {
-      logger.error("Failed to get admin access token:", error.response?.data || error.message);
+      logger.error(
+        "Failed to get admin access token:",
+        error.response?.data || error.message
+      );
       throw new KeycloakServiceUnavailableError();
     }
   }

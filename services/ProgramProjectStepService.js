@@ -13,46 +13,61 @@ class ProgramProjectStepService {
    */
   async initializeStepsForProject(programProjectId, programId) {
     try {
-      // Get all phases for the program via PhaseProgram
-      const PhaseProgram = require("../models/PhaseProgram");
-      const phasePrograms = await PhaseProgram.find({ programId });
+      logger.info(
+        `Initializing steps for program project ${programProjectId} in program ${programId}`
+      );
 
-      if (phasePrograms.length === 0) {
-        logger.warn(`No phases found for program ${programId}`);
+      // Get all ProgramStep records for this program directly
+      const ProgramStep = require("../models/ProgramStep");
+      
+      // Ensure Step model is loaded before populate
+      require("../models/Step");
+      
+      const programSteps = await ProgramStep.find({ programId })
+        .populate("step")
+        .sort({
+          startDate: 1, // Sort by start date to maintain proper order
+        });
+
+      if (programSteps.length === 0) {
+        logger.warn(`No ProgramStep records found for program ${programId}`);
         return [];
       }
 
-      // Get all phase IDs
-      const phaseIds = phasePrograms.map((pp) => pp.phaseId);
+      logger.info(
+        `Found ${programSteps.length} ProgramStep records for program ${programId}`
+      );
 
-      // Get all steps for these phases
-      const Step = require("../models/Step");
-      const allSteps = await Step.find({ phaseId: { $in: phaseIds } }).sort({
-        phaseId: 1,
-        number: 1,
-      });
-
-      // Create ProgramProjectStep documents for each step
-      const stepPromises = allSteps.map(async (step, index) => {
+      // Create ProgramProjectStep documents for each ProgramStep
+      const stepPromises = programSteps.map(async (programStep, index) => {
         const existingStep = await ProgramProjectStep.findOne({
           programProjectId,
-          stepId: step._id,
+          stepId: programStep.step._id,
         });
 
         if (!existingStep) {
           const programProjectStep = new ProgramProjectStep({
             programProjectId,
-            stepId: step._id,
+            stepId: programStep.step._id,
             status: index === 0 ? "pending_action" : "locked", // First step is active
+            metadata: {
+              programStepId: programStep._id,
+              startDate: programStep.startDate,
+              endDate: programStep.endDate,
+              durationInDays: programStep.durationInDays,
+            },
           });
 
           // Set initial actions based on step type
-          await this.setActionsForStep(programProjectStep, step);
+          await this.setActionsForStep(programProjectStep, programStep.step);
 
           return programProjectStep.save();
+        } else {
+          logger.info(
+            `ProgramProjectStep already exists for step ${programStep.step._id}`
+          );
+          return existingStep;
         }
-
-        return existingStep;
       });
 
       const createdSteps = await Promise.all(stepPromises);

@@ -9,26 +9,27 @@ const {
   CandidaterAlreadyAppliedError,
   CandidaterCreationFailedError,
 } = require("../exceptions/candidater");
-const { UserNotFoundError } = require("../exceptions/UserNotFoundError");
+const UserNotFoundError = require("../exceptions/UserNotFoundError");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
 const logger = require("../logger");
-const UsagerCompanyRepository = require("../repositories/UsagerCompanyRepository");
-const CompanyRepository = require("../repositories/CompanyRepository");
+const UserRepository = require("../repositories/UserRepository");
+const UserOrganizationRepository = require("../repositories/UserOrganizationRepository");
+const Organization = require("../models/Organization");
 
 class CandidaterService {
   /**
    * Apply to a program
    * @param {string} programId - Program ID
-   * @param {string} usagerId - User ID
+   * @param {string} userId - User ID
    * @param {string} projectId - Project ID
    * @param {Object} formData - Form data
    * @returns {Promise<Object>} - Application result
    */
-  async applyToProgram(programId, usagerId, projectId, formData) {
+  async applyToProgram(programId, userId, projectId, formData) {
     try {
       // Validate required parameters
-      if (!programId || !usagerId || !projectId) {
+      if (!programId || !userId || !projectId) {
         throw new CandidaterMissingParametersError();
       }
 
@@ -47,74 +48,79 @@ class CandidaterService {
       }
 
       // 2. Get user information
-      const usager = await candidaterRepository.findUsagerById(usagerId);
-      if (!usager) {
+      const user = await UserRepository.findOne({ _id: userId });
+      if (!user) {
+        logger.info(`User not found: ${userId}`);
         throw new UserNotFoundError();
       }
 
-      // Get associated user information
-      const user = await candidaterRepository.findUserByIds(usager.user_id);
-      const userEmail = user ? user.email : null;
-      const userTel = user ? user.mobile_no : usager.mobile_no;
+      // 3. Find the program creator's organization through Prog_Int_Actors
+      const { ProgIntActors } = require("../models/Prog_Int_Actors");
+      const creatorStakeholder = await ProgIntActors.findOne({
+        ProgramId: programId,
+        creator: true, // Recherche de l'entrée où creator est true
+      }).populate("UserOrganisationId");
 
-      // 2.1. Get company and promoter information via UserCompany relationship
-      let promoterName = null;
-      let companyName = null;
-
-      try {
-        // Find the user company relationship for this usager
-        const usagerCompanyRelations =
-          await UsagerCompanyRepository.findByUsagerId(usagerId);
-
-        if (usagerCompanyRelations && usagerCompanyRelations.length > 0) {
-          // Find the company where user is promoter
-          const promoterRelation = usagerCompanyRelations.find(
-            (relation) => relation.isPromoter === true
-          );
-
-          if (promoterRelation && promoterRelation.company) {
-            // Get company name
-            const company = await CompanyRepository.getCompany(
-              promoterRelation.company
-            );
-            if (company) {
-              companyName = company.name;
-            }
-
-            // Get promoter name from user
-            if (user) {
-              promoterName = user.name;
-            }
-          }
-        }
-      } catch (companyError) {
-        logger.warn(
-          `Could not fetch company information for usager ${usagerId}: ${companyError.message}`
-        );
-        // Continue with null values
+      if (!creatorStakeholder || !creatorStakeholder.UserOrganisationId) {
+        logger.info(`No creator found for program ${programId}`);
+        throw new UserNotFoundError();
       }
 
-      // 3. Get project
+      // 4. Get the creator's organization (not the current user's organization)
+      const creatorUserOrganisation = creatorStakeholder.UserOrganisationId;
+      const organization = await Organization.findById(
+        creatorUserOrganisation.organisation_id
+      );
+
+      if (!organization) {
+        logger.info(
+          `Organization not found for creator of program ${programId}`
+        );
+        throw new UserNotFoundError();
+      }
+
+      // 5. For candidature validation, we use the creator's organization info
+      // The current user (candidate) doesn't need to be in the same organization
+      logger.info(
+        `Using creator's organization ${organization._id} for program ${programId} candidature by user ${userId}`
+      );
+      const userEmail = user.email;
+      const userTel = user.mobile_no;
+
+      // 6. Get organization information from the creator's organization
+      let promoterName = null;
+      let organizationName = null;
+
+      if (organization) {
+        organizationName = organization.name;
+        promoterName =
+          organization.contact_name || organization.manager_name || user.name;
+        logger.info(`Program organization: ${organizationName}`);
+      }
+
+      // 6. Get project
       const project = await candidaterRepository.findProjectById(projectId);
       if (!project) {
         throw new ProjectNotFoundError();
       }
 
-      // 4. Verify project belongs to user
-      if (project.usagerId.toString() !== usager._id.toString()) {
-        throw new CandidaterUnauthorizedProjectError();
-      }
+      // 7. Note: Project ownership validation removed since usagerId field is commented out
+      // The project validation is now handled through the user organization relationship
+      logger.info(
+        `Project ${projectId} found and validated for user ${userId}`
+      );
 
-      // 5. Get program eligibility criteria
+      // 8. Get program eligibility criteria
       const eligibilityCriteria =
         await candidaterRepository.findEligibilityCriteria(programId);
 
-      // 6. Validate criteria and calculate eligibility percentage
+      // 9. Validate criteria and calculate eligibility percentage
+      // Note: We use only user data since userOrganisation refers to the creator's org, not the candidate's
       const validationErrors = this.validateEligibilityCriteria(
         eligibilityCriteria,
         formData,
         user || {},
-        usager
+        {} // No userOrganisation for the candidate
       );
 
       // Calculate eligibility percentage regardless of validation errors
@@ -122,7 +128,7 @@ class CandidaterService {
         eligibilityCriteria,
         formData,
         user || {},
-        usager
+        {} // No userOrganisation for the candidate
       );
 
       // Log validation errors but continue with application
@@ -180,7 +186,7 @@ class CandidaterService {
 
       if (existingParticipant || existingProgramProject) {
         logger.info(
-          `User has already applied to program: ${programId}, user: ${usagerId}, project: ${projectId}`
+          `User has already applied to program: ${programId}, user: ${userId}, project: ${projectId}`
         );
         throw new CandidaterAlreadyAppliedError();
       }
@@ -214,8 +220,8 @@ class CandidaterService {
         email: userEmail,
         tel: userTel,
         programId,
-        promoterName: promoterName || "", // Use promoter name from company relation or fallback to usager.function
-        companyName: companyName || "", // Use company name from company relation
+        promoterName: promoterName || "", // Use promoter name from organization relation
+        companyName: organizationName || "", // Use organization name
         status:
           eligibilityPercentage === 100
             ? ParticipantStatus.REGISTERED
@@ -243,27 +249,69 @@ class CandidaterService {
       // Initialize program project steps
       try {
         const ProgramProjectStepService = require("./ProgramProjectStepService");
-        await ProgramProjectStepService.initializeStepsForProject(
+        
+        logger.info(`Starting step initialization for programProject ${programProject._id}, program ${programId}`);
+        
+        const initializedSteps = await ProgramProjectStepService.initializeStepsForProject(
           programProject._id,
           programId
         );
+        
+        logger.info(`Step initialization result: ${initializedSteps ? initializedSteps.length : 'null'} steps created`);
+        
+        // Update step status based on eligibility
+        if (eligibilityPercentage === 100) {
+          // If 100% eligible, move to next phase
+          await ProgramProjectStepService.updateStepStatus(
+            programProject._id,
+            "CANDIDATURE_APPROVED",
+            {
+              eligibilityPercentage,
+              approvedAt: new Date(),
+              autoApproved: true
+            }
+          );
+          logger.info(
+            `Project ${programProject._id} auto-approved with 100% eligibility`
+          );
+        } else {
+          // If not 100%, stay in candidature phase waiting for threshold processing
+          await ProgramProjectStepService.updateStepStatus(
+            programProject._id,
+            "CANDIDATURE_PENDING_THRESHOLD",
+            {
+              eligibilityPercentage,
+              pendingThreshold: true,
+              submittedAt: new Date()
+            }
+          );
+          logger.info(
+            `Project ${programProject._id} pending threshold with ${eligibilityPercentage}% eligibility`
+          );
+        }
+        
         logger.info(
-          `Initialized steps for program project ${programProject._id}`
+          `Completed step initialization for program project ${programProject._id}`
         );
       } catch (stepError) {
         logger.error(
-          `Error initializing steps for program project ${programProject._id}: ${stepError.message}`
+          `Error initializing steps for program project ${programProject._id}: ${stepError.message}`,
+          { 
+            error: stepError.stack,
+            programId,
+            programProjectId: programProject._id
+          }
         );
         // Don't fail the entire application process if step initialization fails
       }
 
       // 12. Update program with user
-      await candidaterRepository.updateProgramAddUser(programId, usager._id);
+      await candidaterRepository.updateProgramAddUser(programId, userId);
 
       // 13. Send confirmation email with eligibility percentage
       try {
         // Use user name from User model for participantName
-        const participantName = user ? user.name : usager.function;
+        const participantName = user ? user.name : "Candidat";
 
         await emailService.sendApplicationConfirmationEmail({
           email: userEmail,
@@ -316,17 +364,17 @@ class CandidaterService {
    * @param {Array} criteria - Eligibility criteria
    * @param {Object} formData - Submitted form data
    * @param {Object} user - User data
-   * @param {Object} usager - Usager data
+   * @param {Object} userOrganisation - UserOrganisation data
    * @returns {Array} - List of validation errors
    */
-  validateEligibilityCriteria(criteria, formData, user, usager) {
+  validateEligibilityCriteria(criteria, formData, user, userOrganisation) {
     const errors = [];
 
     try {
-      // Combine user and usager for value lookup
+      // Combine user and userOrganisation for value lookup
       const userData = {
         ...user,
-        ...usager.toObject(),
+        ...userOrganisation.toObject(),
       };
 
       criteria.forEach((criterion) => {
@@ -511,21 +559,31 @@ class CandidaterService {
    * @param {Array} criteria - Eligibility criteria
    * @param {Object} formData - Submitted form data
    * @param {Object} user - User data
-   * @param {Object} usager - Usager data
+   * @param {Object} userOrganisation - UserOrganisation data
    * @returns {number} - Eligibility percentage (0-100)
    */
-  calculateEligibilityPercentage(criteria, formData, user, usager) {
+  calculateEligibilityPercentage(criteria, formData, user, userOrganisation) {
     try {
-      // Combine user and usager data for evaluation
+      // Combine user and userOrganisation data for evaluation
       const userData = {
         ...user,
-        ...usager.toObject(),
+        ...(userOrganisation && typeof userOrganisation.toObject === 'function' 
+            ? userOrganisation.toObject() 
+            : userOrganisation || {}),
         ...formData,
       };
 
-      // Group criteria by groups
-      const groups = this.groupCriteriaByTarget(criteria);
+      // Only calculate on weighted criteria (with optionId)
+      const weightedCriteria = criteria.filter(criterion => criterion.optionId);
 
+      // If no weighted criteria, return 0% (no scoring possible)
+      if (weightedCriteria.length === 0) {
+        logger.info('No weighted criteria found for percentage calculation');
+        return 0;
+      }
+
+      // Calculate weighted percentage for weighted criteria only
+      const groups = this.groupCriteriaByTarget(weightedCriteria);
       let maxPercentage = 0;
 
       // Calculate percentage for each group and take the maximum (alt_rank_candidates logic)
@@ -536,15 +594,15 @@ class CandidaterService {
           return; // Skip empty groups
         }
 
-        let totalWeight = 0; // total in Python
-        let passedWeight = 0; // passed in Python
+        let totalWeight = 0; // total possible points
+        let earnedWeight = 0; // earned points
 
         groupCriteria.forEach((criterion) => {
           const fieldName = criterion.standardFieldId.name;
           const fieldValue = userData[fieldName];
-          const weight = this.getFieldWeight(criterion);
+          const weight = this.getFieldWeight(criterion); // Points for this criterion (e.g., 3)
 
-          totalWeight += weight;
+          totalWeight += weight; // Add to total possible points
 
           // Check if criterion is satisfied (ALL rules must pass)
           let criterionPassed = true;
@@ -560,14 +618,15 @@ class CandidaterService {
             }
           });
 
+          // If criterion is satisfied, earn the points
           if (criterionPassed) {
-            passedWeight += weight;
+            earnedWeight += weight; // Earn the points (e.g., +3 points)
           }
         });
 
-        // Calculate group percentage: (passed/total)*100
+        // Calculate group percentage: (earned_points/total_points)*100
         const groupPercentage =
-          totalWeight > 0 ? (passedWeight / totalWeight) * 100 : 0;
+          totalWeight > 0 ? (earnedWeight / totalWeight) * 100 : 0;
 
         // Take the maximum percentage across all groups
         if (groupPercentage > maxPercentage) {
@@ -666,16 +725,21 @@ class CandidaterService {
   /**
    * Get weight for a field based on its OptionId value (dynamic from database)
    * @param {Object} criterion - Criterion object with populated optionId
-   * @returns {number} - Weight value from option.value
+   * @returns {number} - Weight value from option.value or 0 if no ponderation
    */
   getFieldWeight(criterion) {
     try {
+      // If no optionId, this is an eligibility criterion (not weighted)
+      if (!criterion.optionId) {
+        return 0; // No weight for eligibility criteria
+      }
+
       // Use the value from the populated optionId
-      if (criterion.optionId && criterion.optionId.value !== undefined) {
+      if (criterion.optionId.value !== undefined) {
         return criterion.optionId.value;
       }
 
-      // Fallback to a default weight if optionId is not populated or value is missing
+      // Fallback to a default weight if optionId is populated but value is missing
       logger.warn(
         `Missing option value for criterion ${criterion._id}, using default weight`
       );

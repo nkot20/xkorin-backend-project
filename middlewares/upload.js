@@ -2,6 +2,20 @@ const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
 
+// Configuration of allowed image types and sizes
+const IMAGE_CONFIG = {
+  allowedTypes: [
+    "image/jpeg",
+    "image/png",
+    "image/jpg",
+    "image/gif",
+    "image/webp",
+  ],
+  maxSize: 5 * 1024 * 1024, // 5MB
+  logoMaxSize: 2 * 1024 * 1024, // 2MB for logos
+  signatureMaxSize: 1 * 1024 * 1024, // 1MB for signatures
+};
+
 // Configure storage
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
@@ -30,21 +44,28 @@ const storage = multer.diskStorage({
   },
 });
 
-// Filter to accept only images
+// Filter improved to validate specific types and sizes
 const fileFilter = (req, file, cb) => {
-  if (file.mimetype.startsWith("image/")) {
-    cb(null, true);
-  } else {
-    cb(new Error("File must be a valid image"), false);
+  // Check the file type
+  if (!IMAGE_CONFIG.allowedTypes.includes(file.mimetype)) {
+    const error = new Error(
+      `File type not accepted. Accepted types: ${IMAGE_CONFIG.allowedTypes.join(
+        ", "
+      )}`
+    );
+    error.code = "INVALID_FILE_TYPE";
+    return cb(error, false);
   }
+
+  cb(null, true);
 };
 
-// Upload configuration for programs
+// Upload configuration for programs with adapted limits
 const programUpload = multer({
   storage: storage,
   fileFilter: fileFilter,
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5MB limit
+    fileSize: IMAGE_CONFIG.maxSize, // General limit 5MB
   },
 }).fields([
   { name: "logoProgram", maxCount: 1 },

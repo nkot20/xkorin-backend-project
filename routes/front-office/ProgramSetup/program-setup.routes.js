@@ -835,7 +835,7 @@ router.get(
 
 /**
  * @route POST /api/program-setup/create-complete-program
- * @desc Create a program with flexible steps (steps 1-2 mandatory, steps 3-5 optional)
+ * @desc Create a program with flexible steps (steps 1, 2, 3, 5 mandatory, step 4 optional)
  * @access Private/Admin
  */
 router.post(
@@ -848,7 +848,7 @@ router.post(
 /**
  * @route GET /api/program-setup/standard-fields
  * @desc Get standard fields with optional filtering by applicant type and entity
- * @query applicantType - Optional filter: "naturalPerson" or "legalEntity" 
+ * @query applicantType - Optional filter: "naturalPerson" or "legalEntity"
  * @query entity - Optional filter: "applicant" or "project"
  * @access Private/Admin
  */
@@ -1078,5 +1078,9 @@ router.post(
   validateRequest(completeNewProgramSchema),
   programSetupController.createCompleteProgram
 );
+
+// Import et utilisation des routes d'aide pour les critères
+const criteriaHelperRoutes = require("./criteria-helper.routes");
+router.use("/criteria-helper", criteriaHelperRoutes);
 
 module.exports = router;

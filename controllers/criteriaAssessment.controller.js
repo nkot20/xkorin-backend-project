@@ -1,11 +1,14 @@
 const {
   CriteriaAssessmentService,
-  CriteriaNotFoundError,
-  CriteriaAlreadyExistsError,
-  InvalidOptionError,
-  ProgramNotFoundError,
-  UnauthorizedError,
 } = require("../services/CriteriaAssessmentService");
+const CriteriaNotFoundError = require("../exceptions/criteria/CriteriaNotFoundError");
+const CriteriaAlreadyExistsError = require("../exceptions/criteria/CriteriaAlreadyExistsError");
+const InvalidOptionError = require("../exceptions/criteria/InvalidOptionError");
+const UnauthorizedCriteriaAccessError = require("../exceptions/criteria/UnauthorizedCriteriaAccessError");
+const CustomError = require("../exceptions/CustomError");
+const ProgramNotFoundError =
+  require("../services/CriteriaAssessmentService").ProgramNotFoundError;
+const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const logger = require("../logger");
 
 class CriteriaAssessmentController {
@@ -34,18 +37,19 @@ class CriteriaAssessmentController {
     } catch (error) {
       logger.error("Error in getCriteriaByProgram controller:", error);
 
-      if (error instanceof ProgramNotFoundError) {
-        return res.status(error.statusCode).json({
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
           success: false,
-          message: error.message,
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
-      return res.status(500).json({
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
         success: false,
-        message: "Internal server error",
-        error:
-          process.env.NODE_ENV === "development" ? error.message : undefined,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -75,18 +79,19 @@ class CriteriaAssessmentController {
     } catch (error) {
       logger.error("Error in getCriteriaById controller:", error);
 
-      if (error instanceof CriteriaNotFoundError) {
-        return res.status(error.statusCode).json({
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
           success: false,
-          message: error.message,
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
-      return res.status(500).json({
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
         success: false,
-        message: "Internal server error",
-        error:
-          process.env.NODE_ENV === "development" ? error.message : undefined,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -116,22 +121,19 @@ class CriteriaAssessmentController {
     } catch (error) {
       logger.error("Error in createCriteria controller:", error);
 
-      if (
-        error instanceof UnauthorizedError ||
-        error instanceof ProgramNotFoundError ||
-        error instanceof InvalidOptionError
-      ) {
-        return res.status(error.statusCode).json({
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
           success: false,
-          message: error.message,
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
-      return res.status(500).json({
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
         success: false,
-        message: "Internal server error",
-        error:
-          process.env.NODE_ENV === "development" ? error.message : undefined,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -161,22 +163,19 @@ class CriteriaAssessmentController {
     } catch (error) {
       logger.error("Error in updateCriteria controller:", error);
 
-      if (
-        error instanceof UnauthorizedError ||
-        error instanceof CriteriaNotFoundError ||
-        error instanceof InvalidOptionError
-      ) {
-        return res.status(error.statusCode).json({
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
           success: false,
-          message: error.message,
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
-      return res.status(500).json({
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
         success: false,
-        message: "Internal server error",
-        error:
-          process.env.NODE_ENV === "development" ? error.message : undefined,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -204,21 +203,19 @@ class CriteriaAssessmentController {
     } catch (error) {
       logger.error("Error in deleteCriteria controller:", error);
 
-      if (
-        error instanceof UnauthorizedError ||
-        error instanceof CriteriaNotFoundError
-      ) {
-        return res.status(error.statusCode).json({
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
           success: false,
-          message: error.message,
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
-      return res.status(500).json({
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
         success: false,
-        message: "Internal server error",
-        error:
-          process.env.NODE_ENV === "development" ? error.message : undefined,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -257,21 +254,19 @@ class CriteriaAssessmentController {
     } catch (error) {
       logger.error("Error in bulkCreateCriteria controller:", error);
 
-      if (
-        error instanceof UnauthorizedError ||
-        error instanceof ProgramNotFoundError
-      ) {
-        return res.status(error.statusCode).json({
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
           success: false,
-          message: error.message,
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
-      return res.status(500).json({
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
         success: false,
-        message: "Internal server error",
-        error:
-          process.env.NODE_ENV === "development" ? error.message : undefined,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -301,18 +296,19 @@ class CriteriaAssessmentController {
     } catch (error) {
       logger.error("Error in getCriteriaStats controller:", error);
 
-      if (error instanceof ProgramNotFoundError) {
-        return res.status(error.statusCode).json({
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
           success: false,
-          message: error.message,
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
-      return res.status(500).json({
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
         success: false,
-        message: "Internal server error",
-        error:
-          process.env.NODE_ENV === "development" ? error.message : undefined,
+        code: internalError.code,
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }

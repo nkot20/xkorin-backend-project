@@ -140,6 +140,939 @@ class ParticipantService {
   }
 
   /**
+   * Get participants for a program with optional filters by phase and step
+   * @param {Object} filters - Filter parameters
+   * @param {string} filters.programId - Program ID
+   * @param {string} filters.phaseId - Optional: Filter by phase ID
+   * @param {string} filters.stepId - Optional: Filter by step ID
+   * @param {string} filters.status - Optional: Filter by participant status
+   * @param {number} filters.page - Page number for pagination
+   * @param {number} filters.limit - Items per page
+   * @returns {Promise<Object>} Participants with pagination data
+   */
+  async getParticipantsByProgramWithFilters(filters) {
+    try {
+      const {
+        programId,
+        phaseId,
+        stepId,
+        status,
+        page = 1,
+        limit = 20,
+      } = filters;
+
+      logger.info(
+        `Getting participants for program ${programId} with filters:`,
+        {
+          phaseId,
+          stepId,
+          status,
+          page,
+          limit,
+        }
+      );
+
+      // First, verify that the program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // Get participants with full relationship data
+      const pipeline = [
+        // 1. Match participants for the program
+        {
+          $match: {
+            programId: new mongoose.Types.ObjectId(programId),
+            ...(status && { status })
+          }
+        },
+
+        // 2. Lookup ProgramProject
+        {
+          $lookup: {
+            from: "programprojects",
+            localField: "programId",
+            foreignField: "programId",
+            as: "programProjects"
+          }
+        },
+
+        // 3. Unwind program projects (assuming one project per participant)
+        {
+          $unwind: {
+            path: "$programProjects",
+            preserveNullAndEmptyArrays: true
+          }
+        },
+
+        // 4. Lookup Project details
+        {
+          $lookup: {
+            from: "projects",
+            localField: "programProjects.projectId",
+            foreignField: "_id",
+            as: "project"
+          }
+        },
+
+        // 5. Lookup User details via project
+        {
+          $lookup: {
+            from: "users",
+            let: { projectUserId: { $arrayElemAt: ["$project.usagerId", 0] } },
+            pipeline: [
+              { $match: { $expr: { $eq: ["$_id", "$$projectUserId"] } } }
+            ],
+            as: "user"
+          }
+        },
+
+        // 6. Lookup UserOrganisation
+        {
+          $lookup: {
+            from: "userorganizations",
+            let: { userId: { $arrayElemAt: ["$user._id", 0] } },
+            pipeline: [
+              { $match: { $expr: { $eq: ["$user_id", "$$userId"] } } }
+            ],
+            as: "userOrganisation"
+          }
+        },
+
+        // 7. Lookup Organization
+        {
+          $lookup: {
+            from: "organizations",
+            let: { orgId: { $arrayElemAt: ["$userOrganisation.organisation_id", 0] } },
+            pipeline: [
+              { $match: { $expr: { $eq: ["$_id", "$$orgId"] } } }
+            ],
+            as: "organization"
+          }
+        },
+
+        // 8. Lookup ProgramProjectSteps for current step status
+        {
+          $lookup: {
+            from: "programprojectsteps",
+            let: { programProjectId: "$programProjects._id" },
+            pipeline: [
+              {
+                $match: {
+                  $expr: { $eq: ["$programProjectId", "$$programProjectId"] }
+                }
+              },
+              { $sort: { updatedAt: -1 } },
+              { $limit: 1 }
+            ],
+            as: "currentStepStatus"
+          }
+        },
+
+        // 9. Lookup ProgramSteps to get all program steps
+        {
+          $lookup: {
+            from: "programsteps",
+            let: { programId: "$programId" },
+            pipeline: [
+              {
+                $match: {
+                  $expr: { $eq: ["$programId", "$$programId"] }
+                }
+              },
+              {
+                $lookup: {
+                  from: "steps",
+                  localField: "step",
+                  foreignField: "_id",
+                  as: "stepDetails"
+                }
+              },
+              { $unwind: "$stepDetails" },
+              {
+                $lookup: {
+                  from: "phases",
+                  localField: "stepDetails.phaseId",
+                  foreignField: "_id",
+                  as: "phaseDetails"
+                }
+              },
+              { $unwind: "$phaseDetails" }
+            ],
+            as: "programSteps"
+          }
+        },
+
+        // 10. Structure the final result
+        {
+          $project: {
+            _id: 1,
+            email: 1,
+            tel: 1,
+            status: 1,
+            eligibilityPercentage: 1,
+            registeredAt: 1,
+            promoterName: 1,
+            companyName: 1,
+            
+            // User information
+            user: {
+              $arrayElemAt: ["$user", 0]
+            },
+            
+            // Organization information
+            organization: {
+              $arrayElemAt: ["$organization", 0]
+            },
+            
+            // UserOrganisation information
+            userOrganisation: {
+              $arrayElemAt: ["$userOrganisation", 0]
+            },
+            
+            // Project information
+            project: {
+              $arrayElemAt: ["$project", 0]
+            },
+            
+            // Current project status from ProgramProjectSteps
+            projectStatus: {
+              currentStep: {
+                $arrayElemAt: [
+                  {
+                    $filter: {
+                      input: "$projectSteps",
+                      cond: { $ne: ["$$this.status", "locked"] }
+                    }
+                  },
+                  -1
+                ]
+              },
+              allSteps: "$projectSteps"
+            },
+            
+            createdAt: 1,
+            updatedAt: 1
+          }
+        },
+
+        // 11. Apply step/phase filters if provided
+        ...(stepId ? [{
+          $match: {
+            "projectStatus.currentStep.stepId": new mongoose.Types.ObjectId(stepId)
+          }
+        }] : []),
+
+        // 12. Sort by registration date
+        { $sort: { registeredAt: -1 } }
+      ];
+
+      // Add pagination
+      const skip = (parseInt(page) - 1) * parseInt(limit);
+      pipeline.push({ $skip: skip });
+      pipeline.push({ $limit: parseInt(limit) });
+
+      // Add final projection to shape the response
+      pipeline.push({
+        $project: {
+          _id: 1,
+          email: 1,
+          tel: 1,
+          programId: 1,
+          promoterName: 1,
+          companyName: 1,
+          status: 1,
+          registeredAt: 1,
+          eligibilityPercentage: 1,
+          createdAt: 1,
+          updatedAt: 1,
+          currentProject: {
+            _id: { $arrayElemAt: ["$programProjects._id", 0] },
+            projectId: { $arrayElemAt: ["$programProjects.projectId", 0] },
+            phases_status: { $arrayElemAt: ["$programProjects.phases_status", 0] },
+          },
+          currentStepInfo: {
+            stepStatus: { $arrayElemAt: ["$currentStepStatus.status", 0] },
+            statusData: { $arrayElemAt: ["$currentStepStatus.metadata", 0] },
+            updatedAt: { $arrayElemAt: ["$currentStepStatus.updatedAt", 0] },
+          },
+          programSteps: {
+            $map: {
+              input: "$programSteps",
+              as: "step",
+              in: {
+                stepId: "$$step.stepDetails._id",
+                stepName: "$$step.stepDetails.name",
+                phaseId: "$$step.phaseDetails._id",
+                phaseName: "$$step.phaseDetails.name",
+                phaseNumber: "$$step.phaseDetails.number",
+                startDate: "$$step.startDate",
+                endDate: "$$step.endDate",
+              },
+            },
+          },
+        },
+      });
+
+      // 6. Count total documents for pagination
+      const countPipeline = [...pipeline, { $count: "total" }];
+      const countResult = await Participant.aggregate(countPipeline);
+      const totalCount = countResult.length > 0 ? countResult[0].total : 0;
+
+      // 7. Add pagination
+      pipeline.push({ $sort: { createdAt: -1 } });
+      pipeline.push({ $skip: (page - 1) * limit });
+      pipeline.push({ $limit: limit });
+
+      // 8. Execute the aggregation
+      const participants = await Participant.aggregate(pipeline);
+
+      const totalPages = Math.ceil(totalCount / limit);
+
+      logger.info(
+        `Found ${participants.length} participants (${totalCount} total) for program ${programId}`
+      );
+
+      return {
+        participants,
+        totalCount,
+        totalPages,
+        currentPage: page,
+      };
+    } catch (error) {
+      logger.error(
+        `Failed to get participants with filters: ${error.message}`,
+        {
+          filters,
+          error: error.stack,
+        }
+      );
+
+      if (error instanceof ProgramNotFoundError) {
+        throw error;
+      }
+
+      throw new ParticipantsFetchError();
+    }
+  }
+
+  /**
+   * Get all phases for a program
+   * @param {string} programId - Program ID
+   * @returns {Promise<Array>} List of phases with their details
+   */
+  async getProgramPhases(programId) {
+    try {
+      logger.info(`Getting phases for program ${programId}`);
+
+      // Verify program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      const ProgramStep = require("../models/ProgramStep");
+      const Step = require("../models/Step");
+      const Phase = require("../models/Phase");
+
+      // Get all program steps for this program
+      const programSteps = await ProgramStep.find({ programId })
+        .populate({
+          path: "step",
+          populate: {
+            path: "phaseId",
+            model: "Phase",
+          },
+        })
+        .sort({ startDate: 1 });
+
+      // Group by phases and aggregate step information
+      const phaseMap = new Map();
+
+      for (const programStep of programSteps) {
+        if (programStep.step && programStep.step.phaseId) {
+          const phase = programStep.step.phaseId;
+          const phaseId = phase._id.toString();
+
+          if (!phaseMap.has(phaseId)) {
+            phaseMap.set(phaseId, {
+              _id: phase._id,
+              name: phase.name,
+              description: phase.description,
+              number: phase.number,
+              steps: [],
+              startDate: programStep.startDate,
+              endDate: programStep.endDate,
+              stepCount: 0,
+            });
+          }
+
+          const phaseData = phaseMap.get(phaseId);
+          phaseData.steps.push({
+            _id: programStep.step._id,
+            name: programStep.step.name,
+            description: programStep.step.description,
+            number: programStep.step.number,
+            startDate: programStep.startDate,
+            endDate: programStep.endDate,
+            statut: programStep.statut,
+          });
+          phaseData.stepCount += 1;
+
+          // Update phase dates to span all steps
+          if (programStep.startDate < phaseData.startDate) {
+            phaseData.startDate = programStep.startDate;
+          }
+          if (programStep.endDate > phaseData.endDate) {
+            phaseData.endDate = programStep.endDate;
+          }
+        }
+      }
+
+      const phases = Array.from(phaseMap.values()).sort(
+        (a, b) => a.number - b.number
+      );
+
+      logger.info(`Found ${phases.length} phases for program ${programId}`);
+      return phases;
+    } catch (error) {
+      logger.error(`Failed to get program phases: ${error.message}`);
+
+      if (error instanceof ProgramNotFoundError) {
+        throw error;
+      }
+
+      throw new ParticipantsFetchError();
+    }
+  }
+
+  /**
+   * Get all steps for a specific phase in a program
+   * @param {string} programId - Program ID
+   * @param {string} phaseId - Phase ID
+   * @returns {Promise<Array>} List of steps for the phase
+   */
+  async getProgramPhaseSteps(programId, phaseId) {
+    try {
+      logger.info(`Getting steps for program ${programId}, phase ${phaseId}`);
+
+      // Verify program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      const ProgramStep = require("../models/ProgramStep");
+      const Step = require("../models/Step");
+
+      // Get all steps for this phase
+      const steps = await Step.find({ phaseId }).sort({ number: 1 });
+      const stepIds = steps.map((step) => step._id);
+
+      // Get program steps for these steps
+      const programSteps = await ProgramStep.find({
+        programId,
+        step: { $in: stepIds },
+      })
+        .populate("step")
+        .sort({ startDate: 1 });
+
+      const result = programSteps.map((programStep) => ({
+        _id: programStep.step._id,
+        name: programStep.step.name,
+        description: programStep.step.description,
+        number: programStep.step.number,
+        phaseId: programStep.step.phaseId,
+        startDate: programStep.startDate,
+        endDate: programStep.endDate,
+        statut: programStep.statut,
+        durationInDays: programStep.durationInDays,
+      }));
+
+      logger.info(
+        `Found ${result.length} steps for phase ${phaseId} in program ${programId}`
+      );
+      return result;
+    } catch (error) {
+      logger.error(`Failed to get program phase steps: ${error.message}`);
+
+      if (error instanceof ProgramNotFoundError) {
+        throw error;
+      }
+
+      throw new ParticipantsFetchError();
+    }
+  }
+
+  /**
+   * Get all steps for a program (across all phases)
+   * @param {string} programId - Program ID
+   * @returns {Promise<Array>} List of all steps for the program
+   */
+  async getProgramSteps(programId) {
+    try {
+      logger.info(`Getting all steps for program ${programId}`);
+
+      // Verify program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      const ProgramStep = require("../models/ProgramStep");
+
+      // Get all program steps for this program
+      const programSteps = await ProgramStep.find({ programId })
+        .populate({
+          path: "step",
+          populate: {
+            path: "phaseId",
+            model: "Phase",
+          },
+        })
+        .sort({ startDate: 1 });
+
+      const result = programSteps.map((programStep) => ({
+        _id: programStep.step._id,
+        name: programStep.step.name,
+        description: programStep.step.description,
+        number: programStep.step.number,
+        phaseId: programStep.step.phaseId._id,
+        phaseName: programStep.step.phaseId.name,
+        phaseNumber: programStep.step.phaseId.number,
+        startDate: programStep.startDate,
+        endDate: programStep.endDate,
+        statut: programStep.statut,
+        durationInDays: programStep.durationInDays,
+      }));
+
+      logger.info(`Found ${result.length} steps for program ${programId}`);
+      return result;
+    } catch (error) {
+      logger.error(`Failed to get program steps: ${error.message}`);
+
+      if (error instanceof ProgramNotFoundError) {
+        throw error;
+      }
+
+      throw new ParticipantsFetchError();
+    }
+  }
+
+  /**
+   * Reinitialize steps for a participant's project
+   * @param {string} participantId - Participant ID
+   * @returns {Promise<Object>} Result of step reinitialization
+   */
+  async reinitializeParticipantSteps(participantId) {
+    try {
+      logger.info(`Reinitializing steps for participant ${participantId}`);
+
+      // 1. Find the participant
+      const participant = await Participant.findById(participantId);
+      if (!participant) {
+        throw new ParticipantNotFoundError();
+      }
+
+      // 2. Find the associated ProgramProject using participant email
+      const ProgramProject = require("../models/ProgramProject");
+      const Project = require("../models/Project");
+
+      // Find project by participant email (since projects have usagerId which links to users)
+      const User = require("../models/User");
+      const UserOrganization = require("../models/UserOrganization");
+
+      let programProject = null;
+
+      // Try to find by email through User -> UserOrganization -> Project
+      const user = await User.findOne({ email: participant.email });
+      if (user) {
+        const userOrg = await UserOrganization.findOne({ user_id: user._id });
+        if (userOrg) {
+          const project = await Project.findOne({ usagerId: userOrg._id });
+          if (project) {
+            programProject = await ProgramProject.findOne({
+              programId: participant.programId,
+              projectId: project._id,
+            });
+          }
+        }
+      }
+
+      // If still not found, try to find any ProgramProject for this program and participant
+      if (!programProject) {
+        logger.warn(
+          `No ProgramProject found via email lookup, trying direct approach`
+        );
+        programProject = await ProgramProject.findOne({
+          programId: participant.programId,
+        });
+      }
+
+      if (!programProject) {
+        logger.warn(`No ProgramProject found for participant ${participantId}`);
+        throw new Error("No ProgramProject found for this participant");
+      }
+
+      logger.info(
+        `Found ProgramProject ${programProject._id} for participant ${participantId}`
+      );
+
+      // 3. Delete existing ProgramProjectStep records
+      const ProgramProjectStep = require("../models/ProgramProjectStep");
+      const deletedResult = await ProgramProjectStep.deleteMany({
+        programProjectId: programProject._id,
+      });
+
+      logger.info(`Deleted ${deletedResult.deletedCount} existing steps`);
+
+      // 4. Try to initialize steps using ProgramProjectStepService
+      const ProgramProjectStepService = require("./ProgramProjectStepService");
+      const stepService = new ProgramProjectStepService();
+
+      const createdSteps = await stepService.initializeStepsForProject(
+        programProject._id,
+        participant.programId
+      );
+
+      logger.info(
+        `Created ${createdSteps.length} new steps for participant ${participantId}`
+      );
+
+      // 5. If no steps were created, log the issue
+      if (createdSteps.length === 0) {
+        logger.warn(
+          `No steps created for program project ${programProject._id} in program ${participant.programId}`
+        );
+        logger.warn(
+          `This usually means no ProgramStep records exist for this program`
+        );
+      }
+
+      // 6. Update the first step to "pending_action" if it's the candidature step
+      if (createdSteps.length > 0) {
+        const firstStep = createdSteps[0];
+        if (firstStep.status === "locked") {
+          firstStep.status = "pending_action";
+          await firstStep.save();
+          logger.info(`Updated first step ${firstStep._id} to pending_action`);
+        }
+      }
+
+      return {
+        participantId: participant._id,
+        programProjectId: programProject._id,
+        programId: participant.programId,
+        deletedStepsCount: deletedResult.deletedCount,
+        createdStepsCount: createdSteps.length,
+        steps: createdSteps.map((step) => ({
+          stepId: step.stepId,
+          status: step.status,
+          createdAt: step.createdAt,
+        })),
+      };
+    } catch (error) {
+      logger.error(
+        `Failed to reinitialize participant steps: ${error.message}`,
+        {
+          participantId,
+          error: error.stack,
+        }
+      );
+
+      if (error instanceof ParticipantNotFoundError) {
+        throw error;
+      }
+
+      throw new Error(`Failed to reinitialize steps: ${error.message}`);
+    }
+  }
+
+  /**
+   * Debug step initialization for a participant
+   * @param {string} participantId - Participant ID
+   * @returns {Promise<Object>} Debug information
+   */
+  async debugParticipantSteps(participantId) {
+    try {
+      logger.info(`Debugging steps for participant ${participantId}`);
+
+      // 1. Find the participant
+      const participant = await Participant.findById(participantId);
+      if (!participant) {
+        throw new ParticipantNotFoundError();
+      }
+
+      const debugInfo = {
+        participant: {
+          _id: participant._id,
+          email: participant.email,
+          programId: participant.programId,
+          status: participant.status,
+        },
+        programProject: null,
+        phasePrograms: [],
+        programSteps: [],
+        existingProgramProjectSteps: [],
+        issues: [],
+      };
+
+      // 2. Find the associated ProgramProject
+      const ProgramProject = require("../models/ProgramProject");
+      const Project = require("../models/Project");
+      const User = require("../models/User");
+      const UserOrganization = require("../models/UserOrganization");
+
+      let programProject = null;
+
+      // Try to find by email through User -> UserOrganization -> Project
+      const user = await User.findOne({ email: participant.email });
+      if (user) {
+        const userOrg = await UserOrganization.findOne({ user_id: user._id });
+        if (userOrg) {
+          const project = await Project.findOne({ usagerId: userOrg._id });
+          if (project) {
+            programProject = await ProgramProject.findOne({
+              programId: participant.programId,
+              projectId: project._id,
+            });
+          } else {
+            debugInfo.issues.push("No project found for user organization");
+          }
+        } else {
+          debugInfo.issues.push("No user organization found for user");
+        }
+      } else {
+        debugInfo.issues.push("No user found with participant email");
+      }
+
+      // If still not found, try to find any ProgramProject for this program
+      if (!programProject) {
+        programProject = await ProgramProject.findOne({
+          programId: participant.programId,
+        });
+        if (programProject) {
+          debugInfo.issues.push(
+            "Found ProgramProject but not linked to participant's project"
+          );
+        }
+      }
+
+      debugInfo.programProject = programProject
+        ? {
+            _id: programProject._id,
+            programId: programProject.programId,
+            projectId: programProject.projectId,
+            phases_status: programProject.phases_status,
+          }
+        : null;
+
+      // 3. Check PhaseProgram records (deprecated - kept for debugging)
+      const PhaseProgram = require("../models/PhaseProgram");
+      const phasePrograms = await PhaseProgram.find({
+        programId: participant.programId,
+      });
+      debugInfo.phasePrograms = phasePrograms.map((pp) => ({
+        _id: pp._id,
+        phaseId: pp.phaseId,
+        programId: pp.programId,
+        steps: pp.steps?.length || 0,
+        note: "PhaseProgram is deprecated - using ProgramStep instead",
+      }));
+
+      if (phasePrograms.length === 0) {
+        debugInfo.issues.push(
+          "No PhaseProgram records found (this is expected - using ProgramStep instead)"
+        );
+      }
+
+      // 4. Check ProgramStep records
+      const ProgramStep = require("../models/ProgramStep");
+      const programSteps = await ProgramStep.find({
+        programId: participant.programId,
+      }).populate("step");
+      debugInfo.programSteps = programSteps.map((ps) => ({
+        _id: ps._id,
+        stepId: ps.stepId,
+        stepName: ps.step?.name || "Unknown",
+        startDate: ps.startDate,
+        endDate: ps.endDate,
+      }));
+
+      if (programSteps.length === 0) {
+        debugInfo.issues.push(
+          "No ProgramStep records found for this program - this is the main issue preventing step initialization"
+        );
+      }
+
+      // 5. Check existing ProgramProjectStep records
+      if (programProject) {
+        const ProgramProjectStep = require("../models/ProgramProjectStep");
+        const existingSteps = await ProgramProjectStep.find({
+          programProjectId: programProject._id,
+        }).populate("stepId");
+
+        debugInfo.existingProgramProjectSteps = existingSteps.map((pps) => ({
+          _id: pps._id,
+          stepId: pps.stepId,
+          stepName: pps.stepId?.name || "Unknown",
+          status: pps.status,
+          createdAt: pps.createdAt,
+        }));
+
+        if (existingSteps.length === 0) {
+          debugInfo.issues.push(
+            "No ProgramProjectStep records found for this ProgramProject"
+          );
+        }
+      }
+
+      // 6. Summary
+      if (debugInfo.issues.length === 0) {
+        debugInfo.issues.push(
+          "No obvious issues found - steps should be working"
+        );
+      }
+
+      logger.info(
+        `Debug completed for participant ${participantId}: ${debugInfo.issues.length} issues found`
+      );
+      return debugInfo;
+    } catch (error) {
+      logger.error(`Failed to debug participant steps: ${error.message}`, {
+        participantId,
+        error: error.stack,
+      });
+
+      if (error instanceof ParticipantNotFoundError) {
+        throw error;
+      }
+
+      throw new Error(`Failed to debug steps: ${error.message}`);
+    }
+  }
+
+  /**
+   * Create ProgramStep records for a program from Phase and Step models
+   * @param {string} programId - Program ID
+   * @param {string} startDate - Start date for the first step
+   * @param {number} stepDurationDays - Duration in days for each step
+   * @returns {Promise<Object>} Result of ProgramStep creation
+   */
+  async createProgramSteps(programId, startDate, stepDurationDays = 15) {
+    try {
+      logger.info(`Creating ProgramStep records for program ${programId}`);
+
+      // 1. Verify program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // 2. Check if ProgramStep records already exist
+      const ProgramStep = require("../models/ProgramStep");
+      const existingSteps = await ProgramStep.find({ programId });
+      if (existingSteps.length > 0) {
+        logger.info(
+          `${existingSteps.length} ProgramStep records already exist for program ${programId}`
+        );
+        return {
+          programId,
+          createdStepsCount: 0,
+          message: "ProgramStep records already exist",
+          programSteps: existingSteps.map((ps) => ({
+            _id: ps._id,
+            stepId: ps.stepId,
+            startDate: ps.startDate,
+            endDate: ps.endDate,
+            durationInDays: ps.durationInDays,
+          })),
+        };
+      }
+
+      // 3. Get all phases
+      const Phase = require("../models/Phase");
+      const phases = await Phase.find({}).sort({ number: 1 });
+
+      if (phases.length === 0) {
+        throw new Error("No phases found in the system");
+      }
+
+      // 4. Get all steps for these phases
+      const Step = require("../models/Step");
+      const allSteps = await Step.find({
+        phaseId: { $in: phases.map((p) => p._id) },
+      })
+        .populate("phaseId")
+        .sort({ "phaseId.number": 1, number: 1 });
+
+      if (allSteps.length === 0) {
+        throw new Error("No steps found for the phases");
+      }
+
+      // 5. Create ProgramStep records
+      const programSteps = [];
+      let currentDate = new Date(startDate);
+
+      for (const step of allSteps) {
+        const endDate = new Date(currentDate);
+        endDate.setDate(endDate.getDate() + stepDurationDays);
+
+        const programStep = new ProgramStep({
+          step: step._id,
+          programId: programId,
+          statut: "pending",
+          startDate: new Date(currentDate),
+          endDate: endDate,
+          durationInDays: stepDurationDays,
+        });
+
+        const savedProgramStep = await programStep.save();
+        programSteps.push(savedProgramStep);
+
+        // Move to next step
+        currentDate = new Date(endDate);
+      }
+
+      logger.info(
+        `Created ${programSteps.length} ProgramStep records for program ${programId}`
+      );
+
+      return {
+        programId,
+        createdStepsCount: programSteps.length,
+        programSteps: programSteps.map((ps) => ({
+          _id: ps._id,
+          stepId: ps.step,
+          stepName:
+            allSteps.find((s) => s._id.toString() === ps.step.toString())
+              ?.name || "Unknown",
+          phaseName:
+            allSteps.find((s) => s._id.toString() === ps.step.toString())
+              ?.phaseId?.name || "Unknown",
+          startDate: ps.startDate,
+          endDate: ps.endDate,
+          durationInDays: ps.durationInDays,
+        })),
+      };
+    } catch (error) {
+      logger.error(`Failed to create program steps: ${error.message}`, {
+        programId,
+        startDate,
+        stepDurationDays,
+        error: error.stack,
+      });
+
+      if (error instanceof ProgramNotFoundError) {
+        throw error;
+      }
+
+      throw new Error(`Failed to create program steps: ${error.message}`);
+    }
+  }
+
+  /**
    * Get participant count evolution for a program over the last 12 months by status
    * @param {string} programId - Program ID
    * @returns {Promise<Object>} Evolution data formatted for charts
@@ -2736,9 +3669,7 @@ class ParticipantService {
         throw new InvalidIdError();
       }
 
-      logger.info(
-        `Retrieving participants by phase for program: ${programId}`
-      );
+      logger.info(`Retrieving participants by phase for program: ${programId}`);
 
       // Verify that the program exists
       const program = await Program.findById(programId);
@@ -2826,7 +3757,9 @@ class ParticipantService {
 
       return results;
     } catch (error) {
-      logger.error(`Error retrieving participants by phase for program: ${error.stack}`);
+      logger.error(
+        `Error retrieving participants by phase for program: ${error.stack}`
+      );
       if (error instanceof CustomError) {
         throw error;
       }

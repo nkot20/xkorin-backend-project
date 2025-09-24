@@ -168,11 +168,11 @@ router.get(
   //   "/affiliatedProgramsByUsagerId/:usagerId",
   //   asyncHandler(ProgramController.getProgramsAffiliatedByUsagerId)
   // );
-// New alias using userId (UserOrganisation-based)
-router.get(
-  "/affiliatedProgramsByUserId/:userId",
-  asyncHandler(ProgramController.getProgramsAffiliatedByUsagerId)
-);
+  // New alias using userId (UserOrganisation-based)
+  router.get(
+    "/affiliatedProgramsByUserId/:userId",
+    asyncHandler(ProgramController.getProgramsAffiliatedByUsagerId)
+  );
 
 /**
  * @swagger
@@ -203,12 +203,14 @@ router.get(
  * @desc Apply to a program with a project
  * @access Public
  * @param {string} programId - The ID of the program
- * @param {Object} body - User ID, project ID and form data
+ * @param {string} userId - The ID of the user applying
+ * @param {Object} body - Project ID and form data
  */
 router.post(
-  "/:programId/candidater/:usagerId",
+  "/:programId/candidater/:userId",
   asyncHandler(candidaterController)
 );
+
 // New alias using userId
 
 /**
@@ -288,7 +290,6 @@ router.get(
   asyncHandler(ProgramController.listProgramsWithParticipantCount)
 );
 
-
 // router.get(
 //   "/:programId/candidatures/:usagerId",
 //   asyncHandler(ProgramController.getUserCandidatures)
@@ -298,7 +299,6 @@ router.get(
   "/:programId/candidatures/user/:userId",
   asyncHandler(ProgramController.getUserCandidatures)
 );
-
 
 /**
  * @swagger
@@ -322,7 +322,6 @@ router.get(
  *         description: List of candidatures
  */
 
-
 // router.get(
 //   "/application/:usagerId",
 //   asyncHandler(ProgramController.getAllUserCandidatures)
@@ -332,7 +331,6 @@ router.get(
   "/application/user/:userId",
   asyncHandler(ProgramController.getAllUserCandidatures)
 );
-
 
 /**
  * @swagger
@@ -394,7 +392,6 @@ router.get(
   asyncHandler(ProgramController.getProgramPhasesWithStepsAndStatuses)
 );
 
-
 // router.get(
 //   "/:programId/user/:usagerId/important-variables",
 //   asyncHandler(ProgramController.getImportantVariables)
@@ -404,7 +401,6 @@ router.get(
   "/:programId/user/:userId/important-variables",
   asyncHandler(ProgramController.getImportantVariables)
 );
-
 
 /**
  * @swagger

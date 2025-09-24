@@ -12,7 +12,7 @@ const {
 const ProgIntActorsSchema = new mongoose.Schema(
   {
     creator: {
-      type: String,
+      type: Boolean,
       required: false,
     },
     role: {

@@ -2,6 +2,7 @@ const DashboardUsagerService = require("../services/DashboardUsagerService");
 const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
+const MissingUsagerIdError = require("../exceptions/usager/MissingUsagerIdError");
 const logger = require("../logger");
 
 /**
@@ -17,22 +18,24 @@ class DashboardUsagerController {
   async getDashboardStats(req, res) {
     try {
       const { usagerId } = req.params;
-      
+
       if (!usagerId) {
-        return res.status(400).json({
+        const err = new MissingUsagerIdError(req.lang || "en");
+        return res.status(err.status).json({
           success: false,
-          code: "MISSING_USAGER_ID",
-          message: "Usager ID is required"
+          code: err.code,
+          message: err.getMessage(req.lang || "en"),
         });
       }
 
-      const dashboardStats = await DashboardUsagerService.getDashboardStats(usagerId);
+      const dashboardStats = await DashboardUsagerService.getDashboardStats(
+        usagerId
+      );
 
       return res.status(200).json({
         success: true,
-        data: dashboardStats
+        data: dashboardStats,
       });
-
     } catch (error) {
       logger.error("Error in getDashboardStats controller:", error);
 
@@ -40,7 +43,7 @@ class DashboardUsagerController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -48,7 +51,7 @@ class DashboardUsagerController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr")
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -61,22 +64,24 @@ class DashboardUsagerController {
   async getUserProjectsDetailed(req, res) {
     try {
       const { usagerId } = req.params;
-      
+
       if (!usagerId) {
-        return res.status(400).json({
+        const err = new MissingUsagerIdError(req.lang || "en");
+        return res.status(err.status).json({
           success: false,
-          code: "MISSING_USAGER_ID",
-          message: "Usager ID is required"
+          code: err.code,
+          message: err.getMessage(req.lang || "en"),
         });
       }
 
-      const projects = await DashboardUsagerService.getUserProjectsDetailed(usagerId);
+      const projects = await DashboardUsagerService.getUserProjectsDetailed(
+        usagerId
+      );
 
       return res.status(200).json({
         success: true,
-        data: projects
+        data: projects,
       });
-
     } catch (error) {
       logger.error("Error in getUserProjectsDetailed controller:", error);
 
@@ -84,7 +89,7 @@ class DashboardUsagerController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -92,7 +97,7 @@ class DashboardUsagerController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr")
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -105,22 +110,23 @@ class DashboardUsagerController {
   async getUserApplicationsDetailed(req, res) {
     try {
       const { usagerId } = req.params;
-      
+
       if (!usagerId) {
-        return res.status(400).json({
+        const err = new MissingUsagerIdError(req.lang || "en");
+        return res.status(err.status).json({
           success: false,
-          code: "MISSING_USAGER_ID",
-          message: "Usager ID is required"
+          code: err.code,
+          message: err.getMessage(req.lang || "en"),
         });
       }
 
-      const applications = await DashboardUsagerService.getUserApplicationsDetailed(usagerId);
+      const applications =
+        await DashboardUsagerService.getUserApplicationsDetailed(usagerId);
 
       return res.status(200).json({
         success: true,
-        data: applications
+        data: applications,
       });
-
     } catch (error) {
       logger.error("Error in getUserApplicationsDetailed controller:", error);
 
@@ -128,7 +134,7 @@ class DashboardUsagerController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -136,7 +142,7 @@ class DashboardUsagerController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr")
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -149,22 +155,23 @@ class DashboardUsagerController {
   async getUserEligibleOpenPrograms(req, res) {
     try {
       const { usagerId } = req.params;
-      
+
       if (!usagerId) {
-        return res.status(400).json({
+        const err = new MissingUsagerIdError(req.lang || "en");
+        return res.status(err.status).json({
           success: false,
-          code: "MISSING_USAGER_ID",
-          message: "Usager ID is required"
+          code: err.code,
+          message: err.getMessage(req.lang || "en"),
         });
       }
 
-      const eligiblePrograms = await DashboardUsagerService.getUserEligibleOpenPrograms(usagerId);
+      const eligiblePrograms =
+        await DashboardUsagerService.getUserEligibleOpenPrograms(usagerId);
 
       return res.status(200).json({
         success: true,
-        data: eligiblePrograms
+        data: eligiblePrograms,
       });
-
     } catch (error) {
       logger.error("Error in getUserEligibleOpenPrograms controller:", error);
 
@@ -172,7 +179,7 @@ class DashboardUsagerController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -180,7 +187,7 @@ class DashboardUsagerController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr")
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -193,22 +200,23 @@ class DashboardUsagerController {
   async getUserAppliedPrograms(req, res) {
     try {
       const { usagerId } = req.params;
-      
+
       if (!usagerId) {
-        return res.status(400).json({
+        const err = new MissingUsagerIdError(req.lang || "en");
+        return res.status(err.status).json({
           success: false,
-          code: "MISSING_USAGER_ID",
-          message: "Usager ID is required"
+          code: err.code,
+          message: err.getMessage(req.lang || "en"),
         });
       }
 
-      const appliedPrograms = await DashboardUsagerService.getUserAppliedPrograms(usagerId);
+      const appliedPrograms =
+        await DashboardUsagerService.getUserAppliedPrograms(usagerId);
 
       return res.status(200).json({
         success: true,
-        data: appliedPrograms
+        data: appliedPrograms,
       });
-
     } catch (error) {
       logger.error("Error in getUserAppliedPrograms controller:", error);
 
@@ -216,7 +224,7 @@ class DashboardUsagerController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -224,7 +232,7 @@ class DashboardUsagerController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr")
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -237,22 +245,24 @@ class DashboardUsagerController {
   async getProjectsPerPhaseStats(req, res) {
     try {
       const { usagerId } = req.params;
-      
+
       if (!usagerId) {
-        return res.status(400).json({
+        const err = new MissingUsagerIdError(req.lang || "en");
+        return res.status(err.status).json({
           success: false,
-          code: "MISSING_USAGER_ID",
-          message: "Usager ID is required"
+          code: err.code,
+          message: err.getMessage(req.lang || "en"),
         });
       }
 
-      const phaseStats = await DashboardUsagerService.getProjectsPerPhaseStats(usagerId);
+      const phaseStats = await DashboardUsagerService.getProjectsPerPhaseStats(
+        usagerId
+      );
 
       return res.status(200).json({
         success: true,
-        data: phaseStats
+        data: phaseStats,
       });
-
     } catch (error) {
       logger.error("Error in getProjectsPerPhaseStats controller:", error);
 
@@ -260,7 +270,7 @@ class DashboardUsagerController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -268,7 +278,7 @@ class DashboardUsagerController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr")
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -281,22 +291,24 @@ class DashboardUsagerController {
   async debugProjectsPerPhase(req, res) {
     try {
       const { usagerId } = req.params;
-      
+
       if (!usagerId) {
-        return res.status(400).json({
+        const err = new MissingUsagerIdError(req.lang || "en");
+        return res.status(err.status).json({
           success: false,
-          code: "MISSING_USAGER_ID",
-          message: "Usager ID is required"
+          code: err.code,
+          message: err.getMessage(req.lang || "en"),
         });
       }
 
-      const debugInfo = await DashboardUsagerService.debugProjectsPerPhase(usagerId);
+      const debugInfo = await DashboardUsagerService.debugProjectsPerPhase(
+        usagerId
+      );
 
       return res.status(200).json({
         success: true,
-        data: debugInfo
+        data: debugInfo,
       });
-
     } catch (error) {
       logger.error("Error in debugProjectsPerPhase controller:", error);
 
@@ -304,7 +316,7 @@ class DashboardUsagerController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -312,7 +324,7 @@ class DashboardUsagerController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr")
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -325,35 +337,39 @@ class DashboardUsagerController {
   async getCompleteDashboard(req, res) {
     try {
       const { usagerId } = req.params;
-      
+
       if (!usagerId) {
         return res.status(400).json({
           success: false,
           code: "MISSING_USAGER_ID",
-          message: "Usager ID is required"
+          message: "Usager ID is required",
         });
       }
 
       // Get all dashboard data in parallel for better performance
-      const [dashboardStats, detailedProjects, detailedApplications, eligiblePrograms] = await Promise.all([
+      const [
+        dashboardStats,
+        detailedProjects,
+        detailedApplications,
+        eligiblePrograms,
+      ] = await Promise.all([
         DashboardUsagerService.getDashboardStats(usagerId),
         DashboardUsagerService.getUserProjectsDetailed(usagerId),
         DashboardUsagerService.getUserApplicationsDetailed(usagerId),
-        DashboardUsagerService.getUserEligibleOpenPrograms(usagerId)
+        DashboardUsagerService.getUserEligibleOpenPrograms(usagerId),
       ]);
 
       const completeDashboard = {
         stats: dashboardStats,
         projects: detailedProjects,
         applications: detailedApplications,
-        eligiblePrograms: eligiblePrograms
+        eligiblePrograms: eligiblePrograms,
       };
 
       return res.status(200).json({
         success: true,
-        data: completeDashboard
+        data: completeDashboard,
       });
-
     } catch (error) {
       logger.error("Error in getCompleteDashboard controller:", error);
 
@@ -361,7 +377,7 @@ class DashboardUsagerController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -369,7 +385,7 @@ class DashboardUsagerController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr")
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -382,22 +398,23 @@ class DashboardUsagerController {
   async getUserResourceNeeds(req, res) {
     try {
       const { usagerId } = req.params;
-      
+
       if (!usagerId) {
         return res.status(400).json({
           success: false,
           code: "MISSING_USAGER_ID",
-          message: "Usager ID is required"
+          message: "Usager ID is required",
         });
       }
 
-      const resourceNeeds = await DashboardUsagerService.getUserResourceNeeds(usagerId);
+      const resourceNeeds = await DashboardUsagerService.getUserResourceNeeds(
+        usagerId
+      );
 
       return res.status(200).json({
         success: true,
-        data: resourceNeeds
+        data: resourceNeeds,
       });
-
     } catch (error) {
       logger.error("Error in getUserResourceNeeds controller:", error);
 
@@ -405,7 +422,7 @@ class DashboardUsagerController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -413,7 +430,7 @@ class DashboardUsagerController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr")
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }
@@ -426,22 +443,22 @@ class DashboardUsagerController {
   async getLastConfidenceIndex(req, res) {
     try {
       const { usagerId } = req.params;
-      
+
       if (!usagerId) {
         return res.status(400).json({
           success: false,
           code: "MISSING_USAGER_ID",
-          message: "Usager ID is required"
+          message: "Usager ID is required",
         });
       }
 
-      const confidenceIndex = await DashboardUsagerService.getLastConfidenceIndex(usagerId);
+      const confidenceIndex =
+        await DashboardUsagerService.getLastConfidenceIndex(usagerId);
 
       return res.status(200).json({
         success: true,
-        data: confidenceIndex
+        data: confidenceIndex,
       });
-
     } catch (error) {
       logger.error("Error in getLastConfidenceIndex controller:", error);
 
@@ -449,7 +466,7 @@ class DashboardUsagerController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr")
+          message: error.getMessage(req.lang || "en"),
         });
       }
 
@@ -457,7 +474,7 @@ class DashboardUsagerController {
       return res.status(internalError.status).json({
         success: false,
         code: internalError.code,
-        message: internalError.getMessage(req.lang || "fr")
+        message: internalError.getMessage(req.lang || "en"),
       });
     }
   }

@@ -1,7 +1,7 @@
 const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const logger = require("../logger");
-const ParticipantService = require("../services/ParticipantService");
+const ParticipantService = require("../services/ParticipantServiceNew");
 const ProgramService = require("../services/ProgramService");
 const { ParticipantStatus } = require("../utils/enum");
 const {
@@ -189,6 +189,104 @@ class ParticipantController {
         });
       }
 
+      // Return a 500 error for any other error
+      return res.status(500).json({
+        success: false,
+        code: "INTERNAL_SERVER_ERROR",
+        message: "An error occurred while fetching participants",
+      });
+    }
+  }
+
+  /**
+   * @route GET /program/:programId
+   * @desc Get all participants for a program with optional filters by phase and step
+   * @access Private
+   */
+  async getParticipantsByProgramWithFilters(req, res) {
+    try {
+      const { programId } = req.params;
+      const { phaseId, stepId, status, page = 1, limit = 20 } = req.query;
+
+      // Required parameter
+      if (!programId) {
+        return res.status(400).json({
+          success: false,
+          code: "PROGRAM_ID_REQUIRED",
+          message: "Program ID is required",
+        });
+      }
+
+      // Validate pagination parameters
+      const pageNum = parseInt(page, 10);
+      const limitNum = parseInt(limit, 10);
+
+      if (pageNum < 1 || limitNum < 1 || limitNum > 100) {
+        return res.status(400).json({
+          success: false,
+          code: "INVALID_PAGINATION",
+          message: "Page must be >= 1 and limit must be between 1 and 100",
+        });
+      }
+
+      const filters = {
+        programId,
+        ...(phaseId && { phaseId }),
+        ...(stepId && { stepId }),
+        ...(status && { status }),
+        page: pageNum,
+        limit: limitNum,
+      };
+
+      const result =
+        await ParticipantService.getParticipantsByProgramWithFilters(filters);
+
+      return res.status(200).json({
+        success: true,
+        data: result.participants,
+        pagination: {
+          currentPage: pageNum,
+          totalPages: result.totalPages,
+          totalItems: result.totalCount,
+          itemsPerPage: limitNum,
+          hasNextPage: pageNum < result.totalPages,
+          hasPreviousPage: pageNum > 1,
+        },
+        filters: {
+          programId,
+          phaseId: phaseId || null,
+          stepId: stepId || null,
+          status: status || null,
+        },
+      });
+    } catch (error) {
+      logger.error(
+        "Error in getParticipantsByProgramWithFilters controller:",
+        error.message,
+        error.stack
+      );
+
+      // Specific handling for the program not found error
+      if (
+        error instanceof ProgramNotFoundError ||
+        error.name === "ProgramNotFoundError"
+      ) {
+        return res.status(404).json({
+          success: false,
+          code: "PROGRAM_NOT_FOUND",
+          message: "Program not found",
+        });
+      }
+
+      // Handling of MongoDB CastError (invalid ID)
+      if (error.name === "CastError" && error.kind === "ObjectId") {
+        return res.status(404).json({
+          success: false,
+          code: "INVALID_PROGRAM_ID",
+          message: "Invalid program ID format",
+        });
+      }
+
       // Other custom errors
       if (error instanceof CustomError) {
         return res.status(error.status).json({
@@ -204,6 +302,283 @@ class ParticipantController {
         success: false,
         code: internalError.code,
         message: internalError.getMessage(req.lang),
+      });
+    }
+  }
+
+  /**
+   * @route GET /program/:programId/phases
+   * @desc Get all phases for a program to help with filtering
+   * @access Private
+   */
+  async getProgramPhases(req, res) {
+    try {
+      const { programId } = req.params;
+
+      if (!programId) {
+        return res.status(400).json({
+          success: false,
+          code: "PROGRAM_ID_REQUIRED",
+          message: "Program ID is required",
+        });
+      }
+
+      const phases = await ParticipantService.getProgramPhases(programId);
+
+      return res.status(200).json({
+        success: true,
+        data: phases,
+      });
+    } catch (error) {
+      logger.error("Error in getProgramPhases controller:", error.message);
+
+      if (error instanceof ProgramNotFoundError) {
+        return res.status(404).json({
+          success: false,
+          code: "PROGRAM_NOT_FOUND",
+          message: "Program not found",
+        });
+      }
+
+      return res.status(500).json({
+        success: false,
+        code: "INTERNAL_SERVER_ERROR",
+        message: "An error occurred while fetching phases",
+      });
+    }
+  }
+
+  /**
+   * @route GET /program/:programId/phases/:phaseId/steps
+   * @desc Get all steps for a specific phase in a program
+   * @access Private
+   */
+  async getProgramPhaseSteps(req, res) {
+    try {
+      const { programId, phaseId } = req.params;
+
+      if (!programId || !phaseId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_PARAMETERS",
+          message: "Program ID and Phase ID are required",
+        });
+      }
+
+      const steps = await ParticipantService.getProgramPhaseSteps(
+        programId,
+        phaseId
+      );
+
+      return res.status(200).json({
+        success: true,
+        data: steps,
+      });
+    } catch (error) {
+      logger.error("Error in getProgramPhaseSteps controller:", error.message);
+
+      if (error instanceof ProgramNotFoundError) {
+        return res.status(404).json({
+          success: false,
+          code: "PROGRAM_NOT_FOUND",
+          message: "Program not found",
+        });
+      }
+
+      return res.status(500).json({
+        success: false,
+        code: "INTERNAL_SERVER_ERROR",
+        message: "An error occurred while fetching phase steps",
+      });
+    }
+  }
+
+  /**
+   * @route GET /program/:programId/steps
+   * @desc Get all steps for a program (across all phases)
+   * @access Private
+   */
+  async getProgramSteps(req, res) {
+    try {
+      const { programId } = req.params;
+
+      if (!programId) {
+        return res.status(400).json({
+          success: false,
+          code: "PROGRAM_ID_REQUIRED",
+          message: "Program ID is required",
+        });
+      }
+
+      const steps = await ParticipantService.getProgramSteps(programId);
+
+      return res.status(200).json({
+        success: true,
+        data: steps,
+      });
+    } catch (error) {
+      logger.error("Error in getProgramSteps controller:", error.message);
+
+      if (error instanceof ProgramNotFoundError) {
+        return res.status(404).json({
+          success: false,
+          code: "PROGRAM_NOT_FOUND",
+          message: "Program not found",
+        });
+      }
+
+      return res.status(500).json({
+        success: false,
+        code: "INTERNAL_SERVER_ERROR",
+        message: "An error occurred while fetching program steps",
+      });
+    }
+  }
+
+  /**
+   * @route POST /:participantId/reinitialize-steps
+   * @desc Reinitialize steps for a participant's project
+   * @access Private
+   */
+  async reinitializeParticipantSteps(req, res) {
+    try {
+      const { participantId } = req.params;
+
+      if (!participantId) {
+        return res.status(400).json({
+          success: false,
+          code: "PARTICIPANT_ID_REQUIRED",
+          message: "Participant ID is required",
+        });
+      }
+
+      const result = await ParticipantService.reinitializeParticipantSteps(
+        participantId
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Steps reinitialized successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error(
+        "Error in reinitializeParticipantSteps controller:",
+        error.message
+      );
+
+      if (error instanceof ParticipantNotFoundError) {
+        return res.status(404).json({
+          success: false,
+          code: "PARTICIPANT_NOT_FOUND",
+          message: "Participant not found",
+        });
+      }
+
+      return res.status(500).json({
+        success: false,
+        code: "INTERNAL_SERVER_ERROR",
+        message: "An error occurred while reinitializing steps",
+      });
+    }
+  }
+
+  /**
+   * @route GET /:participantId/debug-steps
+   * @desc Debug step initialization for a participant
+   * @access Private
+   */
+  async debugParticipantSteps(req, res) {
+    try {
+      const { participantId } = req.params;
+
+      if (!participantId) {
+        return res.status(400).json({
+          success: false,
+          code: "PARTICIPANT_ID_REQUIRED",
+          message: "Participant ID is required",
+        });
+      }
+
+      const debugInfo = await ParticipantService.debugParticipantSteps(
+        participantId
+      );
+
+      return res.status(200).json({
+        success: true,
+        data: debugInfo,
+      });
+    } catch (error) {
+      logger.error("Error in debugParticipantSteps controller:", error.message);
+
+      if (error instanceof ParticipantNotFoundError) {
+        return res.status(404).json({
+          success: false,
+          code: "PARTICIPANT_NOT_FOUND",
+          message: "Participant not found",
+        });
+      }
+
+      return res.status(500).json({
+        success: false,
+        code: "INTERNAL_SERVER_ERROR",
+        message: "An error occurred while debugging steps",
+      });
+    }
+  }
+
+  /**
+   * @route POST /program/:programId/create-program-steps
+   * @desc Create ProgramStep records for a program
+   * @access Private
+   */
+  async createProgramSteps(req, res) {
+    try {
+      const { programId } = req.params;
+      const { startDate, stepDurationDays = 15 } = req.body;
+
+      if (!programId) {
+        return res.status(400).json({
+          success: false,
+          code: "PROGRAM_ID_REQUIRED",
+          message: "Program ID is required",
+        });
+      }
+
+      if (!startDate) {
+        return res.status(400).json({
+          success: false,
+          code: "START_DATE_REQUIRED",
+          message: "Start date is required",
+        });
+      }
+
+      const result = await ParticipantService.createProgramSteps(
+        programId,
+        startDate,
+        stepDurationDays
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "ProgramStep records created successfully",
+        data: result,
+      });
+    } catch (error) {
+      logger.error("Error in createProgramSteps controller:", error.message);
+
+      if (error instanceof ProgramNotFoundError) {
+        return res.status(404).json({
+          success: false,
+          code: "PROGRAM_NOT_FOUND",
+          message: "Program not found",
+        });
+      }
+
+      return res.status(500).json({
+        success: false,
+        code: "INTERNAL_SERVER_ERROR",
+        message: "An error occurred while creating program steps",
       });
     }
   }
@@ -303,14 +678,14 @@ class ParticipantController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
@@ -319,7 +694,7 @@ class ParticipantController {
   /**
    * @route GET /program/:programId/participants/evolution
    * @desc Get the evolution of participant count for a program over the last 12 months by status
-   * @access Private 
+   * @access Private
    */
   async getParticipantCountEvolution(req, res) {
     try {
@@ -333,7 +708,9 @@ class ParticipantController {
       }
 
       const evolutionData =
-        await ParticipantService.getParticipantCountEvolutionByProgram(programId);
+        await ParticipantService.getParticipantCountEvolutionByProgram(
+          programId
+        );
 
       return res.status(200).json({
         success: true,
@@ -359,7 +736,6 @@ class ParticipantController {
       }
     }
   }
-
 
   /**
    * @route GET /institution/:institutionId/participants/selection-rate
@@ -429,14 +805,14 @@ class ParticipantController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
@@ -493,14 +869,14 @@ class ParticipantController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
@@ -547,14 +923,14 @@ class ParticipantController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
@@ -600,14 +976,14 @@ class ParticipantController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
@@ -654,14 +1030,14 @@ class ParticipantController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
@@ -688,9 +1064,8 @@ class ParticipantController {
         `Request to get participants by phase for program: ${programId}`
       );
 
-      const phaseData = await ParticipantService.getParticipantsByPhaseForProgram(
-        programId
-      );
+      const phaseData =
+        await ParticipantService.getParticipantsByPhaseForProgram(programId);
 
       logger.info(
         `Phase data successfully retrieved for program: ${programId}`
@@ -708,14 +1083,14 @@ class ParticipantController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
@@ -772,14 +1147,14 @@ class ParticipantController {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "fr"),
+          message: error.getMessage(req.lang || "en"),
         });
       } else {
         const internalError = new GeneralInternalServerError();
         return res.status(internalError.status).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "fr"),
+          message: internalError.getMessage(req.lang || "en"),
         });
       }
     }
