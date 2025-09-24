@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const ResourceRepository = require("../repositories/ResourceRepository");
 const logger = require("../logger");
 const CustomError = require("../exceptions/CustomError");
@@ -274,6 +275,297 @@ class ResourceService {
   }
 
   /**
+   * Get all resources created by a user through their organization projects
+   * @param {string} userId - ID of the user
+   * @param {Object} options - Options (pagination, includeExams)
+   * @returns {Promise<Object>} User resources data with pagination and summary
+   */
+  async getResourcesByUser(userId, options = {}) {
+    try {
+      const { page = 1, limit = 20, includeExams = false } = options;
+      const skip = (page - 1) * limit;
+
+      logger.info(`Getting resources for user ${userId} with options:`, {
+        page,
+        limit,
+        includeExams,
+      });
+
+      // 1. Verify that the user exists
+      const User = require("../models/User");
+      const user = await User.findById(userId).select("name email");
+      if (!user) {
+        throw new Error(`User not found: ${userId}`);
+      }
+
+      // 2. Build complex aggregation pipeline following the chain:
+      // User → UserOrganisation → CorporateProject → Project → ProgramProject → Resources
+      const pipeline = [
+        // Start from Resources collection
+        {
+          $lookup: {
+            from: "programprojects",
+            localField: "programProjectId",
+            foreignField: "_id",
+            as: "programProject",
+          },
+        },
+        { $unwind: "$programProject" },
+
+        // Lookup Project from ProgramProject
+        {
+          $lookup: {
+            from: "projects",
+            localField: "programProject.projectId",
+            foreignField: "_id",
+            as: "project",
+          },
+        },
+        { $unwind: "$project" },
+
+        // Lookup CorporateProject to find projects linked to user organizations
+        {
+          $lookup: {
+            from: "corporateprojects",
+            localField: "project._id",
+            foreignField: "projectId",
+            as: "corporateProject",
+          },
+        },
+        { $unwind: "$corporateProject" },
+
+        // Lookup UserOrganisation from CorporateProject
+        {
+          $lookup: {
+            from: "userorganizations",
+            localField: "corporateProject.userOrganisationId",
+            foreignField: "_id",
+            as: "userOrganisation",
+          },
+        },
+        { $unwind: "$userOrganisation" },
+
+        // Match by user ID
+        {
+          $match: {
+            "userOrganisation.user_id": new mongoose.Types.ObjectId(userId),
+          },
+        },
+
+        // Lookup Program from ProgramProject
+        {
+          $lookup: {
+            from: "programs",
+            localField: "programProject.programId",
+            foreignField: "_id",
+            as: "program",
+          },
+        },
+
+        // Lookup Organization
+        {
+          $lookup: {
+            from: "organizations",
+            localField: "userOrganisation.organisation_id",
+            foreignField: "_id",
+            as: "organization",
+          },
+        },
+
+        // Lookup ActivitySector for Project
+        {
+          $lookup: {
+            from: "activitysectors",
+            localField: "project.activitySector",
+            foreignField: "_id",
+            as: "activitySector",
+          },
+        },
+
+        // Add pagination
+        { $skip: skip },
+        { $limit: limit },
+
+        // Final projection
+        {
+          $project: {
+            _id: 1,
+            programProjectId: 1,
+            variables: 1,
+            createdAt: 1,
+            updatedAt: 1,
+            project: {
+              $mergeObjects: [
+                "$project",
+                {
+                  activitySector: { $arrayElemAt: ["$activitySector", 0] },
+                },
+              ],
+            },
+            program: { $arrayElemAt: ["$program", 0] },
+            corporateProject: "$corporateProject",
+            userOrganisation: "$userOrganisation",
+            organization: { $arrayElemAt: ["$organization", 0] },
+          },
+        },
+      ];
+
+      // Execute aggregation
+      const resources = await Resources.aggregate(pipeline);
+
+      // Count total documents for pagination
+      const countPipeline = [
+        {
+          $lookup: {
+            from: "programprojects",
+            localField: "programProjectId",
+            foreignField: "_id",
+            as: "programProject",
+          },
+        },
+        { $unwind: "$programProject" },
+        {
+          $lookup: {
+            from: "projects",
+            localField: "programProject.projectId",
+            foreignField: "_id",
+            as: "project",
+          },
+        },
+        { $unwind: "$project" },
+        {
+          $lookup: {
+            from: "corporateprojects",
+            localField: "project._id",
+            foreignField: "projectId",
+            as: "corporateProject",
+          },
+        },
+        { $unwind: "$corporateProject" },
+        {
+          $lookup: {
+            from: "userorganizations",
+            localField: "corporateProject.userOrganisationId",
+            foreignField: "_id",
+            as: "userOrganisation",
+          },
+        },
+        { $unwind: "$userOrganisation" },
+        {
+          $match: {
+            "userOrganisation.user_id": new mongoose.Types.ObjectId(userId),
+          },
+        },
+        { $count: "total" },
+      ];
+
+      const countResult = await Resources.aggregate(countPipeline);
+      const totalCount = countResult.length > 0 ? countResult[0].total : 0;
+
+      // Get user organizations for additional info
+      const UserOrganisation = require("../models/UserOrganisation");
+      const userOrganisations = await UserOrganisation.find({
+        user_id: userId,
+      }).populate("organisation_id", "name");
+
+      // Add exam information if requested
+      if (includeExams && resources.length > 0) {
+        const Exam = require("../models/Exam");
+        const corporateProjectIds = resources.map(
+          (r) => r.corporateProject._id
+        );
+
+        const exams = await Exam.find({
+          corporateProjectId: { $in: corporateProjectIds },
+        });
+
+        // Group exams by corporateProjectId
+        const examsByProject = {};
+        exams.forEach((exam) => {
+          const projectId = exam.corporateProjectId.toString();
+          if (!examsByProject[projectId]) {
+            examsByProject[projectId] = [];
+          }
+          examsByProject[projectId].push(exam);
+        });
+
+        // Add exams to resources
+        resources.forEach((resource) => {
+          const projectId = resource.corporateProject._id.toString();
+          resource.exams = examsByProject[projectId] || [];
+        });
+      }
+
+      // Calculate summary statistics
+      const summary = {
+        totalProjects: new Set(resources.map((r) => r.project._id.toString()))
+          .size,
+        totalResources: totalCount,
+        organizationsCount: userOrganisations.length,
+        completedExams: 0,
+        totalResourceValue: {},
+      };
+
+      // Calculate total resource value by currency
+      resources.forEach((resource) => {
+        resource.variables.forEach((variable) => {
+          if (variable.financialItems) {
+            variable.financialItems.forEach((item) => {
+              if (item.currency && item.price) {
+                const currencyId = item.currency.toString();
+                if (!summary.totalResourceValue[currencyId]) {
+                  summary.totalResourceValue[currencyId] = 0;
+                }
+                summary.totalResourceValue[currencyId] += item.price;
+              }
+            });
+          }
+        });
+      });
+
+      // Count completed exams if included
+      if (includeExams) {
+        resources.forEach((resource) => {
+          if (resource.exams) {
+            summary.completedExams += resource.exams.filter(
+              (exam) => exam.status === "completed"
+            ).length;
+          }
+        });
+      }
+
+      // Calculate pagination info
+      const totalPages = Math.ceil(totalCount / limit);
+      const hasNextPage = page < totalPages;
+      const hasPreviousPage = page > 1;
+
+      logger.info(
+        `Found ${resources.length} resources for user ${userId} (total: ${totalCount})`
+      );
+
+      return {
+        data: {
+          user,
+          userOrganisations,
+          resources,
+        },
+        pagination: {
+          currentPage: page,
+          totalPages,
+          totalItems: totalCount,
+          itemsPerPage: limit,
+          hasNextPage,
+          hasPreviousPage,
+        },
+        summary,
+      };
+    } catch (error) {
+      logger.error(`Error getting resources by user: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
    * Get resource ratios (allowed/estimated and allowed/audited) for a program
    * @param {string} programId - ID of the program
    * @returns {Promise<Object>} Resource ratios and summary data
@@ -405,7 +697,6 @@ class ResourceService {
       const {
         programProjectId,
         variableId,
-        imprintId,
         description,
         resourceType,
         materialItems = [],
@@ -418,6 +709,54 @@ class ResourceService {
           "programProjectId, variableId and resourceType are required"
         );
       }
+
+      // 1. Get the program imprints via ProgramProject
+      const ProgramProject = require("../models/ProgramProject");
+      const Program = require("../models/Program");
+      const Variable = require("../models/Variable");
+
+      const programProject = await ProgramProject.findById(programProjectId);
+      if (!programProject) {
+        throw new Error(`ProgramProject not found: ${programProjectId}`);
+      }
+
+      const program = await Program.findById(programProject.programId);
+      if (!program) {
+        throw new Error(`Program not found: ${programProject.programId}`);
+      }
+
+      const programImprintIds = program.imprintIds || [];
+      if (programImprintIds.length === 0) {
+        throw new Error("No imprints associated with this program");
+      }
+
+      // 2. Verify that the variable is related to one of the program's imprints
+      const variable = await Variable.findById(variableId);
+      if (!variable) {
+        throw new Error(`Variable not found: ${variableId}`);
+      }
+
+      const variableImprintId = variable.imprintId;
+      if (!variableImprintId) {
+        throw new Error("Variable is not associated with any imprint");
+      }
+
+      const isVariableLinkedToProgram = programImprintIds.some(
+        (imprintId) => imprintId.toString() === variableImprintId.toString()
+      );
+
+      if (!isVariableLinkedToProgram) {
+        throw new Error(
+          `Variable ${variableId} is not linked to any imprint of program ${programProject.programId}. ` +
+            `Variable is linked to imprint ${variableImprintId}, but program imprints are: ${programImprintIds.join(
+              ", "
+            )}`
+        );
+      }
+
+      logger.info(
+        `Variable ${variableId} validated: linked to imprint ${variableImprintId} which is part of program ${programProject.programId}`
+      );
 
       // Validate resource type
       if (!["material", "financial", "both"].includes(resourceType)) {
@@ -463,11 +802,19 @@ class ResourceService {
           if (
             !item.description ||
             typeof item.price !== "number" ||
-            item.price < 0
+            item.price < 0 ||
+            !item.currency
           ) {
             throw new Error(
-              "Each financial item must have a description and a valid price"
+              "Each financial item must have a description, a valid price, and a currency"
             );
+          }
+
+          // Verify that the currency exists
+          const Currency = require("../models/Currency");
+          const currency = await Currency.findById(item.currency);
+          if (!currency) {
+            throw new Error(`Currency not found: ${item.currency}`);
           }
         }
       }
@@ -490,7 +837,7 @@ class ResourceService {
 
       const variableData = {
         variableId,
-        imprintId,
+        imprintId: variableImprintId, // Use the imprint ID from the variable
         description,
         resourceType,
         materialItems:
@@ -550,6 +897,132 @@ class ResourceService {
   }
 
   /**
+   * Get all resource needs for a program (all projects in the program)
+   * @param {string} programId - ID of the program
+   * @param {Object} options - Pagination options
+   * @returns {Promise<Object>} Resources data with pagination
+   */
+  async getResourcesByProgram(programId, options = {}) {
+    try {
+      const { page = 1, limit = 20 } = options;
+      const skip = (page - 1) * limit;
+
+      logger.info(
+        `Getting resources for program ${programId} with pagination: page=${page}, limit=${limit}`
+      );
+
+      // Verify that the program exists
+      const Program = require("../models/Program");
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new Error(`Program not found: ${programId}`);
+      }
+
+      // Build aggregation pipeline to get all resources for all projects in the program
+      const pipeline = [
+        // 1. Lookup ProgramProject to filter by programId
+        {
+          $lookup: {
+            from: "programprojects",
+            localField: "programProjectId",
+            foreignField: "_id",
+            as: "programProject",
+          },
+        },
+
+        // 2. Unwind programProject
+        {
+          $unwind: "$programProject",
+        },
+
+        // 3. Match by programId
+        {
+          $match: {
+            "programProject.programId": new mongoose.Types.ObjectId(programId),
+          },
+        },
+
+        // 4. Lookup Project details
+        {
+          $lookup: {
+            from: "projects",
+            localField: "programProject.projectId",
+            foreignField: "_id",
+            as: "project",
+          },
+        },
+
+        // 5. Add pagination
+        { $skip: skip },
+        { $limit: limit },
+
+        // 6. Final projection
+        {
+          $project: {
+            _id: 1,
+            programProjectId: 1,
+            project: { $arrayElemAt: ["$project", 0] },
+            variables: 1,
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        },
+      ];
+
+      // Execute aggregation
+      const resources = await Resources.aggregate(pipeline);
+
+      // Count total documents for pagination
+      const countPipeline = [
+        {
+          $lookup: {
+            from: "programprojects",
+            localField: "programProjectId",
+            foreignField: "_id",
+            as: "programProject",
+          },
+        },
+        {
+          $unwind: "$programProject",
+        },
+        {
+          $match: {
+            "programProject.programId": new mongoose.Types.ObjectId(programId),
+          },
+        },
+        { $count: "total" },
+      ];
+
+      const countResult = await Resources.aggregate(countPipeline);
+      const totalCount = countResult.length > 0 ? countResult[0].total : 0;
+
+      // Calculate pagination info
+      const totalPages = Math.ceil(totalCount / limit);
+      const hasNextPage = page < totalPages;
+      const hasPreviousPage = page > 1;
+
+      logger.info(
+        `Found ${resources.length} resources for program ${programId} (total: ${totalCount})`
+      );
+
+      return {
+        data: resources,
+        pagination: {
+          currentPage: page,
+          totalPages,
+          totalItems: totalCount,
+          itemsPerPage: limit,
+          hasNextPage,
+          hasPreviousPage,
+        },
+      };
+    } catch (error) {
+      logger.error(`Error getting resources by program: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
    * Get resource needs for a program project
    * @param {string} programProjectId - Program project ID
    * @returns {Promise<Object>} Resource needs
@@ -559,7 +1032,11 @@ class ResourceService {
       const resourceDoc = await Resources.findOne({ programProjectId })
         .populate("variables.variableId", "name")
         .populate("variables.imprintId", "name")
-        .populate("variables.materialItems.priceRangeId");
+        .populate("variables.materialItems.priceRangeId")
+        .populate(
+          "variables.financialItems.currency",
+          "name isoCode USD_value"
+        );
 
       if (!resourceDoc) {
         return {
@@ -586,7 +1063,11 @@ class ResourceService {
       const resourceDoc = await Resources.findOne({ programProjectId })
         .populate("variables.variableId", "name")
         .populate("variables.imprintId", "name")
-        .populate("variables.materialItems.priceRangeId");
+        .populate("variables.materialItems.priceRangeId")
+        .populate(
+          "variables.financialItems.currency",
+          "name isoCode USD_value"
+        );
 
       if (!resourceDoc) {
         return null;

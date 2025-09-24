@@ -40,6 +40,11 @@ const FinancialItemSchema = new Schema(
       required: true,
       min: 0,
     },
+    currency: {
+      type: Schema.Types.ObjectId,
+      ref: "currency",
+      required: true,
+    },
   },
   { _id: true }
 );
@@ -65,6 +70,10 @@ const FinancialNeedsSchema = new Schema(
       type: Number,
       default: 0,
     },
+    currency: {
+      type: Schema.Types.ObjectId,
+      ref: "currency",
+    },
   },
   { _id: false }
 );
@@ -76,12 +85,12 @@ const ResourceVariableSchema = new Schema(
   {
     variableId: {
       type: Schema.Types.ObjectId,
-      ref: "variables",
+      ref: "variable",
       required: true,
     },
     imprintId: {
       type: Schema.Types.ObjectId,
-      ref: "imprints",
+      ref: "imprint",
     },
     description: {
       type: String,
