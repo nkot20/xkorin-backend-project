@@ -60,7 +60,18 @@ const UserSchema = new mongoose.Schema(
     role: {
       type: [Number],
       required: true,
-      default: [Roles.USER], // Assign a default role
+      default: function () {
+        switch (this.type) {
+          case UserType.COMPANY:
+            return [Roles.COMPANY_ADMIN];
+          case UserType.INSTITUTION:
+            return [Roles.INSTITUTION_EMPLOYEE];
+          case UserType.STAKEHOLDER:
+            return [Roles.STAKEHOLDER];
+          default:
+            return [Roles.COMPANY_EMPLOYEE];
+        }
+      },
     },
     isValided: {
       type: Boolean,
@@ -80,6 +91,7 @@ const UserSchema = new mongoose.Schema(
       type: String,
       required: false,
       unique: true,
+      sparse: true,
     },
     resetPasswordToken: {
       type: String,
