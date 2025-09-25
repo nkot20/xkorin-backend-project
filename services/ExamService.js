@@ -5,6 +5,11 @@ const programService = require("../services/ProgramService");
 const institutionService = require("../services/InstitutionService");
 const UsagerRepository = require("../repositories/UsagerRepository");
 const UsagerCompanyRepository = require("../repositories/UsagerCompanyRepository");
+const UserOrganisation = require("../models/UserOrganisation");
+const CorporateProject = require("../models/CorporateProject");
+const Project = require("../models/Project");
+const Organization = require("../models/Organization");
+const User = require("../models/User");
 const logger = require("../logger");
 const ExamCreationFailedError = require("../exceptions/exam/ExamCreationFailedError");
 const ExamNotFoundError = require("../exceptions/exam/ExamNotFoundError");
@@ -76,17 +81,164 @@ class ExamService {
 
   async getExamById(id) {
     try {
-      const exam = await examRepository.findById(id);
-      if (!exam) throw new ExamNotFoundError();
+      const examDoc = await examRepository.findById(id);
+      if (!examDoc) throw new ExamNotFoundError();
 
-      const usager = await UsagerRepository.getUsagerById(exam.usagerId);
-      if (!usager) throw new UsagerNotFoundError();
-      const usagerCompany = await UsagerCompanyRepository.getByUsagerId(
-        usager._id
-      );
-      const company = await companyRepository.getCompany(usagerCompany.company);
-      if (!company) throw new CompanyNotFoundError();
-      return { exam, usager, company };
+      const exam =
+        typeof examDoc.toObject === "function" ? examDoc.toObject() : examDoc;
+
+      const response = {
+        exam,
+        user: null,
+        userOrganisation: null,
+        organization: null,
+        project: null,
+        corporateProject: null,
+        usager: null,
+        company: null,
+      };
+
+      if (exam.corporateProjectId) {
+        const corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        )
+          .select("userOrganisationId projectId isOwner createdAt updatedAt")
+          .lean();
+
+        if (corporateProject) {
+          response.corporateProject = corporateProject;
+
+          const resolvedProjectId = Array.isArray(corporateProject.projectId)
+            ? corporateProject.projectId[0]
+            : corporateProject.projectId;
+
+          if (resolvedProjectId) {
+            response.project = await Project.findById(resolvedProjectId).lean();
+          }
+
+          const resolvedUserOrgId = Array.isArray(
+            corporateProject.userOrganisationId
+          )
+            ? corporateProject.userOrganisationId[0]
+            : corporateProject.userOrganisationId;
+
+          if (resolvedUserOrgId) {
+            const userOrganisation = await UserOrganisation.findById(
+              resolvedUserOrgId
+            )
+              .select(
+                "organisation_id user_id function role status createdAt updatedAt"
+              )
+              .lean();
+
+            if (userOrganisation) {
+              response.userOrganisation = userOrganisation;
+
+              const organisationId =
+                userOrganisation.organisation_id ||
+                userOrganisation.organisationId;
+              if (organisationId) {
+                response.organization = await Organization.findById(
+                  organisationId
+                ).lean();
+              }
+
+              let userId = null;
+              if (Array.isArray(userOrganisation.user_id)) {
+                userId = userOrganisation.user_id[0];
+              } else {
+                userId = userOrganisation.user_id;
+              }
+
+              if (userId) {
+                response.user = await User.findById(userId)
+                  .select(
+                    "name email mobile_no gender country_code role type status avatar"
+                  )
+                  .lean();
+
+                if (response.user && !response.usager) {
+                  response.usager = {
+                    _id: response.user._id,
+                    name: response.user.name,
+                    email: response.user.email,
+                    mobile_no: response.user.mobile_no,
+                    gender: response.user.gender,
+                    country_code: response.user.country_code,
+                    role: response.user.role,
+                    type: response.user.type,
+                    status: response.user.status,
+                    avatar: response.user.avatar,
+                  };
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Legacy fallback for historical exams still linked via usager/company
+      if (!response.usager && exam.usagerId) {
+        try {
+          const legacyUsager = await UsagerRepository.getUsagerById(
+            exam.usagerId
+          );
+          if (legacyUsager) {
+            response.usager = legacyUsager;
+
+            try {
+              const usagerCompany =
+                await UsagerCompanyRepository.getByUsagerId(legacyUsager._id);
+              if (usagerCompany?.company) {
+                const company = await companyRepository.getCompany(
+                  usagerCompany.company
+                );
+                if (company) {
+                  response.company = company;
+                }
+              }
+            } catch (legacyCompanyError) {
+              logger.warn(
+                `Legacy company lookup failed for exam ${id}: ${legacyCompanyError.message}`
+              );
+            }
+          }
+        } catch (legacyError) {
+          logger.warn(
+            `Legacy usager lookup failed for exam ${id}: ${legacyError.message}`
+          );
+        }
+      }
+
+      // Fallback: if project still missing and exam contains projectId
+      if (!response.project && exam.projectId) {
+        response.project = await Project.findById(exam.projectId).lean();
+      }
+
+      // Ensure we expose a user object even when only legacy usager data exists
+      if (!response.user && response.usager) {
+        response.user = {
+          _id: response.usager._id,
+          name: response.usager.name,
+          email: response.usager.email,
+          mobile_no: response.usager.mobile_no,
+          gender: response.usager.gender,
+          country_code: response.usager.country_code,
+          role: response.usager.role || null,
+          type: response.usager.type || null,
+          status: response.usager.status || null,
+          avatar: response.usager.avatar || null,
+        };
+      }
+
+      return {
+        exam,
+        corporateProject: response.corporateProject,
+        project: response.project,
+        userOrganisation: response.userOrganisation,
+        user: response.user,
+      };
+
     } catch (error) {
       logger.error(`Error in getExamById: ${error.message}`);
       throw error; // Let the custom error bubble up

@@ -3,6 +3,8 @@ const ProgramProject = require("../models/ProgramProject");
 const Exam = require("../models/Exam");
 const Usager = require("../models/Usager");
 const User = require("../models/User");
+const UserOrganisation = require("../models/UserOrganisation");
+const CorporateProject = require("../models/CorporateProject");
 const Participant = require("../models/Participant");
 const CriteriaEligibility = require("../models/CriteriaEligibility");
 const logger = require("../logger");
@@ -1365,50 +1367,101 @@ class DashboardUsagerService {
         throw new InvalidUsagerIdError();
       }
 
-      // Check if user exists
-      const user = await Usager.findById(usagerId);
+      const defaultResponse = {
+        score: 0,
+        maxScore: 6080,
+        project: null,
+        program: null,
+        vsAveragePercentage: 0,
+        hasData: false,
+        scoreSource: null,
+        lastUpdated: null,
+      };
+
+      // Try to interpret identifier as a User ID first
+      let user = await User.findById(usagerId).lean();
+      let usager = null;
+
       if (!user) {
-        logger.warn(`User not found with ID: ${usagerId}`);
-        throw new UsagerNotFoundError();
+        // Fallback: treat identifier as legacy usagerId
+        usager = await Usager.findById(usagerId).lean();
+        if (!usager) {
+          logger.warn(`User not found with ID: ${usagerId}`);
+          throw new UsagerNotFoundError();
+        }
+
+        if (usager.user_id && usager.user_id.length > 0) {
+          user = await User.findById(usager.user_id[0]).lean();
+        }
+      } else {
+        // If user found directly, try to resolve related legacy usager (if any)
+        usager = await Usager.findOne({ user_id: user._id }).lean();
       }
 
-      // Get all projects for this user
-      const userProjects = await Project.find({ usagerId }).populate(
-        "usagerId"
+      // Resolve projects linked to the user via UserOrganisation -> CorporateProject
+      let projectIdSet = new Set();
+
+      if (user) {
+        const userOrganisations = await UserOrganisation.find({
+          user_id: user._id,
+        })
+          .select("_id")
+          .lean();
+
+        if (userOrganisations.length > 0) {
+          const userOrganisationIds = userOrganisations.map((uo) => uo._id);
+
+          const corporateLinks = await CorporateProject.find({
+            userOrganisationId: { $in: userOrganisationIds },
+          })
+            .select("projectId userOrganisationId")
+            .lean();
+
+          for (const link of corporateLinks) {
+            const linkProjects = Array.isArray(link.projectId)
+              ? link.projectId
+              : link.projectId
+              ? [link.projectId]
+              : [];
+
+            linkProjects
+              .filter(Boolean)
+              .forEach((projId) => projectIdSet.add(projId.toString()));
+          }
+        }
+      }
+
+      // Legacy fallback: projects directly referencing usagerId (older schema)
+      if (projectIdSet.size === 0 && usager) {
+        const legacyProjects = await Project.collection
+          .find({ usagerId: usager._id })
+          .project({ _id: 1 })
+          .toArray();
+
+        legacyProjects.forEach((project) =>
+          projectIdSet.add(project._id.toString())
+        );
+      }
+
+      if (projectIdSet.size === 0) {
+        return { ...defaultResponse };
+      }
+
+      const projectIds = Array.from(projectIdSet).map((id) =>
+        new mongoose.Types.ObjectId(id)
       );
-      if (userProjects.length === 0) {
-        return {
-          score: 0,
-          maxScore: 6080,
-          project: null,
-          program: null,
-          vsAveragePercentage: 0,
-          hasData: false,
-        };
-      }
-
-      const projectIds = userProjects.map((p) => p._id);
 
       // Get all program projects for these projects
-      const ProgramProject = require("../models/ProgramProject");
-      const Program = require("../models/Program");
-
       const programProjects = await ProgramProject.find({
         projectId: { $in: projectIds },
       })
         .populate("projectId", "title description")
         .populate("programId", "name acronym description")
-        .sort({ updatedAt: -1 });
+        .sort({ updatedAt: -1 })
+        .lean();
 
       if (programProjects.length === 0) {
-        return {
-          score: 0,
-          maxScore: 6080,
-          project: null,
-          program: null,
-          vsAveragePercentage: 0,
-          hasData: false,
-        };
+        return { ...defaultResponse };
       }
 
       let bestScore = 0;
@@ -1431,8 +1484,10 @@ class DashboardUsagerService {
           currentSource = "initialIndex";
         } else {
           // If no score in ProgramProject, check if there's an exam with a score
+          const projectRef =
+            pp.projectId && pp.projectId._id ? pp.projectId._id : pp.projectId;
           const exams = await Exam.find({
-            projectId: pp.projectId._id,
+            projectId: projectRef,
             score: { $exists: true, $ne: null },
           })
             .sort({ createdAt: -1 })
@@ -1453,14 +1508,7 @@ class DashboardUsagerService {
 
       // If no score found anywhere
       if (!bestProgramProject) {
-        return {
-          score: 0,
-          maxScore: 6080,
-          project: null,
-          program: null,
-          vsAveragePercentage: 0,
-          hasData: false,
-        };
+        return { ...defaultResponse };
       }
 
       // Calculate average comparison (simplified for now)
@@ -1476,21 +1524,29 @@ class DashboardUsagerService {
       const result = {
         score: Math.round(bestScore),
         maxScore: 6080,
-        project: {
-          id: bestProgramProject.projectId._id,
-          title: bestProgramProject.projectId.title,
-          description: bestProgramProject.projectId.description,
-        },
-        program: {
-          id: bestProgramProject.programId._id,
-          name: bestProgramProject.programId.name,
-          acronym: bestProgramProject.programId.acronym,
-          description: bestProgramProject.programId.description,
-        },
+        project: bestProgramProject.projectId
+          ? {
+              id:
+                bestProgramProject.projectId._id ||
+                bestProgramProject.projectId,
+              title: bestProgramProject.projectId.title || null,
+              description: bestProgramProject.projectId.description || null,
+            }
+          : null,
+        program: bestProgramProject.programId
+          ? {
+              id:
+                bestProgramProject.programId._id ||
+                bestProgramProject.programId,
+              name: bestProgramProject.programId.name || null,
+              acronym: bestProgramProject.programId.acronym || null,
+              description: bestProgramProject.programId.description || null,
+            }
+          : null,
         vsAveragePercentage: vsAveragePercentage,
         hasData: true,
         scoreSource: scoreSource,
-        lastUpdated: bestProgramProject.updatedAt,
+        lastUpdated: bestProgramProject.updatedAt || null,
       };
 
       logger.info(

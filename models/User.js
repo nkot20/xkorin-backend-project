@@ -65,7 +65,7 @@ const UserSchema = new mongoose.Schema(
           case UserType.COMPANY:
             return [Roles.COMPANY_ADMIN];
           case UserType.INSTITUTION:
-            return [Roles.INSTITUTION_EMPLOYEE];
+            return [Roles.INSTITUTION_ADMIN];
           case UserType.STAKEHOLDER:
             return [Roles.STAKEHOLDER];
           default:

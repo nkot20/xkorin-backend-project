@@ -1088,8 +1088,312 @@ router.put(
 );
 
 /**
+ * @swagger
+ * /user/update/organization/{userId}:
+ *   put:
+ *     summary: Mettre à jour le profil utilisateur (company ou institution) - Route unifiée
+ *     description: |
+ *       Route unifiée pour mettre à jour les informations d'un utilisateur et de son organisation
+ *       associée (company ou institution). La route détecte automatiquement le type d'organisation
+ *       et applique les bonnes règles de validation et mise à jour.
+ *
+ *       **Fonctionnalités :**
+ *       - Détection automatique du type d'organisation (company/institution)
+ *       - Support de l'upload d'avatar
+ *       - Validation des champs spécifiques à chaque type d'organisation
+ *       - Mise à jour atomique des données utilisateur et organisation
+ *     tags: [User Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID MongoDB de l'utilisateur
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               # Champs utilisateur communs
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 description: Adresse email de l'utilisateur
+ *               name:
+ *                 type: string
+ *                 minLength: 1
+ *                 maxLength: 100
+ *                 description: Nom de l'utilisateur
+ *               status:
+ *                 type: string
+ *                 description: Statut de l'utilisateur
+ *               avatar:
+ *                 type: string
+ *                 format: binary
+ *                 description: Fichier avatar de l'utilisateur (image, max 2MB)
+ *               role:
+ *                 type: array
+ *                 items:
+ *                   type: integer
+ *                 description: Rôles de l'utilisateur
+ *               isValided:
+ *                 type: boolean
+ *                 description: Utilisateur validé ou non
+ *               alreadyLogin:
+ *                 type: boolean
+ *                 description: Premier login effectué ou non
+ *               mobile_no:
+ *                 type: string
+ *                 pattern: '^\+?[1-9]\d{1,14}$'
+ *                 description: Numéro de téléphone mobile
+ *               gender:
+ *                 type: string
+ *                 description: Genre de l'utilisateur
+ *               user_address:
+ *                 type: string
+ *                 description: Adresse de l'utilisateur
+ *
+ *               # Champs organisation communs
+ *               legalName:
+ *                 type: string
+ *                 minLength: 2
+ *                 maxLength: 200
+ *                 description: Nom légal de l'organisation
+ *               commercialName:
+ *                 type: string
+ *                 maxLength: 200
+ *                 description: Nom commercial de l'organisation
+ *               acronym:
+ *                 type: string
+ *                 maxLength: 50
+ *                 description: Acronyme de l'organisation
+ *               address:
+ *                 type: object
+ *                 properties:
+ *                   rue:
+ *                     type: string
+ *                     maxLength: 200
+ *                     description: Rue principale
+ *                   rue2:
+ *                     type: string
+ *                     maxLength: 200
+ *                     description: Complément d'adresse
+ *                   city:
+ *                     type: string
+ *                     maxLength: 100
+ *                     description: Ville
+ *                   state:
+ *                     type: string
+ *                     maxLength: 100
+ *                     description: État/Région
+ *                   country:
+ *                     type: string
+ *                     maxLength: 100
+ *                     description: Pays
+ *                   postcode:
+ *                     type: string
+ *                     maxLength: 20
+ *                     description: Code postal
+ *                 description: Adresse de l'organisation
+ *               phone:
+ *                 type: string
+ *                 pattern: '^\+?[1-9]\d{1,14}$'
+ *                 description: Téléphone de l'organisation
+ *               websiteUrl:
+ *                 type: string
+ *                 format: uri
+ *                 description: URL du site web
+ *               logoUrl:
+ *                 type: string
+ *                 format: uri
+ *                 description: URL du logo
+ *               description:
+ *                 type: string
+ *                 maxLength: 2000
+ *                 description: Description de l'organisation
+ *               registrationNumber:
+ *                 type: string
+ *                 maxLength: 100
+ *                 description: Numéro d'enregistrement
+ *               taxId:
+ *                 type: string
+ *                 maxLength: 100
+ *                 description: Identifiant fiscal
+ *               foundingDate:
+ *                 type: string
+ *                 format: date
+ *                 description: Date de fondation
+ *
+ *               # Champs spécifiques aux entreprises (company)
+ *               sector:
+ *                 type: string
+ *                 maxLength: 100
+ *                 description: Secteur d'activité (company uniquement)
+ *               industryCode:
+ *                 type: string
+ *                 maxLength: 20
+ *                 description: Code industrie (company uniquement)
+ *               numberOfEmployees:
+ *                 type: integer
+ *                 minimum: 0
+ *                 description: Nombre d'employés (company uniquement)
+ *               annualRevenue:
+ *                 type: number
+ *                 minimum: 0
+ *                 description: Chiffre d'affaires annuel (company uniquement)
+ *               currency:
+ *                 type: string
+ *                 maxLength: 10
+ *                 description: Devise (company uniquement)
+ *               capital:
+ *                 type: number
+ *                 minimum: 0
+ *                 description: Capital social (company uniquement)
+ *               stockTicker:
+ *                 type: string
+ *                 maxLength: 20
+ *                 description: Symbole boursier (company uniquement)
+ *
+ *               # Champs spécifiques aux institutions
+ *               type:
+ *                 type: string
+ *                 enum: ["Financing", "Grant", "Support"]
+ *                 description: Type d'institution (institution uniquement)
+ *               champ:
+ *                 type: string
+ *                 maxLength: 200
+ *                 description: Champ d'activité (institution uniquement)
+ *               missionStatement:
+ *                 type: string
+ *                 maxLength: 2000
+ *                 description: Déclaration de mission (institution uniquement)
+ *               visionStatement:
+ *                 type: string
+ *                 maxLength: 2000
+ *                 description: Déclaration de vision (institution uniquement)
+ *               fundingSources:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                 description: Sources de financement (institution uniquement)
+ *               geographicScope:
+ *                 type: string
+ *                 maxLength: 500
+ *                 description: Portée géographique (institution uniquement)
+ *               isNonProfit:
+ *                 type: boolean
+ *                 description: Organisation à but non lucratif (institution uniquement)
+ *
+ *               # Champs UserOrganisation
+ *               function:
+ *                 type: string
+ *                 maxLength: 100
+ *                 description: Fonction dans l'organisation
+ *               roleUserOrg:
+ *                 type: string
+ *                 maxLength: 100
+ *                 description: Rôle dans l'organisation
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             description: Même structure que multipart/form-data mais sans l'upload de fichier
+ *     responses:
+ *       200:
+ *         description: Profil utilisateur et organisation mis à jour avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: "User and organization updated successfully"
+ *                 user:
+ *                   type: object
+ *                   description: Informations utilisateur mises à jour
+ *                 organization:
+ *                   type: object
+ *                   description: Informations organisation mises à jour (company ou institution)
+ *                 organizationType:
+ *                   type: string
+ *                   enum: ["company", "institution"]
+ *                   description: Type d'organisation détecté
+ *             examples:
+ *               company_update:
+ *                 summary: Exemple de réponse pour une entreprise
+ *                 value:
+ *                   message: "User and organization updated successfully"
+ *                   organizationType: "company"
+ *                   user:
+ *                     _id: "60d5f484f1a2c8b1f8e4e1a1"
+ *                     name: "Jean Dupont"
+ *                     email: "jean.dupont@example.com"
+ *                   organization:
+ *                     _id: "60d5f484f1a2c8b1f8e4e1a2"
+ *                     legalName: "Entreprise Dupont SARL"
+ *                     sector: "Technologie"
+ *               institution_update:
+ *                 summary: Exemple de réponse pour une institution
+ *                 value:
+ *                   message: "User and organization updated successfully"
+ *                   organizationType: "institution"
+ *                   user:
+ *                     _id: "60d5f484f1a2c8b1f8e4e1a3"
+ *                     name: "Marie Martin"
+ *                     email: "marie.martin@institution.org"
+ *                   organization:
+ *                     _id: "60d5f484f1a2c8b1f8e4e1a4"
+ *                     legalName: "Fondation pour l'Éducation"
+ *                     type: "Grant"
+ *       400:
+ *         description: Données de requête invalides
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Validation error"
+ *                 details:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       field:
+ *                         type: string
+ *                       message:
+ *                         type: string
+ *       404:
+ *         description: Utilisateur ou organisation non trouvé
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "User not found"
+ *       500:
+ *         description: Erreur serveur interne
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Internal server error"
+ */
+
+/**
  * @route PUT /update/organization/:userId
- * @desc Update user and related organization (company or institution) using a single route
+ * @desc Update user and related organization (company or institution) using a single unified route
  * @access Private
  */
 router.put(
