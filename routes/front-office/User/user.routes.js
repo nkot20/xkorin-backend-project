@@ -207,6 +207,68 @@ const updateUserAndUsagerSchema = Joi.object({
   }).optional(),
 }).min(1); // At least one field must be provided
 
+// Unified schema for updating user and organization (company or institution)
+const updateUserAndOrganizationSchema = Joi.object({
+  // User fields
+  email: Joi.string().email().optional(),
+  name: Joi.string().min(1).max(100).optional(),
+  status: Joi.string().optional(),
+  avatar: Joi.string().optional(),
+  role: Joi.array().items(Joi.number()).optional(),
+  isValided: Joi.boolean().optional(),
+  alreadyLogin: Joi.boolean().optional(),
+  mobile_no: Joi.string()
+    .pattern(/^\+?[1-9]\d{1,14}$/)
+    .optional()
+    .allow("", null),
+  gender: Joi.string().optional(),
+  user_address: Joi.string().optional(),
+
+  // Organization common fields
+  legalName: Joi.string().min(2).max(200).optional(),
+  commercialName: Joi.string().max(200).optional(),
+  acronym: Joi.string().max(50).optional(),
+  address: Joi.object({
+    rue: Joi.string().max(200).optional(),
+    rue2: Joi.string().max(200).optional(),
+    city: Joi.string().max(100).optional(),
+    state: Joi.string().max(100).optional(),
+    country: Joi.string().max(100).optional(),
+    postcode: Joi.string().max(20).optional(),
+  }).optional(),
+  phone: Joi.string()
+    .pattern(/^\+?[1-9]\d{1,14}$/)
+    .optional(),
+  websiteUrl: Joi.string().uri().optional(),
+  logoUrl: Joi.string().uri().optional(),
+  description: Joi.string().max(2000).optional(),
+  registrationNumber: Joi.string().max(100).optional(),
+  taxId: Joi.string().max(100).optional(),
+  foundingDate: Joi.date().max("now").optional(),
+
+  // Company-specific optional fields
+  sector: Joi.string().max(100).optional(),
+  industryCode: Joi.string().max(20).optional(),
+  numberOfEmployees: Joi.number().integer().min(0).optional(),
+  annualRevenue: Joi.number().min(0).optional(),
+  currency: Joi.string().max(10).optional(),
+  capital: Joi.number().min(0).optional(),
+  stockTicker: Joi.string().max(20).optional(),
+
+  // Institution-specific optional fields
+  type: Joi.string().valid("Financing", "Grant", "Support").optional(),
+  champ: Joi.string().max(200).optional(),
+  missionStatement: Joi.string().max(2000).optional(),
+  visionStatement: Joi.string().max(2000).optional(),
+  fundingSources: Joi.array().items(Joi.string()).optional(),
+  geographicScope: Joi.string().max(500).optional(),
+  isNonProfit: Joi.boolean().optional(),
+
+  // UserOrganisation fields
+  function: Joi.string().max(100).optional(),
+  roleUserOrg: Joi.string().max(100).optional(),
+}).min(1);
+
 // Schema for updating user and company information
 const updateUserAndCompanySchema = Joi.object({
   // User fields
@@ -1023,6 +1085,18 @@ router.put(
   avatarUpload.single("avatar"),
   validateSchema(updateUserAndInstitutionSchema),
   userController.updateUserAndInstitution
+);
+
+/**
+ * @route PUT /update/organization/:userId
+ * @desc Update user and related organization (company or institution) using a single route
+ * @access Private
+ */
+router.put(
+  "/update/organization/:userId",
+  avatarUpload.single("avatar"),
+  validateSchema(updateUserAndOrganizationSchema),
+  asyncHandler(userController.updateUserAndOrganization.bind(userController))
 );
 
 /**

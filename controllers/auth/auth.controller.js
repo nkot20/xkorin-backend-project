@@ -10,10 +10,13 @@ const CompanyRepository = require("../../repositories/CompanyRepository");
 const InstitutionService = require("../../services/InstitutionService");
 const RefreshTokenNotProvidedError = require("../../exceptions/RefreshTokenNotProvidedError");
 const EmailSendingFailedError = require("../../exceptions/EmailSendingFailedError");
+const keycloakService = require("../../services/keycloakService");
+const Roles = require("../../config/role");
 
-      const User = require("../../models/User");
-      const Organization = require("../../models/Organization");
-      const UserOrganisation = require("../../models/UserOrganisation");
+const User = require("../../models/User");
+const Organization = require("../../models/Organization");
+const UserOrganisation = require("../../models/UserOrganisation");
+const UserRepository = require("../../repositories/UserRepository");
       
 class AuthController {
   verifyResetToken(token) {
@@ -54,20 +57,45 @@ class AuthController {
     }
   }
 
-  /**
-   * New simplified signup using Mongo models only (no Keycloak interaction)
-   * - Creates a User with hashed password (handled by model pre-save)
-   * - Does not create Organization/Company/Institution at this step
-   * - Intended to align with new model while keeping signup minimal
-   */
   async signupNewModel(req, res) {
+    let adminAccessToken = null;
+    let keycloakUser = null;
+    let savedUser = null;
+    let savedOrganization = null;
+    let savedUserOrganisation = null;
+
     try {
-      const { username, email, password, type, profil, company } = req.body;
+      const { username, email, password, type, company } = req.body;
+
+      if (!username || !email || !password || !type) {
+        return res.status(400).json({
+          success: false,
+          message: "Missing username, email, password or type",
+        });
+      }
+
+      const normalizedEmail = email.toLowerCase();
+      const roleConfig = {
+        company: {
+          appRole: Roles.COMPANY_ADMIN,
+          kcRoles: ["company_admin"],
+        },
+        institution: {
+          appRole: Roles.INSTITUTION_EMPLOYEE,
+          kcRoles: ["institution_employee"],
+          kcFallbackRoles: ["institution_admin"],
+        },
+      }[type];
+
+      if (!roleConfig) {
+        return res.status(400).json({
+          success: false,
+          message: "Unsupported user type",
+        });
+      }
 
       // Basic uniqueness check before attempting to create
-      const existing = await require("../../repositories/UserRepository").getUserByEmail(
-        email.toLowerCase()
-      );
+      const existing = await UserRepository.getUserByEmail(normalizedEmail);
       if (existing) {
         return res.status(409).json({
           success: false,
@@ -75,16 +103,33 @@ class AuthController {
         });
       }
 
+      // Create user in Keycloak first to keep identities in sync
+      adminAccessToken = await keycloakService.getAdminAccessToken();
+      await keycloakService.createUserInKeycloak(
+        normalizedEmail,
+        password,
+        adminAccessToken
+      );
+      keycloakUser = await keycloakService.findKeycloakUserByEmail(
+        normalizedEmail,
+        adminAccessToken
+      );
+
+      if (!keycloakUser?.id) {
+        throw new Error("Failed to retrieve created Keycloak user");
+      }
 
       // Create the user document; password hashing handled in pre-save hook
       const user = new User({
         name: username,
-        email: email.toLowerCase(),
+        email: normalizedEmail,
         password,
         type, // must be one of enum: 'company' | 'institution'
+        keycloakId: keycloakUser.id,
+        role: [roleConfig.appRole],
       });
 
-      const saved = await user.save();
+      savedUser = await user.save();
 
       // Create Organization with minimal required fields
       const legalName = (company && company.trim()) || username;
@@ -93,34 +138,107 @@ class AuthController {
         legalName,
         commercialName: legalName,
         address: {},
-        email: email.toLowerCase(),
+        email: normalizedEmail,
         phone: "",
         status: "Active",
       });
-      const savedOrg = await org.save();
+      savedOrganization = await org.save();
 
       // Create UserOrganisation link
       const userOrg = new UserOrganisation({
-        organisation_id: savedOrg._id,
-        user_id: saved._id,
+        organisation_id: savedOrganization._id,
+        user_id: savedUser._id,
         role: "admin",
         function: "owner",
         status: "active",
       });
-      const savedUserOrg = await userOrg.save();
+      savedUserOrganisation = await userOrg.save();
+
+      try {
+        await keycloakService.assignRolesToUser(
+          keycloakUser.id,
+          roleConfig.kcRoles,
+          adminAccessToken
+        );
+      } catch (roleError) {
+        if (roleConfig.kcFallbackRoles?.length) {
+          logger.warn(
+            "Primary Keycloak role assignment failed, attempting fallback:",
+            roleError.message
+          );
+          await keycloakService.assignRolesToUser(
+            keycloakUser.id,
+            roleConfig.kcFallbackRoles,
+            adminAccessToken
+          );
+        } else {
+          throw roleError;
+        }
+      }
 
       return res.status(201).json({
         success: true,
-        user: saved.toJSON(),
-        organization: savedOrg,
-        userOrganization: savedUserOrg,
+        user: savedUser.toJSON(),
+        organization: savedOrganization,
+        userOrganization: savedUserOrganisation,
       });
     } catch (error) {
+      // Cleanup resources created before the failure to keep systems consistent
+      try {
+        if (savedUserOrganisation?._id) {
+          await UserOrganisation.deleteOne({ _id: savedUserOrganisation._id });
+        }
+        if (savedOrganization?._id) {
+          await Organization.deleteOne({ _id: savedOrganization._id });
+        }
+        if (savedUser?._id) {
+          await User.deleteOne({ _id: savedUser._id });
+        }
+
+        if (adminAccessToken) {
+          const keycloakIdToDelete = keycloakUser?.id;
+          if (keycloakIdToDelete) {
+            await keycloakService.deleteUserFromKeycloak(
+              keycloakIdToDelete,
+              adminAccessToken
+            );
+          } else if (req.body?.email) {
+            try {
+              const existingKeycloakUser =
+                await keycloakService.findKeycloakUserByEmail(
+                  req.body.email.toLowerCase(),
+                  adminAccessToken
+                );
+              if (existingKeycloakUser?.id) {
+                await keycloakService.deleteUserFromKeycloak(
+                  existingKeycloakUser.id,
+                  adminAccessToken
+                );
+              }
+            } catch (cleanupError) {
+              logger.warn("Unable to cleanup Keycloak user:", cleanupError.message);
+            }
+          }
+        }
+      } catch (cleanupError) {
+        logger.warn(
+          "Partial cleanup failure during signupNewModel:",
+          cleanupError.message
+        );
+      }
+
       // Handle duplicate key error gracefully if it occurs at DB level
       if (error && error.code === 11000) {
         return res.status(409).json({
           success: false,
           message: "User with this email already exists",
+        });
+      }
+
+      if (error?.response?.status === 409) {
+        return res.status(409).json({
+          success: false,
+          message: "User with this email already exists in Keycloak",
         });
       }
 

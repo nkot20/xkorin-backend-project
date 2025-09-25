@@ -30,7 +30,7 @@ const organizationSchema = Schema(
     },
     phone: {
       type: String,
-      required: true,
+      default: "",
     },
     websiteUrl: {
       type: String,
