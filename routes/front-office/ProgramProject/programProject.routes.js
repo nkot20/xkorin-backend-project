@@ -249,14 +249,100 @@ router.put(
 );
 
 /**
- * @route GET /usagers/:usagerId/projects
- * @desc Get all projects for a specific user with their indices
+ * @route GET /usagers/:userOrganisationId/projects
+ * @desc Get all projects for a specific user organisation with their indices
  * @access Private
- * @param {string} usagerId - User ID
+ * @param {string} userOrganisationId - UserOrganisation ID
  * @returns {Array} Projects with their confidence indices
+ * @swagger
+ * /usagers/{userOrganisationId}/projects:
+ *   get:
+ *     summary: Get all projects for a user organisation with confidence indices
+ *     description: Retrieves all projects associated with a specific UserOrganisation through CorporateProject links
+ *     tags: [User Projects]
+ *     parameters:
+ *       - in: path
+ *         name: userOrganisationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The UserOrganisation ID
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved user projects with indices
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   _id:
+ *                     type: string
+ *                     description: Project ID
+ *                   date:
+ *                     type: string
+ *                     format: date-time
+ *                     description: Project creation date or exam date
+ *                   title:
+ *                     type: string
+ *                     description: Project title
+ *                   description:
+ *                     type: string
+ *                     description: Project description
+ *                   score:
+ *                     type: integer
+ *                     description: Project score
+ *                   value:
+ *                     type: number
+ *                     description: Score value
+ *                   category:
+ *                     type: string
+ *                     description: Project category based on score
+ *                   status:
+ *                     type: string
+ *                     enum: [todo, in progress, completed]
+ *                     description: Project status
+ *                   exam:
+ *                     type: object
+ *                     nullable: true
+ *                     description: Associated exam data
+ *                     properties:
+ *                       _id:
+ *                         type: string
+ *                       createdAt:
+ *                         type: string
+ *                         format: date-time
+ *                       updatedAt:
+ *                         type: string
+ *                         format: date-time
+ *                       status:
+ *                         type: string
+ *                       completionRate:
+ *                         type: number
+ *                       lastQuestionAnswered:
+ *                         type: number
+ *                       totalQuestions:
+ *                         type: number
+ *                       type:
+ *                         type: string
+ *                       programId:
+ *                         type: string
+ *                       projectId:
+ *                         type: string
+ *                       usagerId:
+ *                         type: string
+ *                       audited:
+ *                         type: boolean
+ *       400:
+ *         description: Bad request - User ID is required
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Internal server error
  */
 router.get(
-  "/usagers/:usagerId/projects",
+  "/userOrganisation/:userOrganisationId/projects",
   asyncHandler(
     ProgramProjectController.getUserProjectsWithIndices.bind(
       ProgramProjectController
@@ -265,15 +351,43 @@ router.get(
 );
 
 /**
- * @route GET /usagers/:usagerId/programs
- * @desc Get all projects of a user with their associated programs
+ * @route GET /userOrganisation/:userOrganisationId/programs
+ * @desc Get all projects linked to a user organisation with their associated programs
  * @access Private
- * @param {string} usagerId - User ID
+ * @param {string} userOrganisationId - UserOrganisation ID
  * @query {string} projectId - Optional project ID to filter results
  * @returns {Array} Projects with their associated program details
+ * @swagger
+ * /userOrganisation/{userOrganisationId}/programs:
+ *   get:
+ *     summary: List programs associated with the projects of a user organisation
+ *     description: Retrieves every program attached to the projects that a UserOrganisation accesses through CorporateProject links.
+ *     tags: [User Projects]
+ *     parameters:
+ *       - in: path
+ *         name: userOrganisationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The UserOrganisation identifier
+ *       - in: query
+ *         name: projectId
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Filter the response to a single project
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved the projects with their related programs
+ *       400:
+ *         description: Bad request - invalid parameters supplied
+ *       404:
+ *         description: UserOrganisation or project not found
+ *       500:
+ *         description: Internal server error
  */
 router.get(
-  "/usagers/:usagerId/programs",
+  "/userOrganisation/:userOrganisationId/programs",
   asyncHandler(
     ProgramProjectController.getUserProjectPrograms.bind(
       ProgramProjectController

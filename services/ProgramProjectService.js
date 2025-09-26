@@ -20,6 +20,8 @@ const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
 const ProgramProject = require("../models/ProgramProject");
+const UserOrganisation = require("../models/UserOrganisation");
+const CorporateProject = require("../models/CorporateProject");
 
 // Cache for trust indices
 const confidenceIndexCache = {
@@ -818,17 +820,273 @@ class ProgramProjectService {
   }
 
   /**
-   * Gets all programs associated with a user's projects
+   * Gets all projects for a user organisation with their confidence indices
    *
-   * @param {string} usagerId - The ID of the user
+   * @param {string} userOrganisationId - The ID of the UserOrganisation
+   * @returns {Promise<Array>} Array of projects with their indices
+   */
+  async getUserProjectsWithIndicesByUserOrganisation(userOrganisationId) {
+    try {
+      // Validate userOrganisationId format
+      if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
+        logger.warn(
+          `Invalid UserOrganisation ID format: ${userOrganisationId}`
+        );
+        throw new UsagerNotFoundError();
+      }
+
+      // Find the specific UserOrganisation
+      const userOrganisation = await UserOrganisation.findById(
+        userOrganisationId
+      )
+        .populate("organisation_id")
+        .populate("user_id");
+
+      if (!userOrganisation) {
+        logger.info(`UserOrganisation not found: ${userOrganisationId}`);
+        return [];
+      }
+
+      // Find CorporateProject entries for this UserOrganisation
+      const corporateProjects = await CorporateProject.find({
+        userOrganisationId,
+      })
+        .select("_id projectId")
+        .lean();
+
+      if (!corporateProjects || corporateProjects.length === 0) {
+        logger.info(
+          `No projects found for UserOrganisation ${userOrganisationId}`
+        );
+        return [];
+      }
+
+      // Build a lookup of projects to the corporate projects that reference them
+      const projectAggregates = new Map();
+      const corporateProjectIds = [];
+
+      corporateProjects.forEach((corporateProject) => {
+        if (!corporateProject || !corporateProject._id) {
+          return;
+        }
+
+        const corporateProjectId = corporateProject._id.toString();
+        corporateProjectIds.push(corporateProjectId);
+
+        const projectRefs = Array.isArray(corporateProject.projectId)
+          ? corporateProject.projectId
+          : [corporateProject.projectId];
+
+        projectRefs
+          .filter(Boolean)
+          .forEach((projectRef) => {
+            const projectId = projectRef.toString();
+
+            if (!projectAggregates.has(projectId)) {
+              projectAggregates.set(projectId, {
+                projectId,
+                corporateProjectIds: new Set(),
+              });
+            }
+
+            projectAggregates
+              .get(projectId)
+              .corporateProjectIds.add(corporateProjectId);
+          });
+      });
+
+      if (projectAggregates.size === 0) {
+        logger.info(
+          `No valid projects found for UserOrganisation ${userOrganisationId}`
+        );
+        return [];
+      }
+
+      // Get project details
+      const projectIds = Array.from(projectAggregates.keys());
+      const Project = require("../models/Project");
+      const userProjects = await Project.find({
+        _id: { $in: projectIds },
+      })
+        .select(
+          "_id title description createdAt updatedAt"
+        )
+        .lean();
+
+      if (!userProjects || userProjects.length === 0) {
+        logger.info(
+          `No project details found for UserOrganisation ${userOrganisationId}`
+        );
+        return [];
+      }
+
+      const projectMap = new Map(
+        userProjects.map((project) => [project._id.toString(), project])
+      );
+
+      // Resolve the usagerId from the populated user data when available
+      let resolvedUser = userOrganisation.user_id;
+      if (Array.isArray(resolvedUser)) {
+        resolvedUser = resolvedUser[0];
+      }
+
+      const usagerId =
+        resolvedUser && resolvedUser._id ? resolvedUser._id : resolvedUser;
+
+      const [examsByUsager, examsByCorporateProject] = await Promise.all([
+        usagerId ? ExamRepository.findByUsagerId(usagerId) : Promise.resolve([]),
+        corporateProjectIds.length
+          ? ExamRepository.findByCorporateProjectIds(corporateProjectIds)
+          : Promise.resolve([]),
+      ]);
+
+      const totalExamsFetched =
+        (examsByUsager?.length || 0) +
+        (examsByCorporateProject?.length || 0);
+
+      const normalizeExam = (examDoc) =>
+        typeof examDoc?.toObject === "function" ? examDoc.toObject() : examDoc;
+
+      // Track the most recent exam per project (legacy linkage)
+      const examByProjectId = new Map();
+      examsByUsager.forEach((examDoc) => {
+        const exam = normalizeExam(examDoc);
+        const projectId = exam?.projectId?.toString?.();
+        if (!projectId) {
+          return;
+        }
+
+        const current = examByProjectId.get(projectId);
+        if (
+          !current ||
+          new Date(exam.createdAt || 0) > new Date(current.createdAt || 0)
+        ) {
+          examByProjectId.set(projectId, exam);
+        }
+      });
+
+      // Track the most recent exam per corporate project (new linkage)
+      const examByCorporateProjectId = new Map();
+      examsByCorporateProject.forEach((examDoc) => {
+        const exam = normalizeExam(examDoc);
+        const corporateProjectId = exam?.corporateProjectId?.toString?.();
+        if (!corporateProjectId) {
+          return;
+        }
+
+        const current = examByCorporateProjectId.get(corporateProjectId);
+        if (
+          !current ||
+          new Date(exam.createdAt || 0) > new Date(current.createdAt || 0)
+        ) {
+          examByCorporateProjectId.set(corporateProjectId, exam);
+        }
+      });
+
+      // Process each project and attach its most relevant exam (if any)
+      const projectsWithDetails = [];
+
+      projectAggregates.forEach((aggregate, projectId) => {
+        const project = projectMap.get(projectId);
+        if (!project) {
+          return;
+        }
+
+        const candidateExams = [];
+
+        aggregate.corporateProjectIds.forEach((corporateProjectId) => {
+          const exam = examByCorporateProjectId.get(corporateProjectId);
+          if (exam) {
+            candidateExams.push(exam);
+          }
+        });
+
+        const legacyExam = examByProjectId.get(projectId);
+        if (legacyExam) {
+          candidateExams.push(legacyExam);
+        }
+
+        const selectedExam = candidateExams.reduce((latest, exam) => {
+          if (!exam) {
+            return latest;
+          }
+
+          if (!latest) {
+            return exam;
+          }
+
+          const latestDate = new Date(latest.createdAt || 0);
+          const examDate = new Date(exam.createdAt || 0);
+
+          return examDate > latestDate ? exam : latest;
+        }, null);
+
+        const rawScore = selectedExam?.score;
+        const numericScore =
+          typeof rawScore === "number" ? rawScore : parseFloat(rawScore) || 0;
+        const category =
+          selectedExam || totalExamsFetched > 0
+            ? this.determineGlobalIndexCategory(numericScore)
+            : this.determineCategory(numericScore);
+
+        projectsWithDetails.push({
+          _id: project._id,
+          date: selectedExam?.createdAt || project.createdAt,
+          title: project.title,
+          description: project.description,
+          score: parseInt(numericScore, 10) || 0,
+          value: numericScore,
+          category,
+          status: selectedExam?.status || "todo",
+          exam: selectedExam
+            ? {
+                _id: selectedExam._id,
+                corporateProjectId: selectedExam.corporateProjectId,
+                createdAt: selectedExam.createdAt,
+                updatedAt: selectedExam.updatedAt,
+                status: selectedExam.status,
+                completionRate: selectedExam.completionRate || 0,
+                lastQuestionAnswered: selectedExam.lastQuestionAnswered,
+                totalQuestions: selectedExam.totalQuestions,
+                type: selectedExam.type || "standard",
+                programId: selectedExam.programId,
+                projectId: selectedExam.projectId,
+                usagerId: selectedExam.usagerId,
+                audited: selectedExam.audited,
+              }
+            : null,
+        });
+      });
+
+      return projectsWithDetails;
+    } catch (error) {
+      logger.error(
+        `Error in getUserProjectsWithIndicesByUserOrganisation: ${error.message}`
+      );
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      return [];
+    }
+  }
+
+  /**
+   * Gets all programs associated with the projects linked to a user organisation
+   *
+   * @param {string} userOrganisationId - The ID of the UserOrganisation
    * @param {string} projectId - Optional project ID to filter results
    * @returns {Promise<Array>} Array of programs with their associated project details
    */
-  async getUserProjectPrograms(usagerId, projectId = null) {
+  async getUserProjectPrograms(userOrganisationId, projectId = null) {
     try {
-      // Validate usagerId format
-      if (!usagerId || !this.isValidObjectId(usagerId)) {
-        logger.warn(`Invalid usager ID format: ${usagerId}`);
+      // Validate identifiers format
+      if (
+        !userOrganisationId ||
+        !this.isValidObjectId(userOrganisationId)
+      ) {
+        logger.warn(
+          `Invalid UserOrganisation ID format: ${userOrganisationId}`
+        );
         throw new UsagerNotFoundError();
       }
 
@@ -838,52 +1096,108 @@ class ProgramProjectService {
         throw new ProjectNotFoundError();
       }
 
-      // Get projects for the user (ProjectService already checks usager existence)
-      let projects = await ProjectService.getProjectsByUsagerId(usagerId);
+      const userOrganisation = await UserOrganisation.findById(
+        userOrganisationId
+      )
+        .populate("user_id")
+        .lean();
 
-      if (!projects || projects.length === 0) {
-        logger.info(`No projects found for user ${usagerId}`);
+      if (!userOrganisation) {
+        logger.warn(`UserOrganisation not found: ${userOrganisationId}`);
         return [];
       }
 
-      // If projectId is provided, filter to only that project
-      if (projectId) {
-        projects = projects.filter(
-          (project) => project._id.toString() === projectId
-        );
+      const corporateProjects = await CorporateProject.find({
+        userOrganisationId,
+      })
+        .select("projectId")
+        .lean();
 
-        if (projects.length === 0) {
-          logger.info(`Project ${projectId} not found for user ${usagerId}`);
-          throw new ProjectNotFoundError();
-        }
+      if (!corporateProjects || corporateProjects.length === 0) {
+        logger.info(
+          `No projects linked to UserOrganisation ${userOrganisationId}`
+        );
+        return [];
       }
 
-      // Structure to store results grouped by project
-      const projectResults = {};
+      const linkedProjectIds = new Set();
 
-      // Process each project
-      for (const project of projects) {
-        const projectId = project._id.toString();
+      corporateProjects.forEach((corporateProject) => {
+        const projectRefs = Array.isArray(corporateProject.projectId)
+          ? corporateProject.projectId
+          : [corporateProject.projectId];
 
-        // Get all program-projects for this project
+        projectRefs
+          .filter(Boolean)
+          .forEach((projectRef) => linkedProjectIds.add(projectRef.toString()));
+      });
+
+      if (linkedProjectIds.size === 0) {
+        logger.info(
+          `No project references found for UserOrganisation ${userOrganisationId}`
+        );
+        return [];
+      }
+
+      const requestedProjectId = projectId ? projectId.toString() : null;
+
+      if (requestedProjectId && !linkedProjectIds.has(requestedProjectId)) {
+        logger.info(
+          `Project ${requestedProjectId} not linked to UserOrganisation ${userOrganisationId}`
+        );
+        throw new ProjectNotFoundError();
+      }
+
+      const projectIdsToFetch = requestedProjectId
+        ? [requestedProjectId]
+        : Array.from(linkedProjectIds);
+
+      const Project = require("../models/Project");
+      const projects = await Project.find({
+        _id: { $in: projectIdsToFetch },
+      })
+        .select("_id title description createdAt updatedAt")
+        .lean();
+
+      if (!projects || projects.length === 0) {
+        logger.info(
+          `No project documents found for UserOrganisation ${userOrganisationId}`
+        );
+        return [];
+      }
+
+      const projectMap = new Map(
+        projects.map((project) => [project._id.toString(), project])
+      );
+
+      const orderedProjectIds = projectIdsToFetch.filter((id) =>
+        projectMap.has(id)
+      );
+
+      const projectResults = [];
+
+      for (const projectIdRef of orderedProjectIds) {
+        const project = projectMap.get(projectIdRef);
+        if (!project) {
+          continue;
+        }
+
         const programProjects = await programProjectRepository.findByProjectId(
-          projectId
+          projectIdRef
         );
 
         if (programProjects.length === 0) {
-          // No programs associated with this project
-          projectResults[projectId] = {
+          projectResults.push({
             project: {
               _id: project._id,
               title: project.title,
               description: project.description,
             },
             programs: [],
-          };
+          });
           continue;
         }
 
-        // Get programs associated with this project
         const programsForProject = [];
 
         for (const pp of programProjects) {
@@ -934,19 +1248,17 @@ class ProgramProjectService {
           }
         }
 
-        // Add project with its programs to results
-        projectResults[projectId] = {
+        projectResults.push({
           project: {
             _id: project._id,
             title: project.title,
             description: project.description,
           },
           programs: programsForProject,
-        };
+        });
       }
 
-      // Convert to array
-      return Object.values(projectResults);
+      return projectResults;
     } catch (error) {
       logger.error(`Error in getUserProjectPrograms: ${error.message}`);
       throw error;
