@@ -28,9 +28,11 @@ const mongoose = require("mongoose");
 const ProgramStep = require("../models/ProgramStep");
 const Phase = require("../models/Phase");
 const Step = require("../models/Step");
+const { ProgIntActors } = require("../models/Prog_Int_Actors");
+const UserOrganisation = require("../models/UserOrganisation");
+const User = require("../models/User");
 const Action = require("../models/Action");
 const UserOrganizationRepository = require("../repositories/UserOrganizationRepository");
-const ProgIntActors = require("../models/Prog_Int_Actors");
 const ProgramProject = require("../models/ProgramProject");
 const CorporateProject = require("../models/CorporateProject");
 
@@ -372,7 +374,9 @@ class ProgramService {
       const projectIds = [
         ...new Set(
           corpLinks
-            .flatMap((cp) => (Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]))
+            .flatMap((cp) =>
+              Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]
+            )
             .filter((id) => id)
         ),
       ];
@@ -385,7 +389,9 @@ class ProgramService {
         .select("programId")
         .lean();
       const programIds = [
-        ...new Set(programProjects.map((pp) => pp.programId).filter((id) => id)),
+        ...new Set(
+          programProjects.map((pp) => pp.programId).filter((id) => id)
+        ),
       ];
       if (programIds.length === 0) return {};
 
@@ -612,111 +618,324 @@ class ProgramService {
   }
 
   /**
-   * Get complete program details by ID with all related data
+   * Get complete program details by ID with all related data using new models
    * @param {string} programId - Program ID
-   * @returns {Object} Complete program details with eligibility criteria, assessment criteria, and phases
+   * @returns {Object} Complete program details with eligibility criteria, assessment criteria, phases, steps, and stakeholders
    */
   async getProgramCompleteDetails(programId) {
     try {
+      logger.info(`Getting complete program details for: ${programId}`);
+
       // Get base program data
       const program = await programRepository.findById(programId);
       if (!program) {
         throw new ProgramNotFoundError();
       }
 
-      // Vérifier que toutes les informations demandées sont accessibles
-      const programData = {
-        ...program.toObject(),
-        // S'assurer que ces champs sont bien présents, même s'ils sont null ou vides
-        logoProgram: program.logoProgram || "",
-        specificObjectives: program.specificObjectives || "",
-        projectManagerName: program.projectManagerName || "",
-        coordinatorName: program.coordinatorName || "",
-      };
-
-      // Get eligibility criteria
-      const eligibilityCriteria = await CriteriaEligibility.find({
-        programId: programId,
-      }).populate("standardFieldId");
-
-      // Get assessment criteria
-      const assessmentCriteria = await CriteriaAssessment.find({
-        programId: programId,
-      }).populate("optionId");
-
-      // Get program phases with steps
-      const phasePrograms = await PhaseProgram.find({
-        programId: programId,
-      })
-        .populate({
-          path: "phaseId",
-          model: "Phase",
-        })
-        .populate({
-          path: "steps.stepId",
-          model: "Step",
-        })
-        .sort({ startDate: 1 });
-
-      // Get imprints data
-      let imprints = [];
-      if (program.imprintIds && program.imprintIds.length > 0) {
-        imprints = await Imprint.find({
-          _id: { $in: program.imprintIds },
-        });
-      }
-
-      // Get institution data
-      const institution = await Institution.findById(program.institutionId);
-
-      // Format phases for frontend display with current status
-      const formattedPhases = phasePrograms.map((phaseProgram) => {
-        // Determine phase status (Current, Locked, Completed)
-        let status = "Locked";
-        const now = new Date();
-
-        if (now >= phaseProgram.startDate && now <= phaseProgram.endDate) {
-          status = "Current";
-        } else if (now > phaseProgram.endDate) {
-          status = "Completed";
-        }
-
-        // Format steps with status
-        const formattedSteps = phaseProgram.steps.map((step) => {
-          let stepStatus = "Locked";
-
-          if (now >= step.startDate && now <= step.endDate) {
-            stepStatus = "No Start"; // Default when in timeframe but not started
-            // Logic for determining if in progress or completed would be added here
-            // based on application data or other factors
-          } else if (now > step.endDate) {
-            stepStatus = "Completed";
-          }
-
-          return {
-            ...step.toObject(),
-            status: stepStatus,
-          };
-        });
-
-        return {
-          ...phaseProgram.toObject(),
-          status,
-          steps: formattedSteps,
-        };
-      });
-
-      return {
-        program: programData,
+      // Get all related data in parallel
+      const [
         eligibilityCriteria,
         assessmentCriteria,
-        phases: formattedPhases,
+        programSteps,
         imprints,
-        institution: institution || null,
-        targetInstitution: program.targetInstitutionId
-          ? await Institution.findById(program.targetInstitutionId)
-          : null,
+        institution,
+        stakeholders,
+      ] = await Promise.all([
+        // Get eligibility criteria
+        CriteriaEligibility.find({
+          programId: programId,
+          isActive: true,
+        })
+          .populate({
+            path: "standardFieldId",
+            select: "name description fieldType",
+          })
+          .sort({ createdAt: 1 }),
+
+        // Get assessment criteria
+        CriteriaAssessment.find({
+          programId: programId,
+          isActive: true,
+        })
+          .populate({
+            path: "optionId",
+            select: "name value description",
+          })
+          .sort({ createdAt: 1 }),
+
+        // Get program steps using new ProgramStep model
+        ProgramStep.find({
+          programId: programId,
+        })
+          .populate({
+            path: "step",
+            select: "name description number",
+            populate: {
+              path: "phaseId",
+              select: "name phaseNumber description",
+            },
+          })
+          .sort({ startDate: 1 }),
+
+        // Get imprints data
+        program.imprintIds && program.imprintIds.length > 0
+          ? Imprint.find({
+              _id: { $in: program.imprintIds },
+            }).select("name description")
+          : [],
+
+        // Get institution data
+        Institution.findById(program.institutionId).select(
+          "name logoUrl description type"
+        ),
+
+        // Get stakeholders using new Prog_Int_Actors model
+        ProgIntActors.find({
+          ProgramId: programId,
+          status: "active",
+          isActive: true,
+        })
+          .populate({
+            path: "UserOrganisationId",
+            select: "organisation_id user_id function role status",
+            populate: [
+              {
+                path: "organisation_id",
+                select: "name logoUrl type",
+              },
+              {
+                path: "user_id",
+                select: "name email avatar type",
+              },
+            ],
+          })
+          .sort({ role: 1, createdAt: 1 }),
+      ]);
+
+      // Format program data
+      const programData = {
+        _id: program._id,
+        name: program.name,
+        acronym: program.acronym,
+        category: program.category,
+        description: program.description,
+        generalObjective: program.generalObjective,
+        specificObjectives: program.specificObjectives || [],
+        totalAmountAllocated: program.totalAmountAllocated,
+        currency: program.currency,
+        participantCount: program.participantCount,
+        status: program.status,
+        aim: program.aim,
+        startDate: program.startDate,
+        endDate: program.endDate,
+        logoProgram: program.logoProgram,
+        executionLocation: program.executionLocation,
+        code: program.code,
+        archived: program.archived,
+        createdAt: program.createdAt,
+        updatedAt: program.updatedAt,
       };
+
+      // Format eligibility criteria
+      const formattedEligibilityCriteria = eligibilityCriteria.map(
+        (criteria) => ({
+          _id: criteria._id,
+          entity: criteria.entity,
+          name: criteria.name,
+          description: criteria.description,
+          isActive: criteria.isActive,
+          standardField: criteria.standardFieldId
+            ? {
+                _id: criteria.standardFieldId._id,
+                name: criteria.standardFieldId.name,
+                description: criteria.standardFieldId.description,
+                fieldType: criteria.standardFieldId.fieldType,
+              }
+            : null,
+          option: criteria.optionId
+            ? {
+                _id: criteria.optionId._id,
+                name: criteria.optionId.name,
+                value: criteria.optionId.value,
+              }
+            : null,
+          validationRules: criteria.validationRules || [],
+        })
+      );
+
+      // Format assessment criteria
+      const formattedAssessmentCriteria = assessmentCriteria.map(
+        (criteria) => ({
+          _id: criteria._id,
+          title: criteria.title,
+          description: criteria.description,
+          isActive: criteria.isActive,
+          option: criteria.optionId
+            ? {
+                _id: criteria.optionId._id,
+                name: criteria.optionId.name,
+                value: criteria.optionId.value,
+                description: criteria.optionId.description,
+              }
+            : null,
+        })
+      );
+
+      // Format program steps with phases
+      const formattedProgramSteps = programSteps.map((programStep) => ({
+        _id: programStep._id,
+        programId: programStep.programId,
+        status: programStep.statut,
+        startDate: programStep.startDate,
+        endDate: programStep.endDate,
+        durationInDays: programStep.durationInDays,
+        calculatedDuration: programStep.calculateDuration(),
+        step: programStep.step
+          ? {
+              _id: programStep.step._id,
+              name: programStep.step.name,
+              description: programStep.step.description,
+              number: programStep.step.number,
+              phase: programStep.step.phaseId
+                ? {
+                    _id: programStep.step.phaseId._id,
+                    name: programStep.step.phaseId.name,
+                    phaseNumber: programStep.step.phaseId.phaseNumber,
+                    description: programStep.step.phaseId.description,
+                  }
+                : null,
+            }
+          : null,
+        createdAt: programStep.createdAt,
+        updatedAt: programStep.updatedAt,
+      }));
+
+      // Format stakeholders
+      const formattedStakeholders = stakeholders.map((stakeholder) => ({
+        _id: stakeholder._id,
+        role: stakeholder.role,
+        subRole: stakeholder.subRole,
+        status: stakeholder.status,
+        isActive: stakeholder.isActive,
+        displayName: stakeholder.displayName,
+        permissions: stakeholder.permissions,
+        userOrganisation: stakeholder.UserOrganisationId
+          ? {
+              _id: stakeholder.UserOrganisationId._id,
+              function: stakeholder.UserOrganisationId.function,
+              role: stakeholder.UserOrganisationId.role,
+              status: stakeholder.UserOrganisationId.status,
+              organisation: stakeholder.UserOrganisationId.organisation_id
+                ? {
+                    _id: stakeholder.UserOrganisationId.organisation_id._id,
+                    name: stakeholder.UserOrganisationId.organisation_id.name,
+                    logoUrl:
+                      stakeholder.UserOrganisationId.organisation_id.logoUrl,
+                    type: stakeholder.UserOrganisationId.organisation_id.type,
+                  }
+                : null,
+              user: stakeholder.UserOrganisationId.user_id
+                ? {
+                    _id: stakeholder.UserOrganisationId.user_id._id,
+                    name: stakeholder.UserOrganisationId.user_id.name,
+                    email: stakeholder.UserOrganisationId.user_id.email,
+                    avatar: stakeholder.UserOrganisationId.user_id.avatar,
+                    type: stakeholder.UserOrganisationId.user_id.type,
+                  }
+                : null,
+            }
+          : null,
+        areaOfExpertise: stakeholder.areaOfExpertise,
+        notes: stakeholder.notes,
+        activationDate: stakeholder.activationDate,
+        expirationDate: stakeholder.expirationDate,
+        isExpired: stakeholder.isExpired,
+        isAccessValid: stakeholder.isAccessValid,
+      }));
+
+      // Group steps by phase for better organization
+      const stepsByPhase = {};
+      formattedProgramSteps.forEach((programStep) => {
+        if (programStep.step && programStep.step.phase) {
+          const phaseId = programStep.step.phase._id.toString();
+          if (!stepsByPhase[phaseId]) {
+            stepsByPhase[phaseId] = {
+              phase: programStep.step.phase,
+              steps: [],
+            };
+          }
+          stepsByPhase[phaseId].steps.push(programStep);
+        }
+      });
+
+      // Convert to array format
+      const phasesWithSteps = Object.values(stepsByPhase).map((phaseData) => ({
+        phase: phaseData.phase,
+        steps: phaseData.steps,
+        totalSteps: phaseData.steps.length,
+      }));
+
+      // Build complete response
+      const result = {
+        success: true,
+        program: programData,
+        institution: institution
+          ? {
+              _id: institution._id,
+              name: institution.name,
+              logoUrl: institution.logoUrl,
+              description: institution.description,
+              type: institution.type,
+            }
+          : null,
+        eligibilityCriteria: {
+          total: formattedEligibilityCriteria.length,
+          applicantCriteria: formattedEligibilityCriteria.filter(
+            (c) => c.entity === "applicant"
+          ),
+          projectCriteria: formattedEligibilityCriteria.filter(
+            (c) => c.entity === "project"
+          ),
+          criteria: formattedEligibilityCriteria,
+        },
+        assessmentCriteria: {
+          total: formattedAssessmentCriteria.length,
+          criteria: formattedAssessmentCriteria,
+        },
+        programSteps: {
+          total: formattedProgramSteps.length,
+          steps: formattedProgramSteps,
+          phasesWithSteps: phasesWithSteps,
+        },
+        stakeholders: {
+          total: formattedStakeholders.length,
+          stakeholders: formattedStakeholders,
+          byRole: formattedStakeholders.reduce((acc, stakeholder) => {
+            const role = stakeholder.role;
+            if (!acc[role]) acc[role] = [];
+            acc[role].push(stakeholder);
+            return acc;
+          }, {}),
+        },
+        imprints: imprints.map((imprint) => ({
+          _id: imprint._id,
+          name: imprint.name,
+          description: imprint.description,
+        })),
+        metadata: {
+          hasInstitution: !!institution,
+          hasEligibilityCriteria: formattedEligibilityCriteria.length > 0,
+          hasAssessmentCriteria: formattedAssessmentCriteria.length > 0,
+          hasProgramSteps: formattedProgramSteps.length > 0,
+          hasStakeholders: formattedStakeholders.length > 0,
+          hasImprints: imprints.length > 0,
+        },
+      };
+
+      logger.info(
+        `Successfully retrieved complete program details for: ${programId}`
+      );
+      return result;
     } catch (error) {
       logger.error(
         `Error fetching complete program details: ${error.message}`,
@@ -1226,87 +1445,163 @@ class ProgramService {
    * @param {string} userId
    */
   async getUserCandidaturesByUser(programId, userId) {
-    // Find organizations for user
-    const userOrgs = await UserOrganizationRepository.findByUser(userId);
-    if (!userOrgs || userOrgs.length === 0) return [];
+    try {
+      logger.info(
+        `Getting candidatures for user ${userId} in program ${programId}`
+      );
 
-    const orgIds = userOrgs.map((uo) => uo.organisation_id);
+      // Find organizations for user
+      const userOrgs = await UserOrganizationRepository.findByUser(userId);
+      if (!userOrgs || userOrgs.length === 0) {
+        logger.info(`No organizations found for user ${userId}`);
+        return [];
+      }
 
-    // Find projects linked to these organizations
-    const corpLinks = await CorporateProject.find({
-      corporateId: { $in: orgIds },
-    })
-      .select("projectId")
-      .lean();
+      const orgIds = userOrgs.map((uo) => uo.organisation_id);
+      logger.info(`Found ${orgIds.length} organizations for user ${userId}`);
 
-    const projectIds = [
-      ...new Set(
-        corpLinks
-          .flatMap((cp) => (Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]))
-          .filter((id) => id)
-      ),
-    ];
-
-    if (projectIds.length === 0) return [];
-
-    // Fetch program-project associations for this program and user's projects
-    const pps = await ProgramProject.find({
-      programId,
-      projectId: { $in: projectIds },
-    })
-      .populate({
-        path: "projectId",
-        select: "title financingNeeds createdAt",
+      // Find projects linked to these organizations
+      const corpLinks = await CorporateProject.find({
+        corporateId: { $in: orgIds },
       })
-      .populate({
-        path: "programId",
-        select: "name acronym logoProgram institutionId",
-        populate: { path: "institutionId", select: "name" },
+        .select("projectId")
+        .lean();
+
+      const projectIds = [
+        ...new Set(
+          corpLinks
+            .flatMap((cp) =>
+              Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]
+            )
+            .filter((id) => id)
+        ),
+      ];
+
+      if (projectIds.length === 0) {
+        logger.info(`No projects found for user ${userId} organizations`);
+        return [];
+      }
+
+      logger.info(`Found ${projectIds.length} projects for user ${userId}`);
+
+      // Fetch program-project associations for this program and user's projects
+      const pps = await ProgramProject.find({
+        programId,
+        projectId: { $in: projectIds },
       })
-      .populate({ path: "phases_status.phaseId", select: "name" })
-      .populate({ path: "phases_status.steps.stepId", select: "name" });
+        .populate({
+          path: "projectId",
+          select: "title financingNeeds createdAt",
+        })
+        .populate({
+          path: "programId",
+          select: "name acronym logoProgram institutionId",
+          populate: { path: "institutionId", select: "name" },
+        });
 
-    return pps.map((pp) => {
-      const currentPhase =
-        pp.phases_status.find((p) => p.status === "in progress") ||
-        pp.phases_status[0];
-      const currentStep =
-        (currentPhase &&
-          currentPhase.steps.find((s) => s.status === "in progress")) ||
-        (currentPhase && currentPhase.steps[0]);
+      logger.info(
+        `Found ${pps.length} program-project associations for user ${userId} in program ${programId}`
+      );
 
-      return {
-        programProjectId: pp._id,
-        programId: pp.programId._id,
-        programName: pp.programId.name,
-        programAcronym: pp.programId.acronym,
-        programLogo: pp.programId.logoProgram,
-        institutionName: pp.programId.institutionId
-          ? pp.programId.institutionId.name
-          : null,
-        projectId: pp.projectId._id,
-        projectTitle: pp.projectId.title,
-        submissionDate: pp.projectId.createdAt,
-        requestedAmount: pp.projectId.financingNeeds,
-        currentPhase: currentPhase
-          ? {
-              phaseId: currentPhase.phaseId._id,
-              phaseName: currentPhase.phaseId.name,
-              phaseStatus: currentPhase.status,
-            }
-          : null,
-        currentStep: currentStep
-          ? {
-              stepId: currentStep.stepId._id,
-              stepName: currentStep.stepId.name,
-              stepStatus: currentStep.status,
-            }
-          : null,
-        initialIndex: pp.initialIndex,
-        auditedIndex: pp.auditedIndex,
-        lastIndex: pp.lastIndex,
-      };
-    });
+      // Get current phase and step using the new ProgramProjectStep model
+      const candidatures = await Promise.all(
+        pps.map(async (pp) => {
+          // Get current step using ProgramProjectStep
+          const ProgramProjectStep = require("../models/ProgramProjectStep");
+          const currentStep = await ProgramProjectStep.findOne({
+            programProjectId: pp._id,
+            status: { $in: ["pending_action", "pending_review", "completed"] },
+          })
+            .populate({
+              path: "stepId",
+              select: "name description",
+              populate: {
+                path: "phaseId",
+                select: "name phaseNumber",
+              },
+            })
+            .sort({ createdAt: 1 });
+
+          // Get all steps for this project to show progress
+          const allSteps = await ProgramProjectStep.find({
+            programProjectId: pp._id,
+          })
+            .populate({
+              path: "stepId",
+              select: "name description number",
+              populate: {
+                path: "phaseId",
+                select: "name phaseNumber",
+              },
+            })
+            .sort({ createdAt: 1 });
+
+          return {
+            programProjectId: pp._id,
+            programId: pp.programId._id,
+            programName: pp.programId.name,
+            programAcronym: pp.programId.acronym,
+            programLogo: pp.programId.logoProgram,
+            institutionName: pp.programId.institutionId
+              ? pp.programId.institutionId.name
+              : null,
+            projectId: pp.projectId._id,
+            projectTitle: pp.projectId.title,
+            submissionDate: pp.projectId.createdAt,
+            requestedAmount: pp.projectId.financingNeeds,
+            currentPhase: currentStep?.stepId?.phaseId
+              ? {
+                  phaseId: currentStep.stepId.phaseId._id,
+                  phaseName: currentStep.stepId.phaseId.name,
+                  phaseNumber: currentStep.stepId.phaseId.phaseNumber,
+                  phaseStatus: "in_progress", // You can determine this based on step status
+                }
+              : null,
+            currentStep: currentStep
+              ? {
+                  stepId: currentStep.stepId._id,
+                  stepName: currentStep.stepId.name,
+                  stepStatus: currentStep.status,
+                  stepNumber: currentStep.stepId.number,
+                  stepDescription: currentStep.stepId.description,
+                  statusStyle: currentStep.statusStyle,
+                  completedAt: currentStep.completedAt,
+                  rejectedAt: currentStep.rejectedAt,
+                  rejectionReason: currentStep.rejectionReason,
+                }
+              : null,
+            allSteps: allSteps.map((step) => ({
+              stepId: step.stepId._id,
+              stepName: step.stepId.name,
+              stepNumber: step.stepId.number,
+              stepDescription: step.stepId.description,
+              status: step.status,
+              statusStyle: step.statusStyle,
+              phaseId: step.stepId.phaseId._id,
+              phaseName: step.stepId.phaseId.name,
+              phaseNumber: step.stepId.phaseId.phaseNumber,
+              completedAt: step.completedAt,
+              rejectedAt: step.rejectedAt,
+              rejectionReason: step.rejectionReason,
+            })),
+            initialIndex: pp.initialIndex,
+            auditedIndex: pp.auditedIndex,
+            lastIndex: pp.lastIndex,
+          };
+        })
+      );
+
+      logger.info(
+        `Returning ${candidatures.length} candidatures for user ${userId} in program ${programId}`
+      );
+      return candidatures;
+    } catch (error) {
+      logger.error(
+        `Error getting candidatures for user ${userId} in program ${programId}:`,
+        error
+      );
+      throw error;
+    }
   }
 
   /**
@@ -1328,132 +1623,212 @@ class ProgramService {
    * @param {string} userId
    */
   async getAllUserCandidaturesByUser(userId) {
-    // 1. orgs for user
-    const userOrgs = await UserOrganizationRepository.findByUser(userId);
-    if (!userOrgs || userOrgs.length === 0) return [];
-    const orgIds = userOrgs.map((uo) => uo.organisation_id);
+    try {
+      logger.info(`Getting all candidatures for user: ${userId}`);
 
-    // 2. projects owned by these orgs
-    const corpLinks = await CorporateProject.find({
-      corporateId: { $in: orgIds },
-    })
-      .select("projectId")
-      .lean();
-    const projectIds = [
-      ...new Set(
-        corpLinks
-          .flatMap((cp) => (Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]))
-          .filter((id) => id)
-      ),
-    ];
-    if (projectIds.length === 0) return [];
-
-    // 3. program-projects for these projects
-    const programProjects = await ProgramProject.find({
-      projectId: { $in: projectIds },
-    });
-    if (!programProjects || programProjects.length === 0) return [];
-
-    // 4. replicate mapping logic similar to repository.getAllUserCandidatures
-    const programIds = programProjects.map((pp) => pp.programId);
-    const programs = await Program.find({ _id: { $in: programIds } }).select(
-      "_id name acronym logoProgram institutionId"
-    );
-    const programsMap = {};
-    programs.forEach((p) => (programsMap[p._id.toString()] = p));
-
-    const institutionIds = programs
-      .filter((p) => p.institutionId)
-      .map((p) => p.institutionId);
-    const institutions = await mongoose.connection
-      .collection("institutions")
-      .find({ _id: { $in: institutionIds } })
-      .toArray();
-    const institutionsMap = {};
-    institutions.forEach((i) => (institutionsMap[i._id.toString()] = i));
-
-    const phaseIds = [];
-    const stepIds = [];
-    programProjects.forEach((pp) => {
-      if (pp.phases_status && pp.phases_status.length > 0) {
-        pp.phases_status.forEach((phase) => {
-          if (phase.phaseId) phaseIds.push(phase.phaseId);
-          if (phase.steps && phase.steps.length > 0) {
-            phase.steps.forEach((step) => {
-              if (step.stepId) stepIds.push(step.stepId);
-            });
-          }
-        });
+      // 1. Get user organizations
+      const userOrgs = await UserOrganizationRepository.findByUser(userId);
+      if (!userOrgs || userOrgs.length === 0) {
+        logger.info(`No organizations found for user: ${userId}`);
+        return [];
       }
-    });
 
-    const phases = await mongoose.connection
-      .collection("phases")
-      .find({ _id: { $in: phaseIds } })
-      .toArray();
-    const steps = await mongoose.connection
-      .collection("steps")
-      .find({ _id: { $in: stepIds } })
-      .toArray();
+      const orgIds = userOrgs.map((uo) => uo.organisation_id);
+      logger.info(`Found ${orgIds.length} organizations for user: ${userId}`);
 
-    const phasesMap = {};
-    phases.forEach((ph) => (phasesMap[ph._id.toString()] = ph));
-    const stepsMap = {};
-    steps.forEach((st) => (stepsMap[st._id.toString()] = st));
+      // 2. Get projects owned by these organizations
+      const corpLinks = await CorporateProject.find({
+        corporateId: { $in: orgIds },
+      })
+        .select("projectId")
+        .lean();
 
-    const projects = await mongoose.connection
-      .collection("projects")
-      .find({ _id: { $in: projectIds } })
-      .toArray();
-    const projectsMap = {};
-    projects.forEach((pr) => (projectsMap[pr._id.toString()] = pr));
+      const projectIds = [
+        ...new Set(
+          corpLinks
+            .flatMap((cp) =>
+              Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]
+            )
+            .filter((id) => id)
+        ),
+      ];
 
-    return programProjects.map((pp) => {
-      const program = programsMap[pp.programId.toString()];
-      const project = projectsMap[pp.projectId.toString()];
-      const institution = program && program.institutionId
-        ? institutionsMap[program.institutionId.toString()]
-        : null;
+      if (projectIds.length === 0) {
+        logger.info(`No projects found for user organizations: ${userId}`);
+        return [];
+      }
 
-      const currentPhase =
-        pp.phases_status.find((p) => p.status === "in progress") ||
-        pp.phases_status[0];
-      const currentStep =
-        (currentPhase &&
-          currentPhase.steps.find((s) => s.status === "in progress")) ||
-        (currentPhase && currentPhase.steps[0]);
+      logger.info(`Found ${projectIds.length} projects for user: ${userId}`);
 
-      return {
-        programProjectId: pp._id,
-        programId: pp.programId,
-        programName: program ? program.name : null,
-        programAcronym: program ? program.acronym : null,
-        programLogo: program ? program.logoProgram : null,
-        institutionName: institution ? institution.name : null,
-        projectId: pp.projectId,
-        projectTitle: project ? project.title : null,
-        submissionDate: project ? project.createdAt : null,
-        requestedAmount: project ? project.financingNeeds : null,
-        currentPhase: currentPhase
-          ? {
-              phaseId: currentPhase.phaseId,
-              phaseName:
-                phasesMap[currentPhase.phaseId?.toString()]?.name || null,
-              phaseStatus: currentPhase.status,
+      // 3. Get program-projects for these projects
+      const programProjects = await ProgramProject.find({
+        projectId: { $in: projectIds },
+      });
+
+      if (!programProjects || programProjects.length === 0) {
+        logger.info(`No program projects found for user: ${userId}`);
+        return [];
+      }
+
+      logger.info(
+        `Found ${programProjects.length} program projects for user: ${userId}`
+      );
+
+      // 4. replicate mapping logic similar to repository.getAllUserCandidatures
+      const programIds = programProjects.map((pp) => pp.programId);
+      const programs = await Program.find({ _id: { $in: programIds } }).select(
+        "_id name acronym logoProgram institutionId"
+      );
+      const programsMap = {};
+      programs.forEach((p) => (programsMap[p._id.toString()] = p));
+
+      const institutionIds = programs
+        .filter((p) => p.institutionId)
+        .map((p) => p.institutionId);
+      const institutions = await mongoose.connection
+        .collection("institutions")
+        .find({ _id: { $in: institutionIds } })
+        .toArray();
+      const institutionsMap = {};
+      institutions.forEach((i) => (institutionsMap[i._id.toString()] = i));
+
+      const phaseIds = [];
+      const stepIds = [];
+      programProjects.forEach((pp) => {
+        if (pp.phases_status && pp.phases_status.length > 0) {
+          pp.phases_status.forEach((phase) => {
+            if (phase.phaseId) phaseIds.push(phase.phaseId);
+            if (phase.steps && phase.steps.length > 0) {
+              phase.steps.forEach((step) => {
+                if (step.stepId) stepIds.push(step.stepId);
+              });
             }
-          : null,
-        currentStep: currentStep
-          ? {
-              stepId: currentStep.stepId,
-              stepName: stepsMap[currentStep.stepId?.toString()]?.name || null,
-              stepStatus: currentStep.status,
-            }
-          : null,
-        initialIndex: pp.initialIndex,
-        auditedIndex: pp.auditedIndex,
-        lastIndex: pp.lastIndex,
-      };
-    });
+          });
+        }
+      });
+
+      const phases = await mongoose.connection
+        .collection("phases")
+        .find({ _id: { $in: phaseIds } })
+        .toArray();
+      const steps = await mongoose.connection
+        .collection("steps")
+        .find({ _id: { $in: stepIds } })
+        .toArray();
+
+      const phasesMap = {};
+      phases.forEach((ph) => (phasesMap[ph._id.toString()] = ph));
+      const stepsMap = {};
+      steps.forEach((st) => (stepsMap[st._id.toString()] = st));
+
+      const projects = await mongoose.connection
+        .collection("projects")
+        .find({ _id: { $in: projectIds } })
+        .toArray();
+      const projectsMap = {};
+      projects.forEach((pr) => (projectsMap[pr._id.toString()] = pr));
+
+      // 7. Build the final result with proper filtering using new models
+      const candidatures = await Promise.all(
+        programProjects.map(async (pp) => {
+          const program = programsMap[pp.programId.toString()];
+          const project = projectsMap[pp.projectId.toString()];
+          const institution =
+            program && program.institutionId
+              ? institutionsMap[program.institutionId.toString()]
+              : null;
+
+          // Get current step using ProgramProjectStep model
+          const ProgramProjectStep = require("../models/ProgramProjectStep");
+          const currentStep = await ProgramProjectStep.findOne({
+            programProjectId: pp._id,
+            status: { $in: ["pending_action", "pending_review", "completed"] },
+          })
+            .populate({
+              path: "stepId",
+              select: "name description number",
+              populate: {
+                path: "phaseId",
+                select: "name phaseNumber",
+              },
+            })
+            .sort({ createdAt: 1 });
+
+          // Get all steps for this project to show progress
+          const allSteps = await ProgramProjectStep.find({
+            programProjectId: pp._id,
+          })
+            .populate({
+              path: "stepId",
+              select: "name description number",
+              populate: {
+                path: "phaseId",
+                select: "name phaseNumber",
+              },
+            })
+            .sort({ createdAt: 1 });
+
+          return {
+            programProjectId: pp._id,
+            programId: pp.programId,
+            programName: program ? program.name : null,
+            programAcronym: program ? program.acronym : null,
+            programLogo: program ? program.logoProgram : null,
+            institutionName: institution ? institution.name : null,
+            projectId: pp.projectId,
+            projectTitle: project ? project.title : null,
+            submissionDate: project ? project.createdAt : null,
+            requestedAmount: project ? project.financingNeeds : null,
+            currentPhase: currentStep?.stepId?.phaseId
+              ? {
+                  phaseId: currentStep.stepId.phaseId._id,
+                  phaseName: currentStep.stepId.phaseId.name,
+                  phaseNumber: currentStep.stepId.phaseId.phaseNumber,
+                  phaseStatus: "in_progress",
+                }
+              : null,
+            currentStep: currentStep
+              ? {
+                  stepId: currentStep.stepId._id,
+                  stepName: currentStep.stepId.name,
+                  stepStatus: currentStep.status,
+                  stepNumber: currentStep.stepId.number,
+                  stepDescription: currentStep.stepId.description,
+                  statusStyle: currentStep.statusStyle,
+                  completedAt: currentStep.completedAt,
+                  rejectedAt: currentStep.rejectedAt,
+                  rejectionReason: currentStep.rejectionReason,
+                }
+              : null,
+            allSteps: allSteps.map((step) => ({
+              stepId: step.stepId._id,
+              stepName: step.stepId.name,
+              stepNumber: step.stepId.number,
+              stepDescription: step.stepId.description,
+              status: step.status,
+              statusStyle: step.statusStyle,
+              phaseId: step.stepId.phaseId._id,
+              phaseName: step.stepId.phaseId.name,
+              phaseNumber: step.stepId.phaseId.phaseNumber,
+              completedAt: step.completedAt,
+              rejectedAt: step.rejectedAt,
+              rejectionReason: step.rejectionReason,
+            })),
+            initialIndex: pp.initialIndex,
+            auditedIndex: pp.auditedIndex,
+            lastIndex: pp.lastIndex,
+          };
+        })
+      );
+
+      logger.info(
+        `Returning ${candidatures.length} candidatures for user: ${userId}`
+      );
+      return candidatures;
+    } catch (error) {
+      logger.error(`Error getting candidatures for user ${userId}:`, error);
+      throw error;
+    }
   }
 
   /**
@@ -2393,7 +2768,9 @@ class ProgramService {
     const userProjectIds = [
       ...new Set(
         corpLinks
-          .flatMap((cp) => (Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]))
+          .flatMap((cp) =>
+            Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]
+          )
           .filter((id) => id)
       ),
     ];
@@ -2434,9 +2811,7 @@ class ProgramService {
     const Variable = require("../models/Variable");
     const variables = await Variable.find({
       _id: {
-        $in: questions
-          .map((q) => q.variableId)
-          .filter((id) => id),
+        $in: questions.map((q) => q.variableId).filter((id) => id),
       },
       children: { $size: 0 },
     })
@@ -2459,9 +2834,7 @@ class ProgramService {
     const Option = require("../models/Option");
     const options = await Option.find({
       _id: {
-        $in: [
-          ...new Set(answers.map((a) => a.optionId).filter((id) => id)),
-        ],
+        $in: [...new Set(answers.map((a) => a.optionId).filter((id) => id))],
       },
       value: { $gte: 5 },
       isItImportant: true,
@@ -2526,11 +2899,16 @@ class ProgramService {
       const dimId = dimVar._id.toString();
       if (!result[imprintId].dimensions[dimId]) {
         result[imprintId].dimensions[dimId] = {
-          dimension: { id: dimVar._id, name: dimVar.name || "Unknown Dimension" },
+          dimension: {
+            id: dimVar._id,
+            name: dimVar.name || "Unknown Dimension",
+          },
           importantVariables: [],
         };
       }
-      const exists = result[imprintId].dimensions[dimId].importantVariables.find(
+      const exists = result[imprintId].dimensions[
+        dimId
+      ].importantVariables.find(
         (v) => v.id.toString() === variable._id.toString()
       );
       if (!exists) {

@@ -100,10 +100,49 @@ router.get(
 router.get("/open-programs", asyncHandler(ProgramController.getOpenPrograms));
 
 /**
- * @route GET /api/programs/details/:id
- * @desc Get complete program details by ID including eligibility criteria, assessment criteria and phases
- * @access Public
- * @param {string} id - The ID of the program
+ * @swagger
+ * /front-office/program/details/{id}:
+ *   get:
+ *     summary: Obtenir les détails complets d'un programme
+ *     description: Récupère tous les détails d'un programme avec critères d'éligibilité, critères d'évaluation, phases, étapes et parties prenantes
+ *     tags: [Program Management]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID MongoDB du programme
+ *     responses:
+ *       200:
+ *         description: Détails complets du programme récupérés avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 program:
+ *                   type: object
+ *                 institution:
+ *                   type: object
+ *                 eligibilityCriteria:
+ *                   type: object
+ *                 assessmentCriteria:
+ *                   type: object
+ *                 programSteps:
+ *                   type: object
+ *                 stakeholders:
+ *                   type: object
+ *                 imprints:
+ *                   type: array
+ *                 metadata:
+ *                   type: object
+ *       404:
+ *         description: Programme non trouvé
+ *       500:
+ *         description: Erreur serveur interne
  */
 router.get("/details/:id", asyncHandler(ProgramController.getProgramDetails));
 
@@ -384,6 +423,159 @@ router.get(
 router.get(
   "/application/user/:userId",
   asyncHandler(ProgramController.getAllUserCandidatures)
+);
+
+/**
+ * @route GET /debug/user/:userId/organizations
+ * @desc Debug route to check user organizations and projects
+ * @access Private
+ */
+router.get(
+  "/debug/user/:userId/organizations",
+  asyncHandler(async (req, res) => {
+    try {
+      const { userId } = req.params;
+
+      if (!mongoose.Types.ObjectId.isValid(userId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid user ID format",
+        });
+      }
+
+      // Get user organizations
+      const userOrgs = await UserOrganizationRepository.findByUser(userId);
+
+      if (!userOrgs || userOrgs.length === 0) {
+        return res.status(200).json({
+          success: true,
+          message: "No organizations found for this user",
+          organizations: [],
+          projects: [],
+          programProjects: [],
+        });
+      }
+
+      const orgIds = userOrgs.map((uo) => uo.organisation_id);
+
+      // Get projects linked to these organizations
+      const corpLinks = await CorporateProject.find({
+        corporateId: { $in: orgIds },
+      }).lean();
+
+      const projectIds = [
+        ...new Set(
+          corpLinks
+            .flatMap((cp) =>
+              Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]
+            )
+            .filter((id) => id)
+        ),
+      ];
+
+      // Get program projects
+      const programProjects = await ProgramProject.find({
+        projectId: { $in: projectIds },
+      }).lean();
+
+      res.status(200).json({
+        success: true,
+        userId,
+        organizations: userOrgs,
+        organizationIds: orgIds,
+        corporateLinks: corpLinks,
+        projectIds,
+        programProjects: programProjects.length,
+        data: {
+          userOrgs,
+          corpLinks,
+          projectIds,
+          programProjects,
+        },
+      });
+    } catch (error) {
+      logger.error("Debug error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Debug error",
+        error: error.message,
+      });
+    }
+  })
+);
+
+/**
+ * @route GET /debug/program-project/:programProjectId/steps
+ * @desc Debug route to check ProgramProjectStep data for a specific program project
+ * @access Private
+ */
+router.get(
+  "/debug/program-project/:programProjectId/steps",
+  asyncHandler(async (req, res) => {
+    try {
+      const { programProjectId } = req.params;
+
+      if (!mongoose.Types.ObjectId.isValid(programProjectId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid program project ID format",
+        });
+      }
+
+      const ProgramProjectStep = require("../../models/ProgramProjectStep");
+
+      // Get all steps for this program project
+      const steps = await ProgramProjectStep.find({
+        programProjectId: programProjectId,
+      })
+        .populate({
+          path: "stepId",
+          select: "name description number",
+          populate: {
+            path: "phaseId",
+            select: "name phaseNumber",
+          },
+        })
+        .sort({ createdAt: 1 });
+
+      // Get current active step
+      const currentStep = await ProgramProjectStep.findOne({
+        programProjectId: programProjectId,
+        status: { $in: ["pending_action", "pending_review", "completed"] },
+      })
+        .populate({
+          path: "stepId",
+          select: "name description number",
+          populate: {
+            path: "phaseId",
+            select: "name phaseNumber",
+          },
+        })
+        .sort({ createdAt: 1 });
+
+      res.status(200).json({
+        success: true,
+        programProjectId,
+        totalSteps: steps.length,
+        currentStep: currentStep,
+        allSteps: steps,
+        stepStatuses: steps.map((step) => ({
+          stepId: step.stepId._id,
+          stepName: step.stepId.name,
+          status: step.status,
+          phaseName: step.stepId.phaseId.name,
+          phaseNumber: step.stepId.phaseId.phaseNumber,
+        })),
+      });
+    } catch (error) {
+      logger.error("Debug steps error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Debug steps error",
+        error: error.message,
+      });
+    }
+  })
 );
 
 /**

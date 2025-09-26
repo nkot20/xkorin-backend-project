@@ -81,7 +81,7 @@ class AuthController {
           kcRoles: ["company_admin"],
         },
         institution: {
-          appRole: Roles.INSTITUTION_EMPLOYEE,
+          appRole: Roles.INSTITUTION_ADMIN,
           kcRoles: ["institution_employee"],
           kcFallbackRoles: ["institution_admin"],
         },
