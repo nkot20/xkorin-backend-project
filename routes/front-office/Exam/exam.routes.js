@@ -189,24 +189,28 @@ router.get(
  *             schema:
  *               type: object
  *               properties:
- *                 _id:
- *                   type: string
- *                 projectId:
- *                   type: string
- *                 usagerId:
- *                   type: string
- *                 corporateProjectId:
- *                   type: string
- *                 status:
- *                   type: string
- *                   enum: [todo, "in progress", completed]
- *                 score:
- *                   type: number
- *                 audited:
+ *                 success:
  *                   type: boolean
- *                 createdAt:
- *                   type: string
- *                   format: date-time
+ *                   example: true
+ *                 exam:
+ *                   type: object
+ *                   description: Raw exam document
+ *                 corporateProject:
+ *                   type: object
+ *                   nullable: true
+ *                   description: CorporateProject linking the organization to the project
+ *                 project:
+ *                   type: object
+ *                   nullable: true
+ *                   description: Project associated with the exam
+ *                 userOrganisation:
+ *                   type: object
+ *                   nullable: true
+ *                   description: UserOrganisation that owns the project/exam
+ *                 user:
+ *                   type: object
+ *                   nullable: true
+ *                   description: User tied to the UserOrganisation (or legacy usager data when applicable)
  *       404:
  *         description: Exam not found
  *       500:

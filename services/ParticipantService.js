@@ -20,6 +20,12 @@ const Usager = require("../models/Usager");
 const User = require("../models/User");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
 const MissingRequiredFieldError = require("../exceptions/participant/MissingRequiredFieldError");
+const ProgramStep = require("../models/ProgramStep");
+const ProgramProjectStep = require("../models/ProgramProjectStep");
+const UserOrganisation = require("../models/UserOrganisation");
+const Organization = require("../models/Organization");
+const Resources = require("../models/Resources");
+const ImprintService = require("./ImprintService");
 
 // Importation of the new error classes
 const InvalidIdError = require("../exceptions/participant/InvalidIdError");
@@ -141,13 +147,14 @@ class ParticipantService {
 
   /**
    * Get participants for a program with optional filters by phase and step
+   * Adds stage insights (candidature → eligibility, pre-selection → exam/index, selection → resources)
    * @param {Object} filters - Filter parameters
    * @param {string} filters.programId - Program ID
-   * @param {string} filters.phaseId - Optional: Filter by phase ID
-   * @param {string} filters.stepId - Optional: Filter by step ID
-   * @param {string} filters.status - Optional: Filter by participant status
-   * @param {number} filters.page - Page number for pagination
-   * @param {number} filters.limit - Items per page
+   * @param {string} [filters.phaseId] - Optional: Filter by phase ID
+   * @param {string} [filters.stepId] - Optional: Filter by step ID
+   * @param {string} [filters.status] - Optional: Filter by participant status
+   * @param {number} [filters.page] - Page number for pagination
+   * @param {number} [filters.limit] - Items per page
    * @returns {Promise<Object>} Participants with pagination data
    */
   async getParticipantsByProgramWithFilters(filters) {
@@ -161,295 +168,743 @@ class ParticipantService {
         limit = 20,
       } = filters;
 
-      logger.info(
-        `Getting participants for program ${programId} with filters:`,
-        {
-          phaseId,
-          stepId,
-          status,
-          page,
-          limit,
-        }
-      );
+      if (!isValidObjectId(programId)) {
+        throw new InvalidIdError();
+      }
 
-      // First, verify that the program exists
-      const program = await Program.findById(programId);
+      if (phaseId && !isValidObjectId(phaseId)) {
+        throw new InvalidIdError();
+      }
+
+      if (stepId && !isValidObjectId(stepId)) {
+        throw new InvalidIdError();
+      }
+
+      const programObjectId = new mongoose.Types.ObjectId(programId);
+      const phaseIdStr = phaseId ? phaseId.toString() : null;
+      const stepIdStr = stepId ? stepId.toString() : null;
+
+      const program = await Program.findById(programObjectId).lean();
       if (!program) {
         throw new ProgramNotFoundError();
       }
 
-      // Get participants with full relationship data
-      const pipeline = [
-        // 1. Match participants for the program
-        {
-          $match: {
-            programId: new mongoose.Types.ObjectId(programId),
-            ...(status && { status })
+      const participantQuery = {
+        programId: programObjectId,
+        ...(status && { status }),
+      };
+
+      const participantsRaw = await Participant.find(participantQuery)
+        .sort({ registeredAt: -1, createdAt: -1 })
+        .lean();
+
+      if (participantsRaw.length === 0) {
+        return {
+          participants: [],
+          totalCount: 0,
+          totalPages: 0,
+          currentPage: 0,
+        };
+      }
+
+      const participantEmails = participantsRaw
+        .map((participant) => participant.email)
+        .filter(Boolean);
+
+      const users =
+        participantEmails.length > 0
+          ? await User.find({ email: { $in: participantEmails } })
+              .select(
+                "_id name email role type status alreadyLogin isValided avatar keycloakId mobile_no country_code"
+              )
+              .lean()
+          : [];
+
+      const userMap = new Map(users.map((user) => [user.email, user]));
+      const userIds = users.map((user) => user._id);
+
+      const usagers =
+        userIds.length > 0
+          ? await Usager.find({ user_id: { $in: userIds } })
+              .select(
+                "_id user_id gender mobile_no matrimonial_status level_of_education function profil_id"
+              )
+              .lean()
+          : [];
+
+      const usagersByUserId = new Map();
+      const usagerIds = [];
+      for (const usager of usagers) {
+        usagerIds.push(usager._id);
+        if (Array.isArray(usager.user_id)) {
+          for (const uid of usager.user_id) {
+            const key = uid.toString();
+            if (!usagersByUserId.has(key)) {
+              usagersByUserId.set(key, []);
+            }
+            usagersByUserId.get(key).push(usager);
           }
-        },
+        }
+      }
 
-        // 2. Lookup ProgramProject
-        {
-          $lookup: {
-            from: "programprojects",
-            localField: "programId",
-            foreignField: "programId",
-            as: "programProjects"
-          }
-        },
+      const projects =
+        usagerIds.length > 0
+          ? await Project.find({ usagerId: { $in: usagerIds } })
+              .select(
+                "_id usagerId title activitySector description location marketAvailability financingNeeds createdAt updatedAt"
+              )
+              .lean()
+          : [];
 
-        // 3. Unwind program projects (assuming one project per participant)
-        {
-          $unwind: {
-            path: "$programProjects",
-            preserveNullAndEmptyArrays: true
-          }
-        },
+      const projectsByUsagerId = new Map();
+      const projectIds = [];
+      for (const project of projects) {
+        projectIds.push(project._id);
+        if (!project.usagerId) {
+          continue;
+        }
+        const key = project.usagerId.toString();
+        if (!projectsByUsagerId.has(key)) {
+          projectsByUsagerId.set(key, []);
+        }
+        projectsByUsagerId.get(key).push(project);
+      }
 
-        // 4. Lookup Project details
-        {
-          $lookup: {
-            from: "projects",
-            localField: "programProjects.projectId",
-            foreignField: "_id",
-            as: "project"
-          }
-        },
+      const programProjects =
+        projectIds.length > 0
+          ? await ProgramProject.find({
+              programId: programObjectId,
+              projectId: { $in: projectIds },
+            })
+              .select(
+                "_id programId projectId phases_status initialIndex lastIndex auditedIndex formData createdAt updatedAt"
+              )
+              .lean()
+          : [];
 
-        // 5. Lookup User details via project
-        {
-          $lookup: {
-            from: "users",
-            let: { projectUserId: { $arrayElemAt: ["$project.usagerId", 0] } },
-            pipeline: [
-              { $match: { $expr: { $eq: ["$_id", "$$projectUserId"] } } }
-            ],
-            as: "user"
-          }
-        },
+      const programProjectByProjectId = new Map();
+      const programProjectIds = [];
+      for (const programProject of programProjects) {
+        programProjectByProjectId.set(
+          programProject.projectId.toString(),
+          programProject
+        );
+        programProjectIds.push(programProject._id);
+      }
 
-        // 6. Lookup UserOrganisation
-        {
-          $lookup: {
-            from: "userorganizations",
-            let: { userId: { $arrayElemAt: ["$user._id", 0] } },
-            pipeline: [
-              { $match: { $expr: { $eq: ["$user_id", "$$userId"] } } }
-            ],
-            as: "userOrganisation"
-          }
-        },
+      const resources =
+        programProjectIds.length > 0
+          ? await Resources.find({
+              programProjectId: { $in: programProjectIds },
+            })
+              .select("-__v")
+              .lean()
+          : [];
+      const resourcesMap = new Map(
+        resources.map((resource) => [
+          resource.programProjectId.toString(),
+          resource,
+        ])
+      );
 
-        // 7. Lookup Organization
-        {
-          $lookup: {
-            from: "organizations",
-            let: { orgId: { $arrayElemAt: ["$userOrganisation.organisation_id", 0] } },
-            pipeline: [
-              { $match: { $expr: { $eq: ["$_id", "$$orgId"] } } }
-            ],
-            as: "organization"
-          }
-        },
+      const userOrganisations =
+        userIds.length > 0
+          ? await UserOrganisation.find({ user_id: { $in: userIds } })
+              .select(
+                "_id organisation_id user_id function role status createdAt updatedAt"
+              )
+              .lean()
+          : [];
 
-        // 8. Lookup ProgramProjectSteps for current step status
-        {
-          $lookup: {
-            from: "programprojectsteps",
-            let: { programProjectId: "$programProjects._id" },
-            pipeline: [
-              {
-                $match: {
-                  $expr: { $eq: ["$programProjectId", "$$programProjectId"] }
-                }
-              },
-              { $sort: { updatedAt: -1 } },
-              { $limit: 1 }
-            ],
-            as: "currentStepStatus"
-          }
-        },
+      const userOrganisationsByUserId = new Map();
+      const organisationIds = new Set();
+      for (const userOrganisation of userOrganisations) {
+        const key = userOrganisation.user_id.toString();
+        if (!userOrganisationsByUserId.has(key)) {
+          userOrganisationsByUserId.set(key, []);
+        }
+        userOrganisationsByUserId.get(key).push(userOrganisation);
+        if (userOrganisation.organisation_id) {
+          organisationIds.add(userOrganisation.organisation_id.toString());
+        }
+      }
 
-        // 9. Lookup ProgramSteps to get all program steps
-        {
-          $lookup: {
-            from: "programsteps",
-            let: { programId: "$programId" },
-            pipeline: [
-              {
-                $match: {
-                  $expr: { $eq: ["$programId", "$$programId"] }
-                }
-              },
-              {
-                $lookup: {
-                  from: "steps",
-                  localField: "step",
-                  foreignField: "_id",
-                  as: "stepDetails"
-                }
-              },
-              { $unwind: "$stepDetails" },
-              {
-                $lookup: {
-                  from: "phases",
-                  localField: "stepDetails.phaseId",
-                  foreignField: "_id",
-                  as: "phaseDetails"
-                }
-              },
-              { $unwind: "$phaseDetails" }
-            ],
-            as: "programSteps"
-          }
-        },
+      const organisations =
+        organisationIds.size > 0
+          ? await Organization.find({
+              _id: { $in: Array.from(organisationIds) },
+            })
+              .select(
+                "_id legalName commercialName address email phone status"
+              )
+              .lean()
+          : [];
+      const organisationMap = new Map(
+        organisations.map((organisation) => [
+          organisation._id.toString(),
+          organisation,
+        ])
+      );
 
-        // 10. Structure the final result
-        {
-          $project: {
-            _id: 1,
-            email: 1,
-            tel: 1,
-            status: 1,
-            eligibilityPercentage: 1,
-            registeredAt: 1,
-            promoterName: 1,
-            companyName: 1,
-            
-            // User information
-            user: {
-              $arrayElemAt: ["$user", 0]
-            },
-            
-            // Organization information
-            organization: {
-              $arrayElemAt: ["$organization", 0]
-            },
-            
-            // UserOrganisation information
-            userOrganisation: {
-              $arrayElemAt: ["$userOrganisation", 0]
-            },
-            
-            // Project information
-            project: {
-              $arrayElemAt: ["$project", 0]
-            },
-            
-            // Current project status from ProgramProjectSteps
-            projectStatus: {
-              currentStep: {
-                $arrayElemAt: [
-                  {
-                    $filter: {
-                      input: "$projectSteps",
-                      cond: { $ne: ["$$this.status", "locked"] }
-                    }
-                  },
-                  -1
-                ]
-              },
-              allSteps: "$projectSteps"
-            },
-            
-            createdAt: 1,
-            updatedAt: 1
-          }
-        },
+      const programProjectSteps =
+        programProjectIds.length > 0
+          ? await ProgramProjectStep.find({
+              programProjectId: { $in: programProjectIds },
+            })
+              .select(
+                "_id programProjectId stepId status metadata completedAt rejectedAt updatedAt createdAt"
+              )
+              .lean()
+          : [];
+      const programProjectStepsMap = new Map();
+      for (const stepDoc of programProjectSteps) {
+        const key = stepDoc.programProjectId.toString();
+        if (!programProjectStepsMap.has(key)) {
+          programProjectStepsMap.set(key, []);
+        }
+        programProjectStepsMap.get(key).push(stepDoc);
+      }
 
-        // 11. Apply step/phase filters if provided
-        ...(stepId ? [{
-          $match: {
-            "projectStatus.currentStep.stepId": new mongoose.Types.ObjectId(stepId)
-          }
-        }] : []),
+      const exams =
+        projectIds.length > 0
+          ? await Exam.find({ projectId: { $in: projectIds } })
+              .select(
+                "_id projectId programId usagerId status score audited createdAt updatedAt"
+              )
+              .sort({ createdAt: -1 })
+              .lean()
+          : [];
+      const examsByProjectId = new Map();
+      for (const exam of exams) {
+        const key = exam.projectId?.toString();
+        if (!key) {
+          continue;
+        }
+        if (!examsByProjectId.has(key)) {
+          examsByProjectId.set(key, exam);
+        }
+      }
 
-        // 12. Sort by registration date
-        { $sort: { registeredAt: -1 } }
-      ];
+      const programStepsRaw = await ProgramStep.find({ programId: programObjectId })
+        .populate({
+          path: "step",
+          populate: { path: "phaseId", model: "Phase" },
+        })
+        .sort({ startDate: 1 })
+        .lean();
 
-      // Add pagination
-      const skip = (parseInt(page) - 1) * parseInt(limit);
-      pipeline.push({ $skip: skip });
-      pipeline.push({ $limit: parseInt(limit) });
-
-      // Add final projection to shape the response
-      pipeline.push({
-        $project: {
-          _id: 1,
-          email: 1,
-          tel: 1,
-          programId: 1,
-          promoterName: 1,
-          companyName: 1,
-          status: 1,
-          registeredAt: 1,
-          eligibilityPercentage: 1,
-          createdAt: 1,
-          updatedAt: 1,
-          currentProject: {
-            _id: { $arrayElemAt: ["$programProjects._id", 0] },
-            projectId: { $arrayElemAt: ["$programProjects.projectId", 0] },
-            phases_status: { $arrayElemAt: ["$programProjects.phases_status", 0] },
-          },
-          currentStepInfo: {
-            stepStatus: { $arrayElemAt: ["$currentStepStatus.status", 0] },
-            statusData: { $arrayElemAt: ["$currentStepStatus.metadata", 0] },
-            updatedAt: { $arrayElemAt: ["$currentStepStatus.updatedAt", 0] },
-          },
-          programSteps: {
-            $map: {
-              input: "$programSteps",
-              as: "step",
-              in: {
-                stepId: "$$step.stepDetails._id",
-                stepName: "$$step.stepDetails.name",
-                phaseId: "$$step.phaseDetails._id",
-                phaseName: "$$step.phaseDetails.name",
-                phaseNumber: "$$step.phaseDetails.number",
-                startDate: "$$step.startDate",
-                endDate: "$$step.endDate",
-              },
-            },
-          },
-        },
+      const stepDescriptors = programStepsRaw.map((programStep) => {
+        const step = programStep.step || {};
+        const phase = step.phaseId || {};
+        return {
+          programStepId: programStep._id,
+          stepId: step._id,
+          stepName: step.name,
+          stepDescription: step.description,
+          stepNumber: step.number,
+          phaseId: phase._id,
+          phaseName: phase.name,
+          phaseNumber: phase.number,
+          phaseDescription: phase.description,
+          startDate: programStep.startDate,
+          endDate: programStep.endDate,
+          statut: programStep.statut,
+          durationInDays: programStep.durationInDays,
+        };
       });
 
-      // 6. Count total documents for pagination
-      const countPipeline = [...pipeline, { $count: "total" }];
-      const countResult = await Participant.aggregate(countPipeline);
-      const totalCount = countResult.length > 0 ? countResult[0].total : 0;
+      const normalizeLabel = (value) =>
+        (value || "")
+          .toString()
+          .normalize("NFD")
+          .replace(/\p{Diacritic}/gu, "")
+          .toLowerCase();
 
-      // 7. Add pagination
-      pipeline.push({ $sort: { createdAt: -1 } });
-      pipeline.push({ $skip: (page - 1) * limit });
-      pipeline.push({ $limit: limit });
+      const stagePatterns = {
+        candidature: [/candid/, /application/, /apply/],
+        preSelection: [
+          /pre[-\s]?selection/,
+          /pre[-\s]?select/,
+          /preselected/,
+          /preselection/,
+        ],
+        selection: [/^selection$/, /final selection/, /selected$/, /selection finale/],
+      };
 
-      // 8. Execute the aggregation
-      const participants = await Participant.aggregate(pipeline);
+      const pickStageStep = (stageKey, usedStepIds) => {
+        const patterns = stagePatterns[stageKey] || [];
+        const matched = stepDescriptors.find((descriptor) => {
+          if (!descriptor.stepId) return false;
+          if (usedStepIds.has(descriptor.stepId.toString())) return false;
+          const label = normalizeLabel(descriptor.stepName);
+          return patterns.some((pattern) => pattern.test(label));
+        });
+        if (matched) {
+          usedStepIds.add(matched.stepId.toString());
+          return matched;
+        }
 
-      const totalPages = Math.ceil(totalCount / limit);
+        const sorted = stepDescriptors
+          .filter(
+            (descriptor) =>
+              descriptor.stepId &&
+              !usedStepIds.has(descriptor.stepId.toString())
+          )
+          .sort((a, b) => {
+            const aNum =
+              typeof a.stepNumber === "number" ? a.stepNumber : Number.MAX_SAFE_INTEGER;
+            const bNum =
+              typeof b.stepNumber === "number" ? b.stepNumber : Number.MAX_SAFE_INTEGER;
+            if (aNum === bNum) {
+              return new Date(a.startDate || 0) - new Date(b.startDate || 0);
+            }
+            return aNum - bNum;
+          });
+
+        const fallback = sorted[0] || null;
+        if (fallback) {
+          usedStepIds.add(fallback.stepId.toString());
+        }
+        return fallback;
+      };
+
+      const usedStageStepIds = new Set();
+      const stageStepMapping = {
+        candidature: pickStageStep("candidature", usedStageStepIds),
+        preSelection: pickStageStep("preSelection", usedStageStepIds),
+        selection: pickStageStep("selection", usedStageStepIds),
+      };
+
+      const getPhaseStatus = (programProjectDoc, targetPhaseId) => {
+        if (!programProjectDoc || !targetPhaseId) {
+          return null;
+        }
+        const phaseEntry = (programProjectDoc.phases_status || []).find(
+          (phase) =>
+            phase.phaseId &&
+            phase.phaseId.toString() === targetPhaseId.toString()
+        );
+        if (!phaseEntry) {
+          return null;
+        }
+        return {
+          status: phaseEntry.status || null,
+          steps: phaseEntry.steps || [],
+        };
+      };
+
+      const getStepStatus = (programProjectId, targetStepId) => {
+        if (!programProjectId || !targetStepId) {
+          return null;
+        }
+        const steps = programProjectStepsMap.get(programProjectId.toString());
+        if (!steps) {
+          return null;
+        }
+        const stepEntry = steps.find(
+          (step) =>
+            step.stepId &&
+            step.stepId.toString() === targetStepId.toString()
+        );
+        if (!stepEntry) {
+          return null;
+        }
+        return {
+          status: stepEntry.status || null,
+          metadata: stepEntry.metadata || null,
+          completedAt: stepEntry.completedAt || null,
+          rejectedAt: stepEntry.rejectedAt || null,
+          updatedAt: stepEntry.updatedAt || null,
+        };
+      };
+
+      const buildPhaseInfo = (descriptor, phaseStatusInfo) => {
+        if (!descriptor?.phaseId) {
+          return null;
+        }
+        return {
+          _id: descriptor.phaseId,
+          name: descriptor.phaseName || null,
+          number: descriptor.phaseNumber || null,
+          description: descriptor.phaseDescription || null,
+          status: phaseStatusInfo?.status || null,
+        };
+      };
+
+      const determineGlobalIndexCategory = (score) => {
+        if (typeof score !== "number") {
+          return "";
+        }
+        const ranges = [
+          { min: 5815.001, max: 6080, name: "O-AAA" },
+          { min: 5551.001, max: 5815, name: "O-AA+" },
+          { min: 5286.001, max: 5551, name: "O-AA" },
+          { min: 5022.001, max: 5286, name: "O-AA-" },
+          { min: 4758.001, max: 5022, name: "O-A+" },
+          { min: 4758, max: 4758, name: "O-A" },
+          { min: 4493, max: 4493, name: "O-A-" },
+          { min: 4229, max: 4229, name: "O-BBB+" },
+          { min: 3965, max: 3965, name: "O-BBB" },
+          { min: 3700, max: 3700, name: "O-BBB-" },
+          { min: 3172.001, max: 3436, name: "O-BB+" },
+          { min: 2907.001, max: 3172, name: "O-BB" },
+          { min: 2643.001, max: 2907, name: "O-BB-" },
+          { min: 2379.001, max: 2643, name: "O-B+" },
+          { min: 2114.001, max: 2379, name: "O-B" },
+          { min: 1850.001, max: 2114, name: "O-B-" },
+          { min: 1586.001, max: 1850, name: "O-CCC+" },
+          { min: 1321.001, max: 1586, name: "O-CCC" },
+          { min: 1057.001, max: 1321, name: "O-CC" },
+          { min: 793.001, max: 1057, name: "O-C" },
+          { min: 528.001, max: 793, name: "O-DDD" },
+          { min: 264.001, max: 528, name: "O-DD" },
+          { min: 0, max: 264, name: "O-D" },
+        ];
+
+        for (const range of ranges) {
+          if (score >= range.min && score <= range.max) {
+            return range.name || "";
+          }
+        }
+
+        return "";
+      };
+
+      const indexCache = new Map();
+      const enrichedParticipants = [];
+
+      for (const participant of participantsRaw) {
+        const { __v, debug: _deprecatedDebug, ...participantBase } = participant;
+
+        const user = participant.email ? userMap.get(participant.email) || null : null;
+        const userIdKey = user?._id ? user._id.toString() : null;
+
+        const relatedUserOrganisations =
+          userIdKey && userOrganisationsByUserId.has(userIdKey)
+            ? userOrganisationsByUserId.get(userIdKey)
+            : [];
+
+        const organisationsForParticipant = relatedUserOrganisations
+          .map((userOrganisation) =>
+            organisationMap.get(userOrganisation.organisation_id?.toString())
+          )
+          .filter(Boolean);
+
+        const usagersForUser =
+          userIdKey && usagersByUserId.has(userIdKey)
+            ? usagersByUserId.get(userIdKey)
+            : [];
+
+        let linkedProject = null;
+        let linkedProgramProject = null;
+        let linkedUsager = null;
+
+        for (const usager of usagersForUser) {
+          const candidateProjects =
+            projectsByUsagerId.get(usager._id.toString()) || [];
+          for (const project of candidateProjects) {
+            const candidateProgramProject = programProjectByProjectId.get(
+              project._id.toString()
+            );
+            if (candidateProgramProject) {
+              linkedProject = project;
+              linkedProgramProject = candidateProgramProject;
+              linkedUsager = usager;
+              break;
+            }
+          }
+          if (linkedProgramProject) {
+            break;
+          }
+        }
+
+        if (!linkedProgramProject && programProjects.length === 1) {
+          linkedProgramProject = programProjects[0];
+          if (!linkedProject) {
+            linkedProject = projects.find(
+              (projectDoc) =>
+                projectDoc._id.toString() ===
+                linkedProgramProject.projectId.toString()
+            );
+          }
+        }
+
+        const programProjectIdStr = linkedProgramProject?._id
+          ? linkedProgramProject._id.toString()
+          : null;
+
+        const candidatureStep = stageStepMapping.candidature;
+        const preSelectionStep = stageStepMapping.preSelection;
+        const selectionStep = stageStepMapping.selection;
+
+        const candidatureStatus = candidatureStep
+          ? getStepStatus(programProjectIdStr, candidatureStep.stepId)
+          : null;
+        const preSelectionStatus = preSelectionStep
+          ? getStepStatus(programProjectIdStr, preSelectionStep.stepId)
+          : null;
+        const selectionStatus = selectionStep
+          ? getStepStatus(programProjectIdStr, selectionStep.stepId)
+          : null;
+
+        const candidaturePhaseStatus = candidatureStep
+          ? getPhaseStatus(linkedProgramProject, candidatureStep.phaseId)
+          : null;
+        const preSelectionPhaseStatus = preSelectionStep
+          ? getPhaseStatus(linkedProgramProject, preSelectionStep.phaseId)
+          : null;
+        const selectionPhaseStatus = selectionStep
+          ? getPhaseStatus(linkedProgramProject, selectionStep.phaseId)
+          : null;
+
+        let examInfo = null;
+        let populationIndex = null;
+        let indexCategory = null;
+
+        if (linkedProject && preSelectionStep) {
+          const exam = examsByProjectId.get(linkedProject._id.toString());
+          if (exam) {
+            examInfo = exam;
+            const examIdStr = exam._id.toString();
+
+            if (!indexCache.has(examIdStr)) {
+              try {
+                const indexComputation =
+                  await ImprintService.calculateProgramPopulationIndex(
+                    exam._id,
+                    programObjectId
+                  );
+                indexCache.set(examIdStr, { ok: true, data: indexComputation });
+              } catch (calculationError) {
+                logger.warn(
+                  `Unable to calculate program population index for exam ${examIdStr}: ${calculationError.message}`
+                );
+                indexCache.set(examIdStr, {
+                  ok: false,
+                  error: calculationError,
+                });
+              }
+            }
+
+            const cachedIndex = indexCache.get(examIdStr);
+            if (cachedIndex.ok && cachedIndex.data) {
+              populationIndex = {
+                examId: exam._id,
+                globalIndex: cachedIndex.data.globalIndex,
+                category: cachedIndex.data.category,
+                imprintIndexes: cachedIndex.data.imprintIndexes,
+              };
+              indexCategory = cachedIndex.data.category;
+            }
+          }
+        }
+
+        const initialIndex = linkedProgramProject?.initialIndex || null;
+        if (!populationIndex && initialIndex && typeof initialIndex.score === "number") {
+          const derivedCategory = determineGlobalIndexCategory(initialIndex.score);
+          populationIndex = {
+            examId: initialIndex.examId || null,
+            globalIndex: initialIndex.score,
+            category: derivedCategory,
+          };
+          indexCategory = derivedCategory;
+        }
+
+        const resourcesForProject = programProjectIdStr
+          ? resourcesMap.get(programProjectIdStr) || null
+          : null;
+
+        const sanitizedUser = user
+          ? {
+              _id: user._id,
+              name: user.name,
+              email: user.email,
+              role: user.role,
+              type: user.type,
+              status: user.status,
+              alreadyLogin: user.alreadyLogin,
+              isValided: user.isValided,
+              avatar: user.avatar,
+              keycloakId: user.keycloakId,
+              mobile_no: user.mobile_no,
+              country_code: user.country_code,
+            }
+          : null;
+
+        const sanitizedUsager = linkedUsager
+          ? {
+              _id: linkedUsager._id,
+              gender: linkedUsager.gender,
+              mobile_no: linkedUsager.mobile_no,
+              matrimonial_status: linkedUsager.matrimonial_status,
+              level_of_education: linkedUsager.level_of_education,
+              function: linkedUsager.function,
+              profil_id: linkedUsager.profil_id,
+              user_id: linkedUsager.user_id,
+            }
+          : null;
+
+        const sanitizedProject = linkedProject
+          ? {
+              _id: linkedProject._id,
+              usagerId: linkedProject.usagerId,
+              title: linkedProject.title,
+              activitySector: linkedProject.activitySector,
+              description: linkedProject.description,
+              location: linkedProject.location,
+              marketAvailability: linkedProject.marketAvailability,
+              financingNeeds: linkedProject.financingNeeds,
+              createdAt: linkedProject.createdAt,
+              updatedAt: linkedProject.updatedAt,
+            }
+          : null;
+
+        const sanitizedUserOrganisations = relatedUserOrganisations.map(
+          (userOrganisation) => ({
+            _id: userOrganisation._id,
+            organisation_id: userOrganisation.organisation_id,
+            user_id: userOrganisation.user_id,
+            function: userOrganisation.function,
+            role: userOrganisation.role,
+            status: userOrganisation.status,
+            createdAt: userOrganisation.createdAt,
+            updatedAt: userOrganisation.updatedAt,
+          })
+        );
+
+        const candidatureStage = candidatureStep
+          ? {
+              step: candidatureStep,
+              phase: buildPhaseInfo(candidatureStep, candidaturePhaseStatus),
+              status: candidatureStatus,
+              eligibilityPercentage: participant.eligibilityPercentage || 0,
+              registeredAt: participant.registeredAt || null,
+            }
+          : null;
+
+        const preSelectionStage = preSelectionStep
+          ? {
+              step: preSelectionStep,
+              phase: buildPhaseInfo(preSelectionStep, preSelectionPhaseStatus),
+              status: preSelectionStatus,
+              exam: examInfo,
+              initialIndex,
+              lastIndex: linkedProgramProject?.lastIndex || null,
+              auditedIndex: linkedProgramProject?.auditedIndex || null,
+              populationIndex,
+              category:
+                indexCategory ||
+                populationIndex?.category ||
+                null,
+            }
+          : null;
+
+        const selectionStage = selectionStep
+          ? {
+              step: selectionStep,
+              phase: buildPhaseInfo(selectionStep, selectionPhaseStatus),
+              status: selectionStatus,
+              resources: resourcesForProject,
+            }
+          : null;
+
+        const currentProjectSummary = linkedProgramProject
+          ? {
+              programProjectId: linkedProgramProject._id,
+              projectId: linkedProgramProject.projectId,
+              phasesStatus: linkedProgramProject.phases_status || [],
+              initialIndex: linkedProgramProject.initialIndex || null,
+              lastIndex: linkedProgramProject.lastIndex || null,
+              auditedIndex: linkedProgramProject.auditedIndex || null,
+              formData: linkedProgramProject.formData || {},
+              createdAt: linkedProgramProject.createdAt,
+              updatedAt: linkedProgramProject.updatedAt,
+            }
+          : null;
+
+        let includeParticipant = true;
+
+        if (phaseIdStr) {
+          includeParticipant =
+            linkedProgramProject &&
+            (linkedProgramProject.phases_status || []).some(
+              (phaseEntry) =>
+                phaseEntry.phaseId &&
+                phaseEntry.phaseId.toString() === phaseIdStr
+            );
+        }
+
+        if (includeParticipant && stepIdStr) {
+          if (!programProjectIdStr) {
+            includeParticipant = false;
+          } else {
+            const stepsForProject =
+              programProjectStepsMap.get(programProjectIdStr) || [];
+            includeParticipant = stepsForProject.some(
+              (stepDoc) =>
+                stepDoc.stepId && stepDoc.stepId.toString() === stepIdStr
+            );
+          }
+        }
+
+        if (!includeParticipant) {
+          continue;
+        }
+
+        enrichedParticipants.push({
+          ...participantBase,
+          user: sanitizedUser,
+          userOrganisations: sanitizedUserOrganisations,
+          organizations: organisationsForParticipant,
+          usager: sanitizedUsager,
+          project: sanitizedProject,
+          currentProject: currentProjectSummary,
+          stages: {
+            candidature: candidatureStage,
+            preSelection: preSelectionStage,
+            selection: selectionStage,
+          },
+          availableSteps: stepDescriptors,
+        });
+      }
+
+      const totalCount = enrichedParticipants.length;
+      const limitNum = parseInt(limit, 10);
+      const pageNum = parseInt(page, 10);
+      const totalPages =
+        totalCount === 0 ? 0 : Math.ceil(totalCount / limitNum);
+      const safePage =
+        totalPages === 0 ? 0 : Math.min(Math.max(pageNum, 1), totalPages);
+      const startIndex = safePage === 0 ? 0 : (safePage - 1) * limitNum;
+      const paginatedParticipants =
+        totalCount === 0
+          ? []
+          : enrichedParticipants.slice(startIndex, startIndex + limitNum);
 
       logger.info(
-        `Found ${participants.length} participants (${totalCount} total) for program ${programId}`
+        `Found ${paginatedParticipants.length} participants (filtered total: ${totalCount}) for program ${programId}`
       );
 
       return {
-        participants,
+        participants: paginatedParticipants,
         totalCount,
         totalPages,
-        currentPage: page,
+        currentPage: safePage,
       };
     } catch (error) {
       logger.error(
         `Failed to get participants with filters: ${error.message}`,
         {
           filters,
-          error: error.stack,
+          stack: error.stack,
         }
       );
 
       if (error instanceof ProgramNotFoundError) {
+        throw error;
+      }
+
+      if (error instanceof InvalidIdError) {
         throw error;
       }
 

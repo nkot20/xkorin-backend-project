@@ -7,6 +7,8 @@ const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const InvalidProgramIdFormatError = require("../exceptions/InvalidProgramIdFormatError");
 const CriteriaEligibility = require("../models/CriteriaEligibility");
+const StandardField = require("../models/StandardField");
+const Option = require("../models/Option");
 const User = require("../models/User");
 const Usager = require("../models/Usager");
 const PhaseProgram = require("../models/PhaseProgram");
@@ -482,7 +484,6 @@ class ProgramController {
   async getEligibilityCriteria(req, res) {
     try {
       const { programId } = req.params;
-      const { userId } = req.query;
 
       // Check if program exists
       const program = await Program.findById(programId);
@@ -497,84 +498,119 @@ class ProgramController {
       const eligibilityCriteria = await CriteriaEligibility.find({
         programId,
         isActive: true,
-      })
-        .populate("standardFieldId")
-        .populate("optionId");
+      }).lean();
 
       if (!eligibilityCriteria || eligibilityCriteria.length === 0) {
         return res.status(200).json({
           success: true,
           message: "No eligibility criteria defined for this program",
           criteria: [],
+          summary: {
+            totalCriteria: 0,
+            activeCriteria: 0,
+            applicantCriteria: 0,
+            projectCriteria: 0,
+          },
         });
       }
 
-      // If userId is provided, get user information
-      let userFields = {};
-      if (userId) {
-        const user = await User.findById(userId);
-        const usager = await Usager.findOne({ user_id: userId });
+      // Fetch referenced standard fields and options in bulk
+      const standardFieldIds = [
+        ...new Set(
+          eligibilityCriteria
+            .map((criterion) =>
+              criterion.standardFieldId ? criterion.standardFieldId.toString() : null
+            )
+            .filter(Boolean)
+        ),
+      ];
 
-        if (user && usager) {
-          userFields = {
-            ...user.toObject(),
-            ...usager.toObject(),
-          };
+      const optionIds = [
+        ...new Set(
+          eligibilityCriteria
+            .map((criterion) =>
+              criterion.optionId ? criterion.optionId.toString() : null
+            )
+            .filter(Boolean)
+        ),
+      ];
 
-          // Remove sensitive fields
-          delete userFields.password;
-          delete userFields.salt;
-          delete userFields.resetToken;
-          delete userFields.resetTokenExpiration;
-          delete userFields.validationToken;
-          delete userFields.validationExpirationToken;
-        }
-      }
+      const [standardFields, options] = await Promise.all([
+        standardFieldIds.length
+          ? StandardField.find({ _id: { $in: standardFieldIds } }).lean()
+          : [],
+        optionIds.length
+          ? Option.find({ _id: { $in: optionIds } }).lean()
+          : [],
+      ]);
 
-      // Transform criteria for frontend
+      const standardFieldMap = new Map(
+        standardFields.map((field) => [field._id.toString(), field])
+      );
+      const optionMap = new Map(
+        options.map((option) => [option._id.toString(), option])
+      );
+
       const formattedCriteria = eligibilityCriteria.map((criterion) => {
-        const standardField = criterion.standardFieldId;
-        const option = criterion.optionId;
-        const fieldName = standardField.name;
+        const field = criterion.standardFieldId
+          ? standardFieldMap.get(criterion.standardFieldId.toString())
+          : null;
+        const option = criterion.optionId
+          ? optionMap.get(criterion.optionId.toString())
+          : null;
 
-        // Check if value is available in user data
-        const userValue = userFields[fieldName];
-        const hasUserValue = userValue !== undefined && userValue !== null;
+        const fieldLabel = field?.name || criterion.name || null;
+        const fieldDescription =
+          criterion.description || field?.description || null;
 
         return {
           id: criterion._id,
-          fieldId: standardField._id,
-          fieldName: fieldName,
-          displayName: criterion.name || standardField.name,
-          description: criterion.description || standardField.description,
-          type: standardField.type,
-          options: standardField.options,
-          validationRules: criterion.validationRules,
-          userValue: hasUserValue ? userValue : null,
-          isPreFilled: hasUserValue,
-          // Include weight information from optionId
-          weight: option ? option.value : 3, // Default weight if option not found
+          programId: criterion.programId,
+          entity: criterion.entity || "applicant",
+          isActive: criterion.isActive,
+          field: {
+            id: criterion.standardFieldId || null,
+            key: field?.key || null,
+            name: fieldLabel,
+            label: field?.label || fieldLabel,
+            type: field?.type || null,
+            dataType: field?.dataType || null,
+            description: fieldDescription,
+          },
           option: option
             ? {
                 id: option._id,
                 value: option.value,
-                label: option.fr || option.en || "No label",
+                label: option.fr || option.en,
                 isImportant: option.isItImportant,
               }
             : null,
+          validationRules: (criterion.validationRules || []).map((rule) => ({
+            type: rule.type,
+            value: rule.value ?? null,
+            values: rule.values || [],
+            errorMessage: rule.errorMessage || null,
+          })),
+          createdAt: criterion.createdAt,
+          updatedAt: criterion.updatedAt,
         };
       });
+
+      const summary = {
+        totalCriteria: formattedCriteria.length,
+        activeCriteria: formattedCriteria.filter((c) => c.isActive).length,
+        applicantCriteria: formattedCriteria.filter(
+          (c) => c.entity === "applicant"
+        ).length,
+        projectCriteria: formattedCriteria.filter(
+          (c) => c.entity === "project"
+        ).length,
+      };
 
       return res.status(200).json({
         success: true,
         criteria: formattedCriteria,
-        summary: {
-          totalCriteria: formattedCriteria.length,
-          preFilledCriteria: formattedCriteria.filter((c) => c.isPreFilled)
-            .length,
-          remainingToFill: formattedCriteria.filter((c) => !c.isPreFilled)
-            .length,
-        },
+        summary,
       });
     } catch (error) {
       return res.status(500).json({

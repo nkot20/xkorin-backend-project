@@ -258,6 +258,60 @@ router.get(
  * @access Public
  * @param {string} programId - The ID of the program
  */
+/**
+ * @swagger
+ * /front-office/program/{programId}/eligibility-criteria:
+ *   get:
+ *     summary: Get eligibility criteria for a program
+ *     tags: [Program (Front Office)]
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the program
+ *       - in: query
+ *         name: userId
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Optional user identifier for future prefill use
+ *     responses:
+ *       200:
+ *         description: Eligibility criteria retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 criteria:
+ *                   type: array
+ *                   items:
+ *                     $ref: "#/components/schemas/EligibilityCriterion"
+ *                 summary:
+ *                   type: object
+ *                   properties:
+ *                     totalCriteria:
+ *                       type: integer
+ *                       example: 3
+ *                     activeCriteria:
+ *                       type: integer
+ *                       example: 3
+ *                     applicantCriteria:
+ *                       type: integer
+ *                       example: 2
+ *                     projectCriteria:
+ *                       type: integer
+ *                       example: 1
+ *       404:
+ *         description: Program not found
+ *       500:
+ *         description: Internal server error
+ */
 router.get(
   "/:programId/eligibility-criteria",
   asyncHandler(ProgramController.getEligibilityCriteria)

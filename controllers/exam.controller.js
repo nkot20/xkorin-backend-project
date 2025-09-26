@@ -179,7 +179,7 @@ class ExamController {
     try {
       const examId = req.params.examId;
       const examDetails = await ExamService.getExamById(examId);
-      res.status(200).json(examDetails);
+      res.status(200).json({ success: true, ...examDetails });
     } catch (error) {
       logger.error("Error in getExamDetailsById controller:", error.message);
       if (error instanceof CustomError) {
