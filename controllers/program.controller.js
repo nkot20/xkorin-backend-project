@@ -519,7 +519,9 @@ class ProgramController {
         ...new Set(
           eligibilityCriteria
             .map((criterion) =>
-              criterion.standardFieldId ? criterion.standardFieldId.toString() : null
+              criterion.standardFieldId
+                ? criterion.standardFieldId.toString()
+                : null
             )
             .filter(Boolean)
         ),
@@ -539,9 +541,7 @@ class ProgramController {
         standardFieldIds.length
           ? StandardField.find({ _id: { $in: standardFieldIds } }).lean()
           : [],
-        optionIds.length
-          ? Option.find({ _id: { $in: optionIds } }).lean()
-          : [],
+        optionIds.length ? Option.find({ _id: { $in: optionIds } }).lean() : [],
       ]);
 
       const standardFieldMap = new Map(
@@ -602,9 +602,8 @@ class ProgramController {
         applicantCriteria: formattedCriteria.filter(
           (c) => c.entity === "applicant"
         ).length,
-        projectCriteria: formattedCriteria.filter(
-          (c) => c.entity === "project"
-        ).length,
+        projectCriteria: formattedCriteria.filter((c) => c.entity === "project")
+          .length,
       };
 
       return res.status(200).json({
@@ -730,26 +729,59 @@ class ProgramController {
   async getUserCandidatures(req, res) {
     try {
       const programId = req.params.programId;
-      const usagerId = req.params.userId || req.params.usagerId;
-      let candidatures;
-      const maybeUser = mongoose.Types.ObjectId.isValid(usagerId)
-        ? await User.findById(usagerId).lean()
-        : null;
-      if (maybeUser) {
-        candidatures = await ProgramService.getUserCandidaturesByUser(
-          programId,
-          maybeUser._id
-        );
-      } else {
-        candidatures = await ProgramService.getUserCandidatures(
-          programId,
-          usagerId
-        );
+      const userId = req.params.userId || req.params.usagerId;
+
+      // Validate parameters
+      if (!programId || !userId) {
+        return res.status(400).json({
+          success: false,
+          message: "Program ID and User ID are required",
+        });
       }
-      res.status(200).json({ candidatures });
+
+      // Validate ObjectId formats
+      if (
+        !mongoose.Types.ObjectId.isValid(programId) ||
+        !mongoose.Types.ObjectId.isValid(userId)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid ID format",
+        });
+      }
+
+      logger.info(
+        `Fetching candidatures for user ${userId} in program ${programId}`
+      );
+
+      // Check if user exists
+      const user = await User.findById(userId).lean();
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: "User not found",
+        });
+      }
+
+      // Get candidatures for the specific program
+      const candidatures = await ProgramService.getUserCandidaturesByUser(
+        programId,
+        userId
+      );
+
+      logger.info(
+        `Found ${candidatures.length} candidatures for user ${userId} in program ${programId}`
+      );
+
+      res.status(200).json({
+        success: true,
+        candidatures,
+        count: candidatures.length,
+      });
     } catch (error) {
       logger.error("Error fetching user candidatures:", error);
       res.status(500).json({
+        success: false,
         message: "Erreur lors de la récupération des candidatures",
         error: error.message,
       });
@@ -763,25 +795,56 @@ class ProgramController {
    */
   async getAllUserCandidatures(req, res) {
     try {
-      const usagerId = req.params.userId || req.params.usagerId;
-      let candidatures;
-      const maybeUser = mongoose.Types.ObjectId.isValid(usagerId)
-        ? await User.findById(usagerId).lean()
-        : null;
-      if (maybeUser) {
-        candidatures = await ProgramService.getAllUserCandidaturesByUser(
-          maybeUser._id
-        );
-      } else {
-        candidatures = await ProgramService.getAllUserCandidatures(usagerId);
+      const userId = req.params.userId || req.params.usagerId;
+
+      // Validate user ID
+      if (!userId) {
+        return res.status(400).json({
+          success: false,
+          message: "User ID is required",
+        });
       }
-      res.status(200).json({ candidatures });
+
+      // Validate ObjectId format
+      if (!mongoose.Types.ObjectId.isValid(userId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid user ID format",
+        });
+      }
+
+      logger.info(`Fetching candidatures for user: ${userId}`);
+
+      // Check if user exists
+      const user = await User.findById(userId).lean();
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: "User not found",
+        });
+      }
+
+      // Get candidatures using the new UserOrganisation-based method
+      const candidatures = await ProgramService.getAllUserCandidaturesByUser(
+        userId
+      );
+
+      logger.info(
+        `Found ${candidatures.length} candidatures for user: ${userId}`
+      );
+
+      res.status(200).json({
+        success: true,
+        candidatures,
+        count: candidatures.length,
+      });
     } catch (error) {
       logger.error("Error fetching all user candidatures:", error);
 
       // Handle specific error types
       if (error instanceof CustomError) {
         return res.status(error.status).json({
+          success: false,
           code: error.code,
           message: error.getMessage(req.lang || "en"),
         });
@@ -789,6 +852,7 @@ class ProgramController {
 
       // Default error response
       res.status(500).json({
+        success: false,
         message: "Erreur lors de la récupération des candidatures",
         error: error.message,
       });
