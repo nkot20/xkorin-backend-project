@@ -782,7 +782,7 @@ class ProgramController {
       logger.error("Error fetching user candidatures:", error);
       res.status(500).json({
         success: false,
-        message: "Erreur lors de la récupération des candidatures",
+        message: "Error fetching user candidatures: " + error.message,
         error: error.message,
       });
     }
@@ -853,7 +853,7 @@ class ProgramController {
       // Default error response
       res.status(500).json({
         success: false,
-        message: "Erreur lors de la récupération des candidatures",
+        message: "Error fetching all user candidatures: " + error.message,
         error: error.message,
       });
     }
@@ -912,7 +912,7 @@ class ProgramController {
 
       // Default error response
       res.status(500).json({
-        message: "Erreur lors de la récupération des détails de la candidature",
+        message: "Error fetching candidature details: " + error.message,
         error: error.message,
       });
     }
