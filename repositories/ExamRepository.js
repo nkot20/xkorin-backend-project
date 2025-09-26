@@ -25,6 +25,16 @@ class ExamRepository {
     return await Exam.find({ projectId: { $in: projectIds } }).exec();
   }
 
+  async findByCorporateProjectIds(corporateProjectIds) {
+    if (!Array.isArray(corporateProjectIds) || corporateProjectIds.length === 0) {
+      return [];
+    }
+
+    return await Exam.find({
+      corporateProjectId: { $in: corporateProjectIds },
+    }).exec();
+  }
+
   async findByPersonId(personId) {
     return await Exam.find({ personId }).sort({ createdAt: -1 }).exec();
   }

@@ -1447,8 +1447,8 @@ class DashboardUsagerService {
         return { ...defaultResponse };
       }
 
-      const projectIds = Array.from(projectIdSet).map((id) =>
-        new mongoose.Types.ObjectId(id)
+      const projectIds = Array.from(projectIdSet).map(
+        (id) => new mongoose.Types.ObjectId(id)
       );
 
       // Get all program projects for these projects

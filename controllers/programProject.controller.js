@@ -491,16 +491,18 @@ class ProgramProjectController {
    */
   async getUserProjectsWithIndices(req, res) {
     try {
-      const { usagerId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!usagerId) {
+      if (!userOrganisationId) {
         return res.status(400).json({
-          message: "User ID is required",
+          message: "UserOrganisation ID is required",
         });
       }
 
       const projectsWithIndices =
-        await ProgramProjectService.getUserProjectsWithIndices(usagerId);
+        await ProgramProjectService.getUserProjectsWithIndicesByUserOrganisation(
+          userOrganisationId
+        );
 
       return res.status(200).json(projectsWithIndices);
     } catch (error) {
@@ -520,25 +522,25 @@ class ProgramProjectController {
   }
 
   /**
-   * Get all programs associated with a user's projects
+   * Get all programs associated with the projects linked to a user organisation
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
    * @returns {Array} Array of projects with their associated programs, or just programs if projectId is provided
    */
   async getUserProjectPrograms(req, res) {
     try {
-      const { usagerId } = req.params;
+      const { userOrganisationId } = req.params;
       const { projectId } = req.query;
 
-      if (!usagerId) {
+      if (!userOrganisationId) {
         return res.status(400).json({
-          message: "User ID is required",
+          message: "UserOrganisation ID is required",
         });
       }
 
       const projectsWithPrograms =
         await ProgramProjectService.getUserProjectPrograms(
-          usagerId,
+          userOrganisationId,
           projectId || null
         );
 

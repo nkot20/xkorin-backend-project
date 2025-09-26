@@ -5,6 +5,14 @@ class ProgramProjectRepository {
     return ProgramProject.find({ projectId: { $in: projectIds } }).lean();
   }
 
+  async findByProjectId(projectId) {
+    if (!projectId) {
+      return [];
+    }
+
+    return ProgramProject.find({ projectId }).lean();
+  }
+
   async findByProjectIdsWithDetails(projectIds) {
     return ProgramProject.find({ projectId: { $in: projectIds } })
       .populate({ path: "programId", select: "name acronym logoProgram institutionId" })
@@ -13,4 +21,3 @@ class ProgramProjectRepository {
 }
 
 module.exports = new ProgramProjectRepository();
-
