@@ -222,7 +222,6 @@ const updateUserAndOrganizationSchema = Joi.object({
     .optional()
     .allow("", null),
   gender: Joi.string().optional(),
-  user_address: Joi.string().optional(),
 
   // Organization common fields
   legalName: Joi.string().min(2).max(200).optional(),
@@ -284,7 +283,6 @@ const updateUserAndCompanySchema = Joi.object({
     .optional()
     .allow("", null),
   gender: Joi.string().optional(),
-  user_address: Joi.string().optional(),
 
   // Company/Organization fields
   legalName: Joi.string().min(2).max(200).optional(),
@@ -392,9 +390,6 @@ router.put(
  *               gender:
  *                 type: string
  *                 description: Genre de l'utilisateur
- *               user_address:
- *                 type: string
- *                 description: Adresse de l'utilisateur
  *               # Champs entreprise
  *               legalName:
  *                 type: string
@@ -531,8 +526,7 @@ router.put(
  *                 pattern: '^\+?[1-9]\d{1,14}$'
  *               gender:
  *                 type: string
- *               user_address:
- *                 type: string
+
  *               # Champs entreprise
  *               legalName:
  *                 type: string
@@ -699,7 +693,6 @@ const updateUserAndInstitutionSchema = Joi.object({
     .optional()
     .allow("", null),
   gender: Joi.string().optional(),
-  user_address: Joi.string().optional(),
 
   // Institution/Organization fields
   legalName: Joi.string().min(2).max(200).optional(),
@@ -795,8 +788,7 @@ const updateUserAndInstitutionSchema = Joi.object({
  *               gender:
  *                 type: string
  *                 description: Genre de l'utilisateur
- *               user_address:
- *                 type: string
+
  *                 description: Adresse de l'utilisateur
  *               # Champs institution
  *               legalName:
@@ -934,8 +926,7 @@ const updateUserAndInstitutionSchema = Joi.object({
  *                 pattern: '^\+?[1-9]\d{1,14}$'
  *               gender:
  *                 type: string
- *               user_address:
- *                 type: string
+
  *               # Champs institution
  *               legalName:
  *                 type: string
@@ -1154,8 +1145,7 @@ router.put(
  *               gender:
  *                 type: string
  *                 description: Genre de l'utilisateur
- *               user_address:
- *                 type: string
+
  *                 description: Adresse de l'utilisateur
  *
  *               # Champs organisation communs

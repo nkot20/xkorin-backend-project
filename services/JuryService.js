@@ -1255,7 +1255,6 @@ class JuryService {
             mobile: user.mobile_no,
             countryCode: user.country_code,
             gender: user.gender,
-            address: user.user_address,
             status: user.status,
             isValided: user.isValided,
           };

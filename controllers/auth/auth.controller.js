@@ -11,13 +11,14 @@ const InstitutionService = require("../../services/InstitutionService");
 const RefreshTokenNotProvidedError = require("../../exceptions/RefreshTokenNotProvidedError");
 const EmailSendingFailedError = require("../../exceptions/EmailSendingFailedError");
 const keycloakService = require("../../services/keycloakService");
+const emailService = require("../../services/emailService");
 const Roles = require("../../config/role");
 
 const User = require("../../models/User");
 const Organization = require("../../models/Organization");
 const UserOrganisation = require("../../models/UserOrganisation");
 const UserRepository = require("../../repositories/UserRepository");
-      
+
 class AuthController {
   verifyResetToken(token) {
     try {
@@ -176,6 +177,34 @@ class AuthController {
         }
       }
 
+      // Authenticate user and send validation email
+      try {
+        const token = await keycloakService.authenticateUser(
+          normalizedEmail,
+          password
+        );
+
+        // Update user with validation token
+        savedUser.validationExpirationToken = new Date(Date.now() + 3600000); // 1 hour
+        savedUser.validationToken = token.access_token;
+        savedUser.validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${token.access_token}`;
+        await savedUser.save();
+
+        // Send validation email
+        const emailData = {
+          name: username,
+          email: normalizedEmail,
+          validLink: `${process.env.CONFIRM_ACCOUNT_LINK}/${token.access_token}`,
+          currentYear: new Date().getFullYear(),
+        };
+
+        emailService.sendMailForValidateEmail(emailData);
+        logger.info(`Validation email sent to ${normalizedEmail}`);
+      } catch (emailError) {
+        logger.warn("Failed to send validation email:", emailError.message);
+        // Don't fail the signup if email fails
+      }
+
       return res.status(201).json({
         success: true,
         user: savedUser.toJSON(),
@@ -216,7 +245,10 @@ class AuthController {
                 );
               }
             } catch (cleanupError) {
-              logger.warn("Unable to cleanup Keycloak user:", cleanupError.message);
+              logger.warn(
+                "Unable to cleanup Keycloak user:",
+                cleanupError.message
+              );
             }
           }
         }

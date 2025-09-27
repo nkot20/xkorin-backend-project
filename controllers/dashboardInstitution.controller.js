@@ -57,14 +57,14 @@ class DashboardInstitutionController {
    */
   async getProgramsList(req, res) {
     try {
-      const { institutionId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!institutionId) {
+      if (!userOrganisationId) {
         throw new InstitutionNotFoundError();
       }
 
       const programsList = await DashboardInstitutionService.getProgramsList(
-        institutionId
+        userOrganisationId
       );
 
       return res.status(200).json({
@@ -98,16 +98,16 @@ class DashboardInstitutionController {
    */
   async getGenderDistribution(req, res) {
     try {
-      const { institutionId } = req.params;
+      const { userOrganisationId } = req.params;
       const { programId } = req.query; // Optional program filter
 
-      if (!institutionId) {
+      if (!userOrganisationId) {
         throw new InstitutionNotFoundError();
       }
 
       const genderDistribution =
         await DashboardInstitutionService.getGenderDistribution(
-          institutionId,
+          userOrganisationId,
           programId
         );
 
@@ -142,15 +142,15 @@ class DashboardInstitutionController {
    */
   async getProgramStatusDistribution(req, res) {
     try {
-      const { institutionId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!institutionId) {
+      if (!userOrganisationId) {
         throw new InstitutionNotFoundError();
       }
 
       const statusDistribution =
         await DashboardInstitutionService.getProgramStatusDistribution(
-          institutionId
+          userOrganisationId
         );
 
       return res.status(200).json({
@@ -184,14 +184,14 @@ class DashboardInstitutionController {
    */
   async getResourcesComparison(req, res) {
     try {
-      const { institutionId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!institutionId) {
+      if (!userOrganisationId) {
         throw new InstitutionNotFoundError();
       }
 
       const resourcesComparison =
-        await DashboardInstitutionService.getResourcesComparison(institutionId);
+        await DashboardInstitutionService.getResourcesComparison(userOrganisationId);
 
       return res.status(200).json({
         success: true,
@@ -224,14 +224,14 @@ class DashboardInstitutionController {
    */
   async getDashboardOverview(req, res) {
     try {
-      const { institutionId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!institutionId) {
+      if (!userOrganisationId) {
         throw new InstitutionNotFoundError();
       }
 
       const dashboardOverview =
-        await DashboardInstitutionService.getDashboardOverview(institutionId);
+        await DashboardInstitutionService.getDashboardOverview(userOrganisationId);
 
       return res.status(200).json({
         success: true,
@@ -264,15 +264,15 @@ class DashboardInstitutionController {
    */
   async getLeaveNoOneBehindAnalysis(req, res) {
     try {
-      const { institutionId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!institutionId) {
+      if (!userOrganisationId) {
         throw new InstitutionNotFoundError();
       }
 
       const leaveNoOneBehindData =
         await DashboardInstitutionService.getLeaveNoOneBehindAnalysis(
-          institutionId
+          userOrganisationId
         );
 
       return res.status(200).json({
@@ -306,14 +306,14 @@ class DashboardInstitutionController {
    */
   async getAverageImprintScore(req, res) {
     try {
-      const { institutionId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!institutionId) {
+      if (!userOrganisationId) {
         throw new InstitutionNotFoundError();
       }
 
       const averageImprintScore =
-        await DashboardInstitutionService.getAverageImprintScore(institutionId);
+        await DashboardInstitutionService.getAverageImprintScore(userOrganisationId);
 
       return res.status(200).json({
         success: true,
@@ -346,15 +346,15 @@ class DashboardInstitutionController {
    */
   async getAverageInstitutionIndex(req, res) {
     try {
-      const { institutionId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!institutionId) {
+      if (!userOrganisationId) {
         throw new InstitutionNotFoundError();
       }
 
       const result =
         await DashboardInstitutionService.getAverageInstitutionIndex(
-          institutionId
+          userOrganisationId
         );
 
       return res.status(200).json({ success: true, data: result });
@@ -385,16 +385,16 @@ class DashboardInstitutionController {
    */
   async getGeographicDistribution(req, res) {
     try {
-      const { institutionId } = req.params;
+      const { userOrganisationId } = req.params;
       const { filter, value } = req.query;
 
-      if (!institutionId) {
+      if (!userOrganisationId) {
         throw new InstitutionNotFoundError();
       }
 
       const geographicDistribution =
         await DashboardInstitutionService.getGeographicDistribution(
-          institutionId,
+          userOrganisationId,
           filter,
           value
         );
@@ -430,15 +430,15 @@ class DashboardInstitutionController {
    */
   async getImprintScoresDistribution(req, res) {
     try {
-      const { institutionId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!institutionId) {
+      if (!userOrganisationId) {
         throw new InstitutionNotFoundError();
       }
 
       const imprintScoresDistribution =
         await DashboardInstitutionService.getImprintScoresDistribution(
-          institutionId
+          userOrganisationId
         );
 
       return res.status(200).json({
@@ -472,15 +472,15 @@ class DashboardInstitutionController {
    */
   async getResourcesRequestsAnalysis(req, res) {
     try {
-      const { institutionId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!institutionId) {
+      if (!userOrganisationId) {
         throw new InstitutionNotFoundError();
       }
 
       const resourcesRequestsAnalysis =
         await DashboardInstitutionService.getResourcesRequestsAnalysis(
-          institutionId
+          userOrganisationId
         );
 
       return res.status(200).json({

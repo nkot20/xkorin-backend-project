@@ -41,6 +41,7 @@ const UserSchema = new mongoose.Schema(
     },
     gender: {
       type: String,
+      required: false,
     },
     mobile_no: {
       type: String,
@@ -54,9 +55,10 @@ const UserSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
-    user_address: {
-      type: String,
-    },
+    // user_address: {
+    //   type: String,
+    //   required: false,
+    // },
     role: {
       type: [Number],
       required: true,
@@ -101,6 +103,7 @@ const UserSchema = new mongoose.Schema(
     },
     salt: {
       type: String,
+      required: false,
     },
     cityId: {
       type: Schema.Types.ObjectId,
