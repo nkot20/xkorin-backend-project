@@ -268,28 +268,41 @@ class DashboardUsagerService {
 
   /**
    * Get dashboard statistics for a user
-   * @param {string} usagerId - User ID
+   * @param {string} userOrganisationId - UserOrganisation ID
    * @returns {Promise<Object>} Dashboard statistics
    */
-  async getDashboardStats(usagerId) {
+  async getDashboardStats(userOrganisationId) {
     try {
-      logger.info(`Getting dashboard stats for user: ${usagerId}`);
+      logger.info(`Getting dashboard stats for userOrganisation: ${userOrganisationId}`);
 
-      // Validate usagerId format
-      if (!usagerId || !this.isValidObjectId(usagerId)) {
-        logger.warn(`Invalid usager ID format: ${usagerId}`);
+      // Validate userOrganisationId format
+      if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
+        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
         throw new InvalidUsagerIdError();
       }
 
-      // Check if usager exists
-      const usager = await Usager.findById(usagerId);
-      if (!usager) {
-        logger.warn(`Usager not found with ID: ${usagerId}`);
+      // Check if userOrganisation exists and user is type 'company'
+      const userOrganisation = await UserOrganisation.findById(userOrganisationId).populate('user_id');
+      if (!userOrganisation) {
+        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
         throw new UsagerNotFoundError();
       }
 
-      // Get all projects for this user
-      const userProjects = await Project.find({ usagerId });
+      // Verify user type is 'company'
+      if (!userOrganisation.user_id || userOrganisation.user_id.type !== 'company') {
+        logger.warn(`User is not of type 'company' for userOrganisation: ${userOrganisationId}`);
+        throw new UsagerNotFoundError();
+      }
+
+      // Get projects through CorporateProject model
+      const corporateProjects = await CorporateProject.find({ 
+        userOrganisationId: { $in: [userOrganisationId] }
+      }).populate('projectId');
+      
+      const userProjects = corporateProjects
+        .filter(cp => cp.projectId)
+        .map(cp => cp.projectId);
+      
       const totalProjects = userProjects.length;
       const projectIds = userProjects.map((p) => p._id);
 
@@ -361,8 +374,8 @@ class DashboardUsagerService {
         const openPrograms = await ProgramService.getOpenPrograms();
         totalOpenPrograms = openPrograms.length;
 
-        // Get count of programs where user is eligible
-        eligibleOpenPrograms = await this.getEligibleOpenProgramsCount(usager);
+        // Get count of programs where user is eligible (using User model)
+        eligibleOpenPrograms = await this.getEligibleOpenProgramsCount({ _id: userOrganisation.user_id._id });
       } catch (error) {
         logger.warn(`Error fetching open programs: ${error.message}`);
         // Continue with zero if service fails
@@ -387,7 +400,7 @@ class DashboardUsagerService {
       };
 
       logger.info(
-        `Dashboard stats retrieved successfully for user: ${usagerId}`
+        `Dashboard stats retrieved successfully for userOrganisation: ${userOrganisationId}`
       );
       return dashboardStats;
     } catch (error) {
@@ -404,30 +417,47 @@ class DashboardUsagerService {
 
   /**
    * Get detailed projects for a user
-   * @param {string} usagerId - User ID
+   * @param {string} userOrganisationId - UserOrganisation ID
    * @returns {Promise<Array>} Detailed projects list
    */
-  async getUserProjectsDetailed(usagerId) {
+  async getUserProjectsDetailed(userOrganisationId) {
     try {
-      logger.info(`Getting detailed projects for user: ${usagerId}`);
+      logger.info(`Getting detailed projects for userOrganisation: ${userOrganisationId}`);
 
-      // Validate usagerId format
-      if (!usagerId || !this.isValidObjectId(usagerId)) {
-        logger.warn(`Invalid usager ID format: ${usagerId}`);
+      // Validate userOrganisationId format
+      if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
+        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
         throw new InvalidUsagerIdError();
       }
 
-      // Check if usager exists
-      const usager = await Usager.findById(usagerId);
-      if (!usager) {
-        logger.warn(`Usager not found with ID: ${usagerId}`);
+      // Check if userOrganisation exists and user is type 'company'
+      const userOrganisation = await UserOrganisation.findById(userOrganisationId).populate('user_id');
+      if (!userOrganisation) {
+        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
         throw new UsagerNotFoundError();
       }
 
-      // Get user projects with populated activity sector
-      const projects = await Project.find({ usagerId })
-        .populate("activitySector", "ACTIVITY_SECTOR")
-        .sort({ createdAt: -1 });
+      // Verify user type is 'company'
+      if (!userOrganisation.user_id || userOrganisation.user_id.type !== 'company') {
+        logger.warn(`User is not of type 'company' for userOrganisation: ${userOrganisationId}`);
+        throw new UsagerNotFoundError();
+      }
+
+      // Get projects through CorporateProject model
+      const corporateProjects = await CorporateProject.find({ 
+        userOrganisationId: { $in: [userOrganisationId] }
+      }).populate({
+        path: 'projectId',
+        populate: {
+          path: 'activitySector',
+          select: 'ACTIVITY_SECTOR'
+        }
+      });
+      
+      const projects = corporateProjects
+        .filter(cp => cp.projectId)
+        .map(cp => cp.projectId)
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
       const detailedProjects = [];
 
@@ -489,7 +519,7 @@ class DashboardUsagerService {
       }
 
       logger.info(
-        `Retrieved ${detailedProjects.length} detailed projects for user: ${usagerId}`
+        `Retrieved ${detailedProjects.length} detailed projects for userOrganisation: ${userOrganisationId}`
       );
       return detailedProjects;
     } catch (error) {
@@ -506,28 +536,41 @@ class DashboardUsagerService {
 
   /**
    * Get detailed applications for a user
-   * @param {string} usagerId - User ID
+   * @param {string} userOrganisationId - UserOrganisation ID
    * @returns {Promise<Array>} Detailed applications list
    */
-  async getUserApplicationsDetailed(usagerId) {
+  async getUserApplicationsDetailed(userOrganisationId) {
     try {
-      logger.info(`Getting detailed applications for user: ${usagerId}`);
+      logger.info(`Getting detailed applications for userOrganisation: ${userOrganisationId}`);
 
-      // Validate usagerId format
-      if (!usagerId || !this.isValidObjectId(usagerId)) {
-        logger.warn(`Invalid usager ID format: ${usagerId}`);
+      // Validate userOrganisationId format
+      if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
+        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
         throw new InvalidUsagerIdError();
       }
 
-      // Check if usager exists
-      const usager = await Usager.findById(usagerId);
-      if (!usager) {
-        logger.warn(`Usager not found with ID: ${usagerId}`);
+      // Check if userOrganisation exists and user is type 'company'
+      const userOrganisation = await UserOrganisation.findById(userOrganisationId).populate('user_id');
+      if (!userOrganisation) {
+        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
         throw new UsagerNotFoundError();
       }
 
-      // Get user projects
-      const userProjects = await Project.find({ usagerId }).select("_id title");
+      // Verify user type is 'company'
+      if (!userOrganisation.user_id || userOrganisation.user_id.type !== 'company') {
+        logger.warn(`User is not of type 'company' for userOrganisation: ${userOrganisationId}`);
+        throw new UsagerNotFoundError();
+      }
+
+      // Get projects through CorporateProject model
+      const corporateProjects = await CorporateProject.find({ 
+        userOrganisationId: { $in: [userOrganisationId] }
+      }).populate('projectId', '_id title');
+      
+      const userProjects = corporateProjects
+        .filter(cp => cp.projectId)
+        .map(cp => cp.projectId);
+      
       const projectIds = userProjects.map((p) => p._id);
 
       if (projectIds.length === 0) {
@@ -575,13 +618,12 @@ class DashboardUsagerService {
         initialIndex: app.initialIndex,
         auditedIndex: app.auditedIndex,
         lastIndex: app.lastIndex,
-        phases_status: app.phases_status || [],
         createdAt: app.createdAt,
         updatedAt: app.updatedAt,
       }));
 
       logger.info(
-        `Retrieved ${detailedApplications.length} detailed applications for user: ${usagerId}`
+        `Retrieved ${detailedApplications.length} detailed applications for userOrganisation: ${userOrganisationId}`
       );
       return detailedApplications;
     } catch (error) {
@@ -677,35 +719,56 @@ class DashboardUsagerService {
 
   /**
    * Get programs that user has applied to (candidated)
-   * @param {string} usagerId - User ID
+   * @param {string} userOrganisationId - UserOrganisation ID
    * @returns {Promise<Array>} List of programs the user has applied to
    */
-  async getUserAppliedPrograms(usagerId) {
+  async getUserAppliedPrograms(userOrganisationId) {
     try {
-      logger.info(`Getting applied programs for user: ${usagerId}`);
+      logger.info(`Getting applied programs for userOrganisation: ${userOrganisationId}`);
 
-      // Validate usagerId format
-      if (!usagerId || !this.isValidObjectId(usagerId)) {
-        logger.warn(`Invalid usager ID format: ${usagerId}`);
+      // Validate userOrganisationId format
+      if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
+        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
         throw new UsagerNotFoundError();
       }
 
-      // Check if usager exists
-      const usager = await Usager.findById(usagerId);
-      if (!usager) {
-        logger.warn(`Usager not found with ID: ${usagerId}`);
+      // Check if userOrganisation exists and user is type 'company'
+      const userOrganisation = await UserOrganisation.findById(userOrganisationId).populate('user_id');
+      if (!userOrganisation) {
+        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
         throw new UsagerNotFoundError();
       }
 
-      // Get user projects
-      const userProjects = await Project.find({ usagerId }).select("_id");
-      const projectIds = userProjects.map((p) => p._id);
+      // Verify user type is 'company'
+      if (!userOrganisation.user_id || userOrganisation.user_id.type !== 'company') {
+        logger.warn(`User is not of type 'company' for userOrganisation: ${userOrganisationId}`);
+        throw new UsagerNotFoundError();
+      }
+
+      // Get projects through CorporateProject model  
+      const corporateProjects = await CorporateProject.find({ 
+        userOrganisationId: { $in: [userOrganisationId] }
+      });
+      
+      if (corporateProjects.length === 0) {
+        return [];
+      }
+
+      // Extract all project IDs from CorporateProject (handling arrays)
+      const projectIds = [];
+      corporateProjects.forEach(cp => {
+        if (Array.isArray(cp.projectId)) {
+          projectIds.push(...cp.projectId);
+        } else if (cp.projectId) {
+          projectIds.push(cp.projectId);
+        }
+      });
 
       if (projectIds.length === 0) {
         return [];
       }
 
-      // Get applications with program details only
+      // Get applications (ProgramProject) for these projects with program details
       let applications = [];
       try {
         applications = await ProgramProject.find({
@@ -714,8 +777,12 @@ class DashboardUsagerService {
           .populate({
             path: "programId",
             model: "program",
-            select:
-              "name acronym status amount endDate logoProgram description",
+            select: "name acronym status amount endDate logoProgram description",
+          })
+          .populate({
+            path: "projectId", 
+            model: "Project",
+            select: "title"
           })
           .sort({ createdAt: -1 });
       } catch (error) {
@@ -731,27 +798,39 @@ class DashboardUsagerService {
           app.programId &&
           !uniquePrograms.has(app.programId._id.toString())
         ) {
-          // Get current phase for this program
-          let currentPhase = null;
+          // Get current step for this project
+          let currentStep = null;
           try {
-            const PhaseProgram = require("../models/PhaseProgram");
-            const currentPhaseData = await PhaseProgram.findOne({
-              programId: app.programId._id,
-              status: "Current Phase",
-            }).populate("phaseId", "name");
+            const ProgramProjectStep = require("../models/ProgramProjectStep");
+            const currentStepData = await ProgramProjectStep.findOne({
+              programProjectId: app._id,
+              status: { $in: ["pending_action", "pending_review"] }
+            }).populate({
+              path: "stepId",
+              select: "name number phaseId",
+              populate: {
+                path: "phaseId",
+                select: "name"
+              }
+            });
 
-            if (currentPhaseData && currentPhaseData.phaseId) {
-              currentPhase = {
-                _id: currentPhaseData.phaseId._id,
-                name: currentPhaseData.phaseId.name,
-                status: currentPhaseData.status,
-                startDate: currentPhaseData.startDate,
-                endDate: currentPhaseData.endDate,
+            if (currentStepData && currentStepData.stepId) {
+              currentStep = {
+                _id: currentStepData.stepId._id,
+                name: currentStepData.stepId.name,
+                number: currentStepData.stepId.number,
+                status: currentStepData.status,
+                phase: currentStepData.stepId.phaseId ? {
+                  _id: currentStepData.stepId.phaseId._id,
+                  name: currentStepData.stepId.phaseId.name
+                } : null,
+                completedAt: currentStepData.completedAt,
+                updatedAt: currentStepData.updatedAt
               };
             }
           } catch (error) {
             logger.warn(
-              `Error fetching current phase for program ${app.programId._id}: ${error.message}`
+              `Error fetching current step for program project ${app._id}: ${error.message}`
             );
           }
 
@@ -765,7 +844,7 @@ class DashboardUsagerService {
             logoProgram: app.programId.logoProgram,
             description: app.programId.description,
             appliedAt: app.createdAt,
-            currentPhase: currentPhase,
+            currentStep: currentStep,
           });
         }
       }
@@ -773,7 +852,7 @@ class DashboardUsagerService {
       const appliedPrograms = Array.from(uniquePrograms.values());
 
       logger.info(
-        `Retrieved ${appliedPrograms.length} applied programs for user: ${usagerId}`
+        `Retrieved ${appliedPrograms.length} applied programs for userOrganisation: ${userOrganisationId}`
       );
       return appliedPrograms;
     } catch (error) {
@@ -790,48 +869,69 @@ class DashboardUsagerService {
 
   /**
    * Get projects per phase statistics for a user compared to all users
-   * @param {string} usagerId - User ID
+   * @param {string} userOrganisationId - UserOrganisation ID
    * @returns {Promise<Object>} Statistics showing user projects vs all projects per phase
    */
-  async getProjectsPerPhaseStats(usagerId) {
+  async getProjectsPerPhaseStats(userOrganisationId) {
     try {
-      logger.info(`Getting projects per phase stats for user: ${usagerId}`);
+      logger.info(`Getting projects per phase stats for userOrganisation: ${userOrganisationId}`);
 
-      // Validate usagerId format
-      if (!usagerId || !this.isValidObjectId(usagerId)) {
-        logger.warn(`Invalid usager ID format: ${usagerId}`);
+      // Validate userOrganisationId format
+      if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
+        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
         throw new UsagerNotFoundError();
       }
 
-      // Check if usager exists
-      const usager = await Usager.findById(usagerId);
-      if (!usager) {
-        logger.warn(`Usager not found with ID: ${usagerId}`);
+      // Check if userOrganisation exists and user is type 'company'
+      const userOrganisation = await UserOrganisation.findById(userOrganisationId).populate('user_id');
+      if (!userOrganisation) {
+        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
         throw new UsagerNotFoundError();
       }
 
-      // Get user projects
-      const userProjects = await Project.find({ usagerId }).select("_id");
+      // Verify user type is 'company'
+      if (!userOrganisation.user_id || userOrganisation.user_id.type !== 'company') {
+        logger.warn(`User is not of type 'company' for userOrganisation: ${userOrganisationId}`);
+        throw new UsagerNotFoundError();
+      }
+
+      // Get projects through CorporateProject model
+      const corporateProjects = await CorporateProject.find({ 
+        userOrganisationId: { $in: [userOrganisationId] }
+      }).populate('projectId', '_id');
+      
+      const userProjects = corporateProjects
+        .filter(cp => cp.projectId)
+        .map(cp => cp.projectId);
+      
       const userProjectIds = userProjects.map((p) => p._id);
 
-      // Get all phases from all programs
-      const PhaseProgram = require("../models/PhaseProgram");
-      const allPhases = await PhaseProgram.find({})
+      // Get all steps from all program project steps
+      const ProgramProjectStep = require("../models/ProgramProjectStep");
+      const Step = require("../models/Step");
+      
+      const allSteps = await Step.find({})
         .populate("phaseId", "name number")
-        .sort({ order: 1 });
+        .sort({ number: 1 });
 
-      // Create phase mapping
+      // Create step mapping grouped by phase
       const phaseMap = new Map();
-      allPhases.forEach((phaseProgram) => {
-        if (phaseProgram.phaseId) {
-          const phaseId = phaseProgram.phaseId._id.toString();
+      allSteps.forEach((step) => {
+        if (step.phaseId) {
+          const phaseId = step.phaseId._id.toString();
           if (!phaseMap.has(phaseId)) {
             phaseMap.set(phaseId, {
-              _id: phaseProgram.phaseId._id,
-              name: phaseProgram.phaseId.name,
-              number: phaseProgram.phaseId.number || 0,
+              _id: step.phaseId._id,
+              name: step.phaseId.name,
+              number: step.phaseId.number || 0,
+              steps: []
             });
           }
+          phaseMap.get(phaseId).steps.push({
+            _id: step._id,
+            name: step.name,
+            number: step.number || 0
+          });
         }
       });
 
@@ -843,13 +943,30 @@ class DashboardUsagerService {
         userProjectIds.length > 0
           ? await ProgramProject.find({
               projectId: { $in: userProjectIds },
-            }).select("projectId phases_status")
+            }).select("_id projectId")
           : [];
 
       // Get all program projects for comparison
       const allProgramProjects = await ProgramProject.find({}).select(
-        "projectId phases_status"
+        "_id projectId"
       );
+      
+      const userProgramProjectIds = userProgramProjects.map(pp => pp._id);
+      const allProgramProjectIds = allProgramProjects.map(pp => pp._id);
+
+      // Get user's program project steps
+      const userProjectSteps = userProgramProjectIds.length > 0
+        ? await ProgramProjectStep.find({
+            programProjectId: { $in: userProgramProjectIds },
+            status: { $in: ["pending_action", "pending_review", "completed"] }
+          }).populate("stepId", "_id name number phaseId")
+        : [];
+
+      // Get all program project steps for comparison
+      const allProjectSteps = await ProgramProjectStep.find({
+        programProjectId: { $in: allProgramProjectIds },
+        status: { $in: ["pending_action", "pending_review", "completed"] }
+      }).populate("stepId", "_id name number phaseId");
 
       // Initialize phase statistics
       const phaseStats = [];
@@ -860,41 +977,37 @@ class DashboardUsagerService {
       for (const phase of sortedPhases) {
         const phaseId = phase._id.toString();
 
-        // Count unique user projects in this phase (only in progress or completed)
+        // Count unique user projects in this phase through their steps
         const userProjectsInPhaseSet = new Set();
-        userProgramProjects.forEach((programProject) => {
+        userProjectSteps.forEach((projectStep) => {
           if (
-            programProject.phases_status &&
-            Array.isArray(programProject.phases_status) &&
-            programProject.projectId
+            projectStep.stepId &&
+            projectStep.stepId.phaseId &&
+            projectStep.stepId.phaseId.toString() === phaseId
           ) {
-            const hasPhase = programProject.phases_status.some(
-              (phaseStatus) =>
-                phaseStatus.phaseId &&
-                phaseStatus.phaseId.toString() === phaseId &&
-                ["in progress", "completed"].includes(phaseStatus.status)
+            // Find the corresponding program project to get the actual project ID
+            const programProject = userProgramProjects.find(pp => 
+              pp._id.toString() === projectStep.programProjectId.toString()
             );
-            if (hasPhase) {
+            if (programProject && programProject.projectId) {
               userProjectsInPhaseSet.add(programProject.projectId.toString());
             }
           }
         });
 
-        // Count unique all projects in this phase (only in progress or completed)
+        // Count unique all projects in this phase through their steps
         const allProjectsInPhaseSet = new Set();
-        allProgramProjects.forEach((programProject) => {
+        allProjectSteps.forEach((projectStep) => {
           if (
-            programProject.phases_status &&
-            Array.isArray(programProject.phases_status) &&
-            programProject.projectId
+            projectStep.stepId &&
+            projectStep.stepId.phaseId &&
+            projectStep.stepId.phaseId.toString() === phaseId
           ) {
-            const hasPhase = programProject.phases_status.some(
-              (phaseStatus) =>
-                phaseStatus.phaseId &&
-                phaseStatus.phaseId.toString() === phaseId &&
-                ["in progress", "completed"].includes(phaseStatus.status)
+            // Find the corresponding program project to get the actual project ID
+            const programProject = allProgramProjects.find(pp => 
+              pp._id.toString() === projectStep.programProjectId.toString()
             );
-            if (hasPhase) {
+            if (programProject && programProject.projectId) {
               allProjectsInPhaseSet.add(programProject.projectId.toString());
             }
           }
@@ -911,14 +1024,14 @@ class DashboardUsagerService {
         });
       }
 
-      logger.info(`Retrieved projects per phase stats for user: ${usagerId}`);
+      logger.info(`Retrieved projects per phase stats for userOrganisation: ${userOrganisationId}`);
       return {
-        userId: usagerId,
+        userOrganisationId: userOrganisationId,
         phases: phaseStats,
         summary: {
           totalPhases: phaseStats.length,
-          userTotalProjects: userProgramProjects.length,
-          allTotalProjects: allProgramProjects.length,
+          userTotalProjectSteps: userProjectSteps.length,
+          allTotalProjectSteps: allProjectSteps.length,
         },
       };
     } catch (error) {
@@ -967,26 +1080,37 @@ class DashboardUsagerService {
               })
           : [];
 
-      // Get all phases
-      const PhaseProgram = require("../models/PhaseProgram");
-      const Phase = require("../models/Phase");
-      const allPhases = await PhaseProgram.find({})
-        .populate({
-          path: "phaseId",
-          model: Phase,
-          select: "name number",
-        })
-        .sort({ order: 1 });
+      // Get user's program project steps
+      const ProgramProjectStep = require("../models/ProgramProjectStep");
+      const Step = require("../models/Step");
+      
+      const userProgramProjectIds = userProgramProjects.map(pp => pp._id);
+      const userProjectSteps = userProgramProjectIds.length > 0
+        ? await ProgramProjectStep.find({
+            programProjectId: { $in: userProgramProjectIds }
+          }).populate({
+            path: "stepId",
+            populate: {
+              path: "phaseId",
+              select: "name number"
+            }
+          })
+        : [];
+
+      // Get all phases from steps
+      const allSteps = await Step.find({})
+        .populate("phaseId", "name number")
+        .sort({ number: 1 });
 
       const phaseMap = new Map();
-      allPhases.forEach((phaseProgram) => {
-        if (phaseProgram.phaseId) {
-          const phaseId = phaseProgram.phaseId._id.toString();
+      allSteps.forEach((step) => {
+        if (step.phaseId) {
+          const phaseId = step.phaseId._id.toString();
           if (!phaseMap.has(phaseId)) {
             phaseMap.set(phaseId, {
-              _id: phaseProgram.phaseId._id,
-              name: phaseProgram.phaseId.name,
-              number: phaseProgram.phaseId.number || 0,
+              _id: step.phaseId._id,
+              name: step.phaseId.name,
+              number: step.phaseId.number || 0,
             });
           }
         }
@@ -1011,37 +1135,55 @@ class DashboardUsagerService {
                 name: pp.programId.name,
               }
             : null,
-          phases_status: pp.phases_status || [],
+        })),
+        userProjectSteps: userProjectSteps.map((ps) => ({
+          id: ps._id.toString(),
+          programProjectId: ps.programProjectId.toString(),
+          status: ps.status,
+          step: ps.stepId ? {
+            id: ps.stepId._id.toString(),
+            name: ps.stepId.name,
+            phase: ps.stepId.phaseId ? {
+              id: ps.stepId.phaseId._id.toString(),
+              name: ps.stepId.phaseId.name
+            } : null
+          } : null,
+          completedAt: ps.completedAt,
+          updatedAt: ps.updatedAt
         })),
         phases: Array.from(phaseMap.values()),
         phaseBreakdown: {},
       };
 
-      // For each phase, show which projects are in it
+      // For each phase, show which projects are in it through their steps
       for (const phase of Array.from(phaseMap.values())) {
         const phaseId = phase._id.toString();
         const projectsInPhase = [];
 
-        userProgramProjects.forEach((programProject) => {
+        userProjectSteps.forEach((projectStep) => {
           if (
-            programProject.phases_status &&
-            Array.isArray(programProject.phases_status) &&
-            programProject.projectId
+            projectStep.stepId &&
+            projectStep.stepId.phaseId &&
+            projectStep.stepId.phaseId._id.toString() === phaseId
           ) {
-            const phaseStatus = programProject.phases_status.find(
-              (ps) => ps.phaseId && ps.phaseId.toString() === phaseId
+            // Find the corresponding program project to get project details
+            const programProject = userProgramProjects.find(pp => 
+              pp._id.toString() === projectStep.programProjectId.toString()
             );
 
-            if (phaseStatus) {
+            if (programProject && programProject.projectId) {
               projectsInPhase.push({
                 projectId: programProject.projectId._id.toString(),
                 projectTitle: programProject.projectId.title,
-                status: phaseStatus.status,
+                stepName: projectStep.stepId.name,
+                stepStatus: projectStep.status,
                 isCountedInStats: [
-                  "pending",
-                  "in progress",
+                  "pending_action",
+                  "pending_review",
                   "completed",
-                ].includes(phaseStatus.status),
+                ].includes(projectStep.status),
+                completedAt: projectStep.completedAt,
+                updatedAt: projectStep.updatedAt
               });
             }
           }
@@ -1049,11 +1191,11 @@ class DashboardUsagerService {
 
         debug.phaseBreakdown[phase.name] = {
           phaseId: phaseId,
-          totalProjectsFound: projectsInPhase.length,
-          projectsCountedInStats: projectsInPhase.filter(
+          totalStepsFound: projectsInPhase.length,
+          stepsCountedInStats: projectsInPhase.filter(
             (p) => p.isCountedInStats
           ).length,
-          projectDetails: projectsInPhase,
+          stepDetails: projectsInPhase,
         };
       }
 
@@ -1066,23 +1208,29 @@ class DashboardUsagerService {
 
   /**
    * Get detailed eligible open programs for a user with eligibility percentage
-   * @param {string} usagerId - User ID
+   * @param {string} userOrganisationId - UserOrganisation ID
    * @returns {Promise<Array>} Detailed eligible open programs list with eligibility percentage
    */
-  async getUserEligibleOpenPrograms(usagerId) {
+  async getUserEligibleOpenPrograms(userOrganisationId) {
     try {
-      logger.info(`Getting eligible open programs for user: ${usagerId}`);
+      logger.info(`Getting eligible open programs for userOrganisation: ${userOrganisationId}`);
 
-      // Validate usagerId format
-      if (!usagerId || !this.isValidObjectId(usagerId)) {
-        logger.warn(`Invalid usager ID format: ${usagerId}`);
+      // Validate userOrganisationId format
+      if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
+        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
         throw new UsagerNotFoundError();
       }
 
-      // Check if usager exists
-      const usager = await Usager.findById(usagerId);
-      if (!usager) {
-        logger.warn(`Usager not found with ID: ${usagerId}`);
+      // Check if userOrganisation exists and user is type 'company'
+      const userOrganisation = await UserOrganisation.findById(userOrganisationId).populate('user_id');
+      if (!userOrganisation) {
+        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
+        throw new UsagerNotFoundError();
+      }
+
+      // Verify user type is 'company'
+      if (!userOrganisation.user_id || userOrganisation.user_id.type !== 'company') {
+        logger.warn(`User is not of type 'company' for userOrganisation: ${userOrganisationId}`);
         throw new UsagerNotFoundError();
       }
 
@@ -1092,8 +1240,16 @@ class DashboardUsagerService {
         return [];
       }
 
-      // Get user data
-      const userData = await this.getUserData(usagerId);
+      // Get user data from the User model
+      const userData = userOrganisation.user_id.toObject();
+      // Remove sensitive fields
+      delete userData.password;
+      delete userData.salt;
+      delete userData.resetToken;
+      delete userData.resetTokenExpiration;
+      delete userData.validationToken;
+      delete userData.validationExpirationToken;
+      
       if (!userData || Object.keys(userData).length === 0) {
         return [];
       }
@@ -1165,7 +1321,7 @@ class DashboardUsagerService {
       }
 
       logger.info(
-        `Retrieved ${eligiblePrograms.length} eligible open programs for user: ${usagerId}`
+        `Retrieved ${eligiblePrograms.length} eligible open programs for userOrganisation: ${userOrganisationId}`
       );
       return eligiblePrograms;
     } catch (error) {
@@ -1182,40 +1338,53 @@ class DashboardUsagerService {
 
   /**
    * Get financial and material resource needs for a user
-   * @param {string} usagerId - User ID
+   * @param {string} userOrganisationId - UserOrganisation ID
    * @returns {Promise<Object>} User resource needs
    */
-  async getUserResourceNeeds(usagerId) {
+  async getUserResourceNeeds(userOrganisationId) {
     try {
-      logger.info(`Getting resource needs for user: ${usagerId}`);
+      logger.info(`Getting resource needs for userOrganisation: ${userOrganisationId}`);
 
-      if (!usagerId || !this.isValidObjectId(usagerId)) {
-        logger.warn(`Invalid user ID format: ${usagerId}`);
+      if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
+        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
         throw new InvalidUsagerIdError();
       }
 
-      // Check if user exists
-      const user = await Usager.findById(usagerId);
-      if (!user) {
-        logger.warn(`User not found with ID: ${usagerId}`);
+      // Check if userOrganisation exists and user is type 'company'
+      const userOrganisation = await UserOrganisation.findById(userOrganisationId).populate('user_id');
+      if (!userOrganisation) {
+        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
         throw new UsagerNotFoundError();
       }
 
-      // Get all projects for this user
-      const userProjects = await Project.find({ usagerId });
+      // Verify user type is 'company'
+      if (!userOrganisation.user_id || userOrganisation.user_id.type !== 'company') {
+        logger.warn(`User is not of type 'company' for userOrganisation: ${userOrganisationId}`);
+        throw new UsagerNotFoundError();
+      }
+
+      // Get projects through CorporateProject model
+      const corporateProjects = await CorporateProject.find({ 
+        userOrganisationId: { $in: [userOrganisationId] }
+      }).populate('projectId');
+      
+      const userProjects = corporateProjects
+        .filter(cp => cp.projectId)
+        .map(cp => cp.projectId);
       if (userProjects.length === 0) {
         return {
           financialNeeds: {
             requests: 0,
             totalAmount: 0,
+            currency: "USD", // Default currency
             certified: 0, // For the moment 0, will be implemented later
-            vsAveragePercentage: 0,
+            vsAveragePercentage: -100, // 100% below average since no resources
           },
           materialNeeds: {
             requests: 0,
             totalItems: 0,
             certified: 0, // For the moment 0, will be implemented later
-            vsAveragePercentage: 0,
+            vsAveragePercentage: -100, // 100% below average since no resources
           },
         };
       }
@@ -1232,14 +1401,15 @@ class DashboardUsagerService {
           financialNeeds: {
             requests: 0,
             totalAmount: 0,
+            currency: "USD", // Default currency
             certified: 0,
-            vsAveragePercentage: 0,
+            vsAveragePercentage: -100, // 100% below average since no resources
           },
           materialNeeds: {
             requests: 0,
             totalItems: 0,
             certified: 0,
-            vsAveragePercentage: 0,
+            vsAveragePercentage: -100, // 100% below average since no resources
           },
         };
       }
@@ -1256,6 +1426,7 @@ class DashboardUsagerService {
       let totalFinancialAmount = 0;
       let materialRequests = 0;
       let totalMaterialItems = 0;
+      let currency = "USD"; // Default currency
 
       // Analyze resources
       for (const resource of resources) {
@@ -1274,6 +1445,10 @@ class DashboardUsagerService {
                 financialRequests += variable.financialItems.length;
                 for (const item of variable.financialItems) {
                   totalFinancialAmount += item.price || 0;
+                  // Capture currency from first financial item if available
+                  if (item.currency && currency === "USD") {
+                    currency = item.currency;
+                  }
                 }
               }
 
@@ -1284,6 +1459,10 @@ class DashboardUsagerService {
               ) {
                 financialRequests += 1;
                 totalFinancialAmount += variable.financial_needs.estimated || 0;
+                // Capture currency from financial needs if available
+                if (variable.financial_needs.currency && currency === "USD") {
+                  currency = variable.financial_needs.currency;
+                }
               }
             }
 
@@ -1303,9 +1482,10 @@ class DashboardUsagerService {
 
       // Calculate average comparison (simplified for now)
       // In a real scenario, you would calculate the actual average from all users
-      const averageFinancialAmount = 50; // Mock average
+      const averageFinancialAmount = 50000; // Mock average in same currency
       const averageMaterialItems = 25; // Mock average
 
+      // Calculate percentage difference (positive if above average, negative if below)
       const financialVsAverage =
         averageFinancialAmount > 0
           ? Math.round(
@@ -1328,18 +1508,19 @@ class DashboardUsagerService {
         financialNeeds: {
           requests: financialRequests,
           totalAmount: totalFinancialAmount,
+          currency: currency,
           certified: 0, //implement when the certified data will be available
-          vsAveragePercentage: financialVsAverage,
+          vsAveragePercentage: financialVsAverage, // Positive if above average, negative if below
         },
         materialNeeds: {
           requests: materialRequests,
           totalItems: totalMaterialItems,
           certified: 0, //implement when the certified data will be available
-          vsAveragePercentage: materialVsAverage,
+          vsAveragePercentage: materialVsAverage, // Positive if above average, negative if below
         },
       };
 
-      logger.info(`Resource needs retrieved for user: ${usagerId}`);
+      logger.info(`Resource needs retrieved for userOrganisation: ${userOrganisationId}`);
       return result;
     } catch (error) {
       if (error instanceof CustomError) {
@@ -1355,15 +1536,15 @@ class DashboardUsagerService {
 
   /**
    * Get the last inclusive confidence index for a user with project and program details
-   * @param {string} usagerId - User ID
+   * @param {string} userOrganisationId - UserOrganisation ID
    * @returns {Promise<Object>} Last confidence index data
    */
-  async getLastConfidenceIndex(usagerId) {
+  async getLastConfidenceIndex(userOrganisationId) {
     try {
-      logger.info(`Getting last confidence index for user: ${usagerId}`);
+      logger.info(`Getting last confidence index for userOrganisation: ${userOrganisationId}`);
 
-      if (!usagerId || !this.isValidObjectId(usagerId)) {
-        logger.warn(`Invalid user ID format: ${usagerId}`);
+      if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
+        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
         throw new InvalidUsagerIdError();
       }
 
@@ -1378,78 +1559,50 @@ class DashboardUsagerService {
         lastUpdated: null,
       };
 
-      // Try to interpret identifier as a User ID first
-      let user = await User.findById(usagerId).lean();
-      let usager = null;
-
-      if (!user) {
-        // Fallback: treat identifier as legacy usagerId
-        usager = await Usager.findById(usagerId).lean();
-        if (!usager) {
-          logger.warn(`User not found with ID: ${usagerId}`);
-          throw new UsagerNotFoundError();
-        }
-
-        if (usager.user_id && usager.user_id.length > 0) {
-          user = await User.findById(usager.user_id[0]).lean();
-        }
-      } else {
-        // If user found directly, try to resolve related legacy usager (if any)
-        usager = await Usager.findOne({ user_id: user._id }).lean();
+      // Check if userOrganisation exists and user is type 'company'
+      const userOrganisation = await UserOrganisation.findById(userOrganisationId).populate('user_id');
+      if (!userOrganisation) {
+        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
+        throw new UsagerNotFoundError();
       }
 
-      // Resolve projects linked to the user via UserOrganisation -> CorporateProject
-      let projectIdSet = new Set();
+      logger.info(`UserOrganisation found: ${userOrganisation._id}, User type: ${userOrganisation.user_id?.type}`);
 
-      if (user) {
-        const userOrganisations = await UserOrganisation.find({
-          user_id: user._id,
-        })
-          .select("_id")
-          .lean();
-
-        if (userOrganisations.length > 0) {
-          const userOrganisationIds = userOrganisations.map((uo) => uo._id);
-
-          const corporateLinks = await CorporateProject.find({
-            userOrganisationId: { $in: userOrganisationIds },
-          })
-            .select("projectId userOrganisationId")
-            .lean();
-
-          for (const link of corporateLinks) {
-            const linkProjects = Array.isArray(link.projectId)
-              ? link.projectId
-              : link.projectId
-              ? [link.projectId]
-              : [];
-
-            linkProjects
-              .filter(Boolean)
-              .forEach((projId) => projectIdSet.add(projId.toString()));
-          }
-        }
+      // Verify user type is 'company'
+      if (!userOrganisation.user_id || userOrganisation.user_id.type !== 'company') {
+        logger.warn(`User is not of type 'company' for userOrganisation: ${userOrganisationId}`);
+        throw new UsagerNotFoundError();
       }
 
-      // Legacy fallback: projects directly referencing usagerId (older schema)
-      if (projectIdSet.size === 0 && usager) {
-        const legacyProjects = await Project.collection
-          .find({ usagerId: usager._id })
-          .project({ _id: 1 })
-          .toArray();
-
-        legacyProjects.forEach((project) =>
-          projectIdSet.add(project._id.toString())
-        );
-      }
-
-      if (projectIdSet.size === 0) {
+      // Get projects through CorporateProject model
+      // Note: CorporateProject has arrays for both userOrganisationId and projectId
+      const corporateProjects = await CorporateProject.find({ 
+        userOrganisationId: { $in: [userOrganisationId] }
+      });
+      
+      logger.info(`Found ${corporateProjects.length} corporate projects for userOrganisation: ${userOrganisationId}`);
+      
+      if (corporateProjects.length === 0) {
+        logger.info(`No corporate projects found, returning default response`);
         return { ...defaultResponse };
       }
 
-      const projectIds = Array.from(projectIdSet).map(
-        (id) => new mongoose.Types.ObjectId(id)
-      );
+      // Extract all project IDs from the arrays
+      const projectIds = [];
+      corporateProjects.forEach(cp => {
+        if (Array.isArray(cp.projectId)) {
+          projectIds.push(...cp.projectId.map(id => new mongoose.Types.ObjectId(id)));
+        } else if (cp.projectId) {
+          projectIds.push(new mongoose.Types.ObjectId(cp.projectId));
+        }
+      });
+        
+      logger.info(`Extracted ${projectIds.length} project IDs: ${projectIds.map(id => id.toString())}`);
+
+      if (projectIds.length === 0) {
+        logger.info(`No valid project IDs found, returning default response`);
+        return { ...defaultResponse };
+      }
 
       // Get all program projects for these projects
       const programProjects = await ProgramProject.find({
@@ -1460,7 +1613,10 @@ class DashboardUsagerService {
         .sort({ updatedAt: -1 })
         .lean();
 
+      logger.info(`Found ${programProjects.length} program projects`);
+
       if (programProjects.length === 0) {
+        logger.info(`No program projects found, returning default response`);
         return { ...defaultResponse };
       }
 
@@ -1473,15 +1629,23 @@ class DashboardUsagerService {
         let currentScore = 0;
         let currentSource = null;
 
+        logger.info(`Checking program project ${pp._id}:`);
+        logger.info(`  - lastIndex: ${JSON.stringify(pp.lastIndex)}`);
+        logger.info(`  - auditedIndex: ${JSON.stringify(pp.auditedIndex)}`);
+        logger.info(`  - initialIndex: ${JSON.stringify(pp.initialIndex)}`);
+
         if (pp.lastIndex && pp.lastIndex.score) {
           currentScore = pp.lastIndex.score;
           currentSource = "lastIndex";
+          logger.info(`  - Using lastIndex score: ${currentScore}`);
         } else if (pp.auditedIndex && pp.auditedIndex.score) {
           currentScore = pp.auditedIndex.score;
           currentSource = "auditedIndex";
+          logger.info(`  - Using auditedIndex score: ${currentScore}`);
         } else if (pp.initialIndex && pp.initialIndex.score) {
           currentScore = pp.initialIndex.score;
           currentSource = "initialIndex";
+          logger.info(`  - Using initialIndex score: ${currentScore}`);
         } else {
           // If no score in ProgramProject, check if there's an exam with a score
           const projectRef =
@@ -1493,9 +1657,14 @@ class DashboardUsagerService {
             .sort({ createdAt: -1 })
             .limit(1);
 
+          logger.info(`  - Found ${exams.length} exams for project ${projectRef}`);
+
           if (exams.length > 0) {
             currentScore = exams[0].score;
             currentSource = "exam";
+            logger.info(`  - Using exam score: ${currentScore}`);
+          } else {
+            logger.info(`  - No score found`);
           }
         }
 
@@ -1503,6 +1672,7 @@ class DashboardUsagerService {
           bestScore = currentScore;
           bestProgramProject = pp;
           scoreSource = currentSource;
+          logger.info(`  - New best score: ${bestScore} from ${scoreSource}`);
         }
       }
 
@@ -1550,7 +1720,7 @@ class DashboardUsagerService {
       };
 
       logger.info(
-        `Last confidence index retrieved for user: ${usagerId}, score: ${bestScore}`
+        `Last confidence index retrieved for userOrganisation: ${userOrganisationId}, score: ${bestScore}`
       );
       return result;
     } catch (error) {

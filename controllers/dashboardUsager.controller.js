@@ -17,9 +17,9 @@ class DashboardUsagerController {
    */
   async getDashboardStats(req, res) {
     try {
-      const { usagerId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!usagerId) {
+      if (!userOrganisationId) {
         const err = new MissingUsagerIdError(req.lang || "en");
         return res.status(err.status).json({
           success: false,
@@ -29,7 +29,7 @@ class DashboardUsagerController {
       }
 
       const dashboardStats = await DashboardUsagerService.getDashboardStats(
-        usagerId
+        userOrganisationId
       );
 
       return res.status(200).json({
@@ -63,9 +63,9 @@ class DashboardUsagerController {
    */
   async getUserProjectsDetailed(req, res) {
     try {
-      const { usagerId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!usagerId) {
+      if (!userOrganisationId) {
         const err = new MissingUsagerIdError(req.lang || "en");
         return res.status(err.status).json({
           success: false,
@@ -75,7 +75,7 @@ class DashboardUsagerController {
       }
 
       const projects = await DashboardUsagerService.getUserProjectsDetailed(
-        usagerId
+        userOrganisationId
       );
 
       return res.status(200).json({
@@ -109,9 +109,9 @@ class DashboardUsagerController {
    */
   async getUserApplicationsDetailed(req, res) {
     try {
-      const { usagerId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!usagerId) {
+      if (!userOrganisationId) {
         const err = new MissingUsagerIdError(req.lang || "en");
         return res.status(err.status).json({
           success: false,
@@ -121,7 +121,7 @@ class DashboardUsagerController {
       }
 
       const applications =
-        await DashboardUsagerService.getUserApplicationsDetailed(usagerId);
+        await DashboardUsagerService.getUserApplicationsDetailed(userOrganisationId);
 
       return res.status(200).json({
         success: true,
@@ -154,9 +154,9 @@ class DashboardUsagerController {
    */
   async getUserEligibleOpenPrograms(req, res) {
     try {
-      const { usagerId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!usagerId) {
+      if (!userOrganisationId) {
         const err = new MissingUsagerIdError(req.lang || "en");
         return res.status(err.status).json({
           success: false,
@@ -166,7 +166,7 @@ class DashboardUsagerController {
       }
 
       const eligiblePrograms =
-        await DashboardUsagerService.getUserEligibleOpenPrograms(usagerId);
+        await DashboardUsagerService.getUserEligibleOpenPrograms(userOrganisationId);
 
       return res.status(200).json({
         success: true,
@@ -199,9 +199,9 @@ class DashboardUsagerController {
    */
   async getUserAppliedPrograms(req, res) {
     try {
-      const { usagerId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!usagerId) {
+      if (!userOrganisationId) {
         const err = new MissingUsagerIdError(req.lang || "en");
         return res.status(err.status).json({
           success: false,
@@ -211,7 +211,7 @@ class DashboardUsagerController {
       }
 
       const appliedPrograms =
-        await DashboardUsagerService.getUserAppliedPrograms(usagerId);
+        await DashboardUsagerService.getUserAppliedPrograms(userOrganisationId);
 
       return res.status(200).json({
         success: true,
@@ -244,9 +244,9 @@ class DashboardUsagerController {
    */
   async getProjectsPerPhaseStats(req, res) {
     try {
-      const { usagerId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!usagerId) {
+      if (!userOrganisationId) {
         const err = new MissingUsagerIdError(req.lang || "en");
         return res.status(err.status).json({
           success: false,
@@ -256,7 +256,7 @@ class DashboardUsagerController {
       }
 
       const phaseStats = await DashboardUsagerService.getProjectsPerPhaseStats(
-        usagerId
+        userOrganisationId
       );
 
       return res.status(200).json({
@@ -290,9 +290,9 @@ class DashboardUsagerController {
    */
   async debugProjectsPerPhase(req, res) {
     try {
-      const { usagerId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!usagerId) {
+      if (!userOrganisationId) {
         const err = new MissingUsagerIdError(req.lang || "en");
         return res.status(err.status).json({
           success: false,
@@ -302,7 +302,7 @@ class DashboardUsagerController {
       }
 
       const debugInfo = await DashboardUsagerService.debugProjectsPerPhase(
-        usagerId
+        userOrganisationId
       );
 
       return res.status(200).json({
@@ -336,13 +336,13 @@ class DashboardUsagerController {
    */
   async getCompleteDashboard(req, res) {
     try {
-      const { usagerId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!usagerId) {
+      if (!userOrganisationId) {
         return res.status(400).json({
           success: false,
           code: "MISSING_USAGER_ID",
-          message: "Usager ID is required",
+          message: "UserOrganisation ID is required",
         });
       }
 
@@ -353,10 +353,10 @@ class DashboardUsagerController {
         detailedApplications,
         eligiblePrograms,
       ] = await Promise.all([
-        DashboardUsagerService.getDashboardStats(usagerId),
-        DashboardUsagerService.getUserProjectsDetailed(usagerId),
-        DashboardUsagerService.getUserApplicationsDetailed(usagerId),
-        DashboardUsagerService.getUserEligibleOpenPrograms(usagerId),
+        DashboardUsagerService.getDashboardStats(userOrganisationId),
+        DashboardUsagerService.getUserProjectsDetailed(userOrganisationId),
+        DashboardUsagerService.getUserApplicationsDetailed(userOrganisationId),
+        DashboardUsagerService.getUserEligibleOpenPrograms(userOrganisationId),
       ]);
 
       const completeDashboard = {
@@ -397,18 +397,18 @@ class DashboardUsagerController {
    */
   async getUserResourceNeeds(req, res) {
     try {
-      const { usagerId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!usagerId) {
+      if (!userOrganisationId) {
         return res.status(400).json({
           success: false,
           code: "MISSING_USAGER_ID",
-          message: "Usager ID is required",
+          message: "UserOrganisation ID is required",
         });
       }
 
       const resourceNeeds = await DashboardUsagerService.getUserResourceNeeds(
-        usagerId
+        userOrganisationId
       );
 
       return res.status(200).json({
@@ -442,18 +442,18 @@ class DashboardUsagerController {
    */
   async getLastConfidenceIndex(req, res) {
     try {
-      const { usagerId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!usagerId) {
+      if (!userOrganisationId) {
         return res.status(400).json({
           success: false,
           code: "MISSING_USAGER_ID",
-          message: "Usager ID is required",
+          message: "UserOrganisation ID is required",
         });
       }
 
       const confidenceIndex =
-        await DashboardUsagerService.getLastConfidenceIndex(usagerId);
+        await DashboardUsagerService.getLastConfidenceIndex(userOrganisationId);
 
       return res.status(200).json({
         success: true,
