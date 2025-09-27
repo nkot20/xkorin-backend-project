@@ -15,250 +15,322 @@ async function connectDB() {
   }
 }
 
-// StandardFields for naturalPerson (based on User + Project models)
-const naturalPersonFields = [
-  // User fields
+// StandardFields for APPLICANT (naturalPerson) - Informations sur la personne qui postule
+const naturalPersonApplicantFields = [
   {
     name: "Full Name",
     description: "Full name of the natural person",
     type: "TEXT",
-    applicableFor: ["naturalPerson"]
+    applicableFor: ["naturalPerson"],
+    entity: ["applicant"],
   },
   {
     name: "Email",
     description: "Person's email address",
     type: "EMAIL",
-    applicableFor: ["naturalPerson"]
+    applicableFor: ["naturalPerson"],
+    entity: ["applicant"],
   },
   {
     name: "Gender",
     description: "Person's gender",
     type: "SELECT",
     options: ["Male", "Female", "Other"],
-    applicableFor: ["naturalPerson"]
+    applicableFor: ["naturalPerson"],
+    entity: ["applicant"],
   },
   {
     name: "Phone Number",
     description: "Mobile phone number",
     type: "PHONE",
-    applicableFor: ["naturalPerson"]
+    applicableFor: ["naturalPerson"],
+    entity: ["applicant"],
   },
   {
     name: "Country Code",
     description: "Country code for phone number",
     type: "TEXT",
-    applicableFor: ["naturalPerson"]
+    applicableFor: ["naturalPerson"],
+    entity: ["applicant"],
   },
   {
     name: "Address",
     description: "Person's residential address",
     type: "TEXT",
-    applicableFor: ["naturalPerson"]
+    applicableFor: ["naturalPerson"],
+    entity: ["applicant"],
   },
   {
     name: "User Status",
     description: "Current user status",
     type: "SELECT",
     options: ["Active", "Inactive"],
-    applicableFor: ["naturalPerson"]
+    applicableFor: ["naturalPerson"],
+    entity: ["applicant"],
   },
-  
-  // Project fields
-  {
-    name: "Project Title",
-    description: "Title of the proposed project",
-    type: "TEXT",
-    applicableFor: ["naturalPerson"]
-  },
-  {
-    name: "Project Description",
-    description: "Detailed description of the project",
-    type: "TEXT",
-    applicableFor: ["naturalPerson"]
-  },
-  {
-    name: "Activity Sector",
-    description: "Project activity sector",
-    type: "SELECT",
-    options: ["Agriculture", "Industry", "Services", "Commerce", "Technology", "Education", "Health", "Transport"],
-    applicableFor: ["naturalPerson"]
-  },
-  {
-    name: "Project City",
-    description: "City(ies) where the project will be implemented",
-    type: "MULTI_SELECT",
-    applicableFor: ["naturalPerson"]
-  },
-  {
-    name: "Project Region",
-    description: "Project region(s)",
-    type: "MULTI_SELECT",
-    applicableFor: ["naturalPerson"]
-  },
-  {
-    name: "Project Country",
-    description: "Country where the project will be implemented",
-    type: "MULTI_SELECT",
-    applicableFor: ["naturalPerson"]
-  },
-  {
-    name: "Local Market Available",
-    description: "Does the project target the local market",
-    type: "BOOLEAN",
-    applicableFor: ["naturalPerson"]
-  },
-  {
-    name: "National Market Available",
-    description: "Does the project target the national market",
-    type: "BOOLEAN",
-    applicableFor: ["naturalPerson"]
-  },
-  {
-    name: "International Market Available",
-    description: "Does the project target the international market",
-    type: "BOOLEAN",
-    applicableFor: ["naturalPerson"]
-  },
-  {
-    name: "Business Plan Available",
-    description: "Does the project have a business plan",
-    type: "BOOLEAN",
-    applicableFor: ["naturalPerson"]
-  },
-  {
-    name: "Financing Needs",
-    description: "Amount required for project financing",
-    type: "NUMBER",
-    applicableFor: ["naturalPerson"]
-  }
 ];
 
-// StandardFields for legalEntity (based on Organization + UserOrganisation models)
-const legalEntityFields = [
-  // Organization fields
+// StandardFields for APPLICANT (legalEntity) - Informations sur l'entité qui postule
+const legalEntityApplicantFields = [
   {
     name: "Legal Organization Name",
     description: "Official legal name of the organization",
     type: "TEXT",
-    applicableFor: ["legalEntity"]
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
   },
   {
     name: "Trade Name",
     description: "Commercial name of the organization",
     type: "TEXT",
-    applicableFor: ["legalEntity"]
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
   },
   {
     name: "Acronym",
     description: "Organization acronym or abbreviation",
     type: "TEXT",
-    applicableFor: ["legalEntity"]
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
   },
   {
     name: "Organization Email",
     description: "Official organization email address",
     type: "EMAIL",
-    applicableFor: ["legalEntity"]
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
   },
   {
     name: "Organization Phone",
     description: "Official organization phone number",
     type: "PHONE",
-    applicableFor: ["legalEntity"]
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
   },
   {
     name: "Website",
     description: "Organization website URL",
     type: "URL",
-    applicableFor: ["legalEntity"]
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
   },
   {
     name: "Organization Description",
     description: "Description of organization activities",
     type: "TEXT",
-    applicableFor: ["legalEntity"]
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
   },
   {
     name: "Registration Number",
     description: "Official registration number of the organization",
     type: "TEXT",
-    applicableFor: ["legalEntity"]
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
   },
   {
     name: "Tax ID",
     description: "Tax identification number",
     type: "TEXT",
-    applicableFor: ["legalEntity"]
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
   },
   {
     name: "Incorporation Date",
     description: "Date of organization creation/incorporation",
     type: "DATE",
-    applicableFor: ["legalEntity"]
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
   },
   {
     name: "Organization Status",
     description: "Current organization status",
     type: "SELECT",
     options: ["Active", "Inactive", "NeedsValidation"],
-    applicableFor: ["legalEntity"]
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
   },
   {
     name: "Organization Address",
     description: "Complete headquarters address",
     type: "TEXT",
-    applicableFor: ["legalEntity"]
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
   },
-  
-  // UserOrganisation fields
   {
     name: "Position in Organization",
     description: "Representative's position in the organization",
     type: "TEXT",
-    applicableFor: ["legalEntity"]
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
   },
   {
     name: "Organizational Role",
     description: "Representative's role in the organization",
     type: "SELECT",
     options: ["admin", "manager", "employee", "owner", "director"],
-    applicableFor: ["legalEntity"]
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
   },
   {
     name: "Representative Status",
     description: "Representative's status in the organization",
     type: "SELECT",
     options: ["active", "inactive", "pending"],
-    applicableFor: ["legalEntity"]
-  }
+    applicableFor: ["legalEntity"],
+    entity: ["applicant"],
+  },
+];
+
+// StandardFields for PROJECT - Informations sur le projet proposé
+const projectFields = [
+  {
+    name: "Project Title",
+    description: "Title of the proposed project",
+    type: "TEXT",
+    applicableFor: ["naturalPerson", "legalEntity"],
+    entity: ["project"],
+  },
+  {
+    name: "Project Description",
+    description: "Detailed description of the project",
+    type: "TEXT",
+    applicableFor: ["naturalPerson", "legalEntity"],
+    entity: ["project"],
+  },
+  {
+    name: "Activity Sector",
+    description: "Project activity sector",
+    type: "SELECT",
+    options: [
+      "Agriculture",
+      "Industry",
+      "Services",
+      "Commerce",
+      "Technology",
+      "Education",
+      "Health",
+      "Transport",
+    ],
+    applicableFor: ["naturalPerson", "legalEntity"],
+    entity: ["project"],
+  },
+  {
+    name: "Project City",
+    description: "City(ies) where the project will be implemented",
+    type: "MULTI_SELECT",
+    applicableFor: ["naturalPerson", "legalEntity"],
+    entity: ["project"],
+  },
+  {
+    name: "Project Region",
+    description: "Project region(s)",
+    type: "MULTI_SELECT",
+    applicableFor: ["naturalPerson", "legalEntity"],
+    entity: ["project"],
+  },
+  {
+    name: "Project Country",
+    description: "Country where the project will be implemented",
+    type: "MULTI_SELECT",
+    applicableFor: ["naturalPerson", "legalEntity"],
+    entity: ["project"],
+  },
+  {
+    name: "Local Market Available",
+    description: "Does the project target the local market",
+    type: "BOOLEAN",
+    applicableFor: ["naturalPerson", "legalEntity"],
+    entity: ["project"],
+  },
+  {
+    name: "National Market Available",
+    description: "Does the project target the national market",
+    type: "BOOLEAN",
+    applicableFor: ["naturalPerson", "legalEntity"],
+    entity: ["project"],
+  },
+  {
+    name: "International Market Available",
+    description: "Does the project target the international market",
+    type: "BOOLEAN",
+    applicableFor: ["naturalPerson", "legalEntity"],
+    entity: ["project"],
+  },
+  {
+    name: "Business Plan Available",
+    description: "Does the project have a business plan",
+    type: "BOOLEAN",
+    applicableFor: ["naturalPerson", "legalEntity"],
+    entity: ["project"],
+  },
+  {
+    name: "Financing Needs",
+    description: "Amount required for project financing",
+    type: "NUMBER",
+    applicableFor: ["naturalPerson", "legalEntity"],
+    entity: ["project"],
+  },
 ];
 
 async function recreateStandardFields() {
   try {
     console.log("🔄 Starting StandardFields recreation...");
-    
+
     // 1. Delete all existing StandardFields
     console.log("🗑️  Deleting existing StandardFields...");
     const deleteResult = await StandardField.deleteMany({});
-    console.log(`✅ Deleted ${deleteResult.deletedCount} existing StandardFields`);
-    
-    // 2. Insert new StandardFields for naturalPerson
-    console.log("📝 Creating StandardFields for naturalPerson...");
-    const naturalPersonResult = await StandardField.insertMany(naturalPersonFields);
-    console.log(`✅ Created ${naturalPersonResult.length} StandardFields for naturalPerson`);
-    
-    // 3. Insert new StandardFields for legalEntity
-    console.log("📝 Creating StandardFields for legalEntity...");
-    const legalEntityResult = await StandardField.insertMany(legalEntityFields);
-    console.log(`✅ Created ${legalEntityResult.length} StandardFields for legalEntity`);
-    
+    console.log(
+      `✅ Deleted ${deleteResult.deletedCount} existing StandardFields`
+    );
+
+    // 2. Insert new StandardFields for naturalPerson APPLICANT
+    console.log("📝 Creating StandardFields for naturalPerson APPLICANT...");
+    const naturalPersonApplicantResult = await StandardField.insertMany(
+      naturalPersonApplicantFields
+    );
+    console.log(
+      `✅ Created ${naturalPersonApplicantResult.length} StandardFields for naturalPerson APPLICANT`
+    );
+
+    // 3. Insert new StandardFields for legalEntity APPLICANT
+    console.log("📝 Creating StandardFields for legalEntity APPLICANT...");
+    const legalEntityApplicantResult = await StandardField.insertMany(
+      legalEntityApplicantFields
+    );
+    console.log(
+      `✅ Created ${legalEntityApplicantResult.length} StandardFields for legalEntity APPLICANT`
+    );
+
+    // 4. Insert new StandardFields for PROJECT
+    console.log("📝 Creating StandardFields for PROJECT...");
+    const projectResult = await StandardField.insertMany(projectFields);
+    console.log(
+      `✅ Created ${projectResult.length} StandardFields for PROJECT`
+    );
+
     console.log("\n📊 Summary:");
-    console.log(`- NaturalPerson fields: ${naturalPersonResult.length}`);
-    console.log(`- LegalEntity fields: ${legalEntityResult.length}`);
-    console.log(`- Total fields created: ${naturalPersonResult.length + legalEntityResult.length}`);
-    
+    console.log(
+      `- NaturalPerson APPLICANT fields: ${naturalPersonApplicantResult.length}`
+    );
+    console.log(
+      `- LegalEntity APPLICANT fields: ${legalEntityApplicantResult.length}`
+    );
+    console.log(`- PROJECT fields: ${projectResult.length}`);
+    console.log(
+      `- Total fields created: ${
+        naturalPersonApplicantResult.length +
+        legalEntityApplicantResult.length +
+        projectResult.length
+      }`
+    );
+
     console.log("\n🎉 StandardFields recreation completed successfully!");
-    
+    console.log("\n📋 Field Categories:");
+    console.log(
+      "   👤 APPLICANT fields: Information about the person/entity applying"
+    );
+    console.log("   📋 PROJECT fields: Information about the proposed project");
   } catch (error) {
     console.error("❌ Error recreating StandardFields:", error);
     throw error;

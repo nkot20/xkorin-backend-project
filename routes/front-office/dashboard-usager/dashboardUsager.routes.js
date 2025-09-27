@@ -5,120 +5,120 @@ const DashboardUsagerController = require("../../../controllers/dashboardUsager.
 const logger = require("../../../logger");
 
 /**
- * @route GET /api/front-office/dashboard-usager/stats/:usagerId
- * @desc Get dashboard statistics for a user
+ * @route GET /api/front-office/dashboard-usager/stats/:userOrganisationId
+ * @desc Get dashboard statistics for a user organization
  * @access Public (you might want to add authentication middleware)
  */
 router.get(
-  "/stats/:usagerId",
+  "/stats/:userOrganisationId",
   asyncHandler(async (req, res) => {
     await DashboardUsagerController.getDashboardStats(req, res);
   })
 );
 
 /**
- * @route GET /api/front-office/dashboard-usager/projects/:usagerId
- * @desc Get detailed projects for a user
+ * @route GET /api/front-office/dashboard-usager/projects/:userOrganisationId
+ * @desc Get detailed projects for a user organization
  * @access Public (you might want to add authentication middleware)
  */
 router.get(
-  "/projects/:usagerId",
+  "/projects/:userOrganisationId",
   asyncHandler(async (req, res) => {
     await DashboardUsagerController.getUserProjectsDetailed(req, res);
   })
 );
 
 /**
- * @route GET /api/front-office/dashboard-usager/applications/:usagerId
- * @desc Get detailed applications for a user
+ * @route GET /api/front-office/dashboard-usager/applications/:userOrganisationId
+ * @desc Get detailed applications for a user organization
  * @access Public (you might want to add authentication middleware)
  */
 router.get(
-  "/applications/:usagerId",
+  "/applications/:userOrganisationId",
   asyncHandler(async (req, res) => {
     await DashboardUsagerController.getUserApplicationsDetailed(req, res);
   })
 );
 
 /**
- * @route GET /api/front-office/dashboard-usager/eligible-programs/:usagerId
- * @desc Get eligible open programs for a user
+ * @route GET /api/front-office/dashboard-usager/eligible-programs/:userOrganisationId
+ * @desc Get eligible open programs for a user organization
  * @access Public (you might want to add authentication middleware)
  */
 router.get(
-  "/eligible-programs/:usagerId",
+  "/eligible-programs/:userOrganisationId",
   asyncHandler(async (req, res) => {
     await DashboardUsagerController.getUserEligibleOpenPrograms(req, res);
   })
 );
 
 /**
- * @route GET /api/front-office/dashboard-usager/applied-programs/:usagerId
- * @desc Get programs that user has applied to (candidated)
+ * @route GET /api/front-office/dashboard-usager/applied-programs/:userOrganisationId
+ * @desc Get programs that user organization has applied to (candidated)
  * @access Public (you might want to add authentication middleware)
  */
 router.get(
-  "/applied-programs/:usagerId",
+  "/applied-programs/:userOrganisationId",
   asyncHandler(async (req, res) => {
     await DashboardUsagerController.getUserAppliedPrograms(req, res);
   })
 );
 
 /**
- * @route GET /api/front-office/dashboard-usager/projects-per-phase/:usagerId
- * @desc Get projects per phase statistics for a user (for chart display)
+ * @route GET /api/front-office/dashboard-usager/projects-per-phase/:userOrganisationId
+ * @desc Get projects per phase statistics for a user organization (for chart display)
  * @access Public (you might want to add authentication middleware)
  */
 router.get(
-  "/projects-per-phase/:usagerId",
+  "/projects-per-phase/:userOrganisationId",
   asyncHandler(async (req, res) => {
     await DashboardUsagerController.getProjectsPerPhaseStats(req, res);
   })
 );
 
 /**
- * @route GET /api/front-office/dashboard-usager/debug-projects-per-phase/:usagerId
- * @desc Debug projects per phase data for a user (development only)
+ * @route GET /api/front-office/dashboard-usager/debug-projects-per-phase/:userOrganisationId
+ * @desc Debug projects per phase data for a user organization (development only)
  * @access Public (you might want to add authentication middleware)
  */
 router.get(
-  "/debug-projects-per-phase/:usagerId",
+  "/debug-projects-per-phase/:userOrganisationId",
   asyncHandler(async (req, res) => {
     await DashboardUsagerController.debugProjectsPerPhase(req, res);
   })
 );
 
 /**
- * @route GET /api/front-office/dashboard-usager/complete/:usagerId
- * @desc Get complete dashboard data for a user (stats + detailed data + eligible programs)
+ * @route GET /api/front-office/dashboard-usager/complete/:userOrganisationId
+ * @desc Get complete dashboard data for a user organization (stats + detailed data + eligible programs)
  * @access Public (you might want to add authentication middleware)
  */
 router.get(
-  "/complete/:usagerId",
+  "/complete/:userOrganisationId",
   asyncHandler(async (req, res) => {
     await DashboardUsagerController.getCompleteDashboard(req, res);
   })
 );
 
 /**
- * @route GET /api/front-office/dashboard-usager/resource-needs/:usagerId
- * @desc Get financial and material resource requests for a user
+ * @route GET /api/front-office/dashboard-usager/resource-needs/:userOrganisationId
+ * @desc Get financial and material resource requests for a user organization
  * @access Public (you might want to add authentication middleware)
  */
 router.get(
-  "/resource-needs/:usagerId",
+  "/resource-needs/:userOrganisationId",
   asyncHandler(async (req, res) => {
     await DashboardUsagerController.getUserResourceNeeds(req, res);
   })
 );
 
 /**
- * @route GET /api/front-office/dashboard-usager/last-confidence-index/:usagerId
- * @desc Get the last inclusive confidence index for a user with project and program details
+ * @route GET /api/front-office/dashboard-usager/last-confidence-index/:userOrganisationId
+ * @desc Get the last inclusive confidence index for a user organization with project and program details
  * @access Public (you might want to add authentication middleware)
  */
 router.get(
-  "/last-confidence-index/:usagerId",
+  "/last-confidence-index/:userOrganisationId",
   asyncHandler(async (req, res) => {
     await DashboardUsagerController.getLastConfidenceIndex(req, res);
   })

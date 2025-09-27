@@ -328,7 +328,6 @@ class UserController {
         "alreadyLogin",
         "mobile_no",
         "gender",
-        "user_address",
       ];
 
       const companyFields = [
@@ -561,7 +560,6 @@ class UserController {
         "alreadyLogin",
         "mobile_no",
         "gender",
-        "user_address",
       ];
 
       const institutionFields = [
@@ -786,7 +784,6 @@ class UserController {
         "alreadyLogin",
         "mobile_no",
         "gender",
-        "user_address",
       ];
 
       // Organization fields depend on user.type

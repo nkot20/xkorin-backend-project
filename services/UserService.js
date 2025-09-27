@@ -692,7 +692,6 @@ class UserService {
       avatar: user.avatar,
       mobile_no: user.mobile_no,
       gender: user.gender,
-      user_address: user.user_address,
       // Organization optional fields
       commercialName: organization.commercialName,
       acronym: organization.acronym,

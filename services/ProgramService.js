@@ -1746,77 +1746,104 @@ class ProgramService {
           })
             .populate({
               path: "stepId",
-              select: "name description number",
               populate: {
                 path: "phaseId",
-                select: "name phaseNumber",
               },
             })
             .sort({ createdAt: 1 });
 
-          // Get all steps for this project to show progress
-          const allSteps = await ProgramProjectStep.find({
-            programProjectId: pp._id,
-          })
-            .populate({
-              path: "stepId",
-              select: "name description number",
-              populate: {
-                path: "phaseId",
-                select: "name phaseNumber",
-              },
-            })
-            .sort({ createdAt: 1 });
+          // Get current phase from the current step
+          let currentPhase = null;
+          if (currentStep && currentStep.stepId && currentStep.stepId.phaseId) {
+            const phaseId = currentStep.stepId.phaseId._id.toString();
+            currentPhase = phasesMap[phaseId];
+          }
 
           return {
-            programProjectId: pp._id,
-            programId: pp.programId,
-            programName: program ? program.name : null,
-            programAcronym: program ? program.acronym : null,
-            programLogo: program ? program.logoProgram : null,
-            institutionName: institution ? institution.name : null,
-            projectId: pp.projectId,
-            projectTitle: project ? project.title : null,
-            submissionDate: project ? project.createdAt : null,
-            requestedAmount: project ? project.financingNeeds : null,
-            currentPhase: currentStep?.stepId?.phaseId
+            programProject: {
+              _id: pp._id,
+              programId: pp.programId,
+              projectId: pp.projectId,
+              initialIndex: pp.initialIndex,
+              auditedIndex: pp.auditedIndex,
+              lastIndex: pp.lastIndex,
+              phases_status: pp.phases_status,
+              audits: pp.audits,
+              formData: pp.formData,
+              createdAt: pp.createdAt,
+              updatedAt: pp.updatedAt,
+            },
+            program: program
               ? {
-                  phaseId: currentStep.stepId.phaseId._id,
-                  phaseName: currentStep.stepId.phaseId.name,
-                  phaseNumber: currentStep.stepId.phaseId.phaseNumber,
-                  phaseStatus: "in_progress",
+                  _id: program._id,
+                  imprintIds: program.imprintIds,
+                  name: program.name,
+                  acronym: program.acronym,
+                  category: program.category,
+                  description: program.description,
+                  generalObjective: program.generalObjective,
+                  specificObjectives: program.specificObjectives,
+                  totalAmountAllocated: program.totalAmountAllocated,
+                  currency: program.currency,
+                  participantCount: program.participantCount,
+                  location: program.location,
+                  eligibility: program.eligibility,
+                  criteriaAssessmentIds: program.criteriaAssessmentIds,
+                  archived: program.archived,
+                  amount: program.amount,
+                  numberOfParticipants: program.numberOfParticipants,
+                  status: program.status,
+                  aim: program.aim,
+                  startDate: program.startDate,
+                  endDate: program.endDate,
+                  logoProgram: program.logoProgram,
+                  executionLocation: program.executionLocation,
+                  numberOfEvaluationsForParticipant:
+                    program.numberOfEvaluationsForParticipant,
+                  code: program.code,
+                  createdAt: program.createdAt,
+                  updatedAt: program.updatedAt,
                 }
               : null,
-            currentStep: currentStep
+            project: project
               ? {
-                  stepId: currentStep.stepId._id,
-                  stepName: currentStep.stepId.name,
-                  stepStatus: currentStep.status,
-                  stepNumber: currentStep.stepId.number,
-                  stepDescription: currentStep.stepId.description,
-                  statusStyle: currentStep.statusStyle,
-                  completedAt: currentStep.completedAt,
-                  rejectedAt: currentStep.rejectedAt,
-                  rejectionReason: currentStep.rejectionReason,
+                  _id: project._id,
+                  title: project.title,
+                  description: project.description,
+                  createdAt: project.createdAt,
+                  updatedAt: project.updatedAt,
                 }
               : null,
-            allSteps: allSteps.map((step) => ({
-              stepId: step.stepId._id,
-              stepName: step.stepId.name,
-              stepNumber: step.stepId.number,
-              stepDescription: step.stepId.description,
-              status: step.status,
-              statusStyle: step.statusStyle,
-              phaseId: step.stepId.phaseId._id,
-              phaseName: step.stepId.phaseId.name,
-              phaseNumber: step.stepId.phaseId.phaseNumber,
-              completedAt: step.completedAt,
-              rejectedAt: step.rejectedAt,
-              rejectionReason: step.rejectionReason,
-            })),
-            initialIndex: pp.initialIndex,
-            auditedIndex: pp.auditedIndex,
-            lastIndex: pp.lastIndex,
+            currentPhase: currentPhase
+              ? {
+                  _id: currentPhase._id,
+                  name: currentPhase.name,
+                  description: currentPhase.description,
+                  number: currentPhase.number,
+                  userStatus: currentPhase.userStatus,
+                  programStatusStyle: currentPhase.programStatusStyle,
+                  userStatusStyle: currentPhase.userStatusStyle,
+                  createdAt: currentPhase.createdAt,
+                  updatedAt: currentPhase.updatedAt,
+                }
+              : null,
+            currentStep:
+              currentStep && currentStep.stepId
+                ? {
+                    _id: currentStep.stepId._id,
+                    name: currentStep.stepId.name,
+                    description: currentStep.stepId.description,
+                    phaseId: currentStep.stepId.phaseId,
+                    number: currentStep.stepId.number,
+                    userStatus: currentStep.stepId.userStatus,
+                    programStatusStyle: currentStep.stepId.programStatusStyle,
+                    userStatusStyle: currentStep.stepId.userStatusStyle,
+                    actions: currentStep.stepId.actions,
+                    data: currentStep.stepId.data,
+                    createdAt: currentStep.stepId.createdAt,
+                    updatedAt: currentStep.stepId.updatedAt,
+                  }
+                : null,
           };
         })
       );
