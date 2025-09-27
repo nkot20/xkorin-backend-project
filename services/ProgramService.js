@@ -232,6 +232,106 @@ class ProgramService {
     }
   }
 
+  async listProgramsByUserOrganisation(userOrganisationId, options) {
+    try {
+      // Validate userOrganisationId
+      if (!mongoose.Types.ObjectId.isValid(userOrganisationId)) {
+        throw new InvalidIdError("Invalid UserOrganisation ID format");
+      }
+
+      // Find all Prog_Int_Actors entries for this UserOrganisation
+      const progIntActors = await ProgIntActors.find({
+        UserOrganisationId: userOrganisationId,
+        status: "active",
+        isActive: true,
+      }).populate("ProgramId");
+
+      // Extract unique program IDs
+      const programIds = progIntActors
+        .map((actor) => actor.ProgramId)
+        .filter((programId) => programId)
+        .map((program) => program._id);
+
+      if (programIds.length === 0) {
+        return {
+          programs: [],
+          pagination: {
+            currentPage: 1,
+            totalPages: 0,
+            totalDocs: 0,
+            hasNextPage: false,
+            hasPrevPage: false,
+            limit: options.limit,
+          },
+        };
+      }
+
+      // Build aggregation pipeline for pagination and search
+      const matchStage = {
+        _id: { $in: programIds },
+      };
+
+      // Add search functionality
+      if (options.search) {
+        matchStage.$or = [
+          { name: { $regex: options.search, $options: "i" } },
+          { acronym: { $regex: options.search, $options: "i" } },
+          { description: { $regex: options.search, $options: "i" } },
+        ];
+      }
+
+      const pipeline = [
+        { $match: matchStage },
+        {
+          $lookup: {
+            from: "institutions",
+            localField: "targetInstitutionId",
+            foreignField: "_id",
+            as: "targetInstitution",
+          },
+        },
+        {
+          $addFields: {
+            targetInstitution: {
+              $arrayElemAt: ["$targetInstitution", 0],
+            },
+          },
+        },
+        {
+          $sort: {
+            [options.sortBy]: options.sortDirection,
+          },
+        },
+      ];
+
+      // Execute aggregation with pagination
+      const result = await Program.aggregatePaginate(
+        Program.aggregate(pipeline),
+        {
+          page: options.page,
+          limit: options.limit,
+        }
+      );
+
+      return {
+        programs: result.docs,
+        pagination: {
+          currentPage: result.page,
+          totalPages: result.totalPages,
+          totalDocs: result.totalDocs,
+          hasNextPage: result.hasNextPage,
+          hasPrevPage: result.hasPrevPage,
+          limit: result.limit,
+          nextPage: result.nextPage,
+          prevPage: result.prevPage,
+        },
+      };
+    } catch (error) {
+      logger.error("Error listing programs by UserOrganisation:", error);
+      throw new GeneralInternalServerError();
+    }
+  }
+
   async listProgramsByInstitutionWithPagination(institutionId, options) {
     try {
       const result = await programRepository.findByInstitutionWithPagination(
