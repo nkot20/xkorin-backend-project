@@ -250,7 +250,6 @@ router.post(
   asyncHandler(candidaterController)
 );
 
-// New alias using userId
 
 /**
  * @route GET /participants/:id
@@ -365,6 +364,123 @@ router.get(
 router.get(
   "/:programId/phases",
   asyncHandler(ProgramController.getProgramPhases)
+);
+
+/**
+ * @swagger
+ * /front-office/program/user-organisation/{userOrganisationId}/programs:
+ *   get:
+ *     summary: List programs associated with a UserOrganisation
+ *     description: Retrieve all programs where the UserOrganisation participates as a stakeholder through Prog_Int_Actors
+ *     tags: [Program (Front Office)]
+ *     parameters:
+ *       - in: path
+ *         name: userOrganisationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the UserOrganisation
+ *       - in: query
+ *         name: page
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *         description: Page number for pagination
+ *       - in: query
+ *         name: limit
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
+ *           default: 10
+ *         description: Number of items per page
+ *       - in: query
+ *         name: search
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Search query to filter programs by name, acronym, or description
+ *       - in: query
+ *         name: order
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum: [asc, desc]
+ *           default: asc
+ *         description: Sorting order
+ *       - in: query
+ *         name: sort
+ *         required: false
+ *         schema:
+ *           type: string
+ *           default: createdAt
+ *         description: Field to sort by
+ *     responses:
+ *       200:
+ *         description: Programs retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 programs:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       _id:
+ *                         type: string
+ *                       name:
+ *                         type: string
+ *                       acronym:
+ *                         type: string
+ *                       description:
+ *                         type: string
+ *                       status:
+ *                         type: string
+ *                       startDate:
+ *                         type: string
+ *                         format: date
+ *                       endDate:
+ *                         type: string
+ *                         format: date
+ *                       targetInstitution:
+ *                         type: object
+ *                         properties:
+ *                           _id:
+ *                             type: string
+ *                           name:
+ *                             type: string
+ *                 pagination:
+ *                   type: object
+ *                   properties:
+ *                     currentPage:
+ *                       type: integer
+ *                     totalPages:
+ *                       type: integer
+ *                     totalDocs:
+ *                       type: integer
+ *                     hasNextPage:
+ *                       type: boolean
+ *                     hasPrevPage:
+ *                       type: boolean
+ *                     limit:
+ *                       type: integer
+ *                     nextPage:
+ *                       type: integer
+ *                     prevPage:
+ *                       type: integer
+ *       400:
+ *         description: Invalid UserOrganisation ID format
+ *       500:
+ *         description: Internal server error
+ */
+router.get(
+  "/user-organisation/:userOrganisationId/programs",
+  asyncHandler(ProgramController.listProgramsByUserOrganisation)
 );
 
 /**
