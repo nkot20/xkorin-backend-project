@@ -250,7 +250,6 @@ router.post(
   asyncHandler(candidaterController)
 );
 
-// New alias using userId
 
 /**
  * @route GET /participants/:id
