@@ -300,12 +300,12 @@ class AuthController {
           maxAge: expires_in * 1000, // Convert seconds to milliseconds
         });
 
-        // Set refresh token cookie (expires in 2 weeks = 14 days)
-        const twoWeeksInMilliseconds = 14 * 24 * 60 * 60 * 1000; // 14 days * 24 hours * 60 minutes * 60 seconds * 1000 ms
+        // Set refresh token cookie (expires in 2 days)
+        const twoDaysInMilliseconds = 2 * 24 * 60 * 60 * 1000; // 2 days * 24 hours * 60 minutes * 60 seconds * 1000 ms
         res.cookie("refreshToken", refresh_token, {
           httpOnly: true,
           sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
-          maxAge: twoWeeksInMilliseconds,
+          maxAge: twoDaysInMilliseconds,
         });
         // Remove tokens from response, only return user data
         delete result.tokens;
@@ -356,12 +356,12 @@ class AuthController {
         maxAge: expires_in * 1000,
       });
 
-      // Set new refresh token cookie (expires in 2 weeks = 14 days)
-      const twoWeeksInMilliseconds = 14 * 24 * 60 * 60 * 1000; // 14 days * 24 hours * 60 minutes * 60 seconds * 1000 ms
+      // Set new refresh token cookie (expires in 2 days)
+      const twoDaysInMilliseconds = 2 * 24 * 60 * 60 * 1000; // 2 days * 24 hours * 60 minutes * 60 seconds * 1000 ms
       res.cookie("refreshToken", refresh_token, {
         httpOnly: true,
         sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
-        maxAge: twoWeeksInMilliseconds,
+        maxAge: twoDaysInMilliseconds,
       });
 
       logger.info(`🍪 Tokens refreshed successfully`);
