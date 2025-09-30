@@ -1941,10 +1941,7 @@ class ProgramSetupController {
    */
   async getAllFieldTypesAndConditions(req, res) {
     try {
-      // Debug: Check if method exists
-      console.log("getAllFieldTypesAndConditions called");
-      console.log("this._getConditionsDefinition exists:", typeof this._getConditionsDefinition);
-      
+  
       // Get all field types from StandardField model
       const StandardField = require("../models/StandardField");
       const fieldTypesFromSchema = StandardField.schema.path("type").enumValues;

@@ -1430,7 +1430,8 @@ class ProgramService {
         throw error;
       }
       // Log the error
-      console.error("Error in getCandidatureDetail:", error);
+      
+      logger.error("Error in getCandidatureDetail:", error);
       // Wrap other errors
       throw new CandidaturesFetchFailedError();
     }
