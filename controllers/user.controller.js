@@ -839,7 +839,7 @@ class UserController {
             "isNonProfit",
           ];
 
-      const userOrganisationFields = ["function", "role"];
+      const userOrganisationFields = ["function", "role", "profil_id"];
 
       const userUpdates = {};
       const orgUpdates = {};
@@ -921,6 +921,23 @@ class UserController {
       // Update user-organization relationship if necessary
       if (Object.keys(userOrgUpdates).length > 0) {
         try {
+          // Validate profil_id if provided
+          if (userOrgUpdates.profil_id && Array.isArray(userOrgUpdates.profil_id)) {
+            const Profil = require("../models/Profil");
+            const validProfils = await Profil.find({
+              _id: { $in: userOrgUpdates.profil_id },
+            }).select("_id");
+
+            if (validProfils.length !== userOrgUpdates.profil_id.length) {
+              logger.warn(
+                `Some profil_id are invalid for userId: ${userId}. Valid: ${validProfils.length}, Provided: ${userOrgUpdates.profil_id.length}`
+              );
+              return res.status(400).json({
+                message: "One or more profil_id are invalid.",
+              });
+            }
+          }
+
           await UserOrganisation.findByIdAndUpdate(
             userOrganisation._id,
             userOrgUpdates,
@@ -963,7 +980,7 @@ class UserController {
         : await Institution.findById(userOrganisation.organisation_id);
       const updatedUserOrg = await UserOrganisation.findById(
         userOrganisation._id
-      );
+      ).populate("profil_id", "label");
 
       // Clean sensitive data
       const removeSensitiveFields = (userObj) => {

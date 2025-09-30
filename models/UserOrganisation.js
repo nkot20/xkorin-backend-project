@@ -9,6 +9,7 @@ const UserOrganisationSchema = new mongoose.Schema(
       ref: "organization",
       required: true,
     },
+    profil_id: [{ type: Schema.Types.ObjectId, ref: "profil" }],
     user_id: { type: Schema.Types.ObjectId, ref: "users", required: true },
     function: {
       type: String,

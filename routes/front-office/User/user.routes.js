@@ -266,6 +266,12 @@ const updateUserAndOrganizationSchema = Joi.object({
   // UserOrganisation fields
   function: Joi.string().max(100).optional(),
   roleUserOrg: Joi.string().max(100).optional(),
+  profil_id: Joi.array()
+    .items(Joi.string().regex(/^[0-9a-fA-F]{24}$/))
+    .optional()
+    .messages({
+      "string.pattern.base": "Each profil_id must be a valid MongoDB ObjectId",
+    }),
 }).min(1);
 
 // Schema for updating user and company information
@@ -1288,6 +1294,13 @@ router.put(
  *                 type: string
  *                 maxLength: 100
  *                 description: Rôle dans l'organisation
+ *               profil_id:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   pattern: '^[0-9a-fA-F]{24}$'
+ *                 description: Liste des IDs de profils (ObjectId MongoDB) associés à l'utilisateur dans l'organisation
+ *                 example: ["507f1f77bcf86cd799439011", "507f191e810c19729de860ea"]
  *         application/json:
  *           schema:
  *             type: object
@@ -1309,6 +1322,26 @@ router.put(
  *                 organization:
  *                   type: object
  *                   description: Informations organisation mises à jour (company ou institution)
+ *                 userOrganisation:
+ *                   type: object
+ *                   description: Informations sur la relation utilisateur-organisation (incluant profil_id populé)
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                     function:
+ *                       type: string
+ *                     role:
+ *                       type: string
+ *                     profil_id:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           _id:
+ *                             type: string
+ *                           label:
+ *                             type: string
+ *                       description: Liste des profils avec leurs labels
  *                 organizationType:
  *                   type: string
  *                   enum: ["company", "institution"]
@@ -1327,6 +1360,15 @@ router.put(
  *                     _id: "60d5f484f1a2c8b1f8e4e1a2"
  *                     legalName: "Entreprise Dupont SARL"
  *                     sector: "Technologie"
+ *                   userOrganisation:
+ *                     _id: "60d5f484f1a2c8b1f8e4e1a5"
+ *                     function: "Directeur Technique"
+ *                     role: "admin"
+ *                     profil_id:
+ *                       - _id: "507f1f77bcf86cd799439011"
+ *                         label: "Développeur"
+ *                       - _id: "507f191e810c19729de860ea"
+ *                         label: "Chef de projet"
  *               institution_update:
  *                 summary: Exemple de réponse pour une institution
  *                 value:
@@ -1340,13 +1382,22 @@ router.put(
  *                     _id: "60d5f484f1a2c8b1f8e4e1a4"
  *                     legalName: "Fondation pour l'Éducation"
  *                     type: "Grant"
+ *                   userOrganisation:
+ *                     _id: "60d5f484f1a2c8b1f8e4e1a6"
+ *                     function: "Responsable Programme"
+ *                     role: "employee"
+ *                     profil_id:
+ *                       - _id: "507f1f77bcf86cd799439012"
+ *                         label: "Chargé de mission"
  *       400:
- *         description: Données de requête invalides
+ *         description: Données de requête invalides ou profil_id invalides
  *         content:
  *           application/json:
  *             schema:
  *               type: object
  *               properties:
+ *                 message:
+ *                   type: string
  *                 error:
  *                   type: string
  *                   example: "Validation error"
@@ -1359,6 +1410,18 @@ router.put(
  *                         type: string
  *                       message:
  *                         type: string
+ *             examples:
+ *               validation_error:
+ *                 summary: Erreur de validation des champs
+ *                 value:
+ *                   error: "Validation error"
+ *                   details:
+ *                     - field: "email"
+ *                       message: "Invalid email format"
+ *               invalid_profil:
+ *                 summary: Profil_id invalide
+ *                 value:
+ *                   message: "One or more profil_id are invalid."
  *       404:
  *         description: Utilisateur ou organisation non trouvé
  *         content:
