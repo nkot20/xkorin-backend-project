@@ -16,6 +16,8 @@ const Option = require("../models/Option");
 const UserOrganisation = require("../models/UserOrganisation");
 const CorporateProject = require("../models/CorporateProject");
 const projectRepository = require("../repositories/ProjectRepository");
+const Currency = require("../models/Currency");
+const mongoose = require("mongoose");
 
 // Setup a simple cache for evaluation data and programProjects
 const projectCache = {
@@ -397,6 +399,22 @@ class ProjectController {
     try {
       const projectData = req.body;
       const { usagerId } = req.params;
+      const { currency } = projectData;
+
+      if (!currency || !mongoose.Types.ObjectId.isValid(currency)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid currency ID",
+        });
+      }
+
+      const currencyExists = await Currency.exists({ _id: currency });
+      if (!currencyExists) {
+        return res.status(404).json({
+          success: false,
+          message: "Currency not found",
+        });
+      }
 
       // Validation is now handled by the service
       const project = await ProjectService.createProject(usagerId, projectData);
@@ -427,6 +445,7 @@ class ProjectController {
     try {
       const projectData = req.body;
       const { userOrganisationId } = req.params;
+      const { currency } = projectData;
 
       // Validate UserOrganisation exists
       const userOrg = await UserOrganisation.findById(
@@ -443,7 +462,7 @@ class ProjectController {
       // Verify activitySector is a valid ID
       if (
         !projectData.activitySector ||
-        !require("mongoose").Types.ObjectId.isValid(projectData.activitySector)
+        !mongoose.Types.ObjectId.isValid(projectData.activitySector)
       ) {
         logger.error(
           `Invalid activitySector ID: ${projectData.activitySector}`
@@ -451,6 +470,23 @@ class ProjectController {
         return res.status(400).json({
           success: false,
           message: "Invalid activitySector ID",
+        });
+      }
+
+      if (!currency || !mongoose.Types.ObjectId.isValid(currency)) {
+        logger.error(`Invalid currency ID: ${currency}`);
+        return res.status(400).json({
+          success: false,
+          message: "Invalid currency ID",
+        });
+      }
+
+      const currencyExists = await Currency.exists({ _id: currency });
+      if (!currencyExists) {
+        logger.error(`Currency not found: ${currency}`);
+        return res.status(404).json({
+          success: false,
+          message: "Currency not found",
         });
       }
 
@@ -927,7 +963,6 @@ class ProjectController {
       }
 
       // Check if project ID is a valid MongoDB ObjectId
-      const mongoose = require("mongoose");
       if (!mongoose.Types.ObjectId.isValid(id)) {
         logger.warn(`Invalid project ID format: ${id}`);
         throw new ProjectNotFoundError();
@@ -962,6 +997,25 @@ class ProjectController {
       }
 
       // If all checks passed, proceed with the update
+      if (updateData.currency) {
+        if (!mongoose.Types.ObjectId.isValid(updateData.currency)) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid currency ID",
+          });
+        }
+
+        const currencyExists = await Currency.exists({
+          _id: updateData.currency,
+        });
+        if (!currencyExists) {
+          return res.status(404).json({
+            success: false,
+            message: "Currency not found",
+          });
+        }
+      }
+
       updateData.usagerId = usagerId;
       const updatedProject = await ProjectService.updateProject(id, updateData);
 
@@ -1002,7 +1056,6 @@ class ProjectController {
       }
 
       // Check if project ID is a valid MongoDB ObjectId
-      const mongoose = require("mongoose");
       if (!mongoose.Types.ObjectId.isValid(id)) {
         logger.warn(`Invalid project ID format: ${id}`);
         return res.status(404).json({
@@ -1059,6 +1112,25 @@ class ProjectController {
           success: false,
           message: "Invalid activitySector ID",
         });
+      }
+
+      if (updateData.currency) {
+        if (!mongoose.Types.ObjectId.isValid(updateData.currency)) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid currency ID",
+          });
+        }
+
+        const currencyExists = await Currency.exists({
+          _id: updateData.currency,
+        });
+        if (!currencyExists) {
+          return res.status(404).json({
+            success: false,
+            message: "Currency not found",
+          });
+        }
       }
 
       // Update the project directly using repository

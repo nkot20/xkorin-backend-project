@@ -975,6 +975,9 @@ class ProgramService {
         totalSteps: phaseData.steps.length,
       }));
 
+      // Find current phase and step based on active status
+      const currentPhaseAndStep = this.findCurrentPhaseAndStep(formattedProgramSteps);
+
       // Build complete response
       const result = {
         success: true,
@@ -1006,6 +1009,8 @@ class ProgramService {
           total: formattedProgramSteps.length,
           steps: formattedProgramSteps,
           phasesWithSteps: phasesWithSteps,
+          currentPhase: currentPhaseAndStep.currentPhase,
+          currentStep: currentPhaseAndStep.currentStep,
         },
         stakeholders: {
           total: formattedStakeholders.length,
@@ -1046,11 +1051,417 @@ class ProgramService {
   }
 
   /**
+   * Find the current phase and step based on program steps status
+   * @param {Array} programSteps - Array of formatted program steps
+   * @returns {Object} Object containing current phase and step information
+   */
+  findCurrentPhaseAndStep(programSteps) {
+    let currentPhase = null;
+    let currentStep = null;
+
+    // Sort steps by start date to ensure proper order
+    const sortedSteps = programSteps.sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
+
+    // Find the current active step or the next pending step
+    for (const programStep of sortedSteps) {
+      if (programStep.status === 'active') {
+        currentStep = {
+          _id: programStep._id,
+          stepId: programStep.step?._id,
+          stepName: programStep.step?.name,
+          stepDescription: programStep.step?.description,
+          stepNumber: programStep.step?.number,
+          status: programStep.status,
+          startDate: programStep.startDate,
+          endDate: programStep.endDate,
+          durationInDays: programStep.durationInDays
+        };
+        
+        currentPhase = programStep.step?.phase ? {
+          _id: programStep.step.phase._id,
+          phaseName: programStep.step.phase.name,
+          phaseNumber: programStep.step.phase.phaseNumber,
+          phaseDescription: programStep.step.phase.description
+        } : null;
+        
+        break;
+      }
+    }
+
+    // If no active step found, find the first pending step
+    if (!currentStep) {
+      for (const programStep of sortedSteps) {
+        if (programStep.status === 'pending') {
+          currentStep = {
+            _id: programStep._id,
+            stepId: programStep.step?._id,
+            stepName: programStep.step?.name,
+            stepDescription: programStep.step?.description,
+            stepNumber: programStep.step?.number,
+            status: programStep.status,
+            startDate: programStep.startDate,
+            endDate: programStep.endDate,
+            durationInDays: programStep.durationInDays
+          };
+          
+          currentPhase = programStep.step?.phase ? {
+            _id: programStep.step.phase._id,
+            phaseName: programStep.step.phase.name,
+            phaseNumber: programStep.step.phase.phaseNumber,
+            phaseDescription: programStep.step.phase.description
+          } : null;
+          
+          break;
+        }
+      }
+    }
+
+    return {
+      currentPhase,
+      currentStep
+    };
+  }
+
+  /**
    * Get detailed information about a specific candidature (application)
    * @param {string} programProjectId - The ID of the program-project relationship
    * @returns {Object} Detailed information about the candidature with phases and steps
    */
   async getCandidatureDetail(programProjectId) {
+    try {
+      // Convert string ID to ObjectId
+      const objectId = new mongoose.Types.ObjectId(programProjectId);
+
+      // Get the program-project association
+      const programProject = await ProgramProject.findById(objectId);
+
+      if (!programProject) {
+        throw new CandidatureDetailNotFoundError();
+      }
+
+      // Get project information
+      const Project = require("../models/Project");
+      const project = await Project.findById(programProject.projectId);
+
+      if (!project) {
+        throw new CandidaturesProjectNotFoundError();
+      }
+
+      // Get program information
+      const Program = require("../models/Program");
+      const program = await Program.findById(programProject.programId);
+
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // Get UserOrganisation information instead of usager
+      const CorporateProject = require("../models/CorporateProject");
+      const UserOrganisation = require("../models/UserOrganisation");
+      
+      // Find which UserOrganisation owns this project
+      const corporateProject = await CorporateProject.findOne({
+        projectId: { $in: [programProject.projectId] }
+      }).lean();
+
+      let participant = null;
+      let userOrganisation = null;
+      let user = null;
+
+      if (corporateProject && corporateProject.userOrganisationId) {
+        // Get the first userOrganisationId (since it's an array)
+        const userOrgId = Array.isArray(corporateProject.userOrganisationId) 
+          ? corporateProject.userOrganisationId[0] 
+          : corporateProject.userOrganisationId;
+
+        userOrganisation = await UserOrganisation.findById(userOrgId)
+          .populate('user_id')
+          .populate('organisation_id')
+          .lean();
+
+        if (userOrganisation && userOrganisation.user_id) {
+          user = userOrganisation.user_id;
+          
+          // Find participant based on user's email
+          if (user && user.email) {
+            const Participant = require("../models/Participant");
+            participant = await Participant.findOne({ 
+              email: user.email.toLowerCase(), 
+              programId: program._id 
+            }).lean();
+          }
+        }
+      }
+
+      // Get institution information via Prog_Int_Actors and UserOrganisation
+      let institution = null;
+      let institutionName = "Unknown Institution";
+      
+      try {
+        // Find the creator of the program using Prog_Int_Actors
+        const { ProgIntActors } = require("../models/Prog_Int_Actors");
+        const programCreator = await ProgIntActors.findOne({
+          ProgramId: program._id,
+          creator: true,
+          status: "active"
+        })
+        .populate({
+          path: 'UserOrganisationId',
+          populate: {
+            path: 'organisation_id'
+          }
+        })
+        .lean();
+
+        if (programCreator && programCreator.UserOrganisationId && programCreator.UserOrganisationId.organisation_id) {
+          institution = programCreator.UserOrganisationId.organisation_id;
+          institutionName = institution.name || "Unknown Institution";
+        } else {
+          // Fallback: try to find any active stakeholder with an organization
+          const anyStakeholder = await ProgIntActors.findOne({
+            ProgramId: program._id,
+            status: "active"
+          })
+          .populate({
+            path: 'UserOrganisationId',
+            populate: {
+              path: 'organisation_id'
+            }
+          })
+          .lean();
+
+          if (anyStakeholder && anyStakeholder.UserOrganisationId && anyStakeholder.UserOrganisationId.organisation_id) {
+            institution = anyStakeholder.UserOrganisationId.organisation_id;
+            institutionName = institution.name || "Unknown Institution";
+          }
+        }
+      } catch (error) {
+        logger.warn(`Could not fetch institution information for program ${program._id}: ${error.message}`);
+        // Keep defaults: institution = null, institutionName = "Unknown Institution"
+      }
+
+      // Get ProgramStep information for this program (using new ProgramStep model)
+      const ProgramStep = require("../models/ProgramStep");
+      const programSteps = await ProgramStep.find({ programId: program._id })
+        .populate({
+          path: 'step',
+          populate: {
+            path: 'phaseId'
+          }
+        })
+        .sort({ startDate: 1 });
+
+      // Map to store phase information by ID
+      const phaseInfoMap = {};
+      const stepsByPhase = {};
+
+      programSteps.forEach((programStep) => {
+        if (programStep.step && programStep.step.phaseId) {
+          const phaseId = programStep.step.phaseId._id.toString();
+          
+          // Store phase info
+          if (!phaseInfoMap[phaseId]) {
+            phaseInfoMap[phaseId] = {
+              _id: programStep.step.phaseId._id,
+              name: programStep.step.phaseId.name,
+              number: programStep.step.phaseId.number || 0,
+              startDate: programStep.startDate,
+              endDate: programStep.endDate,
+              createdAt: programStep.step.phaseId.createdAt,
+              updatedAt: programStep.step.phaseId.updatedAt,
+            };
+          }
+
+          // Group steps by phase
+          if (!stepsByPhase[phaseId]) {
+            stepsByPhase[phaseId] = [];
+          }
+
+          stepsByPhase[phaseId].push({
+            _id: programStep.step._id,
+            name: programStep.step.name,
+            description: programStep.step.description,
+            number: programStep.step.number || 0,
+            status: programStep.statut, // Use ProgramStep status
+            startDate: programStep.startDate,
+            endDate: programStep.endDate,
+            programStepId: programStep._id,
+            createdAt: programStep.createdAt,
+            updatedAt: programStep.updatedAt,
+          });
+        }
+      });
+
+      // Build phases array from program steps
+      const phases = [];
+      let currentPhase = null;
+      let currentStep = null;
+
+      // Create phases from the collected data
+      Object.keys(phaseInfoMap).forEach((phaseId, phaseIndex) => {
+        const phaseInfo = phaseInfoMap[phaseId];
+        const phaseSteps = stepsByPhase[phaseId] || [];
+
+        // Determine phase status based on step statuses
+        let phaseStatus = 'pending';
+        const hasActiveStep = phaseSteps.some(step => step.status === 'active');
+        const allCompleted = phaseSteps.length > 0 && phaseSteps.every(step => step.status === 'completed');
+        
+        if (hasActiveStep) {
+          phaseStatus = 'in progress';
+        } else if (allCompleted) {
+          phaseStatus = 'completed';
+        }
+
+        // Format steps for this phase
+        const formattedSteps = phaseSteps.map((step) => ({
+          _id: step._id,
+          name: step.name,
+          description: step.description,
+          status: step.status,
+          isCurrentStep: step.status === 'active',
+          number: step.number,
+          startDate: step.startDate,
+          endDate: step.endDate,
+          createdAt: step.createdAt,
+          updatedAt: step.updatedAt,
+        }));
+
+        phases.push({
+          _id: phaseInfo._id,
+          name: phaseInfo.name,
+          order: phaseIndex,
+          number: phaseInfo.number,
+          status: phaseStatus,
+          steps: formattedSteps,
+          isCurrentPhase: phaseStatus === 'in progress',
+          startDate: phaseInfo.startDate,
+          endDate: phaseInfo.endDate,
+          createdAt: phaseInfo.createdAt,
+          updatedAt: phaseInfo.updatedAt,
+        });
+      });
+
+      // Sort phases by their number
+      phases.sort((a, b) => a.number - b.number);
+
+      // Find current phase and step
+      currentPhase = phases.find((p) => p.isCurrentPhase);
+      currentStep = null;
+
+      if (currentPhase && currentPhase.steps.length > 0) {
+        currentStep = currentPhase.steps.find(
+          (s) => s.status === 'active'
+        );
+        if (currentStep) {
+          currentStep.isCurrentStep = true;
+        } else {
+          // If no active step is found, mark the first pending step
+          const firstPendingStep = currentPhase.steps.find(s => s.status === 'pending');
+          if (firstPendingStep) {
+            firstPendingStep.isCurrentStep = true;
+            currentStep = firstPendingStep;
+          }
+        }
+      }
+
+      // Format response maintaining the same structure
+      return {
+        programProject: {
+          _id: programProject._id,
+          initialIndex: programProject.initialIndex,
+          auditedIndex: programProject.auditedIndex,
+          lastIndex: programProject.lastIndex,
+          status: this.getApplicationStatus(programProject, phases),
+          createdAt: programProject.createdAt,
+          updatedAt: programProject.updatedAt,
+          submissionDate: programProject.createdAt,
+        },
+        program: {
+          _id: program._id,
+          name: program.name,
+          acronym: program.acronym || "",
+          logoProgram: program.logoProgram || "",
+          description: program.description || "",
+          generalObjectives: program.generalObjectives || "",
+          specificObjectives: program.specificObjectives || "",
+          institutionId: institution ? institution._id : program.institutionId,
+          institutionName: institutionName,
+          createdAt: program.createdAt,
+          updatedAt: program.updatedAt,
+        },
+        project: {
+          _id: project._id,
+          title: project.title,
+          createdAt: project.createdAt,
+          updatedAt: project.updatedAt,
+          submissionDate: project.createdAt,
+          financingNeeds: project.financingNeeds,
+          description: project.description,
+          location: project.location,
+          marketAvailability: project.marketAvailability,
+          hasBusinessPlan: project.hasBusinessPlan,
+          activitySector: project.activitySector,
+        },
+        phases: phases,
+        currentPhase: currentPhase,
+        currentStep: currentStep,
+        candidature: participant
+          ? {
+              _id: participant._id,
+              email: participant.email,
+              tel: participant.tel,
+              promoterName: participant.promoterName,
+              companyName: participant.companyName,
+              status: participant.status,
+              registeredAt: participant.registeredAt,
+              formData: programProject.formData || {},
+            }
+          : null,
+      };
+    } catch (error) {
+      // Pass through known errors
+      if (
+        error instanceof CandidaturesNotFoundError ||
+        error instanceof CandidaturesProjectNotFoundError ||
+        error instanceof ProgramNotFoundError ||
+        error instanceof CandidatureDetailNotFoundError
+      ) {
+        throw error;
+      }
+      // Log the error
+      console.error("Error in getCandidatureDetail:", error);
+      // Wrap other errors
+      throw new CandidaturesFetchFailedError();
+    }
+  }
+
+  /**
+   * Get application status based on program project and phases
+   * @param {Object} programProject - The program project object
+   * @param {Array} phases - Array of phases
+   * @returns {string} Application status
+   */
+  getApplicationStatus(programProject, phases) {
+    // Simple status logic - you can enhance this based on your business rules
+    const hasActivePhase = phases.some(phase => phase.status === 'in progress');
+    const allPhasesCompleted = phases.length > 0 && phases.every(phase => phase.status === 'completed');
+    
+    if (allPhasesCompleted) {
+      return 'completed';
+    } else if (hasActivePhase) {
+      return 'in_progress';
+    } else {
+      return 'pending';
+    }
+  }
+
+  /**
+   * Get detailed information about a specific candidature (application) - LEGACY VERSION
+   * @param {string} programProjectId - The ID of the program-project relationship
+   * @returns {Object} Detailed information about the candidature with phases and steps
+   */
+  async getCandidatureDetailLegacy(programProjectId) {
     try {
       // Get candidature details from repository
       const candidatureDetail = await programRepository.getCandidatureDetail(
@@ -1736,9 +2147,13 @@ class ProgramService {
       const orgIds = userOrgs.map((uo) => uo.organisation_id);
       logger.info(`Found ${orgIds.length} organizations for user: ${userId}`);
 
-      // 2. Get projects owned by these organizations
+      // 2. Get user organizations IDs
+      const userOrgIds = userOrgs.map((uo) => uo._id);
+      logger.info(`Found ${userOrgIds.length} user organizations for user: ${userId}`);
+
+      // 3. Get projects owned by these user organizations
       const corpLinks = await CorporateProject.find({
-        corporateId: { $in: orgIds },
+        userOrganisationId: { $in: userOrgIds },
       })
         .select("projectId")
         .lean();
@@ -1760,7 +2175,7 @@ class ProgramService {
 
       logger.info(`Found ${projectIds.length} projects for user: ${userId}`);
 
-      // 3. Get program-projects for these projects
+      // 4. Get program-projects for these projects
       const programProjects = await ProgramProject.find({
         projectId: { $in: projectIds },
       });
@@ -1774,7 +2189,7 @@ class ProgramService {
         `Found ${programProjects.length} program projects for user: ${userId}`
       );
 
-      // 4. replicate mapping logic similar to repository.getAllUserCandidatures
+      // 5. replicate mapping logic similar to repository.getAllUserCandidatures
       const programIds = programProjects.map((pp) => pp.programId);
       const programs = await Program.find({ _id: { $in: programIds } }).select(
         "_id name acronym logoProgram institutionId"
@@ -1828,7 +2243,7 @@ class ProgramService {
       const projectsMap = {};
       projects.forEach((pr) => (projectsMap[pr._id.toString()] = pr));
 
-      // 7. Build the final result with proper filtering using new models
+      // 6. Build the final result with proper filtering using new models
       const candidatures = await Promise.all(
         programProjects.map(async (pp) => {
           const program = programsMap[pp.programId.toString()];
@@ -1954,6 +2369,250 @@ class ProgramService {
       return candidatures;
     } catch (error) {
       logger.error(`Error getting candidatures for user ${userId}:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get all user candidatures by UserOrganisation ID
+   * @param {string} userOrganisationId - UserOrganisation ID
+   * @returns {Array} Array of candidatures with program, project, current phase and step
+   */
+  async getAllUserCandidaturesByUserOrganisation(userOrganisationId) {
+    try {
+      logger.info(`Getting all candidatures for user organisation: ${userOrganisationId}`);
+
+      // 1. Validate userOrganisationId
+      if (!mongoose.Types.ObjectId.isValid(userOrganisationId)) {
+        throw new Error('Invalid UserOrganisation ID format');
+      }
+
+      // 2. Check if UserOrganisation exists
+      const UserOrganisation = require("../models/UserOrganisation");
+      const userOrg = await UserOrganisation.findById(userOrganisationId).lean();
+      if (!userOrg) {
+        logger.info(`UserOrganisation not found: ${userOrganisationId}`);
+        return [];
+      }
+
+      // 3. Get projects owned by this user organization
+      const corpLinks = await CorporateProject.find({
+        userOrganisationId: userOrganisationId,
+      })
+        .select("projectId")
+        .lean();
+
+      const projectIds = [
+        ...new Set(
+          corpLinks
+            .flatMap((cp) =>
+              Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]
+            )
+            .filter((id) => id)
+        ),
+      ];
+
+      if (projectIds.length === 0) {
+        logger.info(`No projects found for user organisation: ${userOrganisationId}`);
+        return [];
+      }
+
+      logger.info(`Found ${projectIds.length} projects for user organisation: ${userOrganisationId}`);
+
+      // 4. Get program-projects for these projects
+      const programProjects = await ProgramProject.find({
+        projectId: { $in: projectIds },
+      });
+
+      if (!programProjects || programProjects.length === 0) {
+        logger.info(`No program projects found for user organisation: ${userOrganisationId}`);
+        return [];
+      }
+
+      logger.info(
+        `Found ${programProjects.length} program projects for user organisation: ${userOrganisationId}`
+      );
+
+      // 5. Build maps for programs, institutions, phases, steps, and projects
+      const programIds = programProjects.map((pp) => pp.programId);
+      const programs = await Program.find({ _id: { $in: programIds } }).select(
+        "_id name acronym logoProgram institutionId"
+      );
+      const programsMap = {};
+      programs.forEach((p) => (programsMap[p._id.toString()] = p));
+
+      const institutionIds = programs
+        .filter((p) => p.institutionId)
+        .map((p) => p.institutionId);
+      const institutions = await mongoose.connection
+        .collection("institutions")
+        .find({ _id: { $in: institutionIds } })
+        .toArray();
+      const institutionsMap = {};
+      institutions.forEach((i) => (institutionsMap[i._id.toString()] = i));
+
+      const phaseIds = [];
+      const stepIds = [];
+      programProjects.forEach((pp) => {
+        if (pp.phases_status && pp.phases_status.length > 0) {
+          pp.phases_status.forEach((phase) => {
+            if (phase.phaseId) phaseIds.push(phase.phaseId);
+            if (phase.steps && phase.steps.length > 0) {
+              phase.steps.forEach((step) => {
+                if (step.stepId) stepIds.push(step.stepId);
+              });
+            }
+          });
+        }
+      });
+
+      const phases = await mongoose.connection
+        .collection("phases")
+        .find({ _id: { $in: phaseIds } })
+        .toArray();
+      const steps = await mongoose.connection
+        .collection("steps")
+        .find({ _id: { $in: stepIds } })
+        .toArray();
+
+      const phasesMap = {};
+      phases.forEach((ph) => (phasesMap[ph._id.toString()] = ph));
+      const stepsMap = {};
+      steps.forEach((st) => (stepsMap[st._id.toString()] = st));
+
+      const projects = await mongoose.connection
+        .collection("projects")
+        .find({ _id: { $in: projectIds } })
+        .toArray();
+      const projectsMap = {};
+      projects.forEach((pr) => (projectsMap[pr._id.toString()] = pr));
+
+      // 6. Build the final result with proper filtering
+      const candidatures = await Promise.all(
+        programProjects.map(async (pp) => {
+          const program = programsMap[pp.programId.toString()];
+          const project = projectsMap[pp.projectId.toString()];
+          const institution =
+            program && program.institutionId
+              ? institutionsMap[program.institutionId.toString()]
+              : null;
+
+          // Get current step using ProgramProjectStep model
+          const ProgramProjectStep = require("../models/ProgramProjectStep");
+          const currentStep = await ProgramProjectStep.findOne({
+            programProjectId: pp._id,
+            status: { $in: ["pending_action", "pending_review", "completed"] },
+          })
+            .populate({
+              path: "stepId",
+              populate: {
+                path: "phaseId",
+              },
+            })
+            .sort({ createdAt: 1 });
+
+          // Get current phase from the current step
+          let currentPhase = null;
+          if (currentStep && currentStep.stepId && currentStep.stepId.phaseId) {
+            const phaseId = currentStep.stepId.phaseId._id.toString();
+            currentPhase = phasesMap[phaseId];
+          }
+
+          return {
+            programProject: {
+              _id: pp._id,
+              programId: pp.programId,
+              projectId: pp.projectId,
+              initialIndex: pp.initialIndex,
+              auditedIndex: pp.auditedIndex,
+              lastIndex: pp.lastIndex,
+              phases_status: pp.phases_status,
+              audits: pp.audits,
+              formData: pp.formData,
+              createdAt: pp.createdAt,
+              updatedAt: pp.updatedAt,
+            },
+            program: program
+              ? {
+                  _id: program._id,
+                  imprintIds: program.imprintIds,
+                  name: program.name,
+                  acronym: program.acronym,
+                  category: program.category,
+                  description: program.description,
+                  generalObjective: program.generalObjective,
+                  specificObjectives: program.specificObjectives,
+                  totalAmountAllocated: program.totalAmountAllocated,
+                  currency: program.currency,
+                  participantCount: program.participantCount,
+                  location: program.location,
+                  eligibility: program.eligibility,
+                  criteriaAssessmentIds: program.criteriaAssessmentIds,
+                  archived: program.archived,
+                  amount: program.amount,
+                  numberOfParticipants: program.numberOfParticipants,
+                  status: program.status,
+                  aim: program.aim,
+                  startDate: program.startDate,
+                  endDate: program.endDate,
+                  logoProgram: program.logoProgram,
+                  executionLocation: program.executionLocation,
+                  numberOfEvaluationsForParticipant:
+                    program.numberOfEvaluationsForParticipant,
+                  code: program.code,
+                  createdAt: program.createdAt,
+                  updatedAt: program.updatedAt,
+                }
+              : null,
+            project: project
+              ? {
+                  _id: project._id,
+                  title: project.title,
+                  description: project.description,
+                  createdAt: project.createdAt,
+                  updatedAt: project.updatedAt,
+                }
+              : null,
+            currentPhase: currentPhase
+              ? {
+                  _id: currentPhase._id,
+                  name: currentPhase.name,
+                  description: currentPhase.description,
+                  number: currentPhase.number,
+                  userStatus: currentPhase.userStatus,
+                  programStatusStyle: currentPhase.programStatusStyle,
+                  userStatusStyle: currentPhase.userStatusStyle,
+                  createdAt: currentPhase.createdAt,
+                  updatedAt: currentPhase.updatedAt,
+                }
+              : null,
+            currentStep:
+              currentStep && currentStep.stepId
+                ? {
+                    _id: currentStep.stepId._id,
+                    name: currentStep.stepId.name,
+                    description: currentStep.stepId.description,
+                    phaseId: currentStep.stepId.phaseId,
+                    number: currentStep.stepId.number,
+                    userStatus: currentStep.stepId.userStatus,
+                    programStatusStyle: currentStep.stepId.programStatusStyle,
+                    userStatusStyle: currentStep.stepId.userStatusStyle,
+                    actions: currentStep.stepId.actions,
+                    data: currentStep.stepId.data,
+                    createdAt: currentStep.stepId.createdAt,
+                    updatedAt: currentStep.stepId.updatedAt,
+                  }
+                : null,
+          };
+        })
+      );
+
+      logger.info(
+        `Returning ${candidatures.length} candidatures for user organisation: ${userOrganisationId}`
+      );
+      return candidatures;
+    } catch (error) {
+      logger.error(`Error getting candidatures for user organisation ${userOrganisationId}:`, error);
       throw error;
     }
   }
