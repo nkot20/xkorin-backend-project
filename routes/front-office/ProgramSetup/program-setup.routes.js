@@ -195,6 +195,30 @@ const programIdSchema = Joi.object({
   }),
 });
 
+// Validation schema for field type (URL parameter)
+const fieldTypeSchema = Joi.object({
+  fieldType: Joi.string()
+    .valid(
+      "TEXT",
+      "NUMBER",
+      "DATE",
+      "BOOLEAN",
+      "SELECT",
+      "MULTI_SELECT",
+      "RANGE",
+      "EMAIL",
+      "PHONE",
+      "URL"
+    )
+    .required()
+    .messages({
+      "string.empty": "Field type is required",
+      "any.required": "Field type is required",
+      "any.only":
+        "Field type must be one of: TEXT, NUMBER, DATE, BOOLEAN, SELECT, MULTI_SELECT, RANGE, EMAIL, PHONE, URL",
+    }),
+});
+
 // Schema for complete program setup
 const completeSetupSchema = Joi.object({
   generalInfo: generalInfoSchema.required().messages({
@@ -1014,6 +1038,24 @@ router.post(
 router.get("/standard-fields", programSetupController.getStandardFields);
 
 /**
+ * @route GET /api/program-setup/conditions/:fieldType
+ * @desc Get validation conditions for a specific field type
+ * @access Private/Admin
+ */
+router.get(
+  "/conditions/:fieldType",
+  validateParams(fieldTypeSchema),
+  programSetupController.getConditionsByFieldType
+);
+
+/**
+ * @route GET /api/program-setup/conditions
+ * @desc Get all field types and their validation conditions
+ * @access Private/Admin
+ */
+router.get("/conditions", programSetupController.getAllFieldTypesAndConditions);
+
+/**
  * @route GET /api/program-setup/currencies
  * @desc Get available currencies for program creation
  * @access Private/Admin
@@ -1079,7 +1121,6 @@ router.post(
   programSetupController.createCompleteProgram
 );
 
-// Import et utilisation des routes d'aide pour les critères
 const criteriaHelperRoutes = require("./criteria-helper.routes");
 router.use("/criteria-helper", criteriaHelperRoutes);
 

@@ -78,6 +78,11 @@ const ProjectSchema = new Schema(
       type: Number,
       required: true,
     },
+    currency: {
+      type: Schema.Types.ObjectId,
+      ref: "currency",
+      required: true,
+    },
     createdAt: {
       type: Date,
       default: Date.now,

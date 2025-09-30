@@ -27,6 +27,19 @@ const handleErrorResponse = (res, error, lang = "fr") => {
   });
 };
 class ProgramController {
+  constructor() {
+    this.getCandidatureDetail = this.getCandidatureDetail.bind(this);
+    this.enhancePhasesWithProjectSteps =
+      this.enhancePhasesWithProjectSteps.bind(this);
+    this.buildActionsFromProjectStep =
+      this.buildActionsFromProjectStep.bind(this);
+    this.buildDefaultActionsForStep =
+      this.buildDefaultActionsForStep.bind(this);
+    this.calculatePhaseUserStatus = this.calculatePhaseUserStatus.bind(this);
+    this.getStatusStyle = this.getStatusStyle.bind(this);
+    this.getActionTranslations = this.getActionTranslations.bind(this);
+  }
+
   async listProgramsByInstitution(req, res, next) {
     const options = {
       page: parseInt(req.query.page) || 1,
@@ -811,48 +824,55 @@ class ProgramController {
   }
 
   /**
-   * Get all candidatures of a user across all programs
+   * Get all candidatures of a user organization across all programs
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
    */
   async getAllUserCandidatures(req, res) {
     try {
-      const userId = req.params.userId || req.params.usagerId;
+      const userOrganisationId =
+        req.params.userId || req.params.userOrganisationId;
 
-      // Validate user ID
-      if (!userId) {
+      // Validate userOrganisationId
+      if (!userOrganisationId) {
         return res.status(400).json({
           success: false,
-          message: "User ID is required",
+          message: "User Organisation ID is required",
         });
       }
 
       // Validate ObjectId format
-      if (!mongoose.Types.ObjectId.isValid(userId)) {
+      if (!mongoose.Types.ObjectId.isValid(userOrganisationId)) {
         return res.status(400).json({
           success: false,
-          message: "Invalid user ID format",
+          message: "Invalid User Organisation ID format",
         });
       }
-
-      logger.info(`Fetching candidatures for user: ${userId}`);
-
-      // Check if user exists
-      const user = await User.findById(userId).lean();
-      if (!user) {
-        return res.status(404).json({
-          success: false,
-          message: "User not found",
-        });
-      }
-
-      // Get candidatures using the new UserOrganisation-based method
-      const candidatures = await ProgramService.getAllUserCandidaturesByUser(
-        userId
-      );
 
       logger.info(
-        `Found ${candidatures.length} candidatures for user: ${userId}`
+        `Fetching candidatures for user organisation: ${userOrganisationId}`
+      );
+
+      // Check if user organisation exists
+      const UserOrganisation = require("../models/UserOrganisation");
+      const userOrganisation = await UserOrganisation.findById(
+        userOrganisationId
+      ).lean();
+      if (!userOrganisation) {
+        return res.status(404).json({
+          success: false,
+          message: "User Organisation not found",
+        });
+      }
+
+      // Get candidatures using the UserOrganisation-based method
+      const candidatures =
+        await ProgramService.getAllUserCandidaturesByUserOrganisation(
+          userOrganisationId
+        );
+
+      logger.info(
+        `Found ${candidatures.length} candidatures for user organisation: ${userOrganisationId}`
       );
 
       res.status(200).json({
@@ -1760,6 +1780,202 @@ class ProgramController {
           message: internalError.getMessage(req.lang || "en"),
         });
       }
+    }
+  }
+
+  /**
+   * Get current phase and step for a specific program project
+   * @param {Object} programProject - The program project object
+   * @returns {Object} Object containing current phase and step information
+   */
+  async getCurrentPhaseAndStepForProject(programProject) {
+    try {
+      let currentPhase = null;
+      let currentStep = null;
+
+      if (
+        !programProject.phases_status ||
+        programProject.phases_status.length === 0
+      ) {
+        return { currentPhase, currentStep };
+      }
+
+      // Find the current active phase and step
+      for (const phaseStatus of programProject.phases_status) {
+        if (phaseStatus.status === "in progress") {
+          // Get phase details
+          const Phase = require("../models/Phase");
+          const phaseDetails = await Phase.findById(phaseStatus.phaseId).lean();
+
+          if (phaseDetails) {
+            currentPhase = {
+              _id: phaseDetails._id,
+              name: phaseDetails.name,
+              number: phaseDetails.number,
+              createdAt: phaseDetails.createdAt,
+              updatedAt: phaseDetails.updatedAt,
+              userStatus: "locked", // Default status
+              programStatusStyle: {
+                textColor: "#6B7280",
+                backgroundColor: "#F3F4F6",
+                borderColor: "#E5E7EB",
+              },
+              userStatusStyle: {
+                textColor: "#6B7280",
+                backgroundColor: "#F3F4F6",
+                borderColor: "#E5E7EB",
+              },
+            };
+          }
+
+          // Find current step within this phase
+          for (const stepStatus of phaseStatus.steps) {
+            if (stepStatus.status === "in progress") {
+              // Get step details
+              const Step = require("../models/Step");
+              const stepDetails = await Step.findById(stepStatus.stepId)
+                .populate("phaseId")
+                .lean();
+
+              if (stepDetails) {
+                currentStep = {
+                  _id: stepDetails._id,
+                  name: stepDetails.name,
+                  phaseId: stepDetails.phaseId
+                    ? {
+                        _id: stepDetails.phaseId._id,
+                        name: stepDetails.phaseId.name,
+                        number: stepDetails.phaseId.number,
+                        createdAt: stepDetails.phaseId.createdAt,
+                        updatedAt: stepDetails.phaseId.updatedAt,
+                        userStatus: "locked",
+                        programStatusStyle: {
+                          textColor: "#6B7280",
+                          backgroundColor: "#F3F4F6",
+                          borderColor: "#E5E7EB",
+                        },
+                        userStatusStyle: {
+                          textColor: "#6B7280",
+                          backgroundColor: "#F3F4F6",
+                          borderColor: "#E5E7EB",
+                        },
+                      }
+                    : null,
+                  userStatus: "locked",
+                  programStatusStyle: {
+                    textColor: "#6B7280",
+                    backgroundColor: "#F3F4F6",
+                    borderColor: "#E5E7EB",
+                  },
+                  userStatusStyle: {
+                    textColor: "#6B7280",
+                    backgroundColor: "#F3F4F6",
+                    borderColor: "#E5E7EB",
+                  },
+                  actions: [],
+                  createdAt: stepDetails.createdAt,
+                  updatedAt: stepDetails.updatedAt,
+                };
+              }
+              break;
+            }
+          }
+          break;
+        }
+      }
+
+      // If no active phase/step found, get the first pending ones
+      if (!currentPhase || !currentStep) {
+        for (const phaseStatus of programProject.phases_status) {
+          if (phaseStatus.status === "pending") {
+            // Get phase details
+            const Phase = require("../models/Phase");
+            const phaseDetails = await Phase.findById(
+              phaseStatus.phaseId
+            ).lean();
+
+            if (phaseDetails && !currentPhase) {
+              currentPhase = {
+                _id: phaseDetails._id,
+                name: phaseDetails.name,
+                number: phaseDetails.number,
+                createdAt: phaseDetails.createdAt,
+                updatedAt: phaseDetails.updatedAt,
+                userStatus: "locked",
+                programStatusStyle: {
+                  textColor: "#6B7280",
+                  backgroundColor: "#F3F4F6",
+                  borderColor: "#E5E7EB",
+                },
+                userStatusStyle: {
+                  textColor: "#6B7280",
+                  backgroundColor: "#F3F4F6",
+                  borderColor: "#E5E7EB",
+                },
+              };
+            }
+
+            // Find first pending step
+            for (const stepStatus of phaseStatus.steps) {
+              if (stepStatus.status === "pending" && !currentStep) {
+                const Step = require("../models/Step");
+                const stepDetails = await Step.findById(stepStatus.stepId)
+                  .populate("phaseId")
+                  .lean();
+
+                if (stepDetails) {
+                  currentStep = {
+                    _id: stepDetails._id,
+                    name: stepDetails.name,
+                    phaseId: stepDetails.phaseId
+                      ? {
+                          _id: stepDetails.phaseId._id,
+                          name: stepDetails.phaseId.name,
+                          number: stepDetails.phaseId.number,
+                          createdAt: stepDetails.phaseId.createdAt,
+                          updatedAt: stepDetails.phaseId.updatedAt,
+                          userStatus: "locked",
+                          programStatusStyle: {
+                            textColor: "#6B7280",
+                            backgroundColor: "#F3F4F6",
+                            borderColor: "#E5E7EB",
+                          },
+                          userStatusStyle: {
+                            textColor: "#6B7280",
+                            backgroundColor: "#F3F4F6",
+                            borderColor: "#E5E7EB",
+                          },
+                        }
+                      : null,
+                    userStatus: "locked",
+                    programStatusStyle: {
+                      textColor: "#6B7280",
+                      backgroundColor: "#F3F4F6",
+                      borderColor: "#E5E7EB",
+                    },
+                    userStatusStyle: {
+                      textColor: "#6B7280",
+                      backgroundColor: "#F3F4F6",
+                      borderColor: "#E5E7EB",
+                    },
+                    actions: [],
+                    createdAt: stepDetails.createdAt,
+                    updatedAt: stepDetails.updatedAt,
+                  };
+                  break;
+                }
+              }
+            }
+
+            if (currentPhase && currentStep) break;
+          }
+        }
+      }
+
+      return { currentPhase, currentStep };
+    } catch (error) {
+      logger.error(`Error getting current phase and step: ${error.message}`);
+      return { currentPhase: null, currentStep: null };
     }
   }
 }

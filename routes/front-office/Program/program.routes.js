@@ -250,7 +250,6 @@ router.post(
   asyncHandler(candidaterController)
 );
 
-
 /**
  * @route GET /participants/:id
  * @desc List programs by institution with pagination
@@ -537,7 +536,7 @@ router.get(
 // );
 // New alias using userId
 router.get(
-  "/application/user/:userId",
+  "/application/userOrganisation/:userOrganisationId",
   asyncHandler(ProgramController.getAllUserCandidatures)
 );
 
@@ -693,23 +692,6 @@ router.get(
     }
   })
 );
-
-/**
- * @swagger
- * /front-office/program/application/user/{userId}:
- *   get:
- *     summary: List all candidatures of a user across programs
- *     tags: [Program (Front Office)]
- *     parameters:
- *       - in: path
- *         name: userId
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: List of candidatures
- */
 
 /**
  * @route GET /application/:programProjectId/detail

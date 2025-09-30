@@ -11,6 +11,10 @@ const projectCreateSchema = Joi.object({
   title: Joi.string().required(),
   description: Joi.string().required(),
   activitySector: Joi.string().required(),
+  currency: Joi.string()
+    .hex()
+    .length(24)
+    .required(),
   location: Joi.object({
     city: Joi.array().items(Joi.string()),
     department: Joi.array().items(Joi.string()),
@@ -34,6 +38,7 @@ const projectUpdateSchema = Joi.object({
   title: Joi.string(),
   description: Joi.string(),
   activitySector: Joi.string(),
+  currency: Joi.string().hex().length(24),
   location: Joi.object({
     city: Joi.array().items(Joi.string()),
     department: Joi.array().items(Joi.string()),
@@ -134,6 +139,9 @@ const projectUpdateSchema = Joi.object({
  *               financingNeeds:
  *                 type: number
  *                 description: Required financing amount
+ *               currency:
+ *                 type: string
+ *                 description: Currency ID for the financing amount (Currency collection)
  *     responses:
  *       201:
  *         description: Project created successfully with CorporateProject link
@@ -163,6 +171,8 @@ const projectUpdateSchema = Joi.object({
  *                       type: boolean
  *                     financingNeeds:
  *                       type: number
+ *                     currency:
+ *                       type: string
  *                     createdAt:
  *                       type: string
  *                       format: date-time
@@ -278,6 +288,8 @@ router.get("/", asyncHandler(ProjectController.getAllProjects));
  *                         type: boolean
  *                       financingNeeds:
  *                         type: number
+ *                       currency:
+ *                         type: string
  *                       createdAt:
  *                         type: string
  *                         format: date-time
@@ -437,6 +449,9 @@ router.get(
  *               financingNeeds:
  *                 type: number
  *                 description: Required financing amount
+ *               currency:
+ *                 type: string
+ *                 description: Currency ID for the financing amount (Currency collection)
  *     responses:
  *       200:
  *         description: Project updated successfully
@@ -466,6 +481,8 @@ router.get(
  *                       type: boolean
  *                     financingNeeds:
  *                       type: number
+ *                     currency:
+ *                       type: string
  *                     updatedAt:
  *                       type: string
  *                       format: date-time
