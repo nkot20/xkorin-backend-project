@@ -19,7 +19,7 @@ const optionRepository = require("../repositories/OptionRepository");
 const programImprintService = require("./ProgramImprintService");
 const userOrganizationRepository = require("../repositories/UserOrganizationRepository");
 const Imprint = require("../models/Imprint");
-const { ProgramStatus } = require("../utils/enum");
+const { ProgramStatus, UserType } = require("../utils/enum");
 
 // Import des nouveaux modèles
 const {
@@ -3321,11 +3321,7 @@ class ProgramSetupService {
         );
       }
 
-      // STEP 2: Create stakeholders first (needed for program creation)
-      logger.info("Creating stakeholders for program creation");
-      const stakeholdersData = programData.step2 || { stakeholders: [] };
-
-      // Get user organization for UserOrganisationId (use id from Keycloak middleware)
+      // Get user organization for the creator (use id from Keycloak middleware)
       const userId = user._id || user.id;
       const userOrganization =
         await userOrganizationRepository.findByUserAndOrganization(
@@ -3339,37 +3335,9 @@ class ProgramSetupService {
         );
       }
 
-      // Create stakeholders directly without program reference first
-      const createdStakeholders = [];
-
-      // 1. Add automatically the program creator as stakeholder
-      logger.info("Adding program creator as stakeholder with creator=true");
-      const creatorStakeholder = new ProgIntActors({
-        role: "admin", // The creator is admin by default
-        UserOrganisationId: userOrganization._id,
-        creator: true, // Mark as creator
-        status: "active",
-        isActive: true,
-        // programId will be set after program creation
-      });
-      const savedCreatorStakeholder = await creatorStakeholder.save();
-      createdStakeholders.push(savedCreatorStakeholder);
-
-      // 2. Add the other stakeholders of step2
-      for (const stakeholderData of stakeholdersData.stakeholders) {
-        const stakeholder = new ProgIntActors({
-          role: stakeholderData.role,
-          UserOrganisationId: userOrganization._id,
-          creator: false, // Not the creator
-          // programId will be set after program creation
-        });
-        const savedStakeholder = await stakeholder.save();
-        createdStakeholders.push(savedStakeholder);
-      }
-
-      // Now create the program (stakeholders are already linked via their programId)
+      // STEP 1: Create the program with general information
       logger.info(
-        `Creating program with ${createdStakeholders.length} stakeholders created separately`
+        "Creating program with stakeholders to be linked after program creation"
       );
       step1Result = await this.createProgramStep1(step1Data, user);
       createdProgram = step1Result; // step1Result is the program object directly
@@ -3377,20 +3345,140 @@ class ProgramSetupService {
 
       logger.info(`Program created with ID: ${programId}`);
 
-      // Update stakeholders with the real program ID
-      for (const stakeholder of createdStakeholders) {
-        await ProgIntActors.findByIdAndUpdate(stakeholder._id, {
-          ProgramId: programId, // Correct the field name according to the model
-        });
-      }
-      logger.info(
-        `Updated ${createdStakeholders.length} stakeholders with ProgramId: ${programId}`
-      );
+      // STEP 2: Create stakeholders (including the program creator)
+      const stakeholdersData = programData.step2 || { stakeholders: [] };
+      const stakeholdersList = Array.isArray(stakeholdersData.stakeholders)
+        ? stakeholdersData.stakeholders
+        : [];
 
-      // Create step2Result for consistency
+      const stakeholderIds = [];
+      const existingEmails = new Set();
+
+      // Ensure we have the creator user details for deduplication
+      const creatorUserId =
+        userOrganization.user_id?._id ||
+        userOrganization.user_id ||
+        userId;
+      const creatorUserDoc = creatorUserId
+        ? await User.findById(creatorUserId).lean()
+        : null;
+      const creatorEmail = creatorUserDoc?.email
+        ? creatorUserDoc.email.toLowerCase()
+        : user.email?.toLowerCase();
+      if (creatorEmail) {
+        existingEmails.add(creatorEmail);
+      }
+
+      // Add the program creator as stakeholder (admin role)
+      logger.info("Adding program creator as stakeholder with creator=true");
+      const creatorStakeholder = await ProgIntActors.create({
+        role: "admin",
+        UserOrganisationId: userOrganization._id,
+        ProgramId: programId,
+        creator: true,
+        status: "active",
+        isActive: true,
+        activationDate: new Date(),
+        acceptedAt: new Date(),
+      });
+      stakeholderIds.push(creatorStakeholder._id);
+
+      // Helper to normalise and guard against duplicates
+      const normaliseEmail = (value) =>
+        typeof value === "string" ? value.trim().toLowerCase() : "";
+
+      // Process provided stakeholders
+      for (const stakeholderData of stakeholdersList) {
+        const stakeholderEmail = normaliseEmail(stakeholderData.email);
+
+        if (!stakeholderEmail) {
+          logger.warn("Skipping stakeholder without valid email address");
+          continue;
+        }
+
+        if (existingEmails.has(stakeholderEmail)) {
+          logger.warn(
+            `Skipping stakeholder ${stakeholderEmail} because they are already associated with the program`
+          );
+          continue;
+        }
+
+        // Find or create the stakeholder user
+        let stakeholderUser = await User.findOne({ email: stakeholderEmail });
+
+        if (!stakeholderUser) {
+          stakeholderUser = new User({
+            name: stakeholderData.name,
+            email: stakeholderEmail,
+            mobile_no: stakeholderData.phone || "",
+            type: UserType.STAKEHOLDER,
+            status: "Active",
+          });
+          await stakeholderUser.save();
+          logger.info(`Created stakeholder user: ${stakeholderEmail}`);
+        }
+
+        // Find or create the user-organisation link
+        let stakeholderUserOrg = await UserOrganisation.findOne({
+          user_id: stakeholderUser._id,
+          organisation_id: step1Data.organizationId,
+        });
+
+        if (!stakeholderUserOrg) {
+          stakeholderUserOrg = new UserOrganisation({
+            user_id: stakeholderUser._id,
+            organisation_id: step1Data.organizationId,
+            function: stakeholderData.company || "",
+            role: stakeholderData.role,
+            status: "active",
+          });
+          await stakeholderUserOrg.save();
+          logger.info(
+            `Linked stakeholder ${stakeholderEmail} to organization ${step1Data.organizationId}`
+          );
+        }
+
+        const newStakeholder = new ProgIntActors({
+          role: stakeholderData.role,
+          UserOrganisationId: stakeholderUserOrg._id,
+          ProgramId: programId,
+          creator: false,
+          status: "active",
+          isActive: true,
+          invitedAt: new Date(),
+        });
+
+        await newStakeholder.save();
+        stakeholderIds.push(newStakeholder._id);
+        existingEmails.add(stakeholderEmail);
+      }
+
+      // Update program with stakeholder references (best effort)
+      try {
+        await Program.findByIdAndUpdate(programId, {
+          $set: { program_In_Actors: stakeholderIds },
+        });
+      } catch (programUpdateError) {
+        logger.warn(
+          `Unable to persist program_In_Actors for program ${programId}: ${programUpdateError.message}`
+        );
+      }
+
+      const populatedStakeholders = await ProgIntActors.find({
+        ProgramId: programId,
+      })
+        .populate({
+          path: "UserOrganisationId",
+          populate: [
+            { path: "user_id", select: "name email mobile_no" },
+            { path: "organisation_id", select: "name" },
+          ],
+        })
+        .lean();
+
       step2Result = {
-        stakeholders: createdStakeholders,
-        totalStakeholders: createdStakeholders.length,
+        stakeholders: populatedStakeholders,
+        totalStakeholders: populatedStakeholders.length,
       };
 
       // STEP 3: Set eligibility criteria (optional)
@@ -3494,6 +3582,366 @@ class ProgramSetupService {
       // If we have a program ID, we might want to clean up partial data
       // For now, we'll let the partial data remain for debugging
 
+      throw error;
+    }
+  }
+
+  /**
+   * Set planning for a program (Step 5)
+   * @param {string} programId - Program ID
+   * @param {Object} planningData - Planning data with startDate and programSteps
+   * @returns {Promise<Object>} Result with planning info
+   */
+  async setProgramStep5Planning(programId, planningData) {
+    try {
+      logger.info(`Setting planning for program: ${programId}`);
+
+      // Validate program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      // Validate planning data
+      if (!planningData.startDate) {
+        throw new Error("Start date is required for program planning");
+      }
+
+      if (
+        !planningData.programSteps ||
+        !Array.isArray(planningData.programSteps) ||
+        planningData.programSteps.length === 0
+      ) {
+        throw new Error("At least one program step is required");
+      }
+
+      const programStartDate = new Date(planningData.startDate);
+      if (isNaN(programStartDate.getTime())) {
+        throw new Error("Invalid start date format");
+      }
+
+      // Remove existing program steps for this program
+      await ProgramStep.deleteMany({ programId });
+
+      const createdSteps = [];
+      const stepsByPhase = {};
+
+      // Create new program steps and group by phase
+      for (const stepData of planningData.programSteps) {
+        // Validate step data
+        if (!stepData.stepId) {
+          throw new Error("Step ID is required");
+        }
+        if (!stepData.startDate || !stepData.endDate) {
+          throw new Error("Step start date and end date are required");
+        }
+
+        const stepStartDate = new Date(stepData.startDate);
+        const stepEndDate = new Date(stepData.endDate);
+
+        if (isNaN(stepStartDate.getTime()) || isNaN(stepEndDate.getTime())) {
+          throw new Error("Invalid step date format");
+        }
+
+        if (stepEndDate <= stepStartDate) {
+          throw new Error("Step end date must be after start date");
+        }
+
+        // Calculate duration in days
+        const timeDiff = stepEndDate.getTime() - stepStartDate.getTime();
+        const durationInDays = Math.ceil(timeDiff / (1000 * 60 * 60 * 24));
+
+        const stepPayload = {
+          step: stepData.stepId,
+          programId: programId,
+          statut: stepData.status || "pending",
+          startDate: stepStartDate,
+          endDate: stepEndDate,
+          durationInDays: durationInDays,
+        };
+
+        const createdStep = await ProgramStep.create(stepPayload);
+        createdSteps.push(createdStep);
+
+        // Get step details to find its phase
+        const Step = require("../models/Step");
+        const stepDetails = await Step.findById(stepData.stepId);
+        if (stepDetails && stepDetails.phaseId) {
+          if (!stepsByPhase[stepDetails.phaseId]) {
+            stepsByPhase[stepDetails.phaseId] = [];
+          }
+          stepsByPhase[stepDetails.phaseId].push({
+            ...createdStep.toObject(),
+            stepDetails: stepDetails,
+          });
+        }
+      }
+
+      // Calculate phases timing based on their steps
+      const Phase = require("../models/Phase");
+      const phasesWithTiming = [];
+
+      for (const phaseId in stepsByPhase) {
+        const phaseSteps = stepsByPhase[phaseId];
+
+        // Sort steps by start date
+        phaseSteps.sort(
+          (a, b) => new Date(a.startDate) - new Date(b.startDate)
+        );
+
+        // Calculate phase start and end dates
+        const phaseStartDate = phaseSteps[0].startDate;
+        const phaseEndDate = phaseSteps[phaseSteps.length - 1].endDate;
+        const phaseDuration = Math.ceil(
+          (new Date(phaseEndDate) - new Date(phaseStartDate)) /
+            (1000 * 60 * 60 * 24)
+        );
+
+        // Get phase details
+        const phase = await Phase.findById(phaseId);
+        if (phase) {
+          phasesWithTiming.push({
+            _id: phase._id,
+            name: phase.name,
+            number: phase.number,
+            startDate: phaseStartDate,
+            endDate: phaseEndDate,
+            durationInDays: phaseDuration,
+            stepsCount: phaseSteps.length,
+            steps: phaseSteps,
+          });
+        }
+      }
+
+      // Sort phases by number
+      phasesWithTiming.sort((a, b) => a.number - b.number);
+
+      // Calculate program end date (latest step end date)
+      const allEndDates = createdSteps.map((s) => new Date(s.endDate));
+      const programEndDate = new Date(Math.max(...allEndDates));
+
+      // Calculate total program duration
+      const totalDuration = Math.ceil(
+        (programEndDate - programStartDate) / (1000 * 60 * 60 * 24)
+      );
+
+      // Update program with dates
+      program.startDate = programStartDate;
+      program.endDate = programEndDate;
+      await program.save();
+
+      logger.info(
+        `Planning set for program ${programId}: ${createdSteps.length} steps created across ${phasesWithTiming.length} phases`
+      );
+
+      return {
+        program,
+        programStartDate: programStartDate,
+        programEndDate: programEndDate,
+        totalProgramDuration: totalDuration,
+        phases: phasesWithTiming,
+        totalPhases: phasesWithTiming.length,
+        programSteps: createdSteps,
+        totalSteps: createdSteps.length,
+        currentPhase: null,
+        currentStep: null,
+      };
+    } catch (error) {
+      logger.error(`Error setting program planning: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Set evaluation criteria for a program (Step 4)
+   * @param {string} programId - Program ID
+   * @param {Object} evaluationData - Evaluation data with criteria
+   * @returns {Promise<Object>} Result with evaluation criteria
+   */
+  async setProgramStep4Evaluation(programId, evaluationData) {
+    try {
+      logger.info(`Setting evaluation criteria for program: ${programId}`);
+
+      // Validate program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      const { criteria } = evaluationData;
+
+      // Initialize criteriaAssessmentIds if not exists
+      program.criteriaAssessmentIds = program.criteriaAssessmentIds || {};
+      program.criteriaAssessmentIds.criteria = [];
+
+      // Create assessment criteria if provided
+      const createdCriteria = [];
+      if (criteria && Array.isArray(criteria) && criteria.length > 0) {
+        for (const criterion of criteria) {
+          const { title, optionId, description } = criterion;
+
+          // Validate option exists
+          if (optionId) {
+            const option = await optionRepository.findById(optionId);
+            if (!option) {
+              logger.warn(`Option ${optionId} not found, skipping criterion`);
+              continue;
+            }
+          }
+
+          // Create assessment criterion
+          const criteriaAssessment = new CriteriaAssessment({
+            programId,
+            title: title || description,
+            optionId: optionId ? new mongoose.Types.ObjectId(optionId) : null,
+            description: description || title,
+            isActive: true,
+          });
+
+          await criteriaAssessment.save();
+          createdCriteria.push(criteriaAssessment);
+
+          // Add criterion ID to program
+          program.criteriaAssessmentIds.criteria.push(criteriaAssessment._id);
+
+          logger.info(`Created assessment criterion: ${criteriaAssessment._id}`);
+        }
+      }
+
+      // Save program with updated assessment criteria
+      await program.save();
+
+      logger.info(
+        `Evaluation criteria set for program ${programId}: ${createdCriteria.length} criteria created`
+      );
+
+      return {
+        programId,
+        totalCriteria: createdCriteria.length,
+        criteria: createdCriteria,
+      };
+    } catch (error) {
+      logger.error(`Error setting evaluation criteria: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Set eligibility criteria for a program (Step 3)
+   * @param {string} programId - Program ID
+   * @param {Object} eligibilityData - Eligibility data with applicantType and criteria
+   * @returns {Promise<Object>} Result with eligibility info
+   */
+  async setProgramStep3Eligibility(programId, eligibilityData) {
+    try {
+      logger.info(`Setting eligibility criteria for program: ${programId}`);
+
+      // Validate program exists
+      const program = await Program.findById(programId);
+      if (!program) {
+        throw new ProgramNotFoundError();
+      }
+
+      const { applicantType, criteria } = eligibilityData;
+
+      // Update program with applicantType
+      program.eligibility = program.eligibility || {};
+      program.eligibility.applicantType = applicantType;
+      program.eligibility.criteria = [];
+
+      // Create criteria if provided
+      const createdCriteria = [];
+      if (criteria && Array.isArray(criteria) && criteria.length > 0) {
+        for (const criterion of criteria) {
+          const {
+            entity,
+            standardFieldId,
+            condition,
+            optionId,
+            value,
+            description,
+          } = criterion;
+
+          // Validate standard field exists
+          const standardField = await StandardField.findById(standardFieldId);
+          if (!standardField) {
+            logger.warn(`Standard field ${standardFieldId} not found, skipping criterion`);
+            continue;
+          }
+
+          // Validate option if provided
+          if (optionId) {
+            const option = await optionRepository.findById(optionId);
+            if (!option) {
+              logger.warn(`Option ${optionId} not found, skipping criterion`);
+              continue;
+            }
+          }
+
+          // Map condition to validation rule type (handle both uppercase and lowercase)
+          const conditionTypeMap = {
+            in: "IN_LIST",
+            IN: "IN_LIST",
+            equals: "EQUALS",
+            EQUALS: "EQUALS",
+            less_than: "LESS_THAN",
+            LESS_THAN: "LESS_THAN",
+            greater_than: "GREATER_THAN",
+            GREATER_THAN: "GREATER_THAN",
+            between: "BETWEEN",
+            BETWEEN: "BETWEEN",
+            less_than_or_equal_to: "LESS_THAN_OR_EQUAL",
+            LESS_THAN_OR_EQUAL_TO: "LESS_THAN_OR_EQUAL",
+            greater_than_or_equal_to: "GREATER_THAN_OR_EQUAL",
+            GREATER_THAN_OR_EQUAL_TO: "GREATER_THAN_OR_EQUAL",
+            not_in: "NOT_IN_LIST",
+            NOT_IN: "NOT_IN_LIST",
+          };
+
+          const validationRuleType = conditionTypeMap[condition] || "EQUALS";
+
+          // Create eligibility criterion
+          const criteriaEligibility = new CriteriaEligibility({
+            programId,
+            entity,
+            standardFieldId: new mongoose.Types.ObjectId(standardFieldId),
+            optionId: optionId ? new mongoose.Types.ObjectId(optionId) : null,
+            description: description || standardField.label || standardField.name,
+            validationRules: [
+              {
+                type: validationRuleType,
+                value: Array.isArray(value) ? value : [value],
+              },
+            ],
+            isActive: true,
+          });
+
+          await criteriaEligibility.save();
+          createdCriteria.push(criteriaEligibility);
+
+          // Add criterion ID to program
+          program.eligibility.criteria.push(criteriaEligibility._id);
+
+          logger.info(`Created eligibility criterion: ${criteriaEligibility._id}`);
+        }
+      }
+
+      // Save program with updated eligibility
+      await program.save();
+
+      logger.info(
+        `Eligibility set for program ${programId}: ${createdCriteria.length} criteria created`
+      );
+
+      return {
+        programId,
+        eligibility: program.eligibility,
+        applicantType,
+        totalCriteria: createdCriteria.length,
+        criteria: createdCriteria,
+      };
+    } catch (error) {
+      logger.error(`Error setting eligibility criteria: ${error.message}`);
       throw error;
     }
   }

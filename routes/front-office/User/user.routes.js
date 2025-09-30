@@ -266,6 +266,12 @@ const updateUserAndOrganizationSchema = Joi.object({
   // UserOrganisation fields
   function: Joi.string().max(100).optional(),
   roleUserOrg: Joi.string().max(100).optional(),
+  profil_id: Joi.array()
+    .items(Joi.string().regex(/^[0-9a-fA-F]{24}$/))
+    .optional()
+    .messages({
+      "string.pattern.base": "Each profil_id must be a valid MongoDB ObjectId",
+    }),
 }).min(1);
 
 // Schema for updating user and company information
@@ -1288,6 +1294,13 @@ router.put(
  *                 type: string
  *                 maxLength: 100
  *                 description: Rôle dans l'organisation
+ *               profil_id:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   pattern: '^[0-9a-fA-F]{24}$'
+ *                 description: Liste des IDs de profils (ObjectId MongoDB) associés à l'utilisateur dans l'organisation
+ *                 example: ["507f1f77bcf86cd799439011", "507f191e810c19729de860ea"]
  *         application/json:
  *           schema:
  *             type: object
@@ -1305,17 +1318,37 @@ router.put(
  *                   example: "User and organization updated successfully"
  *                 user:
  *                   type: object
- *                   description: Informations utilisateur mises à jour
+ *                   description: Information user updated
  *                 organization:
  *                   type: object
- *                   description: Informations organisation mises à jour (company ou institution)
+ *                   description: Information organization updated (company or institution)
+ *                 userOrganisation:
+ *                   type: object
+ *                   description: Information user-organization (including profil_id populated)
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                     function:
+ *                       type: string
+ *                     role:
+ *                       type: string
+ *                     profil_id:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           _id:
+ *                             type: string
+ *                           label:
+ *                             type: string
+ *                       description: List of profiles with their labels
  *                 organizationType:
  *                   type: string
  *                   enum: ["company", "institution"]
  *                   description: Type d'organisation détecté
  *             examples:
  *               company_update:
- *                 summary: Exemple de réponse pour une entreprise
+ *                 summary: Example response for a company
  *                 value:
  *                   message: "User and organization updated successfully"
  *                   organizationType: "company"
@@ -1327,8 +1360,17 @@ router.put(
  *                     _id: "60d5f484f1a2c8b1f8e4e1a2"
  *                     legalName: "Entreprise Dupont SARL"
  *                     sector: "Technologie"
+ *                   userOrganisation:
+ *                     _id: "60d5f484f1a2c8b1f8e4e1a5"
+ *                     function: "Directeur Technique"
+ *                     role: "admin"
+ *                     profil_id:
+ *                       - _id: "507f1f77bcf86cd799439011"
+ *                         label: "Développeur"
+ *                       - _id: "507f191e810c19729de860ea"
+ *                         label: "Chef de projet"
  *               institution_update:
- *                 summary: Exemple de réponse pour une institution
+ *                 summary: Example response for an institution
  *                 value:
  *                   message: "User and organization updated successfully"
  *                   organizationType: "institution"
@@ -1340,13 +1382,22 @@ router.put(
  *                     _id: "60d5f484f1a2c8b1f8e4e1a4"
  *                     legalName: "Fondation pour l'Éducation"
  *                     type: "Grant"
+ *                   userOrganisation:
+ *                     _id: "60d5f484f1a2c8b1f8e4e1a6"
+ *                     function: "Responsable Programme"
+ *                     role: "employee"
+ *                     profil_id:
+ *                       - _id: "507f1f77bcf86cd799439012"
+ *                         label: "Chargé de mission"
  *       400:
- *         description: Données de requête invalides
+ *         description: Invalid request data or invalid profil_id
  *         content:
  *           application/json:
  *             schema:
  *               type: object
  *               properties:
+ *                 message:
+ *                   type: string
  *                 error:
  *                   type: string
  *                   example: "Validation error"
@@ -1359,8 +1410,20 @@ router.put(
  *                         type: string
  *                       message:
  *                         type: string
+ *             examples:
+ *               validation_error:
+ *                 summary: Validation error
+ *                 value:
+ *                   error: "Validation error"
+ *                   details:
+ *                     - field: "email"
+ *                       message: "Invalid email format"
+ *               invalid_profil:
+ *                 summary: Invalid profil_id
+ *                 value:
+ *                   message: "One or more profil_id are invalid."
  *       404:
- *         description: Utilisateur ou organisation non trouvé
+ *         description: User or organization not found
  *         content:
  *           application/json:
  *             schema:
@@ -1370,7 +1433,7 @@ router.put(
  *                   type: string
  *                   example: "User not found"
  *       500:
- *         description: Erreur serveur interne
+  *         description: Internal server error
  *         content:
  *           application/json:
  *             schema:
@@ -1601,8 +1664,8 @@ router.delete(
  * @swagger
  * /user/profile/completion/{userId}:
  *   get:
- *     summary: Obtenir le statut de complétude du profil utilisateur
- *     description: Récupère le pourcentage de complétude du profil d'un utilisateur avec des recommandations pour améliorer le profil. Supporte les types d'utilisateurs company et institution avec la nouvelle structure User/UserOrganisation/Organization.
+ *     summary: Get user profile completion status
+ *     description: Retrieve the percentage of user profile completion with recommendations to improve the profile. Supports company and institution user types with the new User/UserOrganisation/Organization structure.
  *     tags: [User Profile]
  *     security:
  *       - bearerAuth: []
@@ -1612,7 +1675,7 @@ router.delete(
  *         required: true
  *         schema:
  *           type: string
- *         description: ID MongoDB de l'utilisateur
+ *         description: ID MongoDB of the user
  *       - in: query
  *         name: lang
  *         required: false
@@ -1620,10 +1683,10 @@ router.delete(
  *           type: string
  *           enum: [en, fr]
  *           default: en
- *         description: Langue pour les recommandations (anglais ou français)
+ *         description: Language for recommendations (english or french)
  *     responses:
  *       200:
- *         description: Statut de complétude du profil récupéré avec succès
+ *         description: User profile completion status retrieved successfully
  *         content:
  *           application/json:
  *             schema:
@@ -1632,49 +1695,49 @@ router.delete(
  *                 userType:
  *                   type: string
  *                   enum: [company, institution, basic]
- *                   description: Type d'utilisateur déterminé par le champ User.type
+ *                   description: User type determined by the User.type field
  *                 isComplete:
  *                   type: boolean
- *                   description: Indique si tous les champs requis sont remplis
+ *                   description: Indicates if all required fields are completed
  *                 completionPercentage:
  *                   type: integer
  *                   minimum: 0
  *                   maximum: 100
- *                   description: Pourcentage de complétude du profil
+ *                   description: Percentage of profile completion
  *                 totalFields:
  *                   type: integer
- *                   description: Nombre total de champs (requis + optionnels)
+ *                   description: Total number of fields (required + optional)
  *                 completedFields:
  *                   type: integer
- *                   description: Nombre de champs complétés
+ *                   description: Number of completed fields
  *                 requiredFields:
  *                   type: object
  *                   properties:
  *                     total:
  *                       type: integer
- *                       description: Nombre total de champs requis
+ *                       description: Total number of required fields
  *                     completed:
  *                       type: integer
- *                       description: Nombre de champs requis complétés
+ *                       description: Number of completed required fields
  *                     missing:
  *                       type: array
  *                       items:
  *                         type: string
- *                       description: Liste des champs requis manquants
+ *                       description: List of missing required fields
  *                 optionalFields:
  *                   type: object
  *                   properties:
  *                     total:
  *                       type: integer
- *                       description: Nombre total de champs optionnels
+ *                       description: Total number of optional fields
  *                     completed:
  *                       type: integer
- *                       description: Nombre de champs optionnels complétés
+ *                       description: Number of completed optional fields
  *                     missing:
  *                       type: array
  *                       items:
  *                         type: string
- *                       description: Liste des champs optionnels manquants
+ *                       description: List of missing optional fields
  *                 recommendations:
  *                   type: array
  *                   items:
@@ -1683,16 +1746,16 @@ router.delete(
  *                       priority:
  *                         type: string
  *                         enum: [high, medium, low]
- *                         description: Priorité de la recommandation
+ *                         description: Priority of the recommendation
  *                       field:
  *                         type: string
- *                         description: Nom du champ à compléter
+ *                         description: Field to complete
  *                       label:
  *                         type: string
- *                         description: Message de recommandation dans la langue demandée
+ *                         description: Recommendation message in the requested language
  *             examples:
  *               company_profile:
- *                 summary: Exemple pour un profil d'entreprise
+ *                 summary: Example for a company profile
  *                 value:
  *                   userType: "company"
  *                   isComplete: false
@@ -1710,12 +1773,12 @@ router.delete(
  *                   recommendations:
  *                     - priority: "high"
  *                       field: "phone"
- *                       label: "Veuillez ajouter le numéro de téléphone de l'entreprise"
+ *                       label: "Please add the company's phone number"
  *                     - priority: "low"
  *                       field: "logoUrl"
- *                       label: "Ajoutez le logo de votre entreprise"
+ *                       label: "Add your company's logo"
  *               institution_profile:
- *                 summary: Exemple pour un profil d'institution
+ *                 summary: Example for an institution profile
  *                 value:
  *                   userType: "institution"
  *                   isComplete: true
@@ -1733,9 +1796,9 @@ router.delete(
  *                   recommendations:
  *                     - priority: "low"
  *                       field: "registrationNumber"
- *                       label: "Ajoutez le numéro d'enregistrement de votre institution"
+ *                       label: "Add your institution's registration number"
  *       404:
- *         description: Utilisateur non trouvé
+ *         description: User not found
  *         content:
  *           application/json:
  *             schema:
@@ -1745,7 +1808,7 @@ router.delete(
  *                   type: string
  *                   example: "User not found"
  *       500:
- *         description: Erreur serveur interne
+ *         description: Internal server error
  *         content:
  *           application/json:
  *             schema:

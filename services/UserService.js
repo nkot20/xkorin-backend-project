@@ -534,7 +534,9 @@ class UserService {
       const userOrganisation = await UserOrganisation.findOne({
         user_id: userId,
         status: "active",
-      }).populate("organisation_id");
+      })
+        .populate("organisation_id")
+        .populate("profil_id", "label");
 
       if (userOrganisation && userOrganisation.organisation_id) {
         // User has organization - check user type to determine calculation method
@@ -597,6 +599,7 @@ class UserService {
       avatar: user.avatar,
       mobile_no: user.mobile_no,
       gender: user.gender,
+      country_code: user.country_code,
       // Organization optional fields
       commercialName: organization.commercialName,
       acronym: organization.acronym,
@@ -608,6 +611,7 @@ class UserService {
       foundingDate: organization.foundingDate,
       // UserOrganisation optional fields
       role: userOrganisation.role,
+      profil_id: userOrganisation.profil_id && userOrganisation.profil_id.length > 0 ? userOrganisation.profil_id : null,
     };
 
     const requiredCount = Object.keys(requiredFields).length;
@@ -692,6 +696,7 @@ class UserService {
       avatar: user.avatar,
       mobile_no: user.mobile_no,
       gender: user.gender,
+      country_code: user.country_code,
       // Organization optional fields
       commercialName: organization.commercialName,
       acronym: organization.acronym,
@@ -703,6 +708,7 @@ class UserService {
       foundingDate: organization.foundingDate,
       // UserOrganisation optional fields
       role: userOrganisation.role,
+      profil_id: userOrganisation.profil_id && userOrganisation.profil_id.length > 0 ? userOrganisation.profil_id : null,
     };
 
     const requiredCount = Object.keys(requiredFields).length;
@@ -767,6 +773,9 @@ class UserService {
 
     const optionalFields = {
       avatar: user.avatar,
+      mobile_no: user.mobile_no,
+      gender: user.gender,
+      country_code: user.country_code,
     };
 
     const requiredCount = Object.keys(requiredFields).length;
@@ -868,6 +877,22 @@ class UserService {
         en: "Add your institution's website",
         fr: "Ajoutez le site web de votre institution",
       },
+      profil_id: {
+        en: "Add your profile(s) within the institution",
+        fr: "Ajoutez votre/vos profil(s) au sein de l'institution",
+      },
+      country_code: {
+        en: "Add your country code",
+        fr: "Ajoutez votre code pays",
+      },
+      mobile_no: {
+        en: "Add your mobile phone number",
+        fr: "Ajoutez votre numéro de téléphone mobile",
+      },
+      gender: {
+        en: "Add your gender",
+        fr: "Ajoutez votre genre",
+      },
     };
 
     // Required field recommendations (high priority)
@@ -884,15 +909,17 @@ class UserService {
     );
 
     // Optional field recommendations (medium/low priority)
-    if (missingOptional.includes("avatar")) {
-      recommendations.push({
-        priority: "medium",
-        field: "avatar",
-        label: messages.avatar[lang] || messages.avatar.en,
-      });
-    }
+    ["avatar", "mobile_no", "gender", "profil_id"].forEach((field) => {
+      if (missingOptional.includes(field)) {
+        recommendations.push({
+          priority: "medium",
+          field: field,
+          label: messages[field][lang] || messages[field].en,
+        });
+      }
+    });
 
-    ["logoUrl", "description", "websiteUrl"].forEach((field) => {
+    ["logoUrl", "description", "websiteUrl", "country_code"].forEach((field) => {
       if (missingOptional.includes(field)) {
         recommendations.push({
           priority: "low",
@@ -964,6 +991,18 @@ class UserService {
         en: "Add your company's registration number",
         fr: "Ajoutez le numéro d'enregistrement de votre entreprise",
       },
+      profil_id: {
+        en: "Add your profile(s) within the company",
+        fr: "Ajoutez votre/vos profil(s) au sein de l'entreprise",
+      },
+      country_code: {
+        en: "Add your country code",
+        fr: "Ajoutez votre code pays",
+      },
+      gender: {
+        en: "Add your gender",
+        fr: "Ajoutez votre genre",
+      },
     };
 
     // Required field recommendations (high priority)
@@ -980,7 +1019,7 @@ class UserService {
     );
 
     // Optional field recommendations (medium/low priority)
-    ["avatar", "mobile_no"].forEach((field) => {
+    ["avatar", "mobile_no", "gender", "profil_id"].forEach((field) => {
       if (missingOptional.includes(field)) {
         recommendations.push({
           priority: "medium",
@@ -990,7 +1029,7 @@ class UserService {
       }
     });
 
-    ["logoUrl", "description", "websiteUrl", "registrationNumber"].forEach(
+    ["logoUrl", "description", "websiteUrl", "registrationNumber", "country_code"].forEach(
       (field) => {
         if (missingOptional.includes(field)) {
           recommendations.push({
@@ -1028,29 +1067,47 @@ class UserService {
         en: "Add a profile picture to personalize your account",
         fr: "Ajoutez une photo de profil pour personnaliser votre compte",
       },
+      mobile_no: {
+        en: "Add your mobile phone number",
+        fr: "Ajoutez votre numéro de téléphone mobile",
+      },
+      gender: {
+        en: "Add your gender",
+        fr: "Ajoutez votre genre",
+      },
+      country_code: {
+        en: "Add your country code",
+        fr: "Ajoutez votre code pays",
+      },
     };
 
-    if (missingRequired.includes("name")) {
-      recommendations.push({
-        priority: "high",
-        field: "name",
-        label: messages.name[lang] || messages.name.en,
-      });
-    }
+    // Required field recommendations (high priority)
+    ["name", "email"].forEach((field) => {
+      if (missingRequired.includes(field)) {
+        recommendations.push({
+          priority: "high",
+          field: field,
+          label: messages[field][lang] || messages[field].en,
+        });
+      }
+    });
 
-    if (missingRequired.includes("email")) {
-      recommendations.push({
-        priority: "high",
-        field: "email",
-        label: messages.email[lang] || messages.email.en,
-      });
-    }
+    // Optional field recommendations (medium/low priority)
+    ["avatar", "mobile_no", "gender"].forEach((field) => {
+      if (missingOptional.includes(field)) {
+        recommendations.push({
+          priority: "medium",
+          field: field,
+          label: messages[field][lang] || messages[field].en,
+        });
+      }
+    });
 
-    if (missingOptional.includes("avatar")) {
+    if (missingOptional.includes("country_code")) {
       recommendations.push({
-        priority: "medium",
-        field: "avatar",
-        label: messages.avatar[lang] || messages.avatar.en,
+        priority: "low",
+        field: "country_code",
+        label: messages.country_code[lang] || messages.country_code.en,
       });
     }
 

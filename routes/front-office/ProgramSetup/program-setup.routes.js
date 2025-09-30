@@ -857,17 +857,6 @@ router.get(
   programSetupController.getProgramCurrentStatus
 );
 
-/**
- * @route POST /api/program-setup/create-complete-program
- * @desc Create a program with flexible steps (steps 1, 2, 3, 5 mandatory, step 4 optional)
- * @access Private/Admin
- */
-router.post(
-  "/create-complete-program",
-  authenticateKeycloak,
-  uploadProgramImages,
-  programSetupController.createCompleteProgram
-);
 
 /**
  * @route GET /api/program-setup/standard-fields
@@ -956,19 +945,6 @@ router.put(
 
 // ===== END NEW STEP-BY-STEP ROUTES =====
 
-// ===== LEGACY ROUTES (EXISTING) =====
-
-/**
- * @route POST /api/program-setup/general
- * @desc Creates program general information (Step 1) - LEGACY
- * @access Private/Admin
- */
-router.post(
-  "/general",
-  uploadProgramImages,
-  validateRequest(generalInfoSchema),
-  programSetupController.createGeneralInformation
-);
 
 /**
  * @route POST /api/program-setup/:programId/stakeholders
@@ -1072,17 +1048,6 @@ router.get(
   programSetupController.getCurrencyByCode
 );
 
-/**
- * @route POST /api/program-setup/complete
- * @desc Sets up a complete program in a single operation
- * @access Private/Admin
- */
-router.post(
-  "/complete",
-  uploadProgramImages,
-  validateRequest(completeSetupSchema),
-  programSetupController.setupCompleteProgram
-);
 
 /**
  * @route PUT /api/program-setup/:programId/update
@@ -1098,30 +1063,267 @@ router.put(
 );
 
 /**
- * @route POST /api/program-setup/create-new
- * @desc Creates a new program with simplified structure (without PhaseProgram)
+ * @swagger
+ * /program-setup/create-complete-program:
+ *   post:
+ *     summary: Create a complete program in a single request
+ *     description: |
+ *       Unified route to create a complete program with all its steps in one operation.
+ *
+ *       **Included Steps:**
+ *       - **Step 1** (mandatory): General program information
+ *       - **Step 2** (mandatory): Stakeholders
+ *       - **Step 3** (mandatory): Eligibility criteria
+ *       - **Step 4** (optional): Evaluation criteria
+ *       - **Step 5** (mandatory): Planning and program steps
+ *
+ *       **Important note on eligibility criteria (Step 3):**
+ *       - The `standardFieldId` must exist in the `StandardField` collection
+ *       - The `optionId` must exist in the `Option` collection
+ *       - If a field does not exist, the criterion will be skipped with a warning in the logs
+ *     tags: [Program Setup]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - programData
+ *             properties:
+ *               programData:
+ *                 type: string
+ *                 description: Stringified JSON containing all program data
+ *                 example: |
+ *                   {
+ *                     "step1": {
+ *                       "name": "Programme Test 2025",
+ *                       "description": "Description du programme",
+ *                       "category": "Training",
+ *                       "aim": "Financing",
+ *                       "organizationId": "68d6dafeb92e83f77a891e48",
+ *                       "currency": "68beb7fe3f1813aee694c104",
+ *                       "totalAmountAllocated": 50000,
+ *                       "participantCount": 100,
+ *                       "executionLocation": "Yaoundé, Cameroun"
+ *                     },
+ *                     "step2": {
+ *                       "stakeholders": [
+ *                         {
+ *                           "role": "coordinator",
+ *                           "name": "Dr. Coordinator",
+ *                           "email": "coordinator@example.com",
+ *                           "phone": "+237123456789"
+ *                         }
+ *                       ]
+ *                     },
+ *                     "step3": {
+ *                       "applicantType": "naturalPerson",
+ *                       "criteria": [
+ *                         {
+ *                           "entity": "applicant",
+ *                           "standardFieldId": "68c8ae7eda202710e1d32f58",
+ *                           "condition": "EQUALS",
+ *                           "optionId": "677813eb4333d59588d42d03",
+ *                           "value": "Male",
+ *                           "description": "Genre"
+ *                         }
+ *                       ]
+ *                     },
+ *                     "step4": {
+ *                       "criteria": [
+ *                         {
+ *                           "title": "Academic Performance",
+ *                           "description": "Evaluate academic achievements",
+ *                           "optionId": "667813eb4333d59588d42d08"
+ *                         }
+ *                       ]
+ *                     },
+ *                     "step5": {
+ *                       "startDate": "2025-01-15T00:00:00.000Z",
+ *                       "programSteps": [
+ *                         {
+ *                           "stepId": "67ee5e43c7ae04ebe100a02d",
+ *                           "startDate": "2025-01-15T00:00:00.000Z",
+ *                           "endDate": "2025-01-30T00:00:00.000Z"
+ *                         }
+ *                       ]
+ *                     }
+ *                   }
+ *               logoProgram:
+ *                 type: string
+ *                 format: binary
+ *                 description: Program logo (optional)
+ *               coordinatorSignature:
+ *                 type: string
+ *                 format: binary
+ *                 description: Coordinator signature (optional)
+ *     responses:
+ *       201:
+ *         description: Program created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: "Complete program created successfully! All 5 steps completed."
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     programId:
+ *                       type: string
+ *                       example: "68dbb1a5eac5c63d5953c326"
+ *                     program:
+ *                       type: object
+ *                       description: Complete program details
+ *                     step1:
+ *                       type: object
+ *                       properties:
+ *                         locations:
+ *                           type: array
+ *                           items:
+ *                             type: string
+ *                         currency:
+ *                           type: string
+ *                     step2:
+ *                       type: object
+ *                       properties:
+ *                         stakeholders:
+ *                           type: array
+ *                           description: List of created stakeholders
+ *                         totalStakeholders:
+ *                           type: number
+ *                     step3:
+ *                       type: object
+ *                       properties:
+ *                         applicantType:
+ *                           type: string
+ *                           enum: [naturalPerson, legalEntity]
+ *                         totalCriteria:
+ *                           type: number
+ *                           description: Number of eligibility criteria created
+ *                         eligibility:
+ *                           type: object
+ *                           properties:
+ *                             applicantType:
+ *                               type: string
+ *                             criteria:
+ *                               type: array
+ *                               items:
+ *                                 type: string
+ *                               description: IDs of eligibility criteria
+ *                     step4:
+ *                       type: object
+ *                       properties:
+ *                         evaluationCriteria:
+ *                           type: array
+ *                           description: List of created evaluation criteria
+ *                         totalCriteria:
+ *                           type: number
+ *                     step5:
+ *                       type: object
+ *                       properties:
+ *                         programStartDate:
+ *                           type: string
+ *                           format: date-time
+ *                         programEndDate:
+ *                           type: string
+ *                           format: date-time
+ *                         totalProgramDuration:
+ *                           type: number
+ *                           description: Total duration in days
+ *                         phases:
+ *                           type: array
+ *                           description: Program phases with their steps
+ *                         totalPhases:
+ *                           type: number
+ *                         programSteps:
+ *                           type: array
+ *                           description: Created program steps
+ *                         totalSteps:
+ *                           type: number
+ *                     completedAt:
+ *                       type: string
+ *                       format: date-time
+ *                     completedSteps:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                       example: ["step1", "step2", "step3", "step4", "step5"]
+ *                     allStepsCompleted:
+ *                       type: boolean
+ *       400:
+ *         description: Data validation error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: boolean
+ *                   example: false
+ *                 message:
+ *                   type: string
+ *                   example: "Validation error"
+ *                 error:
+ *                   type: string
+ *             examples:
+ *               missing_standardField:
+ *                 summary: StandardField does not exist
+ *                 value:
+ *                   status: false
+ *                   message: "Standard field not found"
+ *                   error: "The specified standardFieldId does not exist in the database"
+ *               missing_organization:
+ *                 summary: Organization does not exist
+ *                 value:
+ *                   status: false
+ *                   message: "organizationId is required"
+ *                   error: "VALIDATION_ERROR"
+ *       401:
+ *         description: Not authenticated
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: boolean
+ *                   example: false
+ *                 message:
+ *                   type: string
+ *                   example: "User not authenticated"
+ *       500:
+ *         description: Server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: boolean
+ *                   example: false
+ *                 message:
+ *                   type: string
+ *                   example: "Error creating complete program"
+ *
+ * @route POST /api/program-setup/create-complete-program
+ * @desc Create a program with flexible steps (steps 1, 2, 3, 5 mandatory, step 4 optional)
  * @access Private/Admin
  */
 router.post(
-  "/create-new",
+  "/create-complete-program",
+  authenticateKeycloak,
   uploadProgramImages,
-  validateRequest(newProgramSchema),
-  programSetupController.createNewProgram
-);
-
-/**
- * @route POST /api/program-setup/create-complete
- * @desc Creates a complete program with all steps in one operation (simplified)
- * @access Private/Admin
- */
-router.post(
-  "/create-complete",
-  uploadProgramImages,
-  validateRequest(completeNewProgramSchema),
   programSetupController.createCompleteProgram
 );
 
-const criteriaHelperRoutes = require("./criteria-helper.routes");
-router.use("/criteria-helper", criteriaHelperRoutes);
 
 module.exports = router;

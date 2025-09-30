@@ -2570,6 +2570,7 @@ class ProgramService {
                   _id: project._id,
                   title: project.title,
                   description: project.description,
+                  financingNeeds: project.financingNeeds,
                   createdAt: project.createdAt,
                   updatedAt: project.updatedAt,
                 }
