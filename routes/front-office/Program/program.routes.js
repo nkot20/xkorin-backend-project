@@ -510,7 +510,7 @@ router.get(
 
 /**
  * @swagger
- * /front-office/program/{programId}/candidatures/user/{userId}:
+ * /front-office/program/{programId}/candidatures/userOrganisation/{userOrganisationId}:
  *   get:
  *     summary: List candidatures of a user for a program
  *     tags: [Program (Front Office)]
@@ -527,14 +527,9 @@ router.get(
  *           type: string
  *     responses:
  *       200:
- *         description: List of candidatures
+ *         description: List of candidatures including project financing needs and program step status
  */
 
-// router.get(
-//   "/application/:usagerId",
-//   asyncHandler(ProgramController.getAllUserCandidatures)
-// );
-// New alias using userId
 router.get(
   "/application/userOrganisation/:userOrganisationId",
   asyncHandler(ProgramController.getAllUserCandidatures)

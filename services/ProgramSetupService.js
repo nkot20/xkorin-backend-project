@@ -19,7 +19,7 @@ const optionRepository = require("../repositories/OptionRepository");
 const programImprintService = require("./ProgramImprintService");
 const userOrganizationRepository = require("../repositories/UserOrganizationRepository");
 const Imprint = require("../models/Imprint");
-const { ProgramStatus } = require("../utils/enum");
+const { ProgramStatus, UserType } = require("../utils/enum");
 
 // Import des nouveaux modèles
 const {
@@ -3321,11 +3321,7 @@ class ProgramSetupService {
         );
       }
 
-      // STEP 2: Create stakeholders first (needed for program creation)
-      logger.info("Creating stakeholders for program creation");
-      const stakeholdersData = programData.step2 || { stakeholders: [] };
-
-      // Get user organization for UserOrganisationId (use id from Keycloak middleware)
+      // Get user organization for the creator (use id from Keycloak middleware)
       const userId = user._id || user.id;
       const userOrganization =
         await userOrganizationRepository.findByUserAndOrganization(
@@ -3339,37 +3335,9 @@ class ProgramSetupService {
         );
       }
 
-      // Create stakeholders directly without program reference first
-      const createdStakeholders = [];
-
-      // 1. Add automatically the program creator as stakeholder
-      logger.info("Adding program creator as stakeholder with creator=true");
-      const creatorStakeholder = new ProgIntActors({
-        role: "admin", // The creator is admin by default
-        UserOrganisationId: userOrganization._id,
-        creator: true, // Mark as creator
-        status: "active",
-        isActive: true,
-        // programId will be set after program creation
-      });
-      const savedCreatorStakeholder = await creatorStakeholder.save();
-      createdStakeholders.push(savedCreatorStakeholder);
-
-      // 2. Add the other stakeholders of step2
-      for (const stakeholderData of stakeholdersData.stakeholders) {
-        const stakeholder = new ProgIntActors({
-          role: stakeholderData.role,
-          UserOrganisationId: userOrganization._id,
-          creator: false, // Not the creator
-          // programId will be set after program creation
-        });
-        const savedStakeholder = await stakeholder.save();
-        createdStakeholders.push(savedStakeholder);
-      }
-
-      // Now create the program (stakeholders are already linked via their programId)
+      // STEP 1: Create the program with general information
       logger.info(
-        `Creating program with ${createdStakeholders.length} stakeholders created separately`
+        "Creating program with stakeholders to be linked after program creation"
       );
       step1Result = await this.createProgramStep1(step1Data, user);
       createdProgram = step1Result; // step1Result is the program object directly
@@ -3377,20 +3345,140 @@ class ProgramSetupService {
 
       logger.info(`Program created with ID: ${programId}`);
 
-      // Update stakeholders with the real program ID
-      for (const stakeholder of createdStakeholders) {
-        await ProgIntActors.findByIdAndUpdate(stakeholder._id, {
-          ProgramId: programId, // Correct the field name according to the model
-        });
-      }
-      logger.info(
-        `Updated ${createdStakeholders.length} stakeholders with ProgramId: ${programId}`
-      );
+      // STEP 2: Create stakeholders (including the program creator)
+      const stakeholdersData = programData.step2 || { stakeholders: [] };
+      const stakeholdersList = Array.isArray(stakeholdersData.stakeholders)
+        ? stakeholdersData.stakeholders
+        : [];
 
-      // Create step2Result for consistency
+      const stakeholderIds = [];
+      const existingEmails = new Set();
+
+      // Ensure we have the creator user details for deduplication
+      const creatorUserId =
+        userOrganization.user_id?._id ||
+        userOrganization.user_id ||
+        userId;
+      const creatorUserDoc = creatorUserId
+        ? await User.findById(creatorUserId).lean()
+        : null;
+      const creatorEmail = creatorUserDoc?.email
+        ? creatorUserDoc.email.toLowerCase()
+        : user.email?.toLowerCase();
+      if (creatorEmail) {
+        existingEmails.add(creatorEmail);
+      }
+
+      // Add the program creator as stakeholder (admin role)
+      logger.info("Adding program creator as stakeholder with creator=true");
+      const creatorStakeholder = await ProgIntActors.create({
+        role: "admin",
+        UserOrganisationId: userOrganization._id,
+        ProgramId: programId,
+        creator: true,
+        status: "active",
+        isActive: true,
+        activationDate: new Date(),
+        acceptedAt: new Date(),
+      });
+      stakeholderIds.push(creatorStakeholder._id);
+
+      // Helper to normalise and guard against duplicates
+      const normaliseEmail = (value) =>
+        typeof value === "string" ? value.trim().toLowerCase() : "";
+
+      // Process provided stakeholders
+      for (const stakeholderData of stakeholdersList) {
+        const stakeholderEmail = normaliseEmail(stakeholderData.email);
+
+        if (!stakeholderEmail) {
+          logger.warn("Skipping stakeholder without valid email address");
+          continue;
+        }
+
+        if (existingEmails.has(stakeholderEmail)) {
+          logger.warn(
+            `Skipping stakeholder ${stakeholderEmail} because they are already associated with the program`
+          );
+          continue;
+        }
+
+        // Find or create the stakeholder user
+        let stakeholderUser = await User.findOne({ email: stakeholderEmail });
+
+        if (!stakeholderUser) {
+          stakeholderUser = new User({
+            name: stakeholderData.name,
+            email: stakeholderEmail,
+            mobile_no: stakeholderData.phone || "",
+            type: UserType.STAKEHOLDER,
+            status: "Active",
+          });
+          await stakeholderUser.save();
+          logger.info(`Created stakeholder user: ${stakeholderEmail}`);
+        }
+
+        // Find or create the user-organisation link
+        let stakeholderUserOrg = await UserOrganisation.findOne({
+          user_id: stakeholderUser._id,
+          organisation_id: step1Data.organizationId,
+        });
+
+        if (!stakeholderUserOrg) {
+          stakeholderUserOrg = new UserOrganisation({
+            user_id: stakeholderUser._id,
+            organisation_id: step1Data.organizationId,
+            function: stakeholderData.company || "",
+            role: stakeholderData.role,
+            status: "active",
+          });
+          await stakeholderUserOrg.save();
+          logger.info(
+            `Linked stakeholder ${stakeholderEmail} to organization ${step1Data.organizationId}`
+          );
+        }
+
+        const newStakeholder = new ProgIntActors({
+          role: stakeholderData.role,
+          UserOrganisationId: stakeholderUserOrg._id,
+          ProgramId: programId,
+          creator: false,
+          status: "active",
+          isActive: true,
+          invitedAt: new Date(),
+        });
+
+        await newStakeholder.save();
+        stakeholderIds.push(newStakeholder._id);
+        existingEmails.add(stakeholderEmail);
+      }
+
+      // Update program with stakeholder references (best effort)
+      try {
+        await Program.findByIdAndUpdate(programId, {
+          $set: { program_In_Actors: stakeholderIds },
+        });
+      } catch (programUpdateError) {
+        logger.warn(
+          `Unable to persist program_In_Actors for program ${programId}: ${programUpdateError.message}`
+        );
+      }
+
+      const populatedStakeholders = await ProgIntActors.find({
+        ProgramId: programId,
+      })
+        .populate({
+          path: "UserOrganisationId",
+          populate: [
+            { path: "user_id", select: "name email mobile_no" },
+            { path: "organisation_id", select: "name" },
+          ],
+        })
+        .lean();
+
       step2Result = {
-        stakeholders: createdStakeholders,
-        totalStakeholders: createdStakeholders.length,
+        stakeholders: populatedStakeholders,
+        totalStakeholders: populatedStakeholders.length,
       };
 
       // STEP 3: Set eligibility criteria (optional)
