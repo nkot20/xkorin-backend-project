@@ -1,4 +1,5 @@
 const Project = require("../models/Project");
+const Program = require("../models/Program");
 const ProgramProject = require("../models/ProgramProject");
 const Exam = require("../models/Exam");
 const Usager = require("../models/Usager");
@@ -12,6 +13,7 @@ const CustomError = require("../exceptions/CustomError");
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
 const InvalidUsagerIdError = require("../exceptions/usager/InvalidUsagerIdError");
 const ProgramService = require("./ProgramService");
+const { ProgramStatus } = require("../utils/enum");
 const mongoose = require("mongoose");
 
 /**
@@ -295,31 +297,31 @@ class DashboardUsagerService {
       }
 
       // Get projects through CorporateProject model
-      const corporateProjects = await CorporateProject.find({ 
+      const corporateProjects = await CorporateProject.find({
         userOrganisationId: { $in: [userOrganisationId] }
       }).populate('projectId');
-      
+
       const userProjects = corporateProjects
         .filter(cp => cp.projectId)
         .map(cp => cp.projectId);
-      
+
       const totalProjects = userProjects.length;
-      const projectIds = userProjects.map((p) => p._id);
+      const corporateProjectIds = corporateProjects.map((cp) => cp._id);
 
       // Get evaluated projects (projects with exams)
       let evaluatedProjects = 0;
       let totalEvaluations = 0;
 
-      if (projectIds.length > 0) {
-        // Count projects that have at least one exam
-        const projectsWithExams = await Exam.distinct("projectId", {
-          projectId: { $in: projectIds },
+      if (corporateProjectIds.length > 0) {
+        // Count CorporateProjects that have at least one exam
+        const corporateProjectsWithExams = await Exam.distinct("corporateProjectId", {
+          corporateProjectId: { $in: corporateProjectIds },
         });
-        evaluatedProjects = projectsWithExams.length;
+        evaluatedProjects = corporateProjectsWithExams.length;
 
-        // Count total evaluations (total exams for user projects)
+        // Count total evaluations (total exams for user's corporate projects)
         totalEvaluations = await Exam.countDocuments({
-          projectId: { $in: projectIds },
+          corporateProjectId: { $in: corporateProjectIds },
         });
       }
 
@@ -329,13 +331,16 @@ class DashboardUsagerService {
       let rejectedApplications = 0;
       let pendingApplications = 0;
 
+      // Get projectIds from corporateProjects
+      const projectIds = userProjects.map((p) => p._id);
+
       if (projectIds.length > 0) {
         try {
           const applications = await ProgramProject.find({
             projectId: { $in: projectIds },
           }).populate({
             path: "programId",
-            model: "program",
+            model: "Program",
           });
 
           totalApplications = applications.length;
@@ -776,11 +781,12 @@ class DashboardUsagerService {
         })
           .populate({
             path: "programId",
-            model: "program",
+            model: "Program",
+            match: { status: { $in: [ProgramStatus.OPEN, ProgramStatus.IN_PROGRESS] } },
             select: "name acronym status amount endDate logoProgram description",
           })
           .populate({
-            path: "projectId", 
+            path: "projectId",
             model: "Project",
             select: "title"
           })
@@ -789,6 +795,9 @@ class DashboardUsagerService {
         logger.warn(`Error fetching applied programs: ${error.message}`);
         return [];
       }
+
+      // Filter out applications where programId is null (didn't match status filter)
+      applications = applications.filter(app => app.programId != null);
 
       // Extract unique programs (in case user applied multiple times to same program)
       const uniquePrograms = new Map();

@@ -326,6 +326,153 @@ const updateUserAndCompanySchema = Joi.object({
   role: Joi.string().max(100).optional(),
 }).min(1); // At least one field must be provided
 
+// Schema for updating institution profile
+const updateInstitutionProfileSchema = Joi.object({
+  // Institution Information
+  name: Joi.string().min(2).max(100).optional().messages({
+    "string.min": "name must be at least 2 characters",
+    "string.max": "name cannot exceed 100 characters",
+  }),
+  email: Joi.string().email().optional().messages({
+    "string.email": "please provide a valid email address",
+  }),
+  phoneNumber: Joi.string()
+    .pattern(/^\+?[1-9]\d{1,14}$/)
+    .optional()
+    .messages({
+      "string.pattern.base": "please provide a valid phone number",
+    }),
+  status: Joi.string().valid("Active", "Inactive").optional().messages({
+    "any.only": 'status must be "Active" or "Inactive"',
+  }),
+  type: Joi.string()
+    .valid("Financing", "Grant", "Support")
+    .optional()
+    .messages({
+      "any.only": 'type must be "Financing", "Grant" or "Support"',
+    }),
+
+  // Address Information - corresponding to the fields of the interface
+  address: Joi.object({
+    rue: Joi.string().max(200).optional().allow(""), // Address Line 1
+    rue2: Joi.string().max(200).optional().allow(""), // Address Line 2
+    city: Joi.string().max(100).optional().allow(""),
+    state: Joi.string().max(100).optional().allow(""),
+    country: Joi.string().max(100).optional().allow(""),
+    postcode: Joi.string().max(20).optional().allow(""),
+  }).optional(),
+
+  // Customization (Logo & Signature) - complete file upload management
+  customization: Joi.object({
+    logo: Joi.alternatives()
+      .try(
+        Joi.string().uri().allow(""),
+        Joi.string().allow(""),
+        Joi.allow(null)
+      )
+      .optional()
+      .messages({
+        "string.uri": "logo must be a valid URL",
+      }),
+    signature: Joi.alternatives()
+      .try(
+        Joi.string().uri().allow(""),
+        Joi.string().allow(""),
+        Joi.allow(null)
+      )
+      .optional()
+      .messages({
+        "string.uri": "signature must be a valid URL",
+      }),
+  }).optional(),
+
+  // Description
+  description: Joi.string().max(2000).optional().allow("").messages({
+    "string.max": "description cannot exceed 2000 characters.",
+  }),
+
+  // Special actions for logo and signature
+  logoAction: Joi.string().valid("change", "remove").optional().messages({
+    "any.only": "action must be 'change' or 'remove'",
+  }),
+  signatureAction: Joi.string().valid("change", "remove").optional().messages({
+    "any.only": "action must be 'change' or 'remove'",
+  }),
+}).min(1); // At least one field must be provided
+
+// Schema for updating employee profile
+const updateEmployeeProfileSchema = Joi.object({
+  // User fields
+  name: Joi.string().min(2).max(100).optional(),
+  email: Joi.string().email().optional(),
+  avatar: Joi.string().uri().optional(),
+
+  // Employee fields
+  isAdmin: Joi.boolean().optional(),
+  address: Joi.object({
+    rue: Joi.string().max(200).optional().allow(""),
+    rue2: Joi.string().max(200).optional().allow(""), // Address Line 2
+    city: Joi.string().max(100).optional().allow(""),
+    state: Joi.string().max(100).optional().allow(""),
+    country: Joi.string().max(100).optional().allow(""),
+    postcode: Joi.string().max(20).optional().allow(""),
+  }).optional(),
+  function: Joi.string().max(100).optional().allow(""),
+  institutionId: Joi.string().optional(), // MongoDB ObjectId as string
+}).min(1); // At least one field must be provided
+
+// Schema for updating user and institution information
+const updateUserAndInstitutionSchema = Joi.object({
+  // User fields
+  email: Joi.string().email().optional(),
+  name: Joi.string().min(1).max(100).optional(),
+  status: Joi.string().optional(),
+  avatar: Joi.string().optional(),
+  role: Joi.array().items(Joi.number()).optional(),
+  isValided: Joi.boolean().optional(),
+  alreadyLogin: Joi.boolean().optional(),
+  mobile_no: Joi.string()
+    .pattern(/^\+?[1-9]\d{1,14}$/)
+    .optional()
+    .allow("", null),
+  gender: Joi.string().optional(),
+
+  // Institution/Organization fields
+  legalName: Joi.string().min(2).max(200).optional(),
+  commercialName: Joi.string().max(200).optional(),
+  acronym: Joi.string().max(50).optional(),
+  address: Joi.object({
+    rue: Joi.string().max(200).optional(),
+    rue2: Joi.string().max(200).optional(),
+    city: Joi.string().max(100).optional(),
+    state: Joi.string().max(100).optional(),
+    country: Joi.string().max(100).optional(),
+    postcode: Joi.string().max(20).optional(),
+  }).optional(),
+  phone: Joi.string()
+    .pattern(/^\+?[1-9]\d{1,14}$/)
+    .optional(),
+  websiteUrl: Joi.string().uri().optional(),
+  logoUrl: Joi.string().uri().optional(),
+  description: Joi.string().max(2000).optional(),
+  registrationNumber: Joi.string().max(100).optional(),
+  taxId: Joi.string().max(100).optional(),
+  foundingDate: Joi.date().max("now").optional(),
+
+  // Institution-specific fields
+  type: Joi.string().valid("Financing", "Grant", "Support").optional(),
+  champ: Joi.string().max(200).optional(),
+  missionStatement: Joi.string().max(2000).optional(),
+  visionStatement: Joi.string().max(2000).optional(),
+  fundingSources: Joi.array().items(Joi.string()).optional(),
+  geographicScope: Joi.string().max(500).optional(),
+  isNonProfit: Joi.boolean().optional(),
+
+  // UserOrganisation fields
+  function: Joi.string().max(100).optional(),
+  role: Joi.string().max(100).optional(),
+}).min(1); // At least one field must be provided
+
 /**
  * @route PUT /update/:userId
  * @desc Update user and usager information (legacy route)
@@ -672,69 +819,12 @@ router.put(
  *                   example: "Internal server error"
  */
 
-/**
- * @route PUT /update/company/:userId
- * @desc Update user and company information
- * @access Private
- */
 router.put(
   "/update/company/:userId",
   avatarUpload.single("avatar"),
   validateSchema(updateUserAndCompanySchema),
   userController.updateUserAndCompany
 );
-
-// Schema for updating user and institution information
-const updateUserAndInstitutionSchema = Joi.object({
-  // User fields
-  email: Joi.string().email().optional(),
-  name: Joi.string().min(1).max(100).optional(),
-  status: Joi.string().optional(),
-  avatar: Joi.string().optional(),
-  role: Joi.array().items(Joi.number()).optional(),
-  isValided: Joi.boolean().optional(),
-  alreadyLogin: Joi.boolean().optional(),
-  mobile_no: Joi.string()
-    .pattern(/^\+?[1-9]\d{1,14}$/)
-    .optional()
-    .allow("", null),
-  gender: Joi.string().optional(),
-
-  // Institution/Organization fields
-  legalName: Joi.string().min(2).max(200).optional(),
-  commercialName: Joi.string().max(200).optional(),
-  acronym: Joi.string().max(50).optional(),
-  address: Joi.object({
-    rue: Joi.string().max(200).optional(),
-    rue2: Joi.string().max(200).optional(),
-    city: Joi.string().max(100).optional(),
-    state: Joi.string().max(100).optional(),
-    country: Joi.string().max(100).optional(),
-    postcode: Joi.string().max(20).optional(),
-  }).optional(),
-  phone: Joi.string()
-    .pattern(/^\+?[1-9]\d{1,14}$/)
-    .optional(),
-  websiteUrl: Joi.string().uri().optional(),
-  logoUrl: Joi.string().uri().optional(),
-  description: Joi.string().max(2000).optional(),
-  registrationNumber: Joi.string().max(100).optional(),
-  taxId: Joi.string().max(100).optional(),
-  foundingDate: Joi.date().max("now").optional(),
-
-  // Institution-specific fields
-  type: Joi.string().valid("Financing", "Grant", "Support").optional(),
-  champ: Joi.string().max(200).optional(),
-  missionStatement: Joi.string().max(2000).optional(),
-  visionStatement: Joi.string().max(2000).optional(),
-  fundingSources: Joi.array().items(Joi.string()).optional(),
-  geographicScope: Joi.string().max(500).optional(),
-  isNonProfit: Joi.boolean().optional(),
-
-  // UserOrganisation fields
-  function: Joi.string().max(100).optional(),
-  role: Joi.string().max(100).optional(),
-}).min(1); // At least one field must be provided
 
 /**
  * @swagger
@@ -1443,12 +1533,6 @@ router.put(
  *                   type: string
  *                   example: "Internal server error"
  */
-
-/**
- * @route PUT /update/organization/:userId
- * @desc Update user and related organization (company or institution) using a single unified route
- * @access Private
- */
 router.put(
   "/update/organization/:userId",
   avatarUpload.single("avatar"),
@@ -1457,106 +1541,209 @@ router.put(
 );
 
 /**
- * @route GET /me/:userId
- * @desc Get user information with organization details (company or institution)
- * @access Private
+ * @swagger
+ * /api/front-office/user/me/{userId}:
+ *   get:
+ *     summary: Get user information with organization details
+ *     description: Retrieve complete user information including organization details (company or institution) and user-organization relationship
+ *     tags:
+ *       - User
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: User ID
+ *     responses:
+ *       200:
+ *         description: User information retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 user:
+ *                   type: object
+ *                   description: User information (without sensitive fields)
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                       description: User ID
+ *                     name:
+ *                       type: string
+ *                       description: User name
+ *                     email:
+ *                       type: string
+ *                       format: email
+ *                       description: User email
+ *                     gender:
+ *                       type: string
+ *                       description: User gender
+ *                     mobile_no:
+ *                       type: string
+ *                       description: Mobile number
+ *                     country_code:
+ *                       type: string
+ *                       description: Country code
+ *                     avatar:
+ *                       type: string
+ *                       description: Avatar URL
+ *                     role:
+ *                       type: array
+ *                       items:
+ *                         type: number
+ *                       description: User roles
+ *                     isValided:
+ *                       type: boolean
+ *                       description: User validation status
+ *                     alreadyLogin:
+ *                       type: boolean
+ *                       description: First login status
+ *                     type:
+ *                       type: string
+ *                       enum: [institution, company, stakeholder]
+ *                       description: User type
+ *                     status:
+ *                       type: string
+ *                       enum: [Active, Inactive]
+ *                       description: User status
+ *                     cityId:
+ *                       type: string
+ *                       description: City ID reference
+ *                     adresseId:
+ *                       type: string
+ *                       description: Address ID reference
+ *                     createdAt:
+ *                       type: string
+ *                       format: date-time
+ *                     updatedAt:
+ *                       type: string
+ *                       format: date-time
+ *                 organization:
+ *                   type: object
+ *                   description: Organization information (Company or Institution)
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                       description: Organization ID
+ *                     self_organization:
+ *                       type: boolean
+ *                       description: Self organization flag
+ *                     legalName:
+ *                       type: string
+ *                       description: Legal name
+ *                     commercialName:
+ *                       type: string
+ *                       description: Commercial name
+ *                     acronym:
+ *                       type: string
+ *                       description: Organization acronym
+ *                     address:
+ *                       type: object
+ *                       description: Organization address
+ *                     email:
+ *                       type: string
+ *                       format: email
+ *                       description: Organization email
+ *                     phone:
+ *                       type: string
+ *                       description: Organization phone
+ *                     websiteUrl:
+ *                       type: string
+ *                       format: uri
+ *                       description: Website URL
+ *                     logoUrl:
+ *                       type: string
+ *                       format: uri
+ *                       description: Logo URL
+ *                     description:
+ *                       type: string
+ *                       description: Organization description
+ *                     registrationNumber:
+ *                       type: string
+ *                       description: Registration number
+ *                     taxId:
+ *                       type: string
+ *                       description: Tax ID
+ *                     foundingDate:
+ *                       type: string
+ *                       format: date
+ *                       description: Founding date
+ *                     status:
+ *                       type: string
+ *                       description: Organization status
+ *                     createdAt:
+ *                       type: string
+ *                       format: date-time
+ *                     updatedAt:
+ *                       type: string
+ *                       format: date-time
+ *                 userOrganisation:
+ *                   type: object
+ *                   description: User-Organization relationship
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                       description: UserOrganisation ID
+ *                     function:
+ *                       type: string
+ *                       description: User function in organization
+ *                     role:
+ *                       type: string
+ *                       description: User role in organization
+ *                     status:
+ *                       type: string
+ *                       description: Relationship status
+ *                     profil_id:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                       description: Profile IDs associated with user organization
+ *                     created_date:
+ *                       type: string
+ *                       format: date-time
+ *                     updated_date:
+ *                       type: string
+ *                       format: date-time
+ *                     createdAt:
+ *                       type: string
+ *                       format: date-time
+ *                     updatedAt:
+ *                       type: string
+ *                       format: date-time
+ *                 combinedUserData:
+ *                   type: object
+ *                   description: Combined user and organization data for compatibility
+ *                   properties:
+ *                     organization:
+ *                       type: object
+ *                       description: Organization data
+ *                     userOrganisation:
+ *                       type: object
+ *                       description: User-organization relationship data including profil_id
+ *       404:
+ *         description: User not found or not associated with an organization
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: "User not associated with an organization."
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: "Internal server error"
  */
 router.get("/me/:userId", userController.getUserWithCompany);
-
-// Schema for updating institution profile
-const updateInstitutionProfileSchema = Joi.object({
-  // Institution Information
-  name: Joi.string().min(2).max(100).optional().messages({
-    "string.min": "name must be at least 2 characters",
-    "string.max": "name cannot exceed 100 characters",
-  }),
-  email: Joi.string().email().optional().messages({
-    "string.email": "please provide a valid email address",
-  }),
-  phoneNumber: Joi.string()
-    .pattern(/^\+?[1-9]\d{1,14}$/)
-    .optional()
-    .messages({
-      "string.pattern.base": "please provide a valid phone number",
-    }),
-  status: Joi.string().valid("Active", "Inactive").optional().messages({
-    "any.only": 'status must be "Active" or "Inactive"',
-  }),
-  type: Joi.string()
-    .valid("Financing", "Grant", "Support")
-    .optional()
-    .messages({
-      "any.only": 'type must be "Financing", "Grant" or "Support"',
-    }),
-
-  // Address Information - corresponding to the fields of the interface
-  address: Joi.object({
-    rue: Joi.string().max(200).optional().allow(""), // Address Line 1
-    rue2: Joi.string().max(200).optional().allow(""), // Address Line 2
-    city: Joi.string().max(100).optional().allow(""),
-    state: Joi.string().max(100).optional().allow(""),
-    country: Joi.string().max(100).optional().allow(""),
-    postcode: Joi.string().max(20).optional().allow(""),
-  }).optional(),
-
-  // Customization (Logo & Signature) - complete file upload management
-  customization: Joi.object({
-    logo: Joi.alternatives()
-      .try(
-        Joi.string().uri().allow(""),
-        Joi.string().allow(""),
-        Joi.allow(null)
-      )
-      .optional()
-      .messages({
-        "string.uri": "logo must be a valid URL",
-      }),
-    signature: Joi.alternatives()
-      .try(
-        Joi.string().uri().allow(""),
-        Joi.string().allow(""),
-        Joi.allow(null)
-      )
-      .optional()
-      .messages({
-        "string.uri": "signature must be a valid URL",
-      }),
-  }).optional(),
-
-  // Description
-  description: Joi.string().max(2000).optional().allow("").messages({
-    "string.max": "description cannot exceed 2000 characters.",
-  }),
-
-  // Special actions for logo and signature
-  logoAction: Joi.string().valid("change", "remove").optional().messages({
-    "any.only": "action must be 'change' or 'remove'",
-  }),
-  signatureAction: Joi.string().valid("change", "remove").optional().messages({
-    "any.only": "action must be 'change' or 'remove'",
-  }),
-}).min(1); // At least one field must be provided
-
-// Schema for updating employee profile
-const updateEmployeeProfileSchema = Joi.object({
-  // User fields
-  name: Joi.string().min(2).max(100).optional(),
-  email: Joi.string().email().optional(),
-  avatar: Joi.string().uri().optional(),
-
-  // Employee fields
-  isAdmin: Joi.boolean().optional(),
-  address: Joi.object({
-    rue: Joi.string().max(200).optional().allow(""),
-    rue2: Joi.string().max(200).optional().allow(""), // Address Line 2
-    city: Joi.string().max(100).optional().allow(""),
-    state: Joi.string().max(100).optional().allow(""),
-    country: Joi.string().max(100).optional().allow(""),
-    postcode: Joi.string().max(20).optional().allow(""),
-  }).optional(),
-  function: Joi.string().max(100).optional().allow(""),
-  institutionId: Joi.string().optional(), // MongoDB ObjectId as string
-}).min(1); // At least one field must be provided
 
 /**
  * @route GET /institution/profile/:userId

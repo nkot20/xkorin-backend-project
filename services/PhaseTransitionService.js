@@ -2,6 +2,8 @@ const logger = require("../logger");
 const ProgramProject = require("../models/ProgramProject");
 const Phase = require("../models/Phase");
 const Step = require("../models/Step");
+const ProgramStep = require("../models/ProgramStep");
+const ProgramProjectStep = require("../models/ProgramProjectStep");
 const Participant = require("../models/Participant");
 const { ParticipantStatus } = require("../utils/enum");
 const PreselectedCandidatesNotFoundError = require("../exceptions/preselection/PreselectedCandidatesNotFoundError");
@@ -24,7 +26,7 @@ class PhaseTransitionService {
       const programProject = await ProgramProject.findOne({
         programId,
         projectId,
-      }).populate("phases_status.phaseId phases_status.steps.stepId");
+      });
 
       if (!programProject) {
         throw new Error(
@@ -60,60 +62,38 @@ class PhaseTransitionService {
         return { success: false, message: "Required steps not found" };
       }
 
-      // 4. Find or create the phase status for the identification phase
-      let identificationPhaseStatus = programProject.phases_status.find(
-        (phase) =>
-          phase.phaseId._id.toString() === identificationPhase._id.toString()
-      );
-
-      if (!identificationPhaseStatus) {
-        // Create new phase status
-        identificationPhaseStatus = {
-          phaseId: identificationPhase._id,
-          status: "in progress",
-          steps: [],
-        };
-        programProject.phases_status.push(identificationPhaseStatus);
-      }
-
-      // 5. Find or create step statuses
-      let candidatureStepStatus = identificationPhaseStatus.steps.find(
-        (step) =>
-          step.stepId._id?.toString() === candidatureStep._id.toString() ||
-          step.stepId.toString() === candidatureStep._id.toString()
-      );
-
-      let preselectedStepStatus = identificationPhaseStatus.steps.find(
-        (step) =>
-          step.stepId._id?.toString() === preselectedStep._id.toString() ||
-          step.stepId.toString() === preselectedStep._id.toString()
-      );
-
-      // 6. Mark candidature step as completed
-      if (candidatureStepStatus) {
-        candidatureStepStatus.status = "completed";
-      } else {
-        identificationPhaseStatus.steps.push({
+      // 4. Update or create ProgramProjectStep for candidature step (mark as completed)
+      await ProgramProjectStep.findOneAndUpdate(
+        {
+          programProjectId: programProject._id,
           stepId: candidatureStep._id,
-          status: "completed",
-        });
-      }
+        },
+        {
+          $set: {
+            status: "completed",
+            completedAt: new Date(),
+          },
+        },
+        { upsert: true, new: true }
+      );
 
-      // 7. Mark preselected step as in progress
-      if (preselectedStepStatus) {
-        preselectedStepStatus.status = "in progress";
-      } else {
-        identificationPhaseStatus.steps.push({
+      // 5. Update or create ProgramProjectStep for preselected step (mark as in progress)
+      const preselectedStepDoc = await ProgramProjectStep.findOneAndUpdate(
+        {
+          programProjectId: programProject._id,
           stepId: preselectedStep._id,
-          status: "in progress",
-        });
-      }
+        },
+        {
+          $set: {
+            status: "pending_action",
+          },
+        },
+        { upsert: true, new: true }
+      );
 
-      // 8. Update phase status to in progress
-      identificationPhaseStatus.status = "in progress";
-
-      // 9. Save changes
-      await programProject.save();
+      // Apply status style
+      preselectedStepDoc.statusStyle = preselectedStepDoc.getStatusStyle();
+      await preselectedStepDoc.save();
 
       logger.info(
         `Successfully transitioned project ${projectId} to preselection step`
@@ -154,7 +134,7 @@ class PhaseTransitionService {
       const programProject = await ProgramProject.findOne({
         programId,
         projectId,
-      }).populate("phases_status.phaseId phases_status.steps.stepId");
+      });
 
       if (!programProject) {
         throw new Error(
@@ -190,60 +170,38 @@ class PhaseTransitionService {
         return { success: false, message: "Required steps not found" };
       }
 
-      // 4. Find the phase status for the identification phase
-      let identificationPhaseStatus = programProject.phases_status.find(
-        (phase) =>
-          phase.phaseId._id.toString() === identificationPhase._id.toString()
-      );
-
-      if (!identificationPhaseStatus) {
-        logger.warn(
-          `No identification phase status found for project ${projectId} - project may not be in preselection phase`
-        );
-        return {
-          success: false,
-          message: "Project not in preselection phase",
-        };
-      }
-
-      // 5. Find step statuses
-      let preselectedStepStatus = identificationPhaseStatus.steps.find(
-        (step) =>
-          step.stepId._id?.toString() === preselectedStep._id.toString() ||
-          step.stepId.toString() === preselectedStep._id.toString()
-      );
-
-      let selectedStepStatus = identificationPhaseStatus.steps.find(
-        (step) =>
-          step.stepId._id?.toString() === selectedStep._id.toString() ||
-          step.stepId.toString() === selectedStep._id.toString()
-      );
-
-      // 6. Mark preselected step as completed (project is now preselected)
-      if (preselectedStepStatus) {
-        preselectedStepStatus.status = "completed";
-      } else {
-        identificationPhaseStatus.steps.push({
+      // 4. Mark preselected step as completed (project is now preselected)
+      await ProgramProjectStep.findOneAndUpdate(
+        {
+          programProjectId: programProject._id,
           stepId: preselectedStep._id,
-          status: "completed",
-        });
-      }
+        },
+        {
+          $set: {
+            status: "completed",
+            completedAt: new Date(),
+          },
+        },
+        { upsert: true, new: true }
+      );
 
-      // 7. Mark selected step as in progress (project ready for selection)
-      if (selectedStepStatus) {
-        selectedStepStatus.status = "in progress";
-      } else {
-        identificationPhaseStatus.steps.push({
+      // 5. Mark selected step as in progress (project ready for selection)
+      const selectedStepDoc = await ProgramProjectStep.findOneAndUpdate(
+        {
+          programProjectId: programProject._id,
           stepId: selectedStep._id,
-          status: "in progress",
-        });
-      }
+        },
+        {
+          $set: {
+            status: "pending_action",
+          },
+        },
+        { upsert: true, new: true }
+      );
 
-      // 8. Phase remains in progress
-      identificationPhaseStatus.status = "in progress";
-
-      // 9. Save changes
-      await programProject.save();
+      // Apply status style
+      selectedStepDoc.statusStyle = selectedStepDoc.getStatusStyle();
+      await selectedStepDoc.save();
 
       logger.info(
         `Successfully transitioned project ${projectId} to selection step (project is now preselected)`
@@ -279,47 +237,65 @@ class PhaseTransitionService {
         `Processing automatic transitions to selection phase for program ${programId}`
       );
 
-      // 1. Find all PhaseProgram for this program
-      const PhaseProgram = require("../models/PhaseProgram");
-      const phasePrograms = await PhaseProgram.find({ programId })
-        .populate("phaseId")
-        .sort({ order: 1 });
+      // 1. Find the "Identification of the Beneficiaries" phase
+      const identificationPhase = await Phase.findOne({
+        name: { $regex: /identification.*beneficiaries/i },
+      });
 
-      if (!phasePrograms || phasePrograms.length === 0) {
-        logger.warn(`No phase programs found for program ${programId}`);
-        return { success: false, message: "No phase programs found" };
-      }
-
-      // 2. Find "Identification of the Beneficiaries" phase
-      const identificationPhaseProgram = phasePrograms.find((pp) =>
-        pp.phaseId.name.match(/identification.*beneficiaries/i)
-      );
-
-      if (!identificationPhaseProgram) {
+      if (!identificationPhase) {
         logger.warn(`Identification phase not found for program ${programId}`);
         return { success: false, message: "Identification phase not found" };
       }
 
-      const now = new Date();
-      if (identificationPhaseProgram.endDate > now) {
-        logger.info(
-          `Identification phase not yet ended for program ${programId}. Ends at: ${identificationPhaseProgram.endDate}`
+      // 2. Find all ProgramStep for this program and phase
+      const programSteps = await ProgramStep.find({ programId })
+        .populate("step")
+        .sort({ startDate: 1 });
+
+      if (!programSteps || programSteps.length === 0) {
+        logger.warn(`No program steps found for program ${programId}`);
+        return { success: false, message: "No program steps found" };
+      }
+
+      // 3. Find the preselection step program configuration
+      const preselectionProgramStep = programSteps.find((ps) => {
+        if (!ps.step) return false;
+        return (
+          ps.step.phaseId.toString() === identificationPhase._id.toString() &&
+          ps.step.name.match(/pre.?selected/i)
+        );
+      });
+
+      if (!preselectionProgramStep) {
+        logger.warn(
+          `Preselection program step not found for program ${programId}`
         );
         return {
           success: false,
-          message: "Identification phase not yet ended",
-          endDate: identificationPhaseProgram.endDate,
+          message: "Preselection program step not found",
         };
       }
 
-      // 3. Find the steps within the identification phase
+      const now = new Date();
+      if (preselectionProgramStep.endDate > now) {
+        logger.info(
+          `Preselection phase not yet ended for program ${programId}. Ends at: ${preselectionProgramStep.endDate}`
+        );
+        return {
+          success: false,
+          message: "Preselection phase not yet ended",
+          endDate: preselectionProgramStep.endDate,
+        };
+      }
+
+      // 4. Find the steps within the identification phase
       const preselectedStep = await Step.findOne({
-        phaseId: identificationPhaseProgram.phaseId._id,
+        phaseId: identificationPhase._id,
         name: { $regex: /pre.?selected/i },
       });
 
       const selectedStep = await Step.findOne({
-        phaseId: identificationPhaseProgram.phaseId._id,
+        phaseId: identificationPhase._id,
         name: { $regex: /^selected$/i },
       });
 
@@ -328,23 +304,31 @@ class PhaseTransitionService {
         return { success: false, message: "Required steps not found" };
       }
 
-      // 4. Find all ProgramProject in preselection step
+      // 5. Find all ProgramProject in preselection step
       const programProjects = await ProgramProject.find({
         programId,
-        "phases_status.phaseId": identificationPhaseProgram.phaseId._id,
-        "phases_status.status": "in progress",
       });
 
       logger.info(
-        `Found ${programProjects.length} projects in identification phase`
+        `Found ${programProjects.length} projects for program ${programId}`
       );
 
-      // 5. Transition each project from preselected step to selected step
+      // 6. Find all ProgramProjectSteps in preselected status
+      const preselectedProjectSteps = await ProgramProjectStep.find({
+        programProjectId: { $in: programProjects.map((pp) => pp._id) },
+        stepId: preselectedStep._id,
+        status: { $in: ["pending_action", "pending_review", "completed"] },
+      });
+
+      logger.info(
+        `Found ${preselectedProjectSteps.length} projects in preselection step`
+      );
+
+      // 7. Transition each project from preselected step to selected step
       const transitionResults = await Promise.allSettled(
-        programProjects.map(async (programProject) => {
+        preselectedProjectSteps.map(async (projectStep) => {
           return this.transitionProjectStep(
-            programProject,
-            identificationPhaseProgram.phaseId._id,
+            projectStep.programProjectId,
             preselectedStep._id,
             selectedStep._id
           );
@@ -381,136 +365,54 @@ class PhaseTransitionService {
 
   /**
    * Transition a project from one step to another within the same phase
-   * @param {Object} programProject - ProgramProject document
-   * @param {String} phaseId - Phase ID containing the steps
+   * @param {String} programProjectId - ProgramProject ID
    * @param {String} fromStepId - Current step ID
    * @param {String} toStepId - Target step ID
    * @returns {Promise<Object>} Transition result
    */
-  async transitionProjectStep(programProject, phaseId, fromStepId, toStepId) {
+  async transitionProjectStep(programProjectId, fromStepId, toStepId) {
     try {
-      // Find the phase status
-      const phaseStatus = programProject.phases_status.find(
-        (phase) => phase.phaseId._id.toString() === phaseId.toString()
-      );
-
-      if (!phaseStatus) {
-        throw new Error(`Phase status not found for phase ${phaseId}`);
-      }
-
-      // Find or create the current step status
-      let fromStepStatus = phaseStatus.steps.find(
-        (step) =>
-          step.stepId._id?.toString() === fromStepId.toString() ||
-          step.stepId.toString() === fromStepId.toString()
-      );
-
-      if (fromStepStatus) {
-        fromStepStatus.status = "completed";
-      } else {
-        phaseStatus.steps.push({
+      // 1. Mark the current step as completed
+      await ProgramProjectStep.findOneAndUpdate(
+        {
+          programProjectId,
           stepId: fromStepId,
-          status: "completed",
-        });
-      }
-
-      // Find or create the target step status
-      let toStepStatus = phaseStatus.steps.find(
-        (step) =>
-          step.stepId._id?.toString() === toStepId.toString() ||
-          step.stepId.toString() === toStepId.toString()
+        },
+        {
+          $set: {
+            status: "completed",
+            completedAt: new Date(),
+          },
+        },
+        { upsert: true, new: true }
       );
 
-      if (toStepStatus) {
-        toStepStatus.status = "in progress";
-      } else {
-        phaseStatus.steps.push({
+      // 2. Mark the target step as in progress
+      const toStepDoc = await ProgramProjectStep.findOneAndUpdate(
+        {
+          programProjectId,
           stepId: toStepId,
-          status: "in progress",
-        });
-      }
+        },
+        {
+          $set: {
+            status: "pending_action",
+          },
+        },
+        { upsert: true, new: true }
+      );
 
-      // Save changes
-      await programProject.save();
+      // Apply status style
+      toStepDoc.statusStyle = toStepDoc.getStatusStyle();
+      await toStepDoc.save();
 
       return {
         success: true,
-        projectId: programProject.projectId,
-        phaseId,
+        programProjectId,
         fromStepId,
         toStepId,
       };
     } catch (error) {
       logger.error(`Error transitioning project step: ${error.message}`);
-      throw error;
-    }
-  }
-
-  /**
-   * Transition a project from one phase to another
-   * @param {Object} programProject - ProgramProject document
-   * @param {String} fromPhaseId - Current phase ID
-   * @param {String} toPhaseId - Target phase ID
-   * @param {String} fromStatus - Status to set for the from phase
-   * @param {String} toStatus - Status to set for the to phase
-   * @returns {Promise<Object>} Transition result
-   */
-  async transitionProjectToPhase(
-    programProject,
-    fromPhaseId,
-    toPhaseId,
-    fromStatus,
-    toStatus
-  ) {
-    try {
-      // 1. Mark source phase as finished
-      const fromPhaseStatus = programProject.phases_status.find(
-        (phase) => phase.phaseId.toString() === fromPhaseId.toString()
-      );
-
-      if (fromPhaseStatus) {
-        fromPhaseStatus.status = fromStatus;
-        fromPhaseStatus.steps.forEach((step) => {
-          if (step.status === "in progress") {
-            step.status = "completed";
-          }
-        });
-      }
-
-      // 2. Activate destination phase
-      let toPhaseStatus = programProject.phases_status.find(
-        (phase) => phase.phaseId.toString() === toPhaseId.toString()
-      );
-
-      if (!toPhaseStatus) {
-        // Create new phase if it doesn't exist
-        const toPhaseSteps = await Step.find({ phaseId: toPhaseId });
-        toPhaseStatus = {
-          phaseId: toPhaseId,
-          status: toStatus,
-          steps: toPhaseSteps.map((step) => ({
-            stepId: step._id,
-            status: "in progress",
-          })),
-        };
-        programProject.phases_status.push(toPhaseStatus);
-      } else {
-        toPhaseStatus.status = toStatus;
-      }
-
-      // 3. Save
-      await programProject.save();
-
-      return {
-        success: true,
-        projectId: programProject.projectId,
-        fromPhaseId,
-        toPhaseId,
-      };
-    } catch (error) {
-      logger.error(
-        `Error transitioning project ${programProject.projectId}: ${error.message}`
-      );
       throw error;
     }
   }
@@ -638,7 +540,8 @@ class PhaseTransitionService {
 
       // Import required models
       const User = require("../models/User");
-      const Usager = require("../models/Usager");
+      const UserOrganisation = require("../models/UserOrganisation");
+      const CorporateProject = require("../models/CorporateProject");
       const Project = require("../models/Project");
       const ProgramProject = require("../models/ProgramProject");
 
@@ -680,54 +583,74 @@ class PhaseTransitionService {
         emailToUserMap.set(user.email, user);
       });
 
-      // Batch query: Get all usagers for found users
+      // Batch query: Get all UserOrganisations for found users
       const userIds = users.map((u) => u._id);
-      const usagers = await Usager.find({
+      const userOrganisations = await UserOrganisation.find({
         user_id: { $in: userIds },
       }).lean();
 
-      // Create user_id -> usager mapping
-      const userIdToUsagerMap = new Map();
-      usagers.forEach((usager) => {
-        // Handle both single user_id and array of user_ids
-        if (Array.isArray(usager.user_id)) {
-          usager.user_id.forEach((userId) => {
-            userIdToUsagerMap.set(userId.toString(), usager);
+      // Create user_id -> userOrganisation mapping
+      const userIdToUserOrgMap = new Map();
+      userOrganisations.forEach((userOrg) => {
+        userIdToUserOrgMap.set(userOrg.user_id.toString(), userOrg);
+      });
+
+      // Batch query: Get all CorporateProjects for found userOrganisations
+      const userOrgIds = userOrganisations.map((uo) => uo._id);
+      const corporateProjects = await CorporateProject.find({
+        userOrganisationId: { $in: userOrgIds },
+      }).lean();
+
+      // Create userOrganisationId -> corporateProjects mapping
+      const userOrgIdToCorporateProjectsMap = new Map();
+      corporateProjects.forEach((cp) => {
+        if (cp.userOrganisationId && cp.userOrganisationId.length > 0) {
+          cp.userOrganisationId.forEach((uoId) => {
+            const uoIdStr = uoId.toString();
+            if (!userOrgIdToCorporateProjectsMap.has(uoIdStr)) {
+              userOrgIdToCorporateProjectsMap.set(uoIdStr, []);
+            }
+            userOrgIdToCorporateProjectsMap.get(uoIdStr).push(cp);
           });
-        } else {
-          userIdToUsagerMap.set(usager.user_id.toString(), usager);
         }
       });
 
-      // Batch query: Get all projects for found usagers
-      const usagerIds = usagers.map((u) => u._id);
+      // Batch query: Get all projects from corporateProjects
+      const projectIds = [];
+      corporateProjects.forEach((cp) => {
+        if (cp.projectId && cp.projectId.length > 0) {
+          projectIds.push(...cp.projectId);
+        }
+      });
+
       const projects = await Project.find({
-        usagerId: { $in: usagerIds },
+        _id: { $in: projectIds },
       }).lean();
 
-      // Create usagerId -> projects mapping
-      const usagerIdToProjectsMap = new Map();
+      // Create projectId -> project mapping
+      const projectIdToProjectMap = new Map();
       projects.forEach((project) => {
-        const usagerId = project.usagerId.toString();
-        if (!usagerIdToProjectsMap.has(usagerId)) {
-          usagerIdToProjectsMap.set(usagerId, []);
-        }
-        usagerIdToProjectsMap.get(usagerId).push(project);
+        projectIdToProjectMap.set(project._id.toString(), project);
       });
 
       // Batch query: Get all program-project relationships
-      const projectIds = projects.map((p) => p._id);
       const programProjects = await ProgramProject.find({
         programId,
         projectId: { $in: projectIds },
-      })
-        .populate("projectId", "title description financingNeeds")
-        .lean();
+      }).lean();
 
       // Create projectId -> programProject mapping
       const projectIdToProgramProjectMap = new Map();
       programProjects.forEach((pp) => {
-        projectIdToProgramProjectMap.set(pp.projectId._id.toString(), pp);
+        if (pp.projectId) {
+          if (Array.isArray(pp.projectId)) {
+            pp.projectId.forEach((pId) => {
+              projectIdToProgramProjectMap.set(pId.toString(), pp);
+            });
+          } else {
+            projectIdToProgramProjectMap.set(pp.projectId.toString(), pp);
+          }
+        }
       });
 
       // 5. Enrich each participant with project and index information
@@ -745,11 +668,11 @@ class PhaseTransitionService {
             };
           }
 
-          // Step 2: Get usager from the map
-          const usager = userIdToUsagerMap.get(user._id.toString());
+          // Step 2: Get userOrganisation from the map
+          const userOrg = userIdToUserOrgMap.get(user._id.toString());
 
-          if (!usager) {
-            logger.warn(`No usager found for user: ${user._id}`);
+          if (!userOrg) {
+            logger.warn(`No userOrganisation found for user: ${user._id}`);
             return {
               ...participant,
               project: null,
@@ -757,12 +680,14 @@ class PhaseTransitionService {
             };
           }
 
-          // Step 3: Get projects from the map
-          const userProjects =
-            usagerIdToProjectsMap.get(usager._id.toString()) || [];
+          // Step 3: Get corporateProjects from the map
+          const userCorporateProjects =
+            userOrgIdToCorporateProjectsMap.get(userOrg._id.toString()) || [];
 
-          if (userProjects.length === 0) {
-            logger.warn(`No projects found for usager: ${usager._id}`);
+          if (userCorporateProjects.length === 0) {
+            logger.warn(
+              `No corporate projects found for userOrganisation: ${userOrg._id}`
+            );
             return {
               ...participant,
               project: null,
@@ -774,18 +699,25 @@ class PhaseTransitionService {
           let programProject = null;
           let selectedProject = null;
 
-          for (const project of userProjects) {
-            const pp = projectIdToProgramProjectMap.get(project._id.toString());
-            if (pp) {
-              programProject = pp;
-              selectedProject = project;
-              break;
+          for (const corpProject of userCorporateProjects) {
+            if (corpProject.projectId && corpProject.projectId.length > 0) {
+              for (const pId of corpProject.projectId) {
+                const project = projectIdToProjectMap.get(pId.toString());
+                const pp = projectIdToProgramProjectMap.get(pId.toString());
+
+                if (pp && project) {
+                  programProject = pp;
+                  selectedProject = project;
+                  break;
+                }
+              }
+              if (programProject) break;
             }
           }
 
-          if (!programProject) {
+          if (!programProject || !selectedProject) {
             logger.warn(
-              `No program-project relationships found for usager: ${usager._id} and program: ${programId}`
+              `No program-project relationship found for userOrganisation: ${userOrg._id} and program: ${programId}`
             );
             return {
               ...participant,
@@ -814,7 +746,6 @@ class PhaseTransitionService {
                   score: programProject.lastIndex.score,
                 }
               : null,
-            phases_status: programProject.phases_status || [],
           };
 
           return {
@@ -824,9 +755,10 @@ class PhaseTransitionService {
               title: selectedProject.title,
               description: selectedProject.description,
               financingNeeds: selectedProject.financingNeeds,
-              usager: {
-                id: usager._id,
-                function: usager.function,
+              userOrganisation: {
+                id: userOrg._id,
+                function: userOrg.function,
+                role: userOrg.role,
               },
             },
             projectIndices,
