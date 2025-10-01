@@ -55,6 +55,9 @@ const UserSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    profil_id: [
+      { type: Schema.Types.ObjectId, ref: "profil", required: false },
+    ],
     // user_address: {
     //   type: String,
     //   required: false,
