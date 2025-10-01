@@ -521,8 +521,9 @@ class UserService {
    */
   async getProfileCompletionStatus(userId, lang = "en") {
     try {
-      // Get user data
-      const user = await UserRepository.getUserById(userId);
+      // Get user data and populate profil_id from User model
+      const User = require("../models/User");
+      const user = await User.findById(userId).populate("profil_id", "label");
       if (!user) {
         throw new UserNotFoundError();
       }
@@ -535,8 +536,7 @@ class UserService {
         user_id: userId,
         status: "active",
       })
-        .populate("organisation_id")
-        .populate("profil_id", "label");
+        .populate("organisation_id");
 
       if (userOrganisation && userOrganisation.organisation_id) {
         // User has organization - check user type to determine calculation method
@@ -611,7 +611,7 @@ class UserService {
       foundingDate: organization.foundingDate,
       // UserOrganisation optional fields
       role: userOrganisation.role,
-      profil_id: userOrganisation.profil_id && userOrganisation.profil_id.length > 0 ? userOrganisation.profil_id : null,
+      profil_id: user.profil_id && user.profil_id.length > 0 ? user.profil_id[0] : null,
     };
 
     const requiredCount = Object.keys(requiredFields).length;
@@ -708,7 +708,7 @@ class UserService {
       foundingDate: organization.foundingDate,
       // UserOrganisation optional fields
       role: userOrganisation.role,
-      profil_id: userOrganisation.profil_id && userOrganisation.profil_id.length > 0 ? userOrganisation.profil_id : null,
+      profil_id: user.profil_id && user.profil_id.length > 0 ? user.profil_id[0] : null,
     };
 
     const requiredCount = Object.keys(requiredFields).length;

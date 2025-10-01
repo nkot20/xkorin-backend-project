@@ -80,8 +80,10 @@ class UserController {
     try {
       const { userId } = req.params;
 
-      // Retrieve user by ID
-      const user = await UserRepository.getUserById(userId);
+      // Retrieve user by ID and populate profil_id
+      const Profil = require("../models/Profil");
+      const User = require("../models/User");
+      const user = await User.findById(userId).populate('profil_id', '_id label');
 
       if (!user) {
         throw new UserNotFoundError();
@@ -188,12 +190,17 @@ class UserController {
           function: userOrganisation.function,
           role: userOrganisation.role,
           status: userOrganisation.status,
-          profil_id: userOrganisation.profil_id,
           created_date: userOrganisation.created_date,
           updated_date: userOrganisation.updated_date,
           createdAt: userOrganisation.createdAt,
           updatedAt: userOrganisation.updatedAt,
         },
+
+        // Profil information from User model
+        profil: user.profil_id && user.profil_id.length > 0 ? {
+          _id: user.profil_id[0]._id,
+          label: user.profil_id[0].label
+        } : null,
 
         // Combined data for compatibility (without populated organisation_id to avoid duplication)
         combinedUserData: {
@@ -221,7 +228,6 @@ class UserController {
             function: userOrganisation.function,
             role: userOrganisation.role,
             status: userOrganisation.status,
-            profil_id: userOrganisation.profil_id,
           },
         },
       };
@@ -841,7 +847,8 @@ class UserController {
             "isNonProfit",
           ];
 
-      const userOrganisationFields = ["function", "role", "profil_id"];
+      const userOrganisationFields = ["function", "role"];
+      const userFieldsExtra = ["profil_id"]; // profil_id is now in User model
 
       const userUpdates = {};
       const orgUpdates = {};
@@ -849,7 +856,7 @@ class UserController {
 
       // Filter updates
       Object.keys(updates).forEach((key) => {
-        if (userFields.includes(key)) {
+        if (userFields.includes(key) || userFieldsExtra.includes(key)) {
           userUpdates[key] = updates[key];
         } else if (organizationFields.includes(key)) {
           orgUpdates[key] = updates[key];
@@ -897,18 +904,32 @@ class UserController {
       // Update organization if necessary
       if (Object.keys(orgUpdates).length > 0) {
         try {
-          if (isCompany) {
-            await Company.findByIdAndUpdate(
-              userOrganisation.organisation_id,
-              orgUpdates,
-              { new: true }
-            );
-          } else if (isInstitution) {
-            await Institution.findByIdAndUpdate(
-              userOrganisation.organisation_id,
-              orgUpdates,
-              { new: true }
-            );
+          // Try to update in the base Organization model first
+          let orgUpdateResult = await Organization.findByIdAndUpdate(
+            userOrganisation.organisation_id,
+            orgUpdates,
+            { new: true }
+          );
+
+          // If not found in base model, try specialized models
+          if (!orgUpdateResult) {
+            if (isCompany) {
+              orgUpdateResult = await Company.findByIdAndUpdate(
+                userOrganisation.organisation_id,
+                orgUpdates,
+                { new: true }
+              );
+            } else if (isInstitution) {
+              orgUpdateResult = await Institution.findByIdAndUpdate(
+                userOrganisation.organisation_id,
+                orgUpdates,
+                { new: true }
+              );
+            }
+          }
+
+          if (!orgUpdateResult) {
+            logger.warn(`Organization ${userOrganisation.organisation_id} not found for update`);
           }
         } catch (error) {
           logger.error("Error updating organization:", error);
@@ -976,13 +997,22 @@ class UserController {
       }
 
       // Retrieve updated data
-      const updatedUser = await UserRepository.getUserById(userId);
-      const updatedOrganization = isCompany
-        ? await Company.findById(userOrganisation.organisation_id)
-        : await Institution.findById(userOrganisation.organisation_id);
+      const User = require("../models/User");
+      const updatedUser = await User.findById(userId).populate("profil_id", "_id label");
+
+      // First try to find the organization in the base Organization model
+      let updatedOrganization = await Organization.findById(userOrganisation.organisation_id);
+
+      // If not found in base model, try specialized models
+      if (!updatedOrganization) {
+        updatedOrganization = isCompany
+          ? await Company.findById(userOrganisation.organisation_id)
+          : await Institution.findById(userOrganisation.organisation_id);
+      }
+
       const updatedUserOrg = await UserOrganisation.findById(
         userOrganisation._id
-      ).populate("profil_id", "label");
+      );
 
       // Clean sensitive data
       const removeSensitiveFields = (userObj) => {
@@ -1008,6 +1038,10 @@ class UserController {
           user: cleanedUser,
           organization: updatedOrganization,
           userOrganisation: updatedUserOrg,
+          profil: updatedUser.profil_id && updatedUser.profil_id.length > 0 ? {
+            _id: updatedUser.profil_id[0]._id,
+            label: updatedUser.profil_id[0].label
+          } : null,
         },
       });
     } catch (error) {
