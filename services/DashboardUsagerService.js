@@ -895,15 +895,24 @@ class DashboardUsagerService {
       }
 
       // Get projects through CorporateProject model
-      const corporateProjects = await CorporateProject.find({ 
+      const corporateProjects = await CorporateProject.find({
         userOrganisationId: { $in: [userOrganisationId] }
       }).populate('projectId', '_id');
-      
-      const userProjects = corporateProjects
-        .filter(cp => cp.projectId)
-        .map(cp => cp.projectId);
-      
-      const userProjectIds = userProjects.map((p) => p._id);
+
+      // Extract all projectIds from the arrays (since projectId is an array in CorporateProject)
+      const userProjectIds = [];
+      corporateProjects.forEach(cp => {
+        if (cp.projectId && Array.isArray(cp.projectId)) {
+          cp.projectId.forEach(project => {
+            if (project && project._id) {
+              userProjectIds.push(project._id);
+            }
+          });
+        }
+      });
+
+      logger.info(`Found ${corporateProjects.length} CorporateProjects for userOrganisation ${userOrganisationId}`);
+      logger.info(`User has ${userProjectIds.length} projects: ${JSON.stringify(userProjectIds)}`);
 
       // Get all steps from all program project steps
       const ProgramProjectStep = require("../models/ProgramProjectStep");
@@ -945,26 +954,37 @@ class DashboardUsagerService {
             }).select("_id projectId")
           : [];
 
+      logger.info(`Found ${userProgramProjects.length} ProgramProjects for user's projects`);
+      logger.info(`User ProgramProject IDs: ${JSON.stringify(userProgramProjects.map(pp => pp._id))}`);
+
       // Get all program projects for comparison
       const allProgramProjects = await ProgramProject.find({}).select(
         "_id projectId"
       );
-      
+
       const userProgramProjectIds = userProgramProjects.map(pp => pp._id);
       const allProgramProjectIds = allProgramProjects.map(pp => pp._id);
 
-      // Get user's program project steps
+      // Get user's program project steps (include all statuses including 'locked')
       const userProjectSteps = userProgramProjectIds.length > 0
         ? await ProgramProjectStep.find({
-            programProjectId: { $in: userProgramProjectIds },
-            status: { $in: ["pending_action", "pending_review", "completed"] }
+            programProjectId: { $in: userProgramProjectIds }
           }).populate("stepId", "_id name number phaseId")
         : [];
 
+      logger.info(`Found ${userProjectSteps.length} ProgramProjectSteps for user's program projects`);
+      if (userProjectSteps.length > 0) {
+        logger.info(`First user step: ${JSON.stringify({
+          programProjectId: userProjectSteps[0].programProjectId,
+          stepId: userProjectSteps[0].stepId?._id,
+          phaseId: userProjectSteps[0].stepId?.phaseId,
+          status: userProjectSteps[0].status
+        })}`);
+      }
+
       // Get all program project steps for comparison
       const allProjectSteps = await ProgramProjectStep.find({
-        programProjectId: { $in: allProgramProjectIds },
-        status: { $in: ["pending_action", "pending_review", "completed"] }
+        programProjectId: { $in: allProgramProjectIds }
       }).populate("stepId", "_id name number phaseId");
 
       // Initialize phase statistics
@@ -1363,14 +1383,23 @@ class DashboardUsagerService {
       }
 
       // Get projects through CorporateProject model
-      const corporateProjects = await CorporateProject.find({ 
+      const corporateProjects = await CorporateProject.find({
         userOrganisationId: { $in: [userOrganisationId] }
       }).populate('projectId');
-      
-      const userProjects = corporateProjects
-        .filter(cp => cp.projectId)
-        .map(cp => cp.projectId);
-      if (userProjects.length === 0) {
+
+      // Extract all projectIds from the arrays (since projectId is an array in CorporateProject)
+      const projectIds = [];
+      corporateProjects.forEach(cp => {
+        if (cp.projectId && Array.isArray(cp.projectId)) {
+          cp.projectId.forEach(project => {
+            if (project && project._id) {
+              projectIds.push(project._id);
+            }
+          });
+        }
+      });
+
+      if (projectIds.length === 0) {
         return {
           financialNeeds: {
             requests: 0,
@@ -1387,8 +1416,6 @@ class DashboardUsagerService {
           },
         };
       }
-
-      const projectIds = userProjects.map((p) => p._id);
 
       // Get all program projects for these projects
       const programProjects = await ProgramProject.find({
@@ -1417,6 +1444,7 @@ class DashboardUsagerService {
 
       // Get all resources for these program projects
       const Resources = require("../models/Resources");
+      const Currency = require("../models/Currency");
       const resources = await Resources.find({
         programProjectId: { $in: programProjectIds },
       });
@@ -1426,6 +1454,7 @@ class DashboardUsagerService {
       let materialRequests = 0;
       let totalMaterialItems = 0;
       let currency = "USD"; // Default currency
+      let currencyId = null; // Store the first currency ID we find
 
       // Analyze resources
       for (const resource of resources) {
@@ -1444,9 +1473,9 @@ class DashboardUsagerService {
                 financialRequests += variable.financialItems.length;
                 for (const item of variable.financialItems) {
                   totalFinancialAmount += item.price || 0;
-                  // Capture currency from first financial item if available
-                  if (item.currency && currency === "USD") {
-                    currency = item.currency;
+                  // Capture currency ID from first financial item if available
+                  if (item.currency && !currencyId) {
+                    currencyId = item.currency;
                   }
                 }
               }
@@ -1458,9 +1487,9 @@ class DashboardUsagerService {
               ) {
                 financialRequests += 1;
                 totalFinancialAmount += variable.financial_needs.estimated || 0;
-                // Capture currency from financial needs if available
-                if (variable.financial_needs.currency && currency === "USD") {
-                  currency = variable.financial_needs.currency;
+                // Capture currency ID from financial needs if available
+                if (variable.financial_needs.currency && !currencyId) {
+                  currencyId = variable.financial_needs.currency;
                 }
               }
             }
@@ -1476,6 +1505,19 @@ class DashboardUsagerService {
               }
             }
           }
+        }
+      }
+
+      // Get currency isoCode from Currency model if we have a currencyId
+      if (currencyId) {
+        try {
+          const currencyDoc = await Currency.findById(currencyId);
+          if (currencyDoc && currencyDoc.isoCode) {
+            currency = currencyDoc.isoCode;
+          }
+        } catch (error) {
+          logger.warn(`Error fetching currency with ID ${currencyId}: ${error.message}`);
+          // Keep default currency if lookup fails
         }
       }
 
