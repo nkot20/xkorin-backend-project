@@ -51,6 +51,10 @@ const UsagerRepository = require("./UsagerRepository");
 const ProgramProject = require("../models/ProgramProject");
 const Project = require("../models/Project");
 const Program = require("../models/Program");
+const CorporateProject = require("../models/CorporateProject");
+const UserOrganisation = require("../models/UserOrganisation");
+const User = require("../models/User");
+const { ProgIntActors } = require("../models/Prog_Int_Actors");
 class ImprintRepository {
   async createImprint(datas) {
     try {
@@ -1743,18 +1747,36 @@ class ImprintRepository {
     try {
       logger.info("Starting population imprint calculation");
 
-      // 1. First, retrieve all unique projects that have exams
-      const exams = await Exam.find({}).lean();
+      // 1. First, retrieve all completed exams
+      const exams = await Exam.find({ status: "completed" }).lean();
 
       // Create a Map to store the latest exam for each project
       const projectExamMap = new Map();
 
       // Find the latest exam for each project
       for (const exam of exams) {
-        const projectId = exam.projectId ? exam.projectId.toString() : null;
+        const corporateProjectId = exam.corporateProjectId
+          ? exam.corporateProjectId.toString()
+          : null;
 
-        // Ignore exams without projectId
-        if (!projectId) continue;
+        // Ignore exams without corporateProjectId
+        if (!corporateProjectId) continue;
+
+        // Get the CorporateProject to retrieve the projectId
+        const corporateProject = await CorporateProject.findById(
+          corporateProjectId
+        ).lean();
+
+        if (
+          !corporateProject ||
+          !corporateProject.projectId ||
+          corporateProject.projectId.length === 0
+        ) {
+          continue;
+        }
+
+        // Use the first projectId from the array
+        const projectId = corporateProject.projectId[0].toString();
 
         // If this project has no exam recorded or if this exam is more recent
         if (
@@ -1762,10 +1784,7 @@ class ImprintRepository {
           new Date(exam.createdAt) >
             new Date(projectExamMap.get(projectId).createdAt)
         ) {
-          // Keep only completed or audited exams
-          if (exam.status === "completed") {
-            projectExamMap.set(projectId, exam);
-          }
+          projectExamMap.set(projectId, exam);
         }
       }
 
@@ -3544,10 +3563,29 @@ class ImprintRepository {
         throw new Error(`Exam not found with ID: ${examId}`);
       }
 
-      // Retrieve the project associated with the exam
-      const project = await Project.findById(exam.projectId);
+      // Retrieve the CorporateProject associated with the exam
+      const corporateProject = await CorporateProject.findById(
+        exam.corporateProjectId
+      );
+      if (!corporateProject) {
+        throw new Error(`CorporateProject not found for exam: ${examId}`);
+      }
+
+      // Retrieve the project from the CorporateProject
+      if (
+        !corporateProject.projectId ||
+        corporateProject.projectId.length === 0
+      ) {
+        throw new Error(
+          `No project found in CorporateProject: ${exam.corporateProjectId}`
+        );
+      }
+
+      const project = await Project.findById(corporateProject.projectId[0]);
       if (!project) {
-        throw new Error(`Project not found for exam: ${examId}`);
+        throw new Error(
+          `Project not found with ID: ${corporateProject.projectId[0]}`
+        );
       }
 
       // Retrieve the program associated with the project
@@ -3609,13 +3647,31 @@ class ImprintRepository {
         partnerLogo = loadImageFromFile(program.logoProgram) || partnerLogo;
       }
 
-      // Use the program coordinator's signature if available
+      // Get coordinator from ProgIntActors
+      let coordinatorName = "Coordinator Name";
+      const coordinator = await ProgIntActors.findOne({
+        ProgramId: program._id,
+        role: "COORDINATOR",
+        status: "active",
+      }).populate("UserOrganisationId");
+
+      if (coordinator && coordinator.UserOrganisationId) {
+        const coordinatorUser = await User.findById(
+          coordinator.UserOrganisationId.user_id
+        );
+        if (coordinatorUser) {
+          coordinatorName = coordinatorUser.name;
+        }
+      }
+
+      // Use the coordinator's signature if available
       if (
-        program.coordinatorSignature &&
-        fs.existsSync(program.coordinatorSignature)
+        coordinator &&
+        coordinator.coordinatorSignature &&
+        fs.existsSync(coordinator.coordinatorSignature)
       ) {
         coordinatorSignature =
-          loadImageFromFile(program.coordinatorSignature) ||
+          loadImageFromFile(coordinator.coordinatorSignature) ||
           coordinatorSignature;
       } else {
         coordinatorSignature =
@@ -3659,7 +3715,6 @@ class ImprintRepository {
         currentDate,
         certificationPeriod / 12
       );
-      const usagerName = await UsagerRepository.getUsagerById(usagers._id);
 
       // Check if audits exist for this programProject
       const hasAudits =
@@ -3697,7 +3752,7 @@ class ImprintRepository {
         technicalReferentSignature, // Use signaturemondo.PNG as technical-reference signature
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
-        recipientName: usagerName?.user_id?.[0]?.name || "Name not available",
+        recipientName: user?.name || "Name not available",
         imprintName: imprint.name || "Imprint Not Available",
         imprintType: imprint.type || "",
         category: category.toUpperCase(), // EXPLORER, BRONZE, SILVER, etc.
@@ -3710,7 +3765,7 @@ class ImprintRepository {
         verificationCode: verificationCode,
         // program-specific information (multilingual)
         programName: program.name,
-        coordinatorName: program.coordinatorName || "Coordinator Name",
+        coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
         technicalReferentName: "Dr Mathias MONDO", // Default value
         technicalReferentTitle: lang.technical_referent_title,
@@ -3890,35 +3945,73 @@ class ImprintRepository {
         throw new Error(`Exam not found with ID: ${examId}`);
       }
 
-      logger.info(`Exam found: ${exam._id}, projectId: ${exam.projectId}`);
+      logger.info(
+        `Exam found: ${exam._id}, corporateProjectId: ${exam.corporateProjectId}`
+      );
 
-      // Get the project associated with the exam
+      // Get the project associated with the exam via CorporateProject
       let project = null;
       let programProject = null;
       let program = null;
+      let corporateProject = null;
+      let userOrganisation = null;
 
-      if (exam.projectId) {
-        project = await Project.findById(exam.projectId);
+      if (exam.corporateProjectId) {
+        corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        );
         logger.info(
-          `Project lookup result: ${project ? project._id : "not found"}`
+          `CorporateProject lookup result: ${
+            corporateProject ? corporateProject._id : "not found"
+          }`
         );
 
-        if (project) {
-          // Get the program associated with the project
-          programProject = await ProgramProject.findOne({
-            projectId: project._id,
-          });
-          logger.info(
-            `ProgramProject lookup result: ${
-              programProject ? programProject._id : "not found"
-            }`
-          );
-
-          if (programProject) {
-            program = await Program.findById(programProject.programId);
-            logger.info(
-              `Program lookup result: ${program ? program._id : "not found"}`
+        if (corporateProject) {
+          // Get userOrganisation from corporateProject
+          if (
+            corporateProject.userOrganisationId &&
+            corporateProject.userOrganisationId.length > 0
+          ) {
+            userOrganisation = await UserOrganisation.findById(
+              corporateProject.userOrganisationId[0]
             );
+            logger.info(
+              `UserOrganisation lookup result: ${
+                userOrganisation ? userOrganisation._id : "not found"
+              }`
+            );
+          }
+
+          // Get the project from corporateProject
+          if (
+            corporateProject.projectId &&
+            corporateProject.projectId.length > 0
+          ) {
+            project = await Project.findById(corporateProject.projectId[0]);
+            logger.info(
+              `Project lookup result: ${project ? project._id : "not found"}`
+            );
+
+            if (project) {
+              // Get the program associated with the project
+              programProject = await ProgramProject.findOne({
+                projectId: project._id,
+              });
+              logger.info(
+                `ProgramProject lookup result: ${
+                  programProject ? programProject._id : "not found"
+                }`
+              );
+
+              if (programProject) {
+                program = await Program.findById(programProject.programId);
+                logger.info(
+                  `Program lookup result: ${
+                    program ? program._id : "not found"
+                  }`
+                );
+              }
+            }
           }
         }
       }
@@ -3947,10 +4040,13 @@ class ImprintRepository {
         `Final values - Project: ${projectName}, Program: ${programName}`
       );
 
-      // Get the user
-      const usagerId = exam.usagerId;
-      const usagers = await usager.findById(usagerId);
-      if (!usagers) {
+      // Get the user from UserOrganisation
+      if (!userOrganisation) {
+        throw new Error(`UserOrganisation not found for exam: ${examId}`);
+      }
+
+      const user = await User.findById(userOrganisation.user_id);
+      if (!user) {
         throw new Error(`User not found for exam: ${examId}`);
       }
 
@@ -4046,14 +4142,36 @@ class ImprintRepository {
           loadImageFromFile("./public/logos/main_humanbet.png") || "";
       }
 
-      // If the program has a coordinator signature, use it
-      if (
-        program &&
-        program.coordinatorSignature &&
-        fs.existsSync(program.coordinatorSignature)
-      ) {
-        coordinatorSignature =
-          loadImageFromFile(program.coordinatorSignature) || "";
+      // Get coordinator from ProgIntActors for generateIndexCertificateFromProgram
+      let coordinatorName = "Jean Philippe Bossou";
+      if (program) {
+        const coordinator = await ProgIntActors.findOne({
+          ProgramId: program._id,
+          role: "COORDINATOR",
+          status: "active",
+        }).populate("UserOrganisationId");
+
+        if (coordinator && coordinator.UserOrganisationId) {
+          const coordinatorUser = await User.findById(
+            coordinator.UserOrganisationId.user_id
+          );
+          if (coordinatorUser) {
+            coordinatorName = coordinatorUser.name;
+          }
+        }
+
+        // Use the coordinator's signature if available
+        if (
+          coordinator &&
+          coordinator.coordinatorSignature &&
+          fs.existsSync(coordinator.coordinatorSignature)
+        ) {
+          coordinatorSignature =
+            loadImageFromFile(coordinator.coordinatorSignature) || "";
+        } else {
+          coordinatorSignature =
+            loadImageFromFile("./public/logos/signatureCoordonateur.png") || "";
+        }
       } else {
         coordinatorSignature =
           loadImageFromFile("./public/logos/signatureCoordonateur.png") || "";
@@ -4085,7 +4203,6 @@ class ImprintRepository {
         currentDate,
         certificationPeriod / 12
       );
-      const usagerName = await UsagerRepository.getUsagerById(usagers._id);
 
       // Check if audits exist for this programProject
       const hasAudits =
@@ -4129,7 +4246,7 @@ class ImprintRepository {
         category: category,
         verificationCode: verificationCode,
         issuedDate: currentDate.toISOString(),
-        recipient: usagerName?.user_id?.[0]?.name || "Name not available",
+        recipient: user?.name || "Name not available",
         program: programName,
         project: projectName,
         isAudited: isAudited,
@@ -4212,7 +4329,7 @@ class ImprintRepository {
         technicalReferentSignature,
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
-        recipientName: usagerName?.user_id?.[0]?.name || "Name not available",
+        recipientName: user?.name || "Name not available",
         category: category.toUpperCase(),
         categoryClass: getCategoryClass(category), // CSS class for the color
         globalIndex: indexData.globalIndex.toFixed(0),
@@ -4226,8 +4343,7 @@ class ImprintRepository {
         qrCodeDataUrl: qrCodeDataUrl, // Generated QR code
         // Program specific information
         programName: programName,
-        coordinatorName:
-          (program && program.coordinatorName) || "Jean Philippe Bossou",
+        coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
         technicalReferentName: "Dr Mathias Mondo",
         technicalReferentTitle: lang.technical_referent_title,
@@ -4405,7 +4521,7 @@ class ImprintRepository {
    * @param {String} isoCode - Language ISO code
    * @returns {Promise<String>} Path to the generated PDF file
    */
-  async generateImprintIndexCertificate(examId, imprintId, isoCode = "fr") {
+  async generateImprintIndexCertificate(examId, imprintId, isoCode = "en") {
     try {
       // Load the QR code library
       const QRCode = require("qrcode");
@@ -4432,28 +4548,50 @@ class ImprintRepository {
         `Generating index certificate for imprint: ${imprint.name}, exam: ${exam._id}`
       );
 
-      // Get the project associated with the exam (if any)
+      // Get the project associated with the exam via CorporateProject
       let project = null;
       let programProject = null;
       let program = null;
+      let corporateProject = null;
+      let userOrganisation = null;
 
-      if (exam.projectId) {
-        project = await Project.findById(exam.projectId);
+      if (exam.corporateProjectId) {
+        corporateProject = await CorporateProject.findById(exam.corporateProjectId);
         logger.info(
-          `Project lookup result: ${project ? project._id : "not found"}`
+          `CorporateProject lookup result: ${corporateProject ? corporateProject._id : "not found"}`
         );
 
-        if (project) {
-          // Get the program associated with the project
-          programProject = await ProgramProject.findOne({
-            projectId: project._id,
-          });
-
-          if (programProject) {
-            program = await Program.findById(programProject.programId);
-            logger.info(
-              `Program lookup result: ${program ? program._id : "not found"}`
+        if (corporateProject) {
+          // Get userOrganisation from corporateProject
+          if (corporateProject.userOrganisationId && corporateProject.userOrganisationId.length > 0) {
+            userOrganisation = await UserOrganisation.findById(
+              corporateProject.userOrganisationId[0]
             );
+            logger.info(
+              `UserOrganisation lookup result: ${userOrganisation ? userOrganisation._id : "not found"}`
+            );
+          }
+
+          // Get the project from corporateProject
+          if (corporateProject.projectId && corporateProject.projectId.length > 0) {
+            project = await Project.findById(corporateProject.projectId[0]);
+            logger.info(
+              `Project lookup result: ${project ? project._id : "not found"}`
+            );
+
+            if (project) {
+              // Get the program associated with the project
+              programProject = await ProgramProject.findOne({
+                projectId: project._id,
+              });
+
+              if (programProject) {
+                program = await Program.findById(programProject.programId);
+                logger.info(
+                  `Program lookup result: ${program ? program._id : "not found"}`
+                );
+              }
+            }
           }
         }
       }
@@ -4466,10 +4604,13 @@ class ImprintRepository {
         `Final values - Project: ${projectName}, Program: ${programName}, Imprint: ${imprint.name}`
       );
 
-      // Get the user
-      const usagerId = exam.usagerId;
-      const usagers = await usager.findById(usagerId);
-      if (!usagers) {
+      // Get the user from UserOrganisation
+      if (!userOrganisation) {
+        throw new Error(`UserOrganisation not found for exam: ${examId}`);
+      }
+
+      const user = await User.findById(userOrganisation.user_id);
+      if (!user) {
         throw new Error(`User not found for exam: ${examId}`);
       }
 
@@ -4581,14 +4722,26 @@ class ImprintRepository {
           loadImageFromFile("./public/logos/main_humanbet.png") || "";
       }
 
-      // If the program has a coordinator signature, use it
-      if (
-        program &&
-        program.coordinatorSignature &&
-        fs.existsSync(program.coordinatorSignature)
-      ) {
-        coordinatorSignature =
-          loadImageFromFile(program.coordinatorSignature) || "";
+      // Get coordinator from ProgIntActors for generateImprintIndexCertificate
+      if (program) {
+        const coordinator = await ProgIntActors.findOne({
+          ProgramId: program._id,
+          role: "COORDINATOR",
+          status: "active",
+        }).populate("UserOrganisationId");
+
+        // Use the coordinator's signature if available
+        if (
+          coordinator &&
+          coordinator.coordinatorSignature &&
+          fs.existsSync(coordinator.coordinatorSignature)
+        ) {
+          coordinatorSignature =
+            loadImageFromFile(coordinator.coordinatorSignature) || "";
+        } else {
+          coordinatorSignature =
+            loadImageFromFile("./public/logos/signatureCoordonateur.png") || "";
+        }
       } else {
         coordinatorSignature =
           loadImageFromFile("./public/logos/signatureCoordonateur.png") || "";
@@ -4620,7 +4773,6 @@ class ImprintRepository {
         currentDate,
         certificationPeriod / 12
       );
-      const usagerName = await UsagerRepository.getUsagerById(usagers._id);
 
       const MAX_SCORE = 76; // Maximum score for a single imprint
 
@@ -4642,7 +4794,7 @@ class ImprintRepository {
         category: category,
         verificationCode: verificationCode,
         issuedDate: currentDate.toISOString(),
-        recipient: usagerName?.user_id?.[0]?.name || "Name not available",
+        recipient: user?.name || "Name not available",
         imprint: imprint.name,
         project: projectName,
         verifyUrl: `${
@@ -4723,7 +4875,7 @@ class ImprintRepository {
         technicalReferentSignature,
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
-        recipientName: usagerName?.user_id?.[0]?.name || "Name not available",
+        recipientName: user?.name || "Name not available",
         category: category.toUpperCase(),
         categoryClass: getCategoryClass(category), // CSS class for the color
         globalIndex: imprintScore.toFixed(0),
@@ -4737,8 +4889,7 @@ class ImprintRepository {
         qrCodeDataUrl: qrCodeDataUrl, // Generated QR code
         // Program specific information
         programName: programName,
-        coordinatorName:
-          (program && program.coordinatorName) || "Jean Philippe Bossou",
+        coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
         technicalReferentName: "Dr Mathias Mondo",
         technicalReferentTitle: lang.technical_referent_title,
@@ -4922,7 +5073,7 @@ class ImprintRepository {
    * @param {String} isoCode - Language ISO code
    * @returns {Promise<String>} Path to the generated PDF file
    */
-  async generateIndexCertificateFromExam(examId, isoCode = "fr") {
+  async generateIndexCertificateFromExam(examId, isoCode = "en") {
     try {
       // Load the QR code library
       const QRCode = require("qrcode");
@@ -4939,30 +5090,52 @@ class ImprintRepository {
         throw new Error(`Exam not found with ID: ${examId}`);
       }
 
-      logger.info(`Exam found: ${exam._id}, projectId: ${exam.projectId}`);
+      logger.info(`Exam found: ${exam._id}, corporateProjectId: ${exam.corporateProjectId}`);
 
-      // Get the project associated with the exam (optional)
+      // Get the project associated with the exam via CorporateProject
       let project = null;
       let programProject = null;
       let program = null;
+      let corporateProject = null;
+      let userOrganisation = null;
 
-      if (exam.projectId) {
-        project = await Project.findById(exam.projectId);
+      if (exam.corporateProjectId) {
+        corporateProject = await CorporateProject.findById(exam.corporateProjectId);
         logger.info(
-          `Project lookup result: ${project ? project._id : "not found"}`
+          `CorporateProject lookup result: ${corporateProject ? corporateProject._id : "not found"}`
         );
 
-        if (project) {
-          // Get the program associated with the project
-          programProject = await ProgramProject.findOne({
-            projectId: project._id,
-          });
-
-          if (programProject) {
-            program = await Program.findById(programProject.programId);
-            logger.info(
-              `Program lookup result: ${program ? program._id : "not found"}`
+        if (corporateProject) {
+          // Get userOrganisation from corporateProject
+          if (corporateProject.userOrganisationId && corporateProject.userOrganisationId.length > 0) {
+            userOrganisation = await UserOrganisation.findById(
+              corporateProject.userOrganisationId[0]
             );
+            logger.info(
+              `UserOrganisation lookup result: ${userOrganisation ? userOrganisation._id : "not found"}`
+            );
+          }
+
+          // Get the project from corporateProject
+          if (corporateProject.projectId && corporateProject.projectId.length > 0) {
+            project = await Project.findById(corporateProject.projectId[0]);
+            logger.info(
+              `Project lookup result: ${project ? project._id : "not found"}`
+            );
+
+            if (project) {
+              // Get the program associated with the project
+              programProject = await ProgramProject.findOne({
+                projectId: project._id,
+              });
+
+              if (programProject) {
+                program = await Program.findById(programProject.programId);
+                logger.info(
+                  `Program lookup result: ${program ? program._id : "not found"}`
+                );
+              }
+            }
           }
         }
       }
@@ -4975,10 +5148,13 @@ class ImprintRepository {
         `Final values - Project: ${projectName}, Program: ${programName}`
       );
 
-      // Get the user
-      const usagerId = exam.usagerId;
-      const usagers = await usager.findById(usagerId);
-      if (!usagers) {
+      // Get the user from UserOrganisation
+      if (!userOrganisation) {
+        throw new Error(`UserOrganisation not found for exam: ${examId}`);
+      }
+
+      const user = await User.findById(userOrganisation.user_id);
+      if (!user) {
         throw new Error(`User not found for exam: ${examId}`);
       }
 
@@ -5070,14 +5246,36 @@ class ImprintRepository {
           loadImageFromFile("./public/logos/main_humanbet.png") || "";
       }
 
-      // If the program has a coordinator signature, use it
-      if (
-        program &&
-        program.coordinatorSignature &&
-        fs.existsSync(program.coordinatorSignature)
-      ) {
-        coordinatorSignature =
-          loadImageFromFile(program.coordinatorSignature) || "";
+      // Get coordinator from ProgIntActors for generateIndexCertificateFromExam
+      let coordinatorName = "Jean Philippe Bossou";
+      if (program) {
+        const coordinator = await ProgIntActors.findOne({
+          ProgramId: program._id,
+          role: "COORDINATOR",
+          status: "active",
+        }).populate("UserOrganisationId");
+
+        if (coordinator && coordinator.UserOrganisationId) {
+          const coordinatorUser = await User.findById(
+            coordinator.UserOrganisationId.user_id
+          );
+          if (coordinatorUser) {
+            coordinatorName = coordinatorUser.name;
+          }
+        }
+
+        // Use the coordinator's signature if available
+        if (
+          coordinator &&
+          coordinator.coordinatorSignature &&
+          fs.existsSync(coordinator.coordinatorSignature)
+        ) {
+          coordinatorSignature =
+            loadImageFromFile(coordinator.coordinatorSignature) || "";
+        } else {
+          coordinatorSignature =
+            loadImageFromFile("./public/logos/signatureCoordonateur.png") || "";
+        }
       } else {
         coordinatorSignature =
           loadImageFromFile("./public/logos/signatureCoordonateur.png") || "";
@@ -5109,7 +5307,6 @@ class ImprintRepository {
         currentDate,
         certificationPeriod / 12
       );
-      const usagerName = await UsagerRepository.getUsagerById(usagers._id);
 
       // No audit information for exam-only certificates
       const hasAudits = false;
@@ -5137,7 +5334,7 @@ class ImprintRepository {
         category: category,
         verificationCode: verificationCode,
         issuedDate: currentDate.toISOString(),
-        recipient: usagerName?.user_id?.[0]?.name || "Name not available",
+        recipient: user?.name || "Name not available",
         program: programName,
         project: projectName,
         isAudited: isAudited,
@@ -5220,7 +5417,7 @@ class ImprintRepository {
         technicalReferentSignature,
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
-        recipientName: usagerName?.user_id?.[0]?.name || "Name not available",
+        recipientName: user?.name || "Name not available",
         category: category.toUpperCase(),
         categoryClass: getCategoryClass(category), // CSS class for the color
         globalIndex: indexData.globalIndex.toFixed(0),
@@ -5234,8 +5431,7 @@ class ImprintRepository {
         qrCodeDataUrl: qrCodeDataUrl, // Generated QR code
         // Program specific information
         programName: programName,
-        coordinatorName:
-          (program && program.coordinatorName) || "Jean Philippe Bossou",
+        coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
         technicalReferentName: "Dr Mathias Mondo",
         technicalReferentTitle: lang.technical_referent_title,

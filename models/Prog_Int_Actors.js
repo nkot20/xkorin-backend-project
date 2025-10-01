@@ -91,6 +91,13 @@ const ProgIntActorsSchema = new mongoose.Schema(
       maxLength: 500,
     },
 
+    // Coordinator signature for certificates
+    coordinatorSignature: {
+      type: String,
+      required: false,
+      comment: "Path to coordinator signature image for certificates",
+    },
+
     // Role validity period
     expirationDate: {
       type: Date,

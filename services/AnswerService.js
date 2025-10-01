@@ -26,6 +26,9 @@ const institutionService = require("./InstitutionService");
 const InstitutionNotFoundError = require("../exceptions/Institution/InstitutionNotFoundError");
 const ExamRepository = require("../repositories/ExamRepository");
 const { ExamStatus } = require("../models/Exam");
+const CorporateProject = require("../models/CorporateProject");
+const UserOrganisation = require("../models/UserOrganisation");
+const Project = require("../models/Project");
 
 class AnswerService {
   /**
@@ -209,23 +212,33 @@ class AnswerService {
    */
   async checkImprintCompletion(examId, imprintId, isoCode = "fr") {
     try {
-      // Get the exam to find the profilId
+      // Get the exam to find the corporateProjectId
       const exam = await ExamRepository.findById(examId);
       if (!exam) throw new ExamNotFoundError();
 
-      // Get the profilId from the exam's usager
-      const profilResult = await ExamRepository.aggregateUsagerProfile(examId);
+      // Get the profilId from the exam's CorporateProject → UserOrganisation
+      const corporateProject = await CorporateProject.findById(exam.corporateProjectId)
+        .populate({
+          path: "userOrganisationId",
+          populate: {
+            path: "profil_id"
+          }
+        })
+        .lean();
+
       if (
-        !profilResult ||
-        profilResult.length === 0 ||
-        !profilResult[0].usagerProfile?.profil_id
+        !corporateProject ||
+        !corporateProject.userOrganisationId ||
+        !corporateProject.userOrganisationId[0] ||
+        !corporateProject.userOrganisationId[0].profil_id ||
+        corporateProject.userOrganisationId[0].profil_id.length === 0
       ) {
         logger.warn(`No profile found for exam ${examId}`);
         return false;
       }
 
-      // Extract the first profil_id from the array
-      const profilId = profilResult[0].usagerProfile.profil_id[0];
+      // Extract the first profil_id from the UserOrganisation
+      const profilId = corporateProject.userOrganisationId[0].profil_id[0];
 
       // Get all variables (leaves) for this imprint
       const variables = await Variable.find({
@@ -285,22 +298,38 @@ class AnswerService {
       const exam = await ExamRepository.findById(examId);
       if (!exam) throw new ExamNotFoundError();
 
-      // Get the profilId from the exam's usager
-      const profilResult = await ExamRepository.aggregateUsagerProfile(examId);
+      // Get the profilId from the exam's CorporateProject → UserOrganisation
+      const corporateProject = await CorporateProject.findById(exam.corporateProjectId)
+        .populate({
+          path: "userOrganisationId",
+          populate: {
+            path: "profil_id"
+          }
+        })
+        .lean();
+
       if (
-        !profilResult ||
-        profilResult.length === 0 ||
-        !profilResult[0].usagerProfile?.profil_id
+        !corporateProject ||
+        !corporateProject.userOrganisationId ||
+        !corporateProject.userOrganisationId[0] ||
+        !corporateProject.userOrganisationId[0].profil_id ||
+        corporateProject.userOrganisationId[0].profil_id.length === 0
       ) {
         logger.warn(`No profile found for exam ${examId}`);
         return false;
       }
 
-      // Extract the first profil_id from the array
-      const profilId = profilResult[0].usagerProfile.profil_id[0];
+      // Extract the first profil_id from the UserOrganisation
+      const profilId = corporateProject.userOrganisationId[0].profil_id[0];
 
-      // 2. Get the project associated with the exam
-      const project = await mongoose.model("Project").findById(exam.projectId);
+      // 2. Get the project associated with the exam via CorporateProject
+      const projectId = corporateProject.projectId && corporateProject.projectId[0];
+      if (!projectId) {
+        logger.error(`Project not found for exam ${examId}`);
+        return false;
+      }
+
+      const project = await Project.findById(projectId).lean();
       if (!project) {
         logger.error(`Project not found for exam ${examId}`);
         return false;

@@ -1,4 +1,5 @@
 const Project = require("../models/Project");
+const Program = require("../models/Program");
 const ProgramProject = require("../models/ProgramProject");
 const Exam = require("../models/Exam");
 const Usager = require("../models/Usager");
@@ -12,6 +13,7 @@ const CustomError = require("../exceptions/CustomError");
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
 const InvalidUsagerIdError = require("../exceptions/usager/InvalidUsagerIdError");
 const ProgramService = require("./ProgramService");
+const { ProgramStatus, ParticipantStatus } = require("../utils/enum");
 const mongoose = require("mongoose");
 
 /**
@@ -295,76 +297,69 @@ class DashboardUsagerService {
       }
 
       // Get projects through CorporateProject model
-      const corporateProjects = await CorporateProject.find({ 
+      const corporateProjects = await CorporateProject.find({
         userOrganisationId: { $in: [userOrganisationId] }
       }).populate('projectId');
-      
+
       const userProjects = corporateProjects
         .filter(cp => cp.projectId)
         .map(cp => cp.projectId);
-      
+
       const totalProjects = userProjects.length;
-      const projectIds = userProjects.map((p) => p._id);
+      const corporateProjectIds = corporateProjects.map((cp) => cp._id);
 
       // Get evaluated projects (projects with exams)
       let evaluatedProjects = 0;
       let totalEvaluations = 0;
 
-      if (projectIds.length > 0) {
-        // Count projects that have at least one exam
-        const projectsWithExams = await Exam.distinct("projectId", {
-          projectId: { $in: projectIds },
+      if (corporateProjectIds.length > 0) {
+        // Count CorporateProjects that have at least one exam
+        const corporateProjectsWithExams = await Exam.distinct("corporateProjectId", {
+          corporateProjectId: { $in: corporateProjectIds },
         });
-        evaluatedProjects = projectsWithExams.length;
+        evaluatedProjects = corporateProjectsWithExams.length;
 
-        // Count total evaluations (total exams for user projects)
+        // Count total evaluations (total exams for user's corporate projects)
         totalEvaluations = await Exam.countDocuments({
-          projectId: { $in: projectIds },
+          corporateProjectId: { $in: corporateProjectIds },
         });
       }
 
-      // Get applications statistics (ProgramProject relationships)
+      // Get applications statistics from Participant model (based on user email)
       let totalApplications = 0;
       let acceptedApplications = 0;
       let rejectedApplications = 0;
       let pendingApplications = 0;
 
-      if (projectIds.length > 0) {
-        try {
-          const applications = await ProgramProject.find({
-            projectId: { $in: projectIds },
-          }).populate({
-            path: "programId",
-            model: "program",
+      try {
+        // Get user email to find their participant records
+        const userEmail = userOrganisation.user_id.email;
+
+        if (userEmail) {
+          // Find all participant records for this user
+          const participants = await Participant.find({
+            email: userEmail,
           });
 
-          totalApplications = applications.length;
+          totalApplications = participants.length;
 
-          // Count applications by status (based on program status or custom logic)
-          for (const app of applications) {
-            if (app.programId) {
-              // You can customize this logic based on your business rules
-              // For now, using program status as application status
-              const programStatus = app.programId.status;
+          // Count applications by participant status
+          for (const participant of participants) {
+            const status = participant.status;
 
-              if (programStatus === "active" || programStatus === "open") {
-                acceptedApplications++;
-              } else if (
-                programStatus === "closed" ||
-                programStatus === "cancelled"
-              ) {
-                rejectedApplications++;
-              } else {
-                pendingApplications++;
-              }
+            if (status === ParticipantStatus.APPROVED || status === ParticipantStatus.REGISTERED || status === ParticipantStatus.COMPLETED || status === ParticipantStatus.PRESELECTED) {
+              acceptedApplications++;
+            } else if (status === ParticipantStatus.REJECTED) {
+              rejectedApplications++;
             } else {
+              // pending, invited, or any other status
               pendingApplications++;
             }
           }
-        } catch (error) {
-          logger.warn(`Error fetching applications: ${error.message}`);
-          // Continue with zero values if populate fails
         }
+      } catch (error) {
+        logger.warn(`Error fetching participant applications: ${error.message}`);
+        // Continue with zero values if query fails
       }
 
       // Get open programs count (total and eligible for this user)
@@ -776,11 +771,12 @@ class DashboardUsagerService {
         })
           .populate({
             path: "programId",
-            model: "program",
+            model: "Program",
+            match: { status: { $in: [ProgramStatus.OPEN, ProgramStatus.IN_PROGRESS] } },
             select: "name acronym status amount endDate logoProgram description",
           })
           .populate({
-            path: "projectId", 
+            path: "projectId",
             model: "Project",
             select: "title"
           })
@@ -789,6 +785,9 @@ class DashboardUsagerService {
         logger.warn(`Error fetching applied programs: ${error.message}`);
         return [];
       }
+
+      // Filter out applications where programId is null (didn't match status filter)
+      applications = applications.filter(app => app.programId != null);
 
       // Extract unique programs (in case user applied multiple times to same program)
       const uniquePrograms = new Map();

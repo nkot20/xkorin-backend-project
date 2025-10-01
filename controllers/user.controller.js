@@ -188,6 +188,7 @@ class UserController {
           function: userOrganisation.function,
           role: userOrganisation.role,
           status: userOrganisation.status,
+          profil_id: userOrganisation.profil_id,
           created_date: userOrganisation.created_date,
           updated_date: userOrganisation.updated_date,
           createdAt: userOrganisation.createdAt,
@@ -220,6 +221,7 @@ class UserController {
             function: userOrganisation.function,
             role: userOrganisation.role,
             status: userOrganisation.status,
+            profil_id: userOrganisation.profil_id,
           },
         },
       };
