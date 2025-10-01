@@ -13,7 +13,7 @@ const CustomError = require("../exceptions/CustomError");
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
 const InvalidUsagerIdError = require("../exceptions/usager/InvalidUsagerIdError");
 const ProgramService = require("./ProgramService");
-const { ProgramStatus } = require("../utils/enum");
+const { ProgramStatus, ParticipantStatus } = require("../utils/enum");
 const mongoose = require("mongoose");
 
 /**
@@ -325,51 +325,41 @@ class DashboardUsagerService {
         });
       }
 
-      // Get applications statistics (ProgramProject relationships)
+      // Get applications statistics from Participant model (based on user email)
       let totalApplications = 0;
       let acceptedApplications = 0;
       let rejectedApplications = 0;
       let pendingApplications = 0;
 
-      // Get projectIds from corporateProjects
-      const projectIds = userProjects.map((p) => p._id);
+      try {
+        // Get user email to find their participant records
+        const userEmail = userOrganisation.user_id.email;
 
-      if (projectIds.length > 0) {
-        try {
-          const applications = await ProgramProject.find({
-            projectId: { $in: projectIds },
-          }).populate({
-            path: "programId",
-            model: "Program",
+        if (userEmail) {
+          // Find all participant records for this user
+          const participants = await Participant.find({
+            email: userEmail,
           });
 
-          totalApplications = applications.length;
+          totalApplications = participants.length;
 
-          // Count applications by status (based on program status or custom logic)
-          for (const app of applications) {
-            if (app.programId) {
-              // You can customize this logic based on your business rules
-              // For now, using program status as application status
-              const programStatus = app.programId.status;
+          // Count applications by participant status
+          for (const participant of participants) {
+            const status = participant.status;
 
-              if (programStatus === "active" || programStatus === "open") {
-                acceptedApplications++;
-              } else if (
-                programStatus === "closed" ||
-                programStatus === "cancelled"
-              ) {
-                rejectedApplications++;
-              } else {
-                pendingApplications++;
-              }
+            if (status === ParticipantStatus.APPROVED || status === ParticipantStatus.REGISTERED || status === ParticipantStatus.COMPLETED || status === ParticipantStatus.PRESELECTED) {
+              acceptedApplications++;
+            } else if (status === ParticipantStatus.REJECTED) {
+              rejectedApplications++;
             } else {
+              // pending, invited, or any other status
               pendingApplications++;
             }
           }
-        } catch (error) {
-          logger.warn(`Error fetching applications: ${error.message}`);
-          // Continue with zero values if populate fails
         }
+      } catch (error) {
+        logger.warn(`Error fetching participant applications: ${error.message}`);
+        // Continue with zero values if query fails
       }
 
       // Get open programs count (total and eligible for this user)
