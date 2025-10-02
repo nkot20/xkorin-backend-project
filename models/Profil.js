@@ -2,7 +2,11 @@ const mongoose = require('mongoose');
 const { Schema } = mongoose;
 
 const profilSchema = Schema({
-    label: {
+    fr: {
+        type: String,
+        required: true,
+    },
+    en: {
         type: String,
         required: true,
     },

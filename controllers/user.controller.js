@@ -79,11 +79,12 @@ class UserController {
   async getUserWithCompany(req, res, next) {
     try {
       const { userId } = req.params;
+      const lang = req.lang || req.headers['accept-language']?.split(',')[0]?.split('-')[0] || 'en';
 
       // Retrieve user by ID and populate profil_id
       const Profil = require("../models/Profil");
       const User = require("../models/User");
-      const user = await User.findById(userId).populate('profil_id', '_id label');
+      const user = await User.findById(userId).populate('profil_id', '_id fr en');
 
       if (!user) {
         throw new UserNotFoundError();
@@ -199,7 +200,7 @@ class UserController {
         // Profil information from User model
         profil: user.profil_id && user.profil_id.length > 0 ? {
           _id: user.profil_id[0]._id,
-          label: user.profil_id[0].label
+          label: user.profil_id[0][lang] || user.profil_id[0].en || user.profil_id[0].fr
         } : null,
 
         // Combined data for compatibility (without populated organisation_id to avoid duplication)
@@ -997,8 +998,9 @@ class UserController {
       }
 
       // Retrieve updated data
+      const lang = req.lang || req.headers['accept-language']?.split(',')[0]?.split('-')[0] || 'en';
       const User = require("../models/User");
-      const updatedUser = await User.findById(userId).populate("profil_id", "_id label");
+      const updatedUser = await User.findById(userId).populate("profil_id", "_id fr en");
 
       // First try to find the organization in the base Organization model
       let updatedOrganization = await Organization.findById(userOrganisation.organisation_id);
@@ -1040,7 +1042,7 @@ class UserController {
           userOrganisation: updatedUserOrg,
           profil: updatedUser.profil_id && updatedUser.profil_id.length > 0 ? {
             _id: updatedUser.profil_id[0]._id,
-            label: updatedUser.profil_id[0].label
+            label: updatedUser.profil_id[0][lang] || updatedUser.profil_id[0].en || updatedUser.profil_id[0].fr
           } : null,
         },
       });
