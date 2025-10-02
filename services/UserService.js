@@ -523,7 +523,7 @@ class UserService {
     try {
       // Get user data and populate profil_id from User model
       const User = require("../models/User");
-      const user = await User.findById(userId).populate("profil_id", "label");
+      const user = await User.findById(userId).populate("profil_id", "_id fr en");
       if (!user) {
         throw new UserNotFoundError();
       }
