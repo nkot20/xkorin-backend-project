@@ -46,7 +46,7 @@ const updateUserAndUsagerSchema = Joi.object({
     .optional()
     .allow("", null),
   birthdate: Joi.date().max("now").optional(),
-  gender: Joi.string().optional(),
+  gender: Joi.string().allow("", null).optional(),
   function: Joi.string().optional(),
 
   // Location field with geospatial validation
@@ -93,22 +93,24 @@ const updateUserAndOrganizationSchema = Joi.object({
   alreadyLogin: Joi.boolean().optional(),
   mobile_no: Joi.string()
     .pattern(/^\+?[1-9]\d{1,14}$/)
-    .optional()
-    .allow("", null),
-  gender: Joi.string().optional(),
+    .allow("", null)
+    .optional(),
+  gender: Joi.string().allow("", null).optional(),
 
   // Organization common fields
   legalName: Joi.string().min(2).max(200).optional(),
   commercialName: Joi.string().max(200).optional(),
   acronym: Joi.string().max(50).optional(),
   address: Joi.object({
-    rue: Joi.string().max(200).optional(),
-    rue2: Joi.string().max(200).optional(),
-    city: Joi.string().max(100).optional(),
-    state: Joi.string().max(100).optional(),
-    country: Joi.string().max(100).optional(),
-    postcode: Joi.string().max(20).optional(),
-  }).optional(),
+    rue: Joi.string().max(200).optional().allow("", null),
+    rue2: Joi.string().max(200).optional().allow("", null),
+    city: Joi.string().max(100).optional().allow("", null),
+    state: Joi.string().max(100).optional().allow("", null),
+    country: Joi.string().max(100).optional().allow("", null),
+    postcode: Joi.string().max(20).optional().allow("", null),
+  })
+    .optional()
+    .unknown(true),
   phone: Joi.string()
     .pattern(/^\+?[1-9]\d{1,14}$/)
     .optional(),
@@ -162,20 +164,22 @@ const updateUserAndCompanySchema = Joi.object({
     .pattern(/^\+?[1-9]\d{1,14}$/)
     .optional()
     .allow("", null),
-  gender: Joi.string().optional(),
+  gender: Joi.string().allow("", null).optional(),
 
   // Company/Organization fields
   legalName: Joi.string().min(2).max(200).optional(),
   commercialName: Joi.string().max(200).optional(),
   acronym: Joi.string().max(50).optional(),
   address: Joi.object({
-    rue: Joi.string().max(200).optional(),
-    rue2: Joi.string().max(200).optional(),
-    city: Joi.string().max(100).optional(),
-    state: Joi.string().max(100).optional(),
-    country: Joi.string().max(100).optional(),
-    postcode: Joi.string().max(20).optional(),
-  }).optional(),
+    rue: Joi.string().max(200).optional().allow("", null),
+    rue2: Joi.string().max(200).optional().allow("", null),
+    city: Joi.string().max(100).optional().allow("", null),
+    state: Joi.string().max(100).optional().allow("", null),
+    country: Joi.string().max(100).optional().allow("", null),
+    postcode: Joi.string().max(20).optional().allow("", null),
+  })
+    .optional()
+    .unknown(true),
   phone: Joi.string()
     .pattern(/^\+?[1-9]\d{1,14}$/)
     .optional(),
@@ -309,20 +313,22 @@ const updateUserAndInstitutionSchema = Joi.object({
     .pattern(/^\+?[1-9]\d{1,14}$/)
     .optional()
     .allow("", null),
-  gender: Joi.string().optional(),
+  gender: Joi.string().allow("", null).optional(),
 
   // Institution/Organization fields
   legalName: Joi.string().min(2).max(200).optional(),
   commercialName: Joi.string().max(200).optional(),
   acronym: Joi.string().max(50).optional(),
   address: Joi.object({
-    rue: Joi.string().max(200).optional(),
-    rue2: Joi.string().max(200).optional(),
-    city: Joi.string().max(100).optional(),
-    state: Joi.string().max(100).optional(),
-    country: Joi.string().max(100).optional(),
-    postcode: Joi.string().max(20).optional(),
-  }).optional(),
+    rue: Joi.string().max(200).optional().allow("", null),
+    rue2: Joi.string().max(200).optional().allow("", null),
+    city: Joi.string().max(100).optional().allow("", null),
+    state: Joi.string().max(100).optional().allow("", null),
+    country: Joi.string().max(100).optional().allow("", null),
+    postcode: Joi.string().max(20).optional().allow("", null),
+  })
+    .optional()
+    .unknown(true),
   phone: Joi.string()
     .pattern(/^\+?[1-9]\d{1,14}$/)
     .optional(),
