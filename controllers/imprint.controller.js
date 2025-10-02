@@ -651,11 +651,11 @@ class ImprintController {
    * @param {Response} res - Express response
    */
   async calculatePopulationImprintForExam(req, res) {
-    const isoCode = req.lang || "fr";
+    const isoCode = req.lang || "en";
     try {
       const { imprintId, examId } = req.params;
 
-      const result = await imprintService.calculatePopulationImprintForExam(
+      const result = await imprintService.calculateSingleImprintPopulationIndex(
         imprintId,
         examId,
         isoCode

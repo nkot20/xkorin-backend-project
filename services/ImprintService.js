@@ -752,6 +752,69 @@ class ImprintService {
       throw new ImprintCalculationFailedError(isoCode);
     }
   }
+
+  /**
+   * Calculate population index for a single imprint and exam
+   * @description Uses population-based importance calculation (weighting questions + important options)
+   * to calculate the index for one specific imprint. This is similar to calculateGlobalPopulationIndex
+   * but returns results for only ONE imprint instead of all imprints.
+   *
+   * @param {String} imprintId - ID of the imprint to calculate
+   * @param {String} examId - ID of the exam to evaluate
+   * @param {String} isoCode - Language code (default: 'en')
+   * @returns {Promise<Object>} Calculated imprint index value and related data
+   * @example
+   * const result = await calculateSingleImprintPopulationIndex(
+   *   "663a05d5c986d59858066ea9",
+   *   "68dd1ed28cbdc2ba4bda3218",
+   *   "fr"
+   * );
+   * // Returns:
+   * // {
+   * //   imprintId: "663a05d5c986d59858066ea9",
+   * //   examId: "68dd1ed28cbdc2ba4bda3218",
+   * //   imprintValue: 850,
+   * //   value: 850,
+   * //   category: "Architect",
+   * //   calculationDetails: { ... }
+   * // }
+   */
+  async calculateSingleImprintPopulationIndex(
+    imprintId,
+    examId,
+    isoCode = "en"
+  ) {
+    try {
+      logger.info(
+        `Service: Calculating single imprint population index for imprint ${imprintId} and exam ${examId}`
+      );
+
+      const result =
+        await ImprintRepository.calculateSingleImprintPopulationIndex(
+          imprintId,
+          examId
+        );
+
+      if (!result) {
+        throw new ImprintCalculationFailedError(isoCode);
+      }
+
+      logger.info(
+        `Service: Successfully calculated imprint index: ${result.imprintValue}`
+      );
+
+      return result;
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error(
+        "Error calculating single imprint population index:",
+        error
+      );
+      throw new ImprintCalculationFailedError(isoCode);
+    }
+  }
 }
 
 module.exports = new ImprintService();

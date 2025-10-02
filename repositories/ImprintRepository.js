@@ -2000,15 +2000,27 @@ class ImprintRepository {
       // 7. Calculate the imprint
       let sumProd = 0;
       let totalPound = 0;
+      let skippedNoOption = 0;
+      let skippedNoImportance = 0;
+      let skippedNoVariableMapping = 0;
+      let processedCount = 0;
 
       for (const answer of answers) {
         const questionId = answer.questionId.toString();
         const variableId = variableQuestion[questionId];
 
+        // Check if question has variable mapping
+        if (!variableId) {
+          skippedNoVariableMapping++;
+          logger.warn(`No variable mapping found for question ${questionId}`);
+          continue;
+        }
+
         // Get the value of the option
         const optionId = answer.optionId.toString();
         const option = optionMap.get(optionId);
         if (!option) {
+          skippedNoOption++;
           logger.warn(`Option ${optionId} not found for answer`);
           continue;
         }
@@ -2017,6 +2029,7 @@ class ImprintRepository {
 
         // Get the importance weight for this variable
         if (!importances[variableId]) {
+          skippedNoImportance++;
           logger.warn(`No importance found for variable ${variableId}`);
           continue;
         }
@@ -2027,11 +2040,20 @@ class ImprintRepository {
         // Add to calculation
         sumProd += value * pound;
         totalPound += pound;
+        processedCount++;
 
         logger.debug(
           `Answer for question ${questionId}: value=${value}, pound=${pound}`
         );
       }
+
+      logger.info(`Calculation summary:
+        - Total answers: ${answers.length}
+        - Processed: ${processedCount}
+        - Skipped (no variable mapping): ${skippedNoVariableMapping}
+        - Skipped (no option): ${skippedNoOption}
+        - Skipped (no importance): ${skippedNoImportance}
+      `);
 
       // Calculate final imprint value
       let imprintValue = 0;
@@ -3091,6 +3113,148 @@ class ImprintRepository {
       };
     } catch (error) {
       logger.error(`Error calculating global population index: ${error}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new ImprintCalculationFailedError();
+    }
+  }
+
+  /**
+   * Calculate population index for a single imprint and exam
+   * Uses the same population-based importance calculation as calculateGlobalPopulationIndex
+   * but returns the result for only ONE specific imprint
+   *
+   * @param {String} imprintId - ID of the imprint to calculate
+   * @param {String} examId - ID of the exam
+   * @returns {Promise<Object>} Calculated imprint index value and related data
+   */
+  async calculateSingleImprintPopulationIndex(imprintId, examId) {
+    try {
+      logger.info(
+        `Calculating population index for imprint ${imprintId} and exam ${examId}`
+      );
+
+      // 1. Get all completed exams to build population importance
+      const allExams = await Exam.find({
+        status: "completed",
+      }).lean();
+
+      if (allExams.length === 0) {
+        logger.warn(`No completed exams found`);
+        throw new NoDataAvailableError();
+      }
+
+      const allExamIds = allExams.map((exam) => exam._id);
+
+      // 2. Get the weighting questions (questions used for importance calculation)
+      const weightingQuestions = await Question.find({
+        weighting: true,
+      }).lean();
+
+      const questionIds = weightingQuestions.map((q) => q._id);
+
+      logger.info(`Found ${weightingQuestions.length} weighting questions`);
+
+      // 3. Get the answers for all completed exams and weighting questions
+      const answers = await Answer.find({
+        examId: { $in: allExamIds },
+        questionId: { $in: questionIds },
+      }).lean();
+
+      logger.info(`Found ${answers.length} answers for weighting questions`);
+
+      // 4. Get the important options (options marked as important)
+      const optionIds = answers.map((answer) => answer.optionId);
+      const importantOptions = await Option.find({
+        _id: { $in: optionIds },
+        isItImportant: true,
+      }).lean();
+
+      const importantOptionIds = new Set(
+        importantOptions.map((option) => option._id.toString())
+      );
+
+      logger.info(`Found ${importantOptions.length} important options`);
+
+      // 5. Filter to keep only answers with important options
+      const importantAnswers = answers.filter(
+        (answer) =>
+          answer.optionId && importantOptionIds.has(answer.optionId.toString())
+      );
+
+      logger.info(
+        `Filtered to ${importantAnswers.length} answers with important options`
+      );
+
+      // 6. Create mappings for quick access
+      const optionMap = new Map(
+        importantOptions.map((option) => [option._id.toString(), option])
+      );
+
+      const questionVariableMap = new Map(
+        weightingQuestions.map((question) => [
+          question._id.toString(),
+          question.variableId.toString(),
+        ])
+      );
+
+      // 7. Build the population-specific importance dictionary
+      const populationImportances = {};
+
+      for (const answer of importantAnswers) {
+        const questionId = answer.questionId.toString();
+        const variableId = questionVariableMap.get(questionId);
+
+        if (!variableId) continue;
+
+        const optionId = answer.optionId.toString();
+        const option = optionMap.get(optionId);
+
+        if (!option) continue;
+
+        const importanceValue = option.value;
+
+        if (populationImportances[variableId]) {
+          populationImportances[variableId].sum += importanceValue;
+          populationImportances[variableId].count += 1;
+        } else {
+          populationImportances[variableId] = {
+            sum: importanceValue,
+            count: 1,
+          };
+        }
+      }
+
+      logger.info(
+        `Built importance dictionary with ${
+          Object.keys(populationImportances).length
+        } variables`
+      );
+
+      // 8. Calculate the imprint index using the population importance
+      const result = await this.calculateCustomImprintValue(
+        imprintId,
+        examId,
+        populationImportances
+      );
+
+      logger.info(
+        `Calculated imprint index for imprint ${imprintId}: ${result.imprintValue}`
+      );
+
+      return {
+        imprintId,
+        examId,
+        imprintValue: result.imprintValue,
+        value: result.imprintValue,
+        category: result.category,
+        calculationDetails: result.calculationDetails || {},
+      };
+    } catch (error) {
+      logger.error(
+        `Error calculating single imprint population index: ${error}`
+      );
       if (error instanceof CustomError) {
         throw error;
       }
@@ -4556,24 +4720,36 @@ class ImprintRepository {
       let userOrganisation = null;
 
       if (exam.corporateProjectId) {
-        corporateProject = await CorporateProject.findById(exam.corporateProjectId);
+        corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        );
         logger.info(
-          `CorporateProject lookup result: ${corporateProject ? corporateProject._id : "not found"}`
+          `CorporateProject lookup result: ${
+            corporateProject ? corporateProject._id : "not found"
+          }`
         );
 
         if (corporateProject) {
           // Get userOrganisation from corporateProject
-          if (corporateProject.userOrganisationId && corporateProject.userOrganisationId.length > 0) {
+          if (
+            corporateProject.userOrganisationId &&
+            corporateProject.userOrganisationId.length > 0
+          ) {
             userOrganisation = await UserOrganisation.findById(
               corporateProject.userOrganisationId[0]
             );
             logger.info(
-              `UserOrganisation lookup result: ${userOrganisation ? userOrganisation._id : "not found"}`
+              `UserOrganisation lookup result: ${
+                userOrganisation ? userOrganisation._id : "not found"
+              }`
             );
           }
 
           // Get the project from corporateProject
-          if (corporateProject.projectId && corporateProject.projectId.length > 0) {
+          if (
+            corporateProject.projectId &&
+            corporateProject.projectId.length > 0
+          ) {
             project = await Project.findById(corporateProject.projectId[0]);
             logger.info(
               `Project lookup result: ${project ? project._id : "not found"}`
@@ -4588,7 +4764,9 @@ class ImprintRepository {
               if (programProject) {
                 program = await Program.findById(programProject.programId);
                 logger.info(
-                  `Program lookup result: ${program ? program._id : "not found"}`
+                  `Program lookup result: ${
+                    program ? program._id : "not found"
+                  }`
                 );
               }
             }
@@ -5090,7 +5268,9 @@ class ImprintRepository {
         throw new Error(`Exam not found with ID: ${examId}`);
       }
 
-      logger.info(`Exam found: ${exam._id}, corporateProjectId: ${exam.corporateProjectId}`);
+      logger.info(
+        `Exam found: ${exam._id}, corporateProjectId: ${exam.corporateProjectId}`
+      );
 
       // Get the project associated with the exam via CorporateProject
       let project = null;
@@ -5100,24 +5280,36 @@ class ImprintRepository {
       let userOrganisation = null;
 
       if (exam.corporateProjectId) {
-        corporateProject = await CorporateProject.findById(exam.corporateProjectId);
+        corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        );
         logger.info(
-          `CorporateProject lookup result: ${corporateProject ? corporateProject._id : "not found"}`
+          `CorporateProject lookup result: ${
+            corporateProject ? corporateProject._id : "not found"
+          }`
         );
 
         if (corporateProject) {
           // Get userOrganisation from corporateProject
-          if (corporateProject.userOrganisationId && corporateProject.userOrganisationId.length > 0) {
+          if (
+            corporateProject.userOrganisationId &&
+            corporateProject.userOrganisationId.length > 0
+          ) {
             userOrganisation = await UserOrganisation.findById(
               corporateProject.userOrganisationId[0]
             );
             logger.info(
-              `UserOrganisation lookup result: ${userOrganisation ? userOrganisation._id : "not found"}`
+              `UserOrganisation lookup result: ${
+                userOrganisation ? userOrganisation._id : "not found"
+              }`
             );
           }
 
           // Get the project from corporateProject
-          if (corporateProject.projectId && corporateProject.projectId.length > 0) {
+          if (
+            corporateProject.projectId &&
+            corporateProject.projectId.length > 0
+          ) {
             project = await Project.findById(corporateProject.projectId[0]);
             logger.info(
               `Project lookup result: ${project ? project._id : "not found"}`
@@ -5132,7 +5324,9 @@ class ImprintRepository {
               if (programProject) {
                 program = await Program.findById(programProject.programId);
                 logger.info(
-                  `Program lookup result: ${program ? program._id : "not found"}`
+                  `Program lookup result: ${
+                    program ? program._id : "not found"
+                  }`
                 );
               }
             }

@@ -18,6 +18,7 @@ const UsagerRepository = require("../repositories/UsagerRepository");
 const Roles = require("../config/role");
 const UsagerCompanyRepository = require("../repositories/UsagerCompanyRepository");
 const AuthUserNotConfirmedError = require("../exceptions/AuthUserNotConfirmedError");
+const EmailConfirmationSentError = require("../exceptions/EmailConfirmationSentError");
 const crypto = require("crypto");
 const { ERROR_CATALOG } = require("../utils/errorCatalog");
 const EmployeeRepository = require("../repositories/EmployeeRepository");
@@ -312,11 +313,11 @@ class AuthService {
       }
 
       if (!user.isValided) {
-        await this.resendConfirmationEmail(email);
-        const errorDetails = ERROR_CATALOG.EMAIL_CONFIRMATION_SENT;
-        return {
-          message: errorDetails.messages[lang] || errorDetails.messages.en,
-        };
+        // Resend confirmation email asynchronously (don't wait for it)
+        this.resendConfirmationEmail(email).catch((err) => {
+          logger.error("Failed to resend confirmation email:", err);
+        });
+        throw new EmailConfirmationSentError(lang);
       }
 
       // Get tokens from Keycloak
@@ -564,6 +565,7 @@ class AuthService {
         AuthInvalidCredentialsError,
         UserNotFoundError,
         InvalidGrantError,
+        EmailConfirmationSentError,
       ];
 
       if (knownErrors.some((err) => error instanceof err)) {
