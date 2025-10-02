@@ -236,15 +236,6 @@ router.get(
  *       200:
  *         description: Grouped programs by status
  */
-
-/**
- * @route POST /:programId/candidater
- * @desc Apply to a program with a project
- * @access Public
- * @param {string} programId - The ID of the program
- * @param {string} userId - The ID of the user applying
- * @param {Object} body - Project ID and form data
- */
 router.post(
   "/:programId/candidater/:userId",
   asyncHandler(candidaterController)
@@ -689,10 +680,112 @@ router.get(
 );
 
 /**
- * @route GET /application/:programProjectId/detail
- * @desc Get detailed information about a specific application including program, project, and phase information
- * @access Public
- * @param {string} programProjectId - The ID of the program-project relationship (candidature)
+ * @swagger
+ * /program/application/{programProjectId}/detail:
+ *   get:
+ *     summary: Get detailed information about a specific application (candidature)
+ *     description: Retrieve comprehensive details about a candidature including program info, project details, phases, steps, and actions
+ *     tags: [Program Applications]
+ *     parameters:
+ *       - in: path
+ *         name: programProjectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The ID of the program-project relationship (candidature ID)
+ *     responses:
+ *       200:
+ *         description: Candidature details retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     programProject:
+ *                       type: object
+ *                       properties:
+ *                         _id:
+ *                           type: string
+ *                         programId:
+ *                           type: string
+ *                         projectId:
+ *                           type: string
+ *                         phases_status:
+ *                           type: array
+ *                           items:
+ *                             type: object
+ *                     program:
+ *                       $ref: '#/components/schemas/Program'
+ *                     project:
+ *                       $ref: '#/components/schemas/Project'
+ *                     phases:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           id:
+ *                             type: string
+ *                           phaseId:
+ *                             type: string
+ *                           phaseName:
+ *                             type: string
+ *                           description:
+ *                             type: string
+ *                           userStatus:
+ *                             type: string
+ *                             enum: [locked, pending_action, pending_review, completed, rejected]
+ *                           steps:
+ *                             type: array
+ *                             items:
+ *                               type: object
+ *                               properties:
+ *                                 id:
+ *                                   type: string
+ *                                 stepId:
+ *                                   type: string
+ *                                 stepName:
+ *                                   type: string
+ *                                 description:
+ *                                   type: string
+ *                                 userStatus:
+ *                                   type: string
+ *                                   enum: [locked, pending_action, pending_review, completed, rejected]
+ *                                 actions:
+ *                                   type: array
+ *                                   items:
+ *                                     $ref: '#/components/schemas/Action'
+ *       404:
+ *         description: Candidature not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: false
+ *                 message:
+ *                   type: string
+ *                   example: "Candidature not found"
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: false
+ *                 message:
+ *                   type: string
+ *                   example: "An error occurred while retrieving candidature details"
  */
 router.get(
   "/application/:programProjectId/detail",

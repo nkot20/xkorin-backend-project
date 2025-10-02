@@ -15,6 +15,7 @@ const PhaseProgram = require("../models/PhaseProgram");
 const Program = require("../models/Program");
 const ProgramProjectStepService = require("../services/ProgramProjectStepService");
 const mongoose = require("mongoose");
+const { FIELD_CONDITIONS, requiresCriteria } = require("../utils/criteriaValidation");
 const handleErrorResponse = (res, error, lang = "fr") => {
   const statusCode = error.statusCode || 500;
   const message =
@@ -575,6 +576,11 @@ class ProgramController {
         const fieldLabel = field?.name || criterion.name || null;
         const fieldDescription =
           criterion.description || field?.description || null;
+        const fieldType = field?.type || null;
+
+        // Get available conditions for this field type
+        const availableConditions = fieldType ? FIELD_CONDITIONS[fieldType] || [] : [];
+        const fieldRequiresCriteria = fieldType ? requiresCriteria(fieldType) : false;
 
         return {
           id: criterion._id,
@@ -586,9 +592,12 @@ class ProgramController {
             key: field?.key || null,
             name: fieldLabel,
             label: field?.label || fieldLabel,
-            type: field?.type || null,
+            type: fieldType,
             dataType: field?.dataType || null,
             description: fieldDescription,
+            // Add field type metadata
+            availableConditions: availableConditions,
+            requiresCriteria: fieldRequiresCriteria,
           },
           option: option
             ? {
