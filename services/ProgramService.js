@@ -1147,9 +1147,21 @@ class ProgramService {
         throw new CandidaturesProjectNotFoundError();
       }
 
-      // Get program information
+      // Get program information with populated criteria
       const Program = require("../models/Program");
-      const program = await Program.findById(programProject.programId);
+      const program = await Program.findById(programProject.programId)
+        .populate({
+          path: "eligibility.criteria",
+          populate: [
+            { path: "standardFieldId" },
+            { path: "optionId" }
+          ]
+        })
+        .populate({
+          path: "criteriaAssessmentIds.criteria",
+          populate: { path: "optionId" }
+        })
+        .lean();
 
       if (!program) {
         throw new ProgramNotFoundError();
@@ -1250,6 +1262,8 @@ class ProgramService {
           }
         })
         .sort({ startDate: 1 });
+
+      logger.info(`Found ${programSteps.length} ProgramSteps for program ${program._id}`);
 
       // Map to store phase information by ID
       const phaseInfoMap = {};
@@ -1365,6 +1379,39 @@ class ProgramService {
         }
       }
 
+      // Fallback: If no current phase found, check if we have phases and use the first one
+      if (!currentPhase && phases.length > 0) {
+        logger.warn(`No active phase found for program ${program._id}, using first phase as fallback`);
+        currentPhase = phases[0];
+        if (currentPhase.steps && currentPhase.steps.length > 0) {
+          currentStep = currentPhase.steps[0];
+          currentStep.isCurrentStep = true;
+        }
+      }
+
+      logger.info(`Current phase: ${currentPhase ? currentPhase.name : 'None'}, Current step: ${currentStep ? currentStep.name : 'None'}`);
+
+      // Get criteria from the populated program
+      const criteriaEligibility = program.eligibility?.criteria || [];
+      const criteriaAssessment = program.criteriaAssessmentIds?.criteria || [];
+
+      // Get ProgramProjectStep to get actions for current step
+      const ProgramProjectStep = require("../models/ProgramProjectStep");
+      let currentStepActions = [];
+
+      if (currentStep) {
+        const programProjectStep = await ProgramProjectStep.findOne({
+          programProjectId: programProject._id,
+          stepId: currentStep._id,
+        })
+          .populate("actions")
+          .lean();
+
+        if (programProjectStep && programProjectStep.actions) {
+          currentStepActions = programProjectStep.actions;
+        }
+      }
+
       // Format response maintaining the same structure
       return {
         programProject: {
@@ -1389,6 +1436,29 @@ class ProgramService {
           institutionName: institutionName,
           createdAt: program.createdAt,
           updatedAt: program.updatedAt,
+          criteriaEligibility: criteriaEligibility.map((criteria) => ({
+            _id: criteria._id,
+            programId: criteria.programId,
+            entity: criteria.entity,
+            standardFieldId: criteria.standardFieldId,
+            optionId: criteria.optionId,
+            name: criteria.name,
+            description: criteria.description,
+            validationRules: criteria.validationRules,
+            isActive: criteria.isActive,
+            createdAt: criteria.createdAt,
+            updatedAt: criteria.updatedAt,
+          })),
+          criteriaAssessment: criteriaAssessment.map((criteria) => ({
+            _id: criteria._id,
+            programId: criteria.programId,
+            title: criteria.title,
+            optionId: criteria.optionId,
+            description: criteria.description,
+            isActive: criteria.isActive,
+            createdAt: criteria.createdAt,
+            updatedAt: criteria.updatedAt,
+          })),
         },
         project: {
           _id: project._id,
@@ -1404,8 +1474,43 @@ class ProgramService {
           activitySector: project.activitySector,
         },
         phases: phases,
-        currentPhase: currentPhase,
-        currentStep: currentStep,
+        currentPhase: currentPhase
+          ? {
+              _id: currentPhase._id,
+              name: currentPhase.name,
+              number: currentPhase.number,
+              status: currentPhase.status,
+              isCurrentPhase: currentPhase.isCurrentPhase,
+              startDate: currentPhase.startDate,
+              endDate: currentPhase.endDate,
+              createdAt: currentPhase.createdAt,
+              updatedAt: currentPhase.updatedAt,
+            }
+          : null,
+        currentStep: currentStep
+          ? {
+              _id: currentStep._id,
+              name: currentStep.name,
+              description: currentStep.description,
+              number: currentStep.number,
+              status: currentStep.status,
+              isCurrentStep: currentStep.isCurrentStep,
+              startDate: currentStep.startDate,
+              endDate: currentStep.endDate,
+              actions: currentStepActions.map((action) => ({
+                _id: action._id,
+                label: action.label,
+                status: action.status,
+                actionState: action.actionState,
+                type: action.type,
+                params: action.params,
+                createdAt: action.createdAt,
+                updatedAt: action.updatedAt,
+              })),
+              createdAt: currentStep.createdAt,
+              updatedAt: currentStep.updatedAt,
+            }
+          : null,
         candidature: participant
           ? {
               _id: participant._id,
