@@ -1473,7 +1473,6 @@ class ProgramService {
           hasBusinessPlan: project.hasBusinessPlan,
           activitySector: project.activitySector,
         },
-        phases: phases,
         currentPhase: currentPhase
           ? {
               _id: currentPhase._id,
