@@ -2877,6 +2877,13 @@ class ProgramSetupService {
         );
       }
 
+      // Validate that calculated program end date is not before start date
+      if (new Date(programEndDate) < programStartDate) {
+        throw new Error(
+          `Calculated program end date (${programEndDate.toISOString()}) cannot be earlier than program start date (${programStartDate.toISOString()}). Please check your program steps dates - all step end dates must be after the program start date.`
+        );
+      }
+
       // Calculate total program duration
       const totalProgramDuration = Math.ceil(
         (new Date(programEndDate) - programStartDate) / (1000 * 60 * 60 * 24)
