@@ -2438,15 +2438,24 @@ class ProgramSetupService {
               }
             }
 
+            // Transform condition and value to validationRules format
+            const validationRules = [];
+            if (criterion.condition && criterion.value) {
+              validationRules.push({
+                type: criterion.condition,
+                value: Array.isArray(criterion.value) ? criterion.value : [criterion.value],
+                values: [],
+              });
+            }
+
             const criteriaPayload = {
               programId: programId,
               entity: criterion.entity || "applicant",
               standardFieldId: criterion.standardFieldId,
               optionId: criterion.optionId,
-              condition: criterion.condition,
-              value: criterion.value,
               name: criterion.name || "",
               description: criterion.description || "",
+              validationRules: validationRules,
               isActive: true,
             };
 
