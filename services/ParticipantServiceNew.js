@@ -15,6 +15,293 @@ const { ProgramNotFoundError } = require("../exceptions");
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 class ParticipantServiceNew {
   /**
+   * Get participants by program based on current phase and step
+   * @param {Object} filters - Filter options (programId, status, page, limit)
+   * @returns {Promise<Object>} Participants with current phase/step and pagination data
+   */
+  async getParticipantsByProgramCurrentStep(filters) {
+    try {
+      const { programId, status, page = 1, limit = 20 } = filters;
+
+      logger.info(
+        `Getting participants for program ${programId} based on current step`
+      );
+
+      // 1. Find current step from ProgramStep
+      const ProgramStep = require("../models/ProgramStep");
+      const Step = require("../models/Step");
+      const Phase = require("../models/Phase");
+
+      const now = new Date();
+
+      // Find the current active step (where today is between startDate and endDate)
+      // Note: Using 'statut' field as per ProgramStep model
+      let currentProgramStep = await ProgramStep.findOne({
+        programId: new mongoose.Types.ObjectId(programId),
+        startDate: { $lte: now },
+        endDate: { $gte: now },
+      })
+        .populate({
+          path: "step",
+          populate: {
+            path: "phaseId",
+            model: "Phase",
+          },
+        })
+        .sort({ startDate: 1 });
+
+      // If no active step found, get the latest step (most recent by startDate)
+      if (!currentProgramStep) {
+        logger.info(
+          `No active step found for program ${programId}, getting the latest step`
+        );
+        currentProgramStep = await ProgramStep.findOne({
+          programId: new mongoose.Types.ObjectId(programId),
+        })
+          .populate({
+            path: "step",
+            populate: {
+              path: "phaseId",
+              model: "Phase",
+            },
+          })
+          .sort({ startDate: -1 });
+      }
+
+      let currentStep = null;
+      let currentPhase = null;
+
+      if (currentProgramStep) {
+        currentStep = currentProgramStep.step;
+        currentPhase = currentStep ? currentStep.phaseId : null;
+
+        logger.info(
+          `Found step: ${currentStep ? currentStep.name : "None"} (ID: ${currentStep ? currentStep._id : "None"}), Phase: ${currentPhase ? currentPhase.name : "None"} (ID: ${currentPhase ? currentPhase._id : "None"})`
+        );
+      } else {
+        logger.warn(`No program steps found for program ${programId}`);
+      }
+
+      // 2. Build aggregation pipeline to get participants with their projects
+      const pipeline = [
+        // Match participants for the program
+        {
+          $match: {
+            programId: new mongoose.Types.ObjectId(programId),
+            ...(status && { status }),
+          },
+        },
+        // Lookup ProgramProject
+        {
+          $lookup: {
+            from: "programprojects",
+            let: { participantEmail: "$email", participantTel: "$tel" },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $and: [
+                      {
+                        $eq: [
+                          "$programId",
+                          new mongoose.Types.ObjectId(programId),
+                        ],
+                      },
+                    ],
+                  },
+                },
+              },
+            ],
+            as: "programProjects",
+          },
+        },
+        // Unwind program projects
+        {
+          $unwind: {
+            path: "$programProjects",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Lookup Project details
+        {
+          $lookup: {
+            from: "projects",
+            localField: "programProjects.projectId",
+            foreignField: "_id",
+            as: "project",
+          },
+        },
+        // Lookup User (Usager)
+        {
+          $lookup: {
+            from: "users",
+            localField: "programProjects.usagerId",
+            foreignField: "_id",
+            as: "user",
+          },
+        },
+        // Lookup ProgramProjectStep - Get the current step for this project
+        {
+          $lookup: {
+            from: "programprojectsteps",
+            let: { programProjectId: "$programProjects._id" },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $eq: ["$programProjectId", "$$programProjectId"],
+                  },
+                },
+              },
+              // Populate step details
+              {
+                $lookup: {
+                  from: "steps",
+                  localField: "stepId",
+                  foreignField: "_id",
+                  as: "stepDetails",
+                },
+              },
+              {
+                $unwind: {
+                  path: "$stepDetails",
+                  preserveNullAndEmptyArrays: true,
+                },
+              },
+              // Populate phase details via step
+              {
+                $lookup: {
+                  from: "phases",
+                  localField: "stepDetails.phaseId",
+                  foreignField: "_id",
+                  as: "phaseDetails",
+                },
+              },
+              {
+                $unwind: {
+                  path: "$phaseDetails",
+                  preserveNullAndEmptyArrays: true,
+                },
+              },
+              // Sort to get the current/latest step
+              { $sort: { createdAt: -1 } },
+            ],
+            as: "projectSteps",
+          },
+        },
+        // Add temporary field for filtering
+        {
+          $addFields: {
+            _currentProjectStep: {
+              $arrayElemAt: ["$projectSteps", 0],
+            },
+          },
+        },
+      ];
+
+      // Filter by current step if a current step exists
+      if (currentStep && currentStep._id) {
+        pipeline.push({
+          $match: {
+            "_currentProjectStep.stepDetails._id": currentStep._id,
+          },
+        });
+        logger.info(
+          `Filtering participants by current step: ${currentStep.name} (${currentStep._id})`
+        );
+      } else {
+        logger.warn(
+          `No current step found, returning all participants without filtering`
+        );
+      }
+
+      // Project final structure (without currentProjectStep)
+      pipeline.push({
+        $project: {
+          _id: 1,
+          email: 1,
+          tel: 1,
+          code: 1,
+          promoterName: 1,
+          companyName: 1,
+          status: 1,
+          eligibilityPercentage: 1,
+          registeredAt: 1,
+          invitationSentAt: 1,
+          completedAt: 1,
+          approvedAt: 1,
+          preselectedAt: 1,
+          rejectedAt: 1,
+          readyForSelection: 1,
+          readyForSelectionAt: 1,
+          createdAt: 1,
+          updatedAt: 1,
+          project: {
+            $arrayElemAt: ["$project", 0],
+          },
+          user: {
+            $arrayElemAt: ["$user", 0],
+          },
+          programProject: "$programProjects",
+        },
+      });
+
+      // Sort by registration date
+      pipeline.push({ $sort: { registeredAt: -1 } });
+
+      // Count total for pagination
+      const countPipeline = [...pipeline, { $count: "total" }];
+      const countResult = await Participant.aggregate(countPipeline);
+      const totalCount = countResult.length > 0 ? countResult[0].total : 0;
+
+      // Add pagination
+      pipeline.push({ $skip: (page - 1) * limit });
+      pipeline.push({ $limit: limit });
+
+      // Execute aggregation
+      const participants = await Participant.aggregate(pipeline);
+
+      const totalPages = Math.ceil(totalCount / limit);
+
+      logger.info(
+        `Found ${participants.length} participants (${totalCount} total) for program ${programId}`
+      );
+
+      return {
+        participants,
+        currentStep: currentStep
+          ? {
+              _id: currentStep._id,
+              name: currentStep.name,
+              description: currentStep.description,
+              number: currentStep.number,
+            }
+          : null,
+        currentPhase: currentPhase
+          ? {
+              _id: currentPhase._id,
+              name: currentPhase.name,
+              description: currentPhase.description,
+              number: currentPhase.number,
+            }
+          : null,
+        totalCount,
+        totalPages,
+        currentPage: page,
+      };
+    } catch (error) {
+      logger.error(
+        `Failed to get participants by current step: ${error.message}`,
+        {
+          filters,
+          error: error.stack,
+        }
+      );
+      throw error;
+    }
+  }
+
+  /**
    * Get participants by program with full structured information
    * @param {Object} filters - Filter options
    * @returns {Promise<Object>} Participants with pagination data

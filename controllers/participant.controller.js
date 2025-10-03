@@ -200,13 +200,13 @@ class ParticipantController {
 
   /**
    * @route GET /program/:programId
-   * @desc Get all participants for a program with optional filters by phase and step
+   * @desc Get all participants for a program based on current phase and step
    * @access Private
    */
   async getParticipantsByProgramWithFilters(req, res) {
     try {
       const { programId } = req.params;
-      const { phaseId, stepId, status, page = 1, limit = 20 } = req.query;
+      const { status, page = 1, limit = 20 } = req.query;
 
       // Required parameter
       if (!programId) {
@@ -231,19 +231,19 @@ class ParticipantController {
 
       const filters = {
         programId,
-        ...(phaseId && { phaseId }),
-        ...(stepId && { stepId }),
         ...(status && { status }),
         page: pageNum,
         limit: limitNum,
       };
 
       const result =
-        await ParticipantService.getParticipantsByProgramWithFilters(filters);
+        await ParticipantService.getParticipantsByProgramCurrentStep(filters);
 
       return res.status(200).json({
         success: true,
         data: result.participants,
+        currentPhase: result.currentPhase,
+        currentStep: result.currentStep,
         pagination: {
           currentPage: pageNum,
           totalPages: result.totalPages,
@@ -254,8 +254,6 @@ class ParticipantController {
         },
         filters: {
           programId,
-          phaseId: phaseId || null,
-          stepId: stepId || null,
           status: status || null,
         },
       });
