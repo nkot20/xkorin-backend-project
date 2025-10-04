@@ -811,10 +811,14 @@ class AuthService {
 
       await UserRepository.updateUser(user._id, { isValided: true });
       await KeycloakService.setEmailVerified(keycloakId);
+
+      // Récupérer l'utilisateur mis à jour pour retourner les bonnes données
+      const updatedUser = await User.findById(user._id);
+
       logger.info(
-        `User ${user.email} validated successfully via Keycloak introspection`
+        `User ${updatedUser.email} validated successfully via Keycloak introspection`
       );
-      return user;
+      return updatedUser;
     } catch (err) {
       if (
         err instanceof AuthInvalidTokenError ||

@@ -35,6 +35,7 @@ const Action = require("../models/Action");
 const UserOrganizationRepository = require("../repositories/UserOrganizationRepository");
 const ProgramProject = require("../models/ProgramProject");
 const CorporateProject = require("../models/CorporateProject");
+const Currency = require("../models/Currency");
 
 class ProgramService {
   async create(payload) {
@@ -291,9 +292,20 @@ class ProgramService {
           },
         },
         {
+          $lookup: {
+            from: "currencies",
+            localField: "currency",
+            foreignField: "_id",
+            as: "currencyDetails",
+          },
+        },
+        {
           $addFields: {
             targetInstitution: {
               $arrayElemAt: ["$targetInstitution", 0],
+            },
+            currencyDetails: {
+              $arrayElemAt: ["$currencyDetails", 0],
             },
           },
         },
@@ -740,6 +752,7 @@ class ProgramService {
         imprints,
         institution,
         stakeholders,
+        currency,
       ] = await Promise.all([
         // Get eligibility criteria
         CriteriaEligibility.find({
@@ -810,6 +823,11 @@ class ProgramService {
             ],
           })
           .sort({ role: 1, createdAt: 1 }),
+
+        // Get currency data
+        program.currency
+          ? Currency.findById(program.currency).select("name symbol code")
+          : null,
       ]);
 
       // Format program data
@@ -822,7 +840,15 @@ class ProgramService {
         generalObjective: program.generalObjective,
         specificObjectives: program.specificObjectives || [],
         totalAmountAllocated: program.totalAmountAllocated,
-        currency: program.currency,
+        // currency: program.currency,
+        currency: currency
+          ? {
+              _id: currency._id,
+              name: currency.name,
+              symbol: currency.symbol,
+              code: currency.code,
+            }
+          : null,
         participantCount: program.participantCount,
         status: program.status,
         aim: program.aim,
@@ -1205,10 +1231,11 @@ class ProgramService {
         }
       }
 
-      // Get institution information via Prog_Int_Actors and UserOrganisation
+      // Get institution information and stakeholders via Prog_Int_Actors and UserOrganisation
       let institution = null;
       let institutionName = "Unknown Institution";
-      
+      let stakeholders = [];
+
       try {
         // Find the creator of the program using Prog_Int_Actors
         const { ProgIntActors } = require("../models/Prog_Int_Actors");
@@ -1247,9 +1274,53 @@ class ProgramService {
             institutionName = institution.name || "Unknown Institution";
           }
         }
+
+        // Get all stakeholders for this program
+        const allStakeholders = await ProgIntActors.find({
+          ProgramId: program._id,
+          status: "active",
+          isActive: true
+        })
+        .populate({
+          path: 'UserOrganisationId',
+          populate: [
+            {
+              path: 'organisation_id',
+              select: 'name logoUrl type'
+            },
+            {
+              path: 'user_id',
+              select: 'name email avatar'
+            }
+          ]
+        })
+        .sort({ role: 1, createdAt: 1 })
+        .lean();
+
+        stakeholders = allStakeholders.map(stakeholder => ({
+          _id: stakeholder._id,
+          role: stakeholder.role,
+          creator: stakeholder.creator || false,
+          status: stakeholder.status,
+          activationDate: stakeholder.activationDate,
+          acceptedAt: stakeholder.acceptedAt,
+          user: stakeholder.UserOrganisationId?.user_id ? {
+            _id: stakeholder.UserOrganisationId.user_id._id,
+            name: stakeholder.UserOrganisationId.user_id.name,
+            email: stakeholder.UserOrganisationId.user_id.email,
+            avatar: stakeholder.UserOrganisationId.user_id.avatar
+          } : null,
+          organisation: stakeholder.UserOrganisationId?.organisation_id ? {
+            _id: stakeholder.UserOrganisationId.organisation_id._id,
+            name: stakeholder.UserOrganisationId.organisation_id.name,
+            logoUrl: stakeholder.UserOrganisationId.organisation_id.logoUrl,
+            type: stakeholder.UserOrganisationId.organisation_id.type
+          } : null
+        }));
+
       } catch (error) {
-        logger.warn(`Could not fetch institution information for program ${program._id}: ${error.message}`);
-        // Keep defaults: institution = null, institutionName = "Unknown Institution"
+        logger.warn(`Could not fetch institution/stakeholders information for program ${program._id}: ${error.message}`);
+        // Keep defaults: institution = null, institutionName = "Unknown Institution", stakeholders = []
       }
 
       // Get ProgramStep information for this program (using new ProgramStep model)
@@ -1432,8 +1503,12 @@ class ProgramService {
           description: program.description || "",
           generalObjectives: program.generalObjectives || "",
           specificObjectives: program.specificObjectives || "",
+          startDate: program.startDate,
+          endDate: program.endDate,
+          status: program.status,
           institutionId: institution ? institution._id : program.institutionId,
           institutionName: institutionName,
+          stakeholders: stakeholders,
           createdAt: program.createdAt,
           updatedAt: program.updatedAt,
           criteriaEligibility: criteriaEligibility.map((criteria) => ({
