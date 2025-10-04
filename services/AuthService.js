@@ -811,8 +811,7 @@ class AuthService {
 
       await UserRepository.updateUser(user._id, { isValided: true });
       await KeycloakService.setEmailVerified(keycloakId);
-
-      // Récupérer l'utilisateur mis à jour pour retourner les bonnes données
+      //retrieve updated user
       const updatedUser = await User.findById(user._id);
 
       logger.info(
