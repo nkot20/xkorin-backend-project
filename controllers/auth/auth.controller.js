@@ -578,11 +578,13 @@ class AuthController {
 
   async isTokenValid(req, res) {
     try {
-      const accessToken = req.headers["x-access-token"];
+      // Try to get accessToken from cookies first, then fallback to headers
+      const accessToken = req.cookies?.accessToken;
+
       if (!accessToken || accessToken === "null") {
-        logger.warn("Access token not provided in headers or is null");
+        logger.warn("Access token not provided in cookies or headers");
         return res.status(400).json({
-          message: "Access token is required in x-access-token header",
+          message: "Access token is required",
         });
       }
 
