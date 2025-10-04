@@ -1,6 +1,7 @@
 const Participant = require("../models/Participant");
 const ProgramProject = require("../models/ProgramProject");
 const ProgramProjectStep = require("../models/ProgramProjectStep");
+const ProgramStep = require("../models/ProgramStep");
 const User = require("../models/User");
 const Organization = require("../models/Organization");
 const UserOrganisation = require("../models/UserOrganisation");
@@ -199,23 +200,10 @@ class ParticipantServiceNew {
         },
       ];
 
-      // Filter by current step if a current step exists
-      if (currentStep && currentStep._id) {
-        pipeline.push({
-          $match: {
-            "_currentProjectStep.stepDetails._id": currentStep._id,
-          },
-        });
-        logger.info(
-          `Filtering participants by current step: ${currentStep.name} (${currentStep._id})`
-        );
-      } else {
-        logger.warn(
-          `No current step found, returning all participants without filtering`
-        );
-      }
+      // No filtering - show ALL participants with their current project step
+      logger.info(`Returning all participants with their current project step info`);
 
-      // Project final structure (without currentProjectStep)
+      // Project final structure WITH currentProjectStep
       pipeline.push({
         $project: {
           _id: 1,
@@ -243,6 +231,24 @@ class ParticipantServiceNew {
             $arrayElemAt: ["$user", 0],
           },
           programProject: "$programProjects",
+          // Add current project step info
+          currentProjectStep: {
+            $cond: {
+              if: { $ne: ["$_currentProjectStep", null] },
+              then: {
+                stepId: "$_currentProjectStep.stepDetails._id",
+                stepName: "$_currentProjectStep.stepDetails.name",
+                stepNumber: "$_currentProjectStep.stepDetails.number",
+                phaseId: "$_currentProjectStep.phaseDetails._id",
+                phaseName: "$_currentProjectStep.phaseDetails.name",
+                phaseNumber: "$_currentProjectStep.phaseDetails.number",
+                status: "$_currentProjectStep.status",
+                statusStyle: "$_currentProjectStep.statusStyle",
+                completedAt: "$_currentProjectStep.completedAt",
+              },
+              else: null
+            }
+          }
         },
       });
 
@@ -310,29 +316,29 @@ class ParticipantServiceNew {
     try {
       const {
         programId,
-        phaseId,
-        stepId,
-        status,
         page = 1,
         limit = 20,
       } = filters;
-      logger.info(
-        `Getting participants for program ${programId} with filters:`,
-        {
-          phaseId,
-          stepId,
-          status,
-          page,
-          limit,
-        }
-      );
+
+      logger.info(`Getting all participants for program ${programId} with current step/phase info`);
+
+      // Get current program step and phase
+      const currentProgramStep = await ProgramStep.findOne({
+        programId: new mongoose.Types.ObjectId(programId),
+        statut: "active"
+      })
+      .populate({
+        path: "step",
+        populate: { path: "phaseId" }
+      })
+      .lean();
+
       // Build aggregation pipeline
       const pipeline = [
-        // 1. Match participants for the program
+        // 1. Match all participants for the program (no filtering)
         {
           $match: {
-            programId: new mongoose.Types.ObjectId(programId),
-            ...(status && { status })
+            programId: new mongoose.Types.ObjectId(programId)
           }
         },
         // 2. Lookup ProgramProject - We need to find the project for this participant
@@ -418,7 +424,24 @@ class ParticipantServiceNew {
             as: "stepDetails"
           }
         },
-        // 10. Structure the final result
+        // 10. Lookup Step and Phase details for project steps
+        {
+          $lookup: {
+            from: "steps",
+            localField: "projectSteps.stepId",
+            foreignField: "_id",
+            as: "stepsList"
+          }
+        },
+        {
+          $lookup: {
+            from: "phases",
+            localField: "stepsList.phaseId",
+            foreignField: "_id",
+            as: "phasesList"
+          }
+        },
+        // 11. Structure the final result
         {
           $project: {
             _id: 1,
@@ -429,60 +452,138 @@ class ParticipantServiceNew {
             registeredAt: 1,
             promoterName: 1,
             companyName: 1,
-            
+
             // User information
             user: {
               $arrayElemAt: ["$user", 0]
             },
-            
+
             // Organization information
             organization: {
               $arrayElemAt: ["$organization", 0]
             },
-            
+
             // UserOrganisation information
             userOrganisation: {
               $arrayElemAt: ["$userOrganisation", 0]
             },
-            
+
             // Project information
             project: {
               $arrayElemAt: ["$project", 0]
             },
-            
-            // DEBUG: Add debug information
-            debug: {
-              hasProgramProject: { $ne: ["$programProjects", null] },
-              projectStepsCount: { $size: { $ifNull: ["$projectSteps", []] } },
-              programProjectId: "$programProjects._id"
+
+            // Current project step/phase from ProgramProjectSteps
+            currentProjectStep: {
+              $let: {
+                vars: {
+                  // Get the last non-locked step (current active step)
+                  activeStep: {
+                    $arrayElemAt: [
+                      {
+                        $filter: {
+                          input: "$projectSteps",
+                          cond: { $ne: ["$$this.status", "locked"] }
+                        }
+                      },
+                      -1 // Last element
+                    ]
+                  }
+                },
+                in: {
+                  $cond: {
+                    if: { $ne: ["$$activeStep", null] },
+                    then: {
+                      stepId: "$$activeStep.stepId",
+                      status: "$$activeStep.status",
+                      stepName: {
+                        $arrayElemAt: [
+                          {
+                            $map: {
+                              input: {
+                                $filter: {
+                                  input: "$stepsList",
+                                  cond: { $eq: ["$$this._id", "$$activeStep.stepId"] }
+                                }
+                              },
+                              as: "step",
+                              in: "$$step.name"
+                            }
+                          },
+                          0
+                        ]
+                      },
+                      phaseId: {
+                        $arrayElemAt: [
+                          {
+                            $map: {
+                              input: {
+                                $filter: {
+                                  input: "$stepsList",
+                                  cond: { $eq: ["$$this._id", "$$activeStep.stepId"] }
+                                }
+                              },
+                              as: "step",
+                              in: "$$step.phaseId"
+                            }
+                          },
+                          0
+                        ]
+                      },
+                      phaseName: {
+                        $let: {
+                          vars: {
+                            stepPhaseId: {
+                              $arrayElemAt: [
+                                {
+                                  $map: {
+                                    input: {
+                                      $filter: {
+                                        input: "$stepsList",
+                                        cond: { $eq: ["$$this._id", "$$activeStep.stepId"] }
+                                      }
+                                    },
+                                    as: "step",
+                                    in: "$$step.phaseId"
+                                  }
+                                },
+                                0
+                              ]
+                            }
+                          },
+                          in: {
+                            $arrayElemAt: [
+                              {
+                                $map: {
+                                  input: {
+                                    $filter: {
+                                      input: "$phasesList",
+                                      cond: { $eq: ["$$this._id", "$$stepPhaseId"] }
+                                    }
+                                  },
+                                  as: "phase",
+                                  in: "$$phase.name"
+                                }
+                              },
+                              0
+                            ]
+                          }
+                        }
+                      },
+                      statusStyle: "$$activeStep.statusStyle",
+                      completedAt: "$$activeStep.completedAt",
+                      metadata: "$$activeStep.metadata"
+                    },
+                    else: null
+                  }
+                }
+              }
             },
-            
-            // Project status from ProgramProjectSteps
-            projectStatus: {
-              currentStep: {
-                $arrayElemAt: [
-                  {
-                    $filter: {
-                      input: "$projectSteps",
-                      cond: { $ne: ["$$this.status", "locked"] }
-                    }
-                  },
-                  -1
-                ]
-              },
-              allSteps: "$projectSteps"
-            },
-            
+
             createdAt: 1,
             updatedAt: 1
           }
         },
-        // 11. Apply step filter if provided
-        ...(stepId ? [{
-          $match: {
-            "projectStatus.currentStep.stepId": new mongoose.Types.ObjectId(stepId)
-          }
-        }] : []),
         // 12. Sort by registration date
         { $sort: { registeredAt: -1 } }
       ];
@@ -499,11 +600,23 @@ class ParticipantServiceNew {
       logger.info(
         `Found ${participants.length} participants (${totalCount} total) for program ${programId}`
       );
+
       return {
         participants,
         totalCount,
         totalPages,
         currentPage: page,
+        // Add current program step and phase info
+        currentProgramStep: currentProgramStep ? {
+          _id: currentProgramStep._id,
+          stepId: currentProgramStep.step?._id,
+          stepName: currentProgramStep.step?.name,
+          phaseId: currentProgramStep.step?.phaseId?._id,
+          phaseName: currentProgramStep.step?.phaseId?.name,
+          startDate: currentProgramStep.startDate,
+          endDate: currentProgramStep.endDate,
+          statut: currentProgramStep.statut,
+        } : null,
       };
     } catch (error) {
       logger.error(

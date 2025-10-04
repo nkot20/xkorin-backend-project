@@ -2265,6 +2265,13 @@ class ProgramSetupService {
       // Create new stakeholders using Prog_Int_Actors
       const createdStakeholders = [];
       const progIntActorIds = [];
+      const keycloakService = require("./keycloakService");
+      const emailService = require("./emailService");
+      let emailsSentCount = 0;
+      let emailsFailedCount = 0;
+
+      // Get admin token for Keycloak operations
+      const adminAccessToken = await keycloakService.getAdminAccessToken();
 
       for (const stakeholder of stakeholders) {
         // Create or find user for this stakeholder
@@ -2272,17 +2279,48 @@ class ProgramSetupService {
           stakeholder.email
         );
 
+        let isNewUser = false;
+        let tempPassword = null;
+
         if (!stakeholderUser) {
-          // Create a basic user entry for the stakeholder
-          stakeholderUser = await userRepository.create({
-            name: stakeholder.name,
-            email: stakeholder.email,
-            phone: stakeholder.phone || "",
-            // Set a temporary password - user will need to reset it
-            password: "temp123", // This should be handled by your user creation logic
-            role: "stakeholder",
-            isActive: true,
-          });
+          isNewUser = true;
+          // Generate a secure temporary password (20 chars with uppercase, lowercase, numbers)
+          tempPassword = Math.random().toString(36).slice(-10) +
+                         Math.random().toString(36).slice(-10).toUpperCase() +
+                         Math.random().toString(10).slice(-4);
+
+          // Create user in Keycloak with temporary password
+          try {
+            await keycloakService.createUserTemporaryInKeycloak(
+              stakeholder.email,
+              tempPassword,
+              adminAccessToken
+            );
+
+            // Find the created Keycloak user to get the keycloakId
+            const keycloakUser = await keycloakService.findKeycloakUserByEmail(
+              stakeholder.email,
+              adminAccessToken
+            );
+
+            // Create a basic user entry for the stakeholder
+            stakeholderUser = await userRepository.create({
+              name: stakeholder.name,
+              email: stakeholder.email,
+              phone: stakeholder.phone || "",
+              password: tempPassword, // Store hashed version if needed
+              role: "stakeholder",
+              isActive: true,
+              keycloakId: keycloakUser.id,
+              emailVerified: true, // Auto-verify email for stakeholders
+              isValided: true, // Mark as validated so they can login with temporary password
+            });
+
+            logger.info(`Created new user and Keycloak account for stakeholder: ${stakeholder.email}`);
+          } catch (keycloakError) {
+            logger.error(`Failed to create Keycloak account for ${stakeholder.email}:`, keycloakError);
+            throw new Error(`Failed to create account for stakeholder ${stakeholder.email}: ${keycloakError.message}`);
+          }
         }
 
         // Create or find UserOrganisation for the stakeholder
@@ -2322,6 +2360,43 @@ class ProgramSetupService {
           organization: stakeholderUserOrg,
           createdAt: progIntActor.created_date,
         });
+
+        // Send invitation email to stakeholder
+        if (isNewUser && tempPassword) {
+          try {
+            // Get frontend URL from env (use first URL if multiple)
+            const frontendUrls = process.env.FRONTEND_URLS || 'http://localhost:4200';
+            const frontendUrl = frontendUrls.split(',')[0].trim().replace(/'/g, '');
+
+            const loginUrl = `${frontendUrl}/login`;
+            const acceptInvitationUrl = `${frontendUrl}/accept-invitation?programId=${programId}&stakeholderId=${progIntActor._id}`;
+
+            await emailService.sendStakeholderInvitationEmail({
+              to: stakeholder.email,
+              subject: `Invitation to join ${program.name} program`,
+              userName: stakeholder.name,
+              programName: program.name,
+              role: stakeholder.role,
+              subRole: stakeholder.subRole || null,
+              organizationName: userOrganization.organisation_id?.name || "Organization",
+              invitationToken: progIntActor._id.toString(),
+              isNewUser: true,
+              tempPassword: tempPassword,
+              loginUrl: loginUrl,
+              acceptInvitationUrl: acceptInvitationUrl,
+              language: stakeholder.language || "fr",
+            });
+
+            emailsSentCount++;
+            logger.info(`✓ Invitation email sent successfully to ${stakeholder.email}`);
+          } catch (emailError) {
+            emailsFailedCount++;
+            logger.error(`✗ Failed to send invitation email to ${stakeholder.email}:`, emailError.message);
+            // Don't throw error here - stakeholder was created successfully, email is just a notification
+          }
+        } else {
+          logger.info(`Skipping email for existing user: ${stakeholder.email}`);
+        }
       }
 
       // Update program with stakeholder references
@@ -2333,10 +2408,21 @@ class ProgramSetupService {
         `Successfully added ${createdStakeholders.length} stakeholders to program ${programId}`
       );
 
+      // Log email summary
+      if (emailsSentCount > 0 || emailsFailedCount > 0) {
+        logger.info(
+          `📧 Email Summary: ${emailsSentCount} invitation email(s) sent successfully, ${emailsFailedCount} failed`
+        );
+      } else {
+        logger.info(`📧 No invitation emails sent (all stakeholders were existing users)`);
+      }
+
       return {
         programId: programId,
         stakeholders: createdStakeholders,
         totalStakeholders: createdStakeholders.length,
+        emailsSent: emailsSentCount,
+        emailsFailed: emailsFailedCount,
       };
     } catch (error) {
       logger.error("Error adding program Step 2 stakeholders:", error);
@@ -2788,6 +2874,13 @@ class ProgramSetupService {
         programEndDate = createdSteps.reduce(
           (latest, step) => (step.endDate > latest ? step.endDate : latest),
           programStartDate
+        );
+      }
+
+      // Validate that calculated program end date is not before start date
+      if (new Date(programEndDate) < programStartDate) {
+        throw new Error(
+          `Calculated program end date (${programEndDate.toISOString()}) cannot be earlier than program start date (${programStartDate.toISOString()}). Please check your program steps dates - all step end dates must be after the program start date.`
         );
       }
 
@@ -3396,6 +3489,15 @@ class ProgramSetupService {
       const normaliseEmail = (value) =>
         typeof value === "string" ? value.trim().toLowerCase() : "";
 
+      // Initialize email tracking
+      const keycloakService = require("./keycloakService");
+      const emailService = require("./emailService");
+      let emailsSentCount = 0;
+      let emailsFailedCount = 0;
+
+      // Get admin token for Keycloak operations
+      const adminAccessToken = await keycloakService.getAdminAccessToken();
+
       // Process provided stakeholders
       for (const stakeholderData of stakeholdersList) {
         const stakeholderEmail = normaliseEmail(stakeholderData.email);
@@ -3414,17 +3516,46 @@ class ProgramSetupService {
 
         // Find or create the stakeholder user
         let stakeholderUser = await User.findOne({ email: stakeholderEmail });
+        let isNewUser = false;
+        let tempPassword = null;
 
         if (!stakeholderUser) {
-          stakeholderUser = new User({
-            name: stakeholderData.name,
-            email: stakeholderEmail,
-            mobile_no: stakeholderData.phone || "",
-            type: UserType.STAKEHOLDER,
-            status: "Active",
-          });
-          await stakeholderUser.save();
-          logger.info(`Created stakeholder user: ${stakeholderEmail}`);
+          isNewUser = true;
+          // Generate a secure temporary password (20 chars with uppercase, lowercase, numbers)
+          tempPassword = Math.random().toString(36).slice(-10) +
+                         Math.random().toString(36).slice(-10).toUpperCase() +
+                         Math.random().toString(10).slice(-4);
+
+          // Create user in Keycloak with temporary password
+          try {
+            await keycloakService.createUserTemporaryInKeycloak(
+              stakeholderEmail,
+              tempPassword,
+              adminAccessToken
+            );
+
+            // Find the created Keycloak user to get the keycloakId
+            const keycloakUser = await keycloakService.findKeycloakUserByEmail(
+              stakeholderEmail,
+              adminAccessToken
+            );
+
+            stakeholderUser = new User({
+              name: stakeholderData.name,
+              email: stakeholderEmail,
+              mobile_no: stakeholderData.phone || "",
+              type: UserType.STAKEHOLDER,
+              status: "Active",
+              keycloakId: keycloakUser.id,
+              emailVerified: true, // Auto-verify email for stakeholders
+              isValided: true, // Mark as validated so they can login with temporary password
+            });
+            await stakeholderUser.save();
+            logger.info(`Created stakeholder user with Keycloak account: ${stakeholderEmail}`);
+          } catch (keycloakError) {
+            logger.error(`Failed to create Keycloak account for ${stakeholderEmail}:`, keycloakError);
+            throw new Error(`Failed to create account for stakeholder ${stakeholderEmail}: ${keycloakError.message}`);
+          }
         }
 
         // Find or create the user-organisation link
@@ -3460,6 +3591,43 @@ class ProgramSetupService {
         await newStakeholder.save();
         stakeholderIds.push(newStakeholder._id);
         existingEmails.add(stakeholderEmail);
+
+        // Send invitation email to new stakeholders
+        if (isNewUser && tempPassword) {
+          try {
+            // Get frontend URL from env (use first URL if multiple)
+            const frontendUrls = process.env.FRONTEND_URLS || 'http://localhost:4200';
+            const frontendUrl = frontendUrls.split(',')[0].trim().replace(/'/g, '');
+
+            const loginUrl = `${frontendUrl}/login`;
+            const acceptInvitationUrl = `${frontendUrl}/accept-invitation?programId=${programId}&stakeholderId=${newStakeholder._id}`;
+
+            await emailService.sendStakeholderInvitationEmail({
+              to: stakeholderEmail,
+              subject: `Invitation to join ${createdProgram.name} program`,
+              userName: stakeholderData.name,
+              programName: createdProgram.name,
+              role: stakeholderData.role,
+              subRole: stakeholderData.subRole || null,
+              organizationName: userOrganization.organisation_id?.name || "Organization",
+              invitationToken: newStakeholder._id.toString(),
+              isNewUser: true,
+              tempPassword: tempPassword,
+              loginUrl: loginUrl,
+              acceptInvitationUrl: acceptInvitationUrl,
+              language: stakeholderData.language || "fr",
+            });
+
+            emailsSentCount++;
+            logger.info(`✓ Invitation email sent successfully to ${stakeholderEmail}`);
+          } catch (emailError) {
+            emailsFailedCount++;
+            logger.error(`✗ Failed to send invitation email to ${stakeholderEmail}:`, emailError.message);
+            // Don't throw error here - stakeholder was created successfully, email is just a notification
+          }
+        } else {
+          logger.info(`Skipping email for existing user: ${stakeholderEmail}`);
+        }
       }
 
       // Update program with stakeholder references (best effort)
@@ -3485,9 +3653,20 @@ class ProgramSetupService {
         })
         .lean();
 
+      // Log email summary for step 2
+      if (emailsSentCount > 0 || emailsFailedCount > 0) {
+        logger.info(
+          `📧 Email Summary: ${emailsSentCount} invitation email(s) sent successfully, ${emailsFailedCount} failed`
+        );
+      } else {
+        logger.info(`📧 No invitation emails sent (all stakeholders were existing users)`);
+      }
+
       step2Result = {
         stakeholders: populatedStakeholders,
         totalStakeholders: populatedStakeholders.length,
+        emailsSent: emailsSentCount,
+        emailsFailed: emailsFailedCount,
       };
 
       // STEP 3: Set eligibility criteria (optional)
@@ -3531,6 +3710,32 @@ class ProgramSetupService {
       if (step4Result) completedSteps.push("step4");
       if (step5Result) completedSteps.push("step5");
 
+      // Auto-open program if start date is today or in the past
+      if (step5Result && step5Result.programStartDate) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const startDate = new Date(step5Result.programStartDate);
+        startDate.setHours(0, 0, 0, 0);
+
+        if (startDate <= today) {
+          await Program.findByIdAndUpdate(programId, {
+            $set: { status: "Open" }
+          });
+          logger.info(`Program ${programId} status automatically set to "Open" (start date: ${step5Result.programStartDate})`);
+
+          // Update the program object to reflect the new status
+          if (step5Result.program) {
+            step5Result.program.status = "Open";
+          }
+          if (step1Result) {
+            step1Result.status = "Open";
+          }
+        } else {
+          logger.info(`Program ${programId} status remains "Not open" (start date: ${step5Result.programStartDate} is in the future)`);
+        }
+      }
+
       logger.info(
         `Successfully created program ${programId} with steps: ${completedSteps.join(
           ", "
@@ -3548,6 +3753,8 @@ class ProgramSetupService {
         step2: {
           stakeholders: step2Result.stakeholders,
           totalStakeholders: step2Result.totalStakeholders,
+          emailsSent: step2Result.emailsSent,
+          emailsFailed: step2Result.emailsFailed,
         },
         completedAt: new Date(),
         completedSteps: completedSteps,

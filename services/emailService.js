@@ -1,6 +1,7 @@
 const nodemailer = require("nodemailer");
 const Handlebars = require("handlebars");
 const fs = require("fs");
+const path = require("path");
 const logger = require("../logger");
 
 const sourceConnexion = fs.readFileSync(
@@ -639,87 +640,33 @@ class EmailService {
         language = "fr",
       } = data;
 
-      // Create email content based on language
-      let emailContent;
-      if (language === "fr") {
-        emailContent = `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-            <h2 style="color: #333;">Invitation en tant que Stakeholder</h2>
-            <p>Bonjour ${userName},</p>
-            <p>Vous avez été invité(e) à participer au programme <strong>${programName}</strong> en tant que <strong>${role}</strong>${
-          subRole ? ` (${subRole})` : ""
-        } pour l'organisation <strong>${organizationName}</strong>.</p>
-            
-            ${
-              isNewUser
-                ? `
-            <div style="background-color: #f0f8ff; padding: 15px; border-radius: 5px; margin: 20px 0;">
-              <h3 style="color: #0066cc; margin-top: 0;">Nouveau compte créé</h3>
-              <p>Un compte a été créé pour vous avec les informations suivantes :</p>
-              <p><strong>Email :</strong> ${to}</p>
-              <p><strong>Mot de passe temporaire :</strong> ${tempPassword}</p>
-              <p style="color: #ff6600;"><strong>Important :</strong> Vous devrez changer ce mot de passe lors de votre première connexion.</p>
-            </div>
-            `
-                : `
-            <p>Votre compte existant sera utilisé pour cette invitation.</p>
-            `
-            }
-            
-            <div style="text-align: center; margin: 30px 0;">
-              <a href="${acceptInvitationUrl}" 
-                 style="background-color: #007bff; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; display: inline-block;">
-                Accepter l'invitation
-              </a>
-            </div>
-            
-            <p>Ou copiez-collez ce lien dans votre navigateur :</p>
-            <p style="word-break: break-all; color: #666;">${acceptInvitationUrl}</p>
-            
-            <p>Si vous avez des questions, n'hésitez pas à nous contacter.</p>
-            <p>Cordialement,<br>L'équipe XKorin</p>
-          </div>
-        `;
-      } else {
-        emailContent = `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-            <h2 style="color: #333;">Stakeholder Invitation</h2>
-            <p>Hello ${userName},</p>
-            <p>You have been invited to participate in the program <strong>${programName}</strong> as a <strong>${role}</strong>${
-          subRole ? ` (${subRole})` : ""
-        } for the organization <strong>${organizationName}</strong>.</p>
-            
-            ${
-              isNewUser
-                ? `
-            <div style="background-color: #f0f8ff; padding: 15px; border-radius: 5px; margin: 20px 0;">
-              <h3 style="color: #0066cc; margin-top: 0;">New Account Created</h3>
-              <p>A new account has been created for you with the following information:</p>
-              <p><strong>Email:</strong> ${to}</p>
-              <p><strong>Temporary Password:</strong> ${tempPassword}</p>
-              <p style="color: #ff6600;"><strong>Important:</strong> You will need to change this password on your first login.</p>
-            </div>
-            `
-                : `
-            <p>Your existing account will be used for this invitation.</p>
-            `
-            }
-            
-            <div style="text-align: center; margin: 30px 0;">
-              <a href="${acceptInvitationUrl}" 
-                 style="background-color: #007bff; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; display: inline-block;">
-                Accept Invitation
-              </a>
-            </div>
-            
-            <p>Or copy-paste this link in your browser:</p>
-            <p style="word-break: break-all; color: #666;">${acceptInvitationUrl}</p>
-            
-            <p>If you have any questions, please don't hesitate to contact us.</p>
-            <p>Best regards,<br>The XKorin Team</p>
-          </div>
-        `;
-      }
+      // Load the Handlebars template
+      const templatePath = path.join(
+        __dirname,
+        "../templates/stakeholder-invitation-template.hbs"
+      );
+      const templateSource = fs.readFileSync(templatePath, "utf8");
+      const template = Handlebars.compile(templateSource);
+
+      // Prepare template data
+      const templateData = {
+        to,
+        userName,
+        programName,
+        role,
+        subRole,
+        organizationName,
+        invitationToken,
+        isNewUser,
+        tempPassword,
+        loginUrl,
+        acceptInvitationUrl,
+        language,
+        currentYear: new Date().getFullYear(),
+      };
+
+      // Generate HTML content from template
+      const emailContent = template(templateData);
 
       const mailOptions = {
         from: process.env.MAIL_SOURCE,
@@ -727,8 +674,8 @@ class EmailService {
         subject:
           subject ||
           (language === "fr"
-            ? `Invitation Stakeholder - ${programName}`
-            : `Stakeholder Invitation - ${programName}`),
+            ? `Invitation au programme ${programName}`
+            : `Invitation to ${programName} program`),
         html: emailContent,
       };
 
