@@ -1,0 +1,829 @@
+const CustomError = require("../exceptions/CustomError");
+const imprintService = require("../services/ImprintService");
+const logger = require("../logger");
+const ImprintRepository = require("../repositories/ImprintRepository");
+const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
+const Imprint = require("../models/Imprint");
+const Variable = require("../models/Variable");
+const Question = require("../models/Question");
+const Option = require("../models/Option");
+const Answer = require("../models/Answer");
+const Exam = require("../models/Exam");
+const { ERROR_CATALOG } = require("../utils/errorCatalog");
+const handleErrorResponse = (res, error, lang = "fr") => {
+  const statusCode = error.statusCode || 500;
+  const message =
+    error.message ||
+    (lang === "fr" ? "Une erreur est survenue" : "An error occurred");
+
+  return res.status(statusCode).json({
+    success: false,
+    message,
+  });
+};
+class ImprintController {
+  async getListImprint(req, res) {
+    try {
+      const imprints = await imprintService.getListImprint();
+
+      if (!imprints || imprints.length === 0) {
+        throw new ImprintNotFoundError(req.lang);
+      }
+
+      return res.status(200).json(imprints);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res
+          .status(500)
+          .json({ message: error.message || "An unexpected error occurred." });
+      }
+    }
+  }
+
+  async getVariableQuestions(req, res) {
+    const isoCode = req.lang;
+    const { profilId, imprintId } = req.params;
+    try {
+      const response = await imprintService.getVariablesForImprints(
+        imprintId,
+        isoCode,
+        profilId
+      );
+
+      // Send the response to the client
+      return res.status(200).send(response);
+    } catch (error) {
+      logger.error("Error when getting variable questions:", error, {
+        timestamp: new Date(),
+      });
+
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while fetching the variable questions.",
+        });
+      }
+    }
+  }
+
+  async getRemainingVariables(req, res) {
+    const isoCode = req.lang;
+    try {
+      const { profilId, subcategoryId, examId } = req.params;
+      const remainingVariables = await imprintService.getRemainingVariables(
+        subcategoryId,
+        isoCode,
+        profilId,
+        examId
+      );
+      return res.status(200).json(remainingVariables);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res
+          .status(500)
+          .json({ message: error.message || "An unexpected error occurred." });
+      }
+    }
+  }
+
+  /**
+   * Controller method to handle the full evaluation continuation request
+   *
+   * @param {Request} req - Express request object
+   * @param {Response} res - Express response object
+   */
+  async continueEvaluationFull(req, res) {
+    const isoCode = req.lang;
+    try {
+      const { imprintId, profilId, examId } = req.params;
+      const evaluationData = await imprintService.continueEvaluationFull(
+        imprintId,
+        isoCode,
+        profilId,
+        examId
+      );
+      return res.status(200).json(evaluationData);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "Error: An unexpected error occurred while retrieving evaluation data.",
+        });
+      }
+    }
+  }
+
+  async checkExamComplete(req, res) {
+    const isoCode = req.lang;
+    try {
+      const { subcategoryId, examId } = req.params;
+      const isComplete = await imprintService.isExamComplete(
+        subcategoryId,
+        examId,
+        isoCode
+      );
+      return res.status(200).json({ isComplete });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
+      }
+    }
+  }
+
+  async calculateImprintScore(req, res, next) {
+    try {
+      const { imprintId, examId } = req.params;
+      const score = await imprintService.calculateImprintScore(
+        imprintId,
+        examId
+      );
+      return res.status(200).json({ score });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
+      }
+    }
+  }
+
+  async getDashboardData(req, res, next) {
+    const isoCode = req.lang;
+    try {
+      const { examId } = req.params;
+      const dashboardData = await imprintService.buildDashboardData(
+        examId,
+        isoCode
+      );
+      return res.status(200).json(dashboardData);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
+      }
+    }
+  }
+
+  async getCertificateAndDashboard(req, res, next) {
+    const isoCode = req.lang;
+    try {
+      const { examId } = req.params;
+      const files = await imprintService.getCertificateAndDashboard(
+        examId,
+        isoCode
+      );
+      return res.status(200).json(files);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
+      }
+    }
+  }
+
+  async getConfidenceIndex(req, res, next) {
+    try {
+      const { examId } = req.params;
+      const score = await imprintService.getConfidenceIndex(examId);
+      return res.status(200).json({ score });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
+      }
+    }
+  }
+
+  async getImprintStatistics(req, res, next) {
+    try {
+      const statistics = await imprintService.getImprintStatistics();
+      return res.status(200).json(statistics);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
+      }
+    }
+  }
+
+  async getImprintsValues(req, res, next) {
+    try {
+      const { examId } = req.params;
+      const values = await imprintService.getImprintsValues(examId);
+      return res.status(200).json(values);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
+      }
+    }
+  }
+
+  async getEvolutionForInstitution(req, res, next) {
+    try {
+      const { institutionId, usagerId } = req.params;
+      const data = await imprintService.getEvolutionForInstitution(
+        institutionId,
+        usagerId
+      );
+      return res.status(200).json(data);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
+      }
+    }
+  }
+  //newwwwww
+  async getEvolutionForUsager(req, res, next) {
+    try {
+      const { usagerId } = req.params;
+      const data = await imprintService.getEvolutionForUsager(
+        usagerId,
+        req.lang
+      );
+      return res.status(200).json(data);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while checking if the exam is complete.",
+        });
+      }
+    }
+  }
+
+  //newwwwww
+  async getProgramPopulationAverage(req, res) {
+    try {
+      const { programId } = req.params;
+      const isoCode = req.lang;
+      const average = await imprintService.getProgramPopulationAverage(
+        programId,
+        isoCode
+      );
+      return res.status(200).json({ average });
+    } catch (error) {
+      handleErrorResponse(res, error, req.lang);
+    }
+  }
+  //newwwwww
+  async getProgramUserIndex(req, res) {
+    try {
+      const { programId, examId } = req.params;
+      const index = await imprintService.getUserProgramIndex(examId, programId);
+      return res.status(200).json({ index });
+    } catch (error) {
+      handleErrorResponse(res, error, req.lang);
+    }
+  }
+
+  /**
+   * Generate a certificate for a specific imprint
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async generateImprintCertificate(req, res) {
+    const isoCode = req.lang || "fr";
+    try {
+      const { examId, imprintId } = req.params;
+
+      const certificatePath = await imprintService.generateImprintCertificate(
+        examId,
+        imprintId,
+        isoCode
+      );
+
+      // Convert local path to public URL
+      const publicUrl = ImprintController.convertPathToPublicUrl(
+        certificatePath,
+        req
+      );
+
+      return res.status(200).json({
+        success: true,
+        certificatePath: publicUrl,
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            "An error occurred while generating the certificate.",
+        });
+      }
+    }
+  }
+
+  /**
+   * Convert a local file path to a public URL
+   * @param {string} filePath - Local file path
+   * @param {Request} req - Express request for getting base URL
+   * @returns {string} Public URL
+   */
+  convertPathToPublicUrl(filePath, req) {
+    // Remove leading './' and convert to public URL
+    const relativePath = filePath.replace(/^\.\//, "");
+
+    // Get the base URL from the request
+    const protocol = req.protocol;
+    const host = req.get("host");
+    const baseUrl = `${protocol}://${host}`;
+
+    return `${baseUrl}/${relativePath}`;
+  }
+
+  /**
+   * Static helper method to convert a local file path to a public URL
+   * @param {string} filePath - Local file path
+   * @param {Request} req - Express request for getting base URL
+   * @returns {string} Public URL
+   */
+  static convertPathToPublicUrl(filePath, req) {
+    // Remove leading './' and convert to public URL
+    const relativePath = filePath.replace(/^\.\//, "");
+
+    // Get the base URL from the request
+    const protocol = req.protocol;
+    const host = req.get("host");
+    const baseUrl = `${protocol}://${host}`;
+
+    return `${baseUrl}/${relativePath}`;
+  }
+
+  /**
+   * Calculate the index for a specific program
+   * @description Controller for calculating the index for a specific program
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async calculateProgramPopulationIndex(req, res) {
+    const isoCode = req.lang;
+    try {
+      const { examId, programId } = req.params;
+      const { forceInitialSave = false } = req.body;
+
+      const result = await imprintService.calculateProgramPopulationIndex(
+        examId,
+        programId || null,
+        isoCode,
+        forceInitialSave
+      );
+      return res.status(200).json(result);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while calculating the index for the program.",
+        });
+      }
+    }
+  }
+
+  /**
+   * Calculate the index for the global population
+   * @description Controller for calculating the index using all completed exams
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async calculateGlobalPopulationIndex(req, res) {
+    const isoCode = req.lang;
+    try {
+      const { examId } = req.params;
+
+      const result = await imprintService.calculateGlobalPopulationIndex(
+        examId,
+        isoCode
+      );
+      return res.status(200).json(result);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while calculating the global index.",
+        });
+      }
+    }
+  }
+
+  /**
+   * Calculate the index for the audited exams in a specific program
+   * @description Controller for calculating the index for the audited exams in a specific program
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async calculateAuditedProgramPopulationIndex(req, res) {
+    const isoCode = req.lang;
+    try {
+      const { examId, programId } = req.params;
+
+      const result =
+        await imprintService.calculateAuditedProgramPopulationIndex(
+          examId,
+          programId,
+          isoCode
+        );
+      return res.status(200).json(result);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        res.status(500).json({
+          message:
+            error.message ||
+            "An error occurred while calculating the audited program index.",
+        });
+      }
+    }
+  }
+
+  /**
+   * Generate a certificate for a specific imprint using the program data
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async generateImprintCertificateFromProgram(req, res) {
+    const isoCode = req.lang || "fr";
+    try {
+      const { examId, imprintId } = req.params;
+
+      const certificatePath =
+        await imprintService.generateImprintCertificateFromProgram(
+          examId,
+          imprintId,
+          isoCode
+        );
+
+      // Convert local path to public URL
+      const publicUrl = ImprintController.convertPathToPublicUrl(
+        certificatePath,
+        req
+      );
+
+      return res.status(200).json({
+        success: true,
+        certificatePath: publicUrl,
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            "An error occurred while generating the certificate.",
+        });
+      }
+    }
+  }
+
+  /**
+   * Generate a confidence inclusive index certificate for an exam
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async generateIndexCertificateFromProgram(req, res) {
+    const isoCode = req.lang || "fr";
+    try {
+      const { examId } = req.params;
+      const { programId } = req.body; // programId optional from the body
+
+      const certificatePath =
+        await imprintService.generateIndexCertificateFromProgram(
+          examId,
+          programId || null,
+          isoCode
+        );
+
+      // Convert local path to public URL
+      const publicUrl = ImprintController.convertPathToPublicUrl(
+        certificatePath,
+        req
+      );
+
+      return res.status(200).json({
+        success: true,
+        certificatePath: publicUrl,
+        message:
+          isoCode === "fr"
+            ? "Certificat d'indice généré avec succès"
+            : "Index certificate generated successfully",
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors de la génération du certificat d'indice."
+              : "An error occurred while generating the index certificate."),
+        });
+      }
+    }
+  }
+
+  /**
+   * Calculate population imprint for a specific exam
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async calculatePopulationImprintForExam(req, res) {
+    const isoCode = req.lang || "en";
+    try {
+      const { imprintId, examId } = req.params;
+
+      const result = await imprintService.calculateSingleImprintPopulationIndex(
+        imprintId,
+        examId,
+        isoCode
+      );
+
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors du calcul de l'empreinte de population."
+              : "An error occurred while calculating population imprint."),
+        });
+      }
+    }
+  }
+
+  /**
+   * Calculate program population index for a single specific imprint
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async calculateProgramPopulationIndexForSingleImprint(req, res) {
+    const isoCode = req.lang || "fr";
+    try {
+      const { examId, imprintId, programId } = req.params;
+
+      const result =
+        await imprintService.calculateProgramPopulationIndexForSingleImprint(
+          examId,
+          imprintId,
+          programId || null,
+          isoCode
+        );
+
+      return res.status(200).json({
+        success: true,
+        data: result,
+        message:
+          isoCode === "fr"
+            ? "Index de l'empreinte calculé avec succès"
+            : "Imprint index calculated successfully",
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors du calcul de l'index de l'empreinte."
+              : "An error occurred while calculating the imprint index."),
+        });
+      }
+    }
+  }
+
+  /**
+   * Generate an index certificate for a specific imprint (without program context)
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async generateImprintIndexCertificate(req, res) {
+    const isoCode = req.lang || "fr";
+    try {
+      const { examId, imprintId } = req.params;
+
+      const certificatePath =
+        await imprintService.generateImprintIndexCertificate(
+          examId,
+          imprintId,
+          isoCode
+        );
+
+      // Convert local path to public URL
+      const publicUrl = ImprintController.convertPathToPublicUrl(
+        certificatePath,
+        req
+      );
+
+      return res.status(200).json({
+        success: true,
+        certificatePath: publicUrl,
+        message:
+          isoCode === "fr"
+            ? "Certificat d'index d'empreinte généré avec succès"
+            : "Imprint index certificate generated successfully",
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors de la génération du certificat d'index d'empreinte."
+              : "An error occurred while generating the imprint index certificate."),
+        });
+      }
+    }
+  }
+
+  /**
+   * Generate an index certificate from exam data (without program context)
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async generateIndexCertificateFromExam(req, res) {
+    const isoCode = req.lang || "fr";
+    try {
+      const { examId } = req.params;
+
+      const certificatePath =
+        await imprintService.generateIndexCertificateFromExam(examId, isoCode);
+
+      // Convert local path to public URL
+      const publicUrl = ImprintController.convertPathToPublicUrl(
+        certificatePath,
+        req
+      );
+
+      return res.status(200).json({
+        success: true,
+        certificatePath: publicUrl,
+        message:
+          isoCode === "fr"
+            ? "Certificat d'index global généré avec succès"
+            : "Global index certificate generated successfully",
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors de la génération du certificat d'index global."
+              : "An error occurred while generating the global index certificate."),
+        });
+      }
+    }
+  }
+}
+
+module.exports = new ImprintController();

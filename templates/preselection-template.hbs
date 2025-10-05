@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="{{#if isEnglish}}en{{else}}fr{{/if}}">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{#if isEnglish}}Preselection Success{{else}}Succès de la Présélection{{/if}}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 20px auto;
+            background-color: #ffffff;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-align: center;
+            padding: 30px 20px;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .content {
+            padding: 30px;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        .greeting {
+            font-size: 18px;
+            margin-bottom: 20px;
+        }
+
+        .success-badge {
+            background-color: #28a745;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            text-align: center;
+            margin: 20px 0;
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        .program-info {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 4px solid #667eea;
+        }
+
+        .index-info {
+            background-color: #e3f2fd;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .index-score {
+            font-size: 24px;
+            font-weight: bold;
+            color: #1976d2;
+            margin: 10px 0;
+        }
+
+        .next-steps {
+            background-color: #fff3cd;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 4px solid #ffc107;
+        }
+
+        .footer {
+            background-color: #f8f9fa;
+            padding: 20px;
+            text-align: center;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 12px 24px;
+            background-color: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .btn:hover {
+            background-color: #5a6fd8;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                margin: 10px;
+                border-radius: 0;
+            }
+
+            .header {
+                padding: 20px 15px;
+            }
+
+            .content {
+                padding: 20px 15px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <img
+              src="http://185.98.139.202:4200/assets/images/logo/logo-bg-white.jpg"
+              alt="Logo Xkorin"
+              style="max-width: 180px; height: auto; margin: 0 auto 20px auto; display: block; border: 0; outline: none;"
+              border="0"
+            />
+            <h1>{{#if isEnglish}}🎉 Preselection Success!{{else}}🎉 Succès de la Présélection !{{/if}}</h1>
+        </div>
+
+        <div class="content">
+            <div class="greeting">
+                {{#if isEnglish}}
+                Hello {{participantName}},
+                {{else}}
+                Bonjour {{participantName}},
+                {{/if}}
+            </div>
+
+            <div class="success-badge">
+                {{#if isEnglish}}
+                ✅ Congratulations! You have successfully passed the preselection stage.
+                {{else}}
+                ✅ Félicitations ! Vous avez réussi l'étape de présélection.
+                {{/if}}
+            </div>
+
+            <p>
+                {{#if isEnglish}}
+                We are pleased to inform you that after completing your assessment and calculating your inclusive confidence index, 
+                you have successfully qualified for the next stage of the program.
+                {{else}}
+                Nous avons le plaisir de vous informer qu'après avoir complété votre évaluation et calculé votre indice inclusif de confiance, 
+                vous êtes qualifié(e) pour la prochaine étape du programme.
+                {{/if}}
+            </p>
+
+            <div class="program-info">
+                <h3>{{#if isEnglish}}Program Information{{else}}Informations du Programme{{/if}}</h3>
+                <p><strong>{{#if isEnglish}}Program{{else}}Programme{{/if}}:</strong> {{programName}}</p>
+                {{#if programAcronym}}
+                <p><strong>{{#if isEnglish}}Acronym{{else}}Acronyme{{/if}}:</strong> {{programAcronym}}</p>
+                {{/if}}
+            </div>
+
+            <div class="index-info">
+                <h3>{{#if isEnglish}}Your Inclusive Confidence Index{{else}}Votre Indice Inclusif de Confiance{{/if}}</h3>
+                {{#if (gte globalIndex 0)}}
+                <div class="index-score">{{globalIndex}}</div>
+                <p><strong>{{#if isEnglish}}Category{{else}}Catégorie{{/if}}:</strong> {{category}}</p>
+                {{/if}}
+                <p>
+                    {{#if isEnglish}}
+                    This index reflects your level of confidence readiness and has qualified you for the next phase.
+                    {{else}}
+                    Cet indice reflète votre niveau de préparation en matière de confiance et vous qualifie pour la phase suivante.
+                    {{/if}}
+                </p>
+            </div>
+
+            <div class="next-steps">
+                <h3>{{#if isEnglish}}Next Steps{{else}}Prochaines Étapes{{/if}}</h3>
+                <p>
+                    {{#if isEnglish}}
+                    • You will be contacted shortly with detailed information about the next phase<br>
+                    • Keep monitoring your email for further instructions<br>
+                    • Prepare for potential interviews or additional assessments<br>
+                    • Stay engaged with the program community
+                    {{else}}
+                    • Vous serez contacté(e) prochainement avec des informations détaillées sur la phase suivante<br>
+                    • Continuez à surveiller vos emails pour de nouvelles instructions<br>
+                    • Préparez-vous pour d'éventuels entretiens ou évaluations supplémentaires<br>
+                    • Restez engagé(e) avec la communauté du programme
+                    {{/if}}
+                </p>
+            </div>
+
+            <p>
+                {{#if isEnglish}}
+                Thank you for your participation and dedication. We look forward to continuing this journey with you!
+                {{else}}
+                Merci pour votre participation et votre engagement. Nous avons hâte de continuer ce voyage avec vous !
+                {{/if}}
+            </p>
+
+            <p>
+                {{#if isEnglish}}
+                Best regards,<br>
+                The {{programName}} Team
+                {{else}}
+                Cordialement,<br>
+                L'équipe {{programName}}
+                {{/if}}
+            </p>
+        </div>
+
+        <div class="footer">
+            <p>
+                {{#if isEnglish}}
+                This is an automated message. Please do not reply directly to this email.
+                {{else}}
+                Ceci est un message automatique. Veuillez ne pas répondre directement à cet email.
+                {{/if}}
+            </p>
+            <p>© {{currentYear}} Xkorin Platform</p>
+        </div>
+    </div>
+</body>
+
+</html> 
