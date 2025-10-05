@@ -22,4 +22,3 @@ deploy:
     DEPLOY_HOST: "137.74.46.148"
     DEPLOY_USER: "app"
     DEPLOY_PATH: "/app/backend"
-    # DEPLOY_PORT via CI/CD vars si besoin (défaut 22)
