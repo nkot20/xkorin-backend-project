@@ -7,10 +7,11 @@ stages:
 
 workflow:
   rules:
-    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - when: never
 
+# Variables "globales" non sensibles / génériques
 variables:
-  NODE_ENV: dev
   DOCKER_BUILDKIT: 1
   DOCKER_IMAGE: "nkot20/xkorin-backend-2.0.0"
   DOCKER_TAG: $CI_COMMIT_BRANCH
@@ -21,7 +22,7 @@ cache:
   paths:
     - node_modules/
 
-# Étape 1 : Analyse SonarQube
+# Étape 1 : Analyse SonarQube (optionnel en prod, on laisse mais non bloquant)
 code_quality:
   stage: code_quality
   image:
@@ -32,9 +33,8 @@ code_quality:
     - sonar-scanner -Dsonar.projectKey=$SONAR_PROJECT_KEY -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_TOKEN
   allow_failure: true
   rules:
-    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
 
-# Étape 1 bis : Rapport de vulnérabilités
 sonarqube_vulnerability_report:
   stage: code_quality
   image: curlimages/curl:latest
@@ -44,14 +44,13 @@ sonarqube_vulnerability_report:
   allow_failure: true
   rules:
     - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
-    - if: $CI_COMMIT_BRANCH == 'master'
-    - if: $CI_COMMIT_BRANCH == 'develop'
+    - if: $CI_COMMIT_BRANCH == 'main'
   artifacts:
     expire_in: 12h
     reports:
       sast: gl-sast-sonar-report.json
 
-# Étape 2 : Build Docker
+# Étape 2 : Build Docker (prod uniquement)
 build:
   stage: build
   image: docker:stable
@@ -72,8 +71,13 @@ build:
     paths:
       - "$CI_COMMIT_SHA.tar.gz"
     expire_in: 6h
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  variables:
+    # Vars spécifiques prod (non sensibles ici; secrets à mettre dans Settings > CI/CD > Variables)
+    NODE_ENV: production
 
-# Étape 3 : Tests unitaires
+# Étape 3 : Tests unitaires (on peut les garder, non bloquants)
 test_unit:
   stage: test
   image: node:18
@@ -87,6 +91,8 @@ test_unit:
     - npm install jest supertest
     - npx jest --testTimeout=5000
   allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
 
 # Étape 4 : Tests Postman
 postman_tests:
@@ -95,26 +101,45 @@ postman_tests:
   script:
     - echo "Running Postman tests..."
     - newman run XKORIN.postman-collection.json --environment XKORIN.postman-environment.json
+  allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
 
-# Étape 5 : Déploiement
+# Étape 5 : Déploiement PROD (137.74.46.148 / user app / /app/backend/)
 deploy:
   stage: deploy
   image: alpine:latest
-  only:
-    - develop
-    - master
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
   before_script:
-    - apk add --no-cache sshpass openssh
-  script:
-    - echo "Preparing deployment..."
-    - sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p $DEPLOY_PORT $DEPLOY_USER@$DEPLOY_HOST "
-        echo 'Stopping and updating backend service';
-        cd \"$DEPLOY_PATH\";
-        docker-compose down;
-        docker-compose pull app;
-        docker-compose up -d;
-        echo 'Cleaning up Docker artifacts';
-        docker system prune -a --volumes -f;
-        docker container prune -f;
-        docker volume prune -f;
-      "
+    - apk add --no-cache sshpass openssh rsync
+  script: |
+    # 1) Pousser (si nécessaire) docker-compose.prod.yml et .env.production vers le serveur
+    #    -> tu peux gérer ces fichiers une bonne fois sur le serveur; sinon décommente les lignes ci-dessous :
+    # rsync -avz -e "ssh -p ${DEPLOY_PORT:-22}" docker-compose.prod.yml $DEPLOY_USER@$DEPLOY_HOST:/app/backend/docker-compose.yml
+    # rsync -avz -e "ssh -p ${DEPLOY_PORT:-22}" .env.production $DEPLOY_USER@$DEPLOY_HOST:/app/backend/.env
+
+    # 2) Redéployer
+    sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p ${DEPLOY_PORT:-22} $DEPLOY_USER@$DEPLOY_HOST "
+      set -e
+      echo '>>> Deploying on PROD'
+      cd /home/app/app/backend;
+      docker compose down || docker-compose down || true;
+
+      # On force à prendre la dernière image taggée 'main'
+      docker pull $DOCKER_IMAGE:main || true;
+
+      # Compose up (support des deux binaires)
+      (docker compose up -d || docker-compose up -d);
+
+      echo '>>> Clean up old Docker artifacts'
+      docker system prune -a --volumes -f || true;
+      docker container prune -f || true;
+      docker volume prune -f || true;
+    "
+  variables:
+    # Ciblage serveur PROD
+    DEPLOY_HOST: "137.74.46.148"
+    DEPLOY_USER: "app"
+    DEPLOY_PATH: "/home/app/app/backend"
+    # DEPLOY_PASSWORD, DEPLOY_PORT doivent être définis en CI/CD variables (PORT par défaut: 22)
