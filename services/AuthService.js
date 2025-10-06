@@ -853,7 +853,7 @@ class AuthService {
         user.validationExpirationToken = new Date(Date.now() + 3600000); // 1 hour
         await user.save();
 
-        const validLink = `${process.env.RECONFIRM_ACCOUNT_LINK}/${newToken}`;
+        const validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${newToken}`;
 
         // Send the validation email
         emailService.sendMailForValidateEmail({
