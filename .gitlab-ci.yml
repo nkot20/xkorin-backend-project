@@ -40,7 +40,7 @@ code_quality:
   rules:
     - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
 
-# Étape 1 bis : Rapport de vulnérabilités Sonar (export SAST GitLab)
+# Étape 1 bis : Rapport de vulnérabilités Sonar
 sonarqube_vulnerability_report:
   stage: code_quality
   image: curlimages/curl:latest
