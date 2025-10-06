@@ -7,22 +7,23 @@ stages:
 
 workflow:
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - when: never
+    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
 
-# Variables "globales" non sensibles / génériques
 variables:
-  DOCKER_BUILDKIT: 1
+  NODE_ENV: "dev"
+  DOCKER_BUILDKIT: "1"
   DOCKER_IMAGE: "nkot20/xkorin-backend-2.0.0"
-  DOCKER_TAG: $CI_COMMIT_BRANCH
+  DOCKER_TAG: "$CI_COMMIT_BRANCH"
   SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
   GIT_DEPTH: "0"
 
+# Cache global pour accélérer les jobs Node
 cache:
+  key: "${CI_COMMIT_REF_SLUG}"
   paths:
     - node_modules/
 
-# Étape 1 : Analyse SonarQube (optionnel en prod, on laisse mais non bloquant)
+# Étape 1 : Analyse SonarQube
 code_quality:
   stage: code_quality
   image:
@@ -30,32 +31,47 @@ code_quality:
     entrypoint: [""]
   script:
     - echo "Running SonarQube analysis..."
-    - sonar-scanner -Dsonar.projectKey=$SONAR_PROJECT_KEY -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_TOKEN
+    - >
+      sonar-scanner
+      -Dsonar.projectKey="$SONAR_PROJECT_KEY"
+      -Dsonar.host.url="$SONAR_HOST_URL"
+      -Dsonar.login="$SONAR_TOKEN"
   allow_failure: true
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
 
+# Étape 1 bis : Rapport de vulnérabilités Sonar (export SAST GitLab)
 sonarqube_vulnerability_report:
   stage: code_quality
   image: curlimages/curl:latest
   script:
     - echo "Fetching SonarQube vulnerability report..."
-    - curl -u "${SONAR_TOKEN}:" "${SONAR_HOST_URL}/api/issues/gitlab_sast_export?projectKey=$SONAR_PROJECT_KEY&branch=$CI_COMMIT_BRANCH" -o gl-sast-sonar-report.json
+    - >
+      curl -sS -u "${SONAR_TOKEN}:" 
+      "${SONAR_HOST_URL}/api/issues/gitlab_sast_export?projectKey=${SONAR_PROJECT_KEY}&branch=${CI_COMMIT_BRANCH}"
+      -o gl-sast-sonar-report.json
   allow_failure: true
   rules:
     - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
-    - if: $CI_COMMIT_BRANCH == 'main'
+    - if: $CI_COMMIT_BRANCH == 'master'
+    - if: $CI_COMMIT_BRANCH == 'develop'
   artifacts:
     expire_in: 12h
     reports:
       sast: gl-sast-sonar-report.json
+    paths:
+      - gl-sast-sonar-report.json
 
-# Étape 2 : Build Docker (prod uniquement)
+# Étape 2 : Build Docker
 build:
   stage: build
   image: docker:stable
   services:
-    - docker:dind
+    - name: docker:dind
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_DRIVER: overlay2
   before_script:
     - docker login -u "$DOCKER_USER" -p "$DOCKER_PASSWORD"
     - echo "Cleaning Docker to free up space..."
@@ -64,82 +80,53 @@ build:
     - docker volume prune -f || true
   script:
     - echo "Building Docker image..."
-    - docker build -t $DOCKER_IMAGE:$DOCKER_TAG .
-    - docker push $DOCKER_IMAGE:$DOCKER_TAG
-    - tar -czf "$CI_COMMIT_SHA.tar.gz" --exclude=*.git --exclude=node_modules *
+    - docker build -t "${DOCKER_IMAGE}:${DOCKER_TAG}" .
+    - docker push "${DOCKER_IMAGE}:${DOCKER_TAG}"
+    - tar -czf "${CI_COMMIT_SHA}.tar.gz" --exclude=.git --exclude=node_modules .
   artifacts:
     paths:
-      - "$CI_COMMIT_SHA.tar.gz"
+      - "${CI_COMMIT_SHA}.tar.gz"
     expire_in: 6h
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-  variables:
-    # Vars spécifiques prod (non sensibles ici; secrets à mettre dans Settings > CI/CD > Variables)
-    NODE_ENV: production
 
-# Étape 3 : Tests unitaires (on peut les garder, non bloquants)
+# Étape 3 : Tests unitaires (Jest)
 test_unit:
   stage: test
   image: node:18
-  cache:
-    key: $CI_COMMIT_REF_SLUG
-    paths:
-      - node_modules/
   script:
     - echo "Running unit tests..."
-    - npm ci
-    - npm install jest supertest
+    - npm ci || npm i
+    - npm i -D jest supertest
     - npx jest --testTimeout=5000
   allow_failure: true
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
 
-# Étape 4 : Tests Postman
+# Étape 4 : Tests Postman (Newman)
 postman_tests:
   stage: postman_tests
   image: postman/newman:latest
   script:
     - echo "Running Postman tests..."
-    - newman run XKORIN.postman-collection.json --environment XKORIN.postman-environment.json
-  allow_failure: true
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
+    - newman run "XKORIN.postman-collection.json" --environment "XKORIN.postman-environment.json"
 
-# Étape 5 : Déploiement PROD (137.74.46.148 / user app / /app/backend/)
+# Étape 5 : Déploiement
 deploy:
   stage: deploy
   image: alpine:latest
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
+  only:
+    - develop
+    - master
   before_script:
-    - apk add --no-cache sshpass openssh rsync
-  script: |
-    # 1) Pousser (si nécessaire) docker-compose.prod.yml et .env.production vers le serveur
-    #    -> tu peux gérer ces fichiers une bonne fois sur le serveur; sinon décommente les lignes ci-dessous :
-    # rsync -avz -e "ssh -p ${DEPLOY_PORT:-22}" docker-compose.prod.yml $DEPLOY_USER@$DEPLOY_HOST:/app/backend/docker-compose.yml
-    # rsync -avz -e "ssh -p ${DEPLOY_PORT:-22}" .env.production $DEPLOY_USER@$DEPLOY_HOST:/app/backend/.env
-
-    # 2) Redéployer
-    sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p ${DEPLOY_PORT:-22} $DEPLOY_USER@$DEPLOY_HOST "
-      set -e
-      echo '>>> Deploying on PROD'
-      cd /home/app/app/backend;
-      docker compose down || docker-compose down || true;
-
-      # On force à prendre la dernière image taggée 'main'
-      docker pull $DOCKER_IMAGE:main || true;
-
-      # Compose up (support des deux binaires)
-      (docker compose up -d || docker-compose up -d);
-
-      echo '>>> Clean up old Docker artifacts'
-      docker system prune -a --volumes -f || true;
-      docker container prune -f || true;
-      docker volume prune -f || true;
-    "
-  variables:
-    # Ciblage serveur PROD
-    DEPLOY_HOST: "137.74.46.148"
-    DEPLOY_USER: "app"
-    DEPLOY_PATH: "/home/app/app/backend"
-    # DEPLOY_PASSWORD, DEPLOY_PORT doivent être définis en CI/CD variables (PORT par défaut: 22)
+    - apk add --no-cache sshpass openssh
+  script:
+    - echo "Preparing deployment..."
+    - |
+      sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "
+        echo 'Stopping and updating backend service';
+        cd \"$DEPLOY_PATH\";
+        docker-compose down;
+        docker-compose pull app;
+        docker-compose up -d;
+        echo 'Cleaning up Docker artifacts';
+        docker system prune -a --volumes -f || true;
+        docker container prune -f || true;
+        docker volume prune -f || true;
+      "
