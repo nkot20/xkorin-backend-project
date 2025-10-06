@@ -154,4 +154,4 @@ deploy:
     DEPLOY_HOST: "137.74.46.148"
     DEPLOY_USER: "app"
     DEPLOY_PATH: "/home/app/app/backend"
-    # DEPLOY_PASSWORD / DEPLOY_PORT à définir dans CI/CD (PORT défaut 22)
+    # DEPLOY_PASSWORD / DEPLOY_PORT à définir dans CI/CD 
