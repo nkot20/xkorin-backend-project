@@ -850,7 +850,7 @@ class AuthService {
           user.keycloakId
         );
         user.validationToken = newToken;
-        user.validationExpirationToken = new Date(Date.now() + 3600000); // 1 hour
+        user.validationExpirationToken = new Date(Date.now() + 3600000); 
         await user.save();
 
         const validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${newToken}`;
