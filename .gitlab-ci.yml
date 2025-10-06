@@ -135,9 +135,10 @@ deploy:
     # sed -i '/^version:/d' docker-compose.yml || true
 
     echo ">>> Stop/Update"
-    docker compose down || docker-compose down || true
+    docker compose down || true
     docker pull "$DOCKER_IMAGE:$DOCKER_TAG" || true
-    (docker compose up -d || docker-compose up -d)
+    docker compose up -d
+
 
     echo ">>> Sanity check API"
     sleep 3
