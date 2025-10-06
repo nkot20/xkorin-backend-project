@@ -1,4 +1,8 @@
 stages:
+  - code_quality
+  - build
+  - test
+  - postman_tests
   - deploy
 
 workflow:
@@ -6,48 +10,149 @@ workflow:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - when: never
 
+# Variables CI génériques (pas de secrets ici)
 variables:
-  # Valeurs côté CI; DOCKER_TAG=main si pipeline déclenché sur main
+  DOCKER_BUILDKIT: 1
   DOCKER_IMAGE: "nkot20/xkorin-backend-2.0.0"
   DOCKER_TAG: $CI_COMMIT_BRANCH
+  SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
+  GIT_DEPTH: "0"
 
+cache:
+  paths:
+    - node_modules/
+
+# --------- 1) Qualité (optionnel/non bloquant) ----------
+code_quality:
+  stage: code_quality
+  image:
+    name: sonarsource/sonar-scanner-cli:11
+    entrypoint: [""]
+  script:
+    - echo "Running SonarQube analysis..."
+    - sonar-scanner -Dsonar.projectKey=$SONAR_PROJECT_KEY -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_TOKEN
+  allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+sonarqube_vulnerability_report:
+  stage: code_quality
+  image: curlimages/curl:latest
+  script:
+    - echo "Fetching SonarQube vulnerability report..."
+    - curl -u "${SONAR_TOKEN}:" "${SONAR_HOST_URL}/api/issues/gitlab_sast_export?projectKey=$SONAR_PROJECT_KEY&branch=$CI_COMMIT_BRANCH" -o gl-sast-sonar-report.json
+  allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH == 'main'
+  artifacts:
+    expire_in: 12h
+    reports:
+      sast: gl-sast-sonar-report.json
+
+# --------- 2) Build & Push Docker (prod) ----------
+build:
+  stage: build
+  image: docker:stable
+  services:
+    - docker:dind
+  before_script:
+    - docker login -u "$DOCKER_USER" -p "$DOCKER_PASSWORD"
+    - echo "Cleaning Docker to free up space..."
+    - docker system prune -a --volumes -f || true
+    - docker container prune -f || true
+    - docker volume prune -f || true
+  script:
+    - echo "Building Docker image..."
+    - docker build --build-arg NODE_ENV=production -t $DOCKER_IMAGE:$DOCKER_TAG .
+    - docker push $DOCKER_IMAGE:$DOCKER_TAG
+    - tar -czf "$CI_COMMIT_SHA.tar.gz" --exclude=*.git --exclude=node_modules *
+  artifacts:
+    paths:
+      - "$CI_COMMIT_SHA.tar.gz"
+    expire_in: 6h
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  variables:
+    NODE_ENV: production
+
+# --------- 3) Tests unitaires (non bloquants) ----------
+test_unit:
+  stage: test
+  image: node:18
+  cache:
+    key: $CI_COMMIT_REF_SLUG
+    paths:
+      - node_modules/
+  script:
+    - echo "Running unit tests..."
+    - npm ci
+    - npm install jest supertest
+    - npx jest --testTimeout=5000
+  allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+# --------- 4) Tests Postman (non bloquants) ----------
+postman_tests:
+  stage: postman_tests
+  image: postman/newman:latest
+  script:
+    - echo "Running Postman tests..."
+    - newman run XKORIN.postman-collection.json --environment XKORIN.postman-environment.json
+  allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+# --------- 5) Déploiement PROD ----------
 deploy:
   stage: deploy
   image: alpine:latest
   environment:
-    name: production
+    name: production          # => utilisera les variables scope "production"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      when: on_success
   before_script:
     - apk add --no-cache sshpass openssh curl
   script: |
-    # On passe DOCKER_IMAGE/DOCKER_TAG à la session distante via 'export ... ; bash -s'
+    # Passe les variables CI dans la session distante (sinon set -u casse)
     sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p ${DEPLOY_PORT:-22} "$DEPLOY_USER@$DEPLOY_HOST" \
       "export DOCKER_IMAGE='${DOCKER_IMAGE:-nkot20/xkorin-backend-2.0.0}'; export DOCKER_TAG='${DOCKER_TAG:-main}'; bash -s" << 'REMOTE'
     set -euo pipefail
 
     DEPLOY_PATH="/home/app/app/backend"
 
+    # Dossier & prérequis
     mkdir -p "$DEPLOY_PATH/certs"
     cd "$DEPLOY_PATH"
 
-    # Vérifs claires (échoue si manquant)
+    # Vérifs explicites (échec clair si manquants)
     [ -f ".env.production" ] || { echo "ERROR: .env.production manquant dans $DEPLOY_PATH"; exit 42; }
     [ -f "docker-compose.yml" ] || { echo "ERROR: docker-compose.yml manquant dans $DEPLOY_PATH"; exit 43; }
+
+    # (Option) Retirer la clé 'version:' obsolète si encore présente dans docker-compose.yml
+    # sed -i '/^version:/d' docker-compose.yml || true
 
     echo ">>> Stop/Update"
     docker compose down || docker-compose down || true
     docker pull "$DOCKER_IMAGE:$DOCKER_TAG" || true
     (docker compose up -d || docker-compose up -d)
 
-    echo ">>> Sanity check API (optionnel)"
+    echo ">>> Sanity check API"
     sleep 3
     curl -sf http://127.0.0.1:4005/health >/dev/null || echo "Health endpoint non disponible (ok si non implémenté)"
+
+    echo ">>> Cleanup"
+    docker system prune -a --volumes -f || true
+    docker container prune -f || true
+    docker volume prune -f || true
 
     echo ">>> Done"
     REMOTE
   variables:
+    # Ciblage serveur PROD (mêmes clés que DEV ; valeurs scope 'production')
     DEPLOY_HOST: "137.74.46.148"
     DEPLOY_USER: "app"
     DEPLOY_PATH: "/home/app/app/backend"
-    # DEPLOY_PASSWORD / DEPLOY_PORT définies dans CI/CD (scope production)
+    # DEPLOY_PASSWORD / DEPLOY_PORT à définir dans CI/CD (PORT défaut 22)
