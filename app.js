@@ -4,6 +4,7 @@ const path = require("path");
 const cookieParser = require("cookie-parser");
 const passport = require("passport");
 const expressWaf = require("express-waf");
+const statusMonitor = require("express-status-monitor");
 
 const bodyParser = require("body-parser");
 const mongoose = require("mongoose");
@@ -38,6 +39,39 @@ mongoose.set("debug", true);
 
 const app = express();
 logger.info("🚀 Starting XKorin Backend Application...");
+
+// Configure express-status-monitor
+app.use(statusMonitor({
+  title: 'XKorin Backend Status',
+  path: '/status',
+  spans: [{
+    interval: 1,     // Every second
+    retention: 60    // Keep 60 datapoints (60 seconds)
+  }, {
+    interval: 5,     // Every 5 seconds
+    retention: 60    // Keep 60 datapoints (5 minutes)
+  }, {
+    interval: 15,    // Every 15 seconds
+    retention: 60    // Keep 60 datapoints (15 minutes)
+  }],
+  chartVisibility: {
+    cpu: true,
+    mem: true,
+    load: true,
+    heap: true,
+    responseTime: true,
+    rps: true,
+    statusCodes: true
+  },
+  healthChecks: [{
+    protocol: 'http',
+    host: 'localhost',
+    path: '/health',
+    port: process.env.PORT || '4005'
+  }],
+  ignoreStartsWith: '/health'
+}));
+logger.info("✅ Express Status Monitor configured at /status");
 
 app.use(
   cors({
