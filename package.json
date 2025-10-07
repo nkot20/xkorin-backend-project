@@ -42,6 +42,7 @@
     "express-form-data": "^2.0.17",
     "express-parse-multipart": "^1.1.2",
     "express-session": "^1.18.1",
+    "express-status-monitor": "^1.3.4",
     "express-waf": "^0.1.6",
     "express-winston": "^4.2.0",
     "firebase-admin": "^13.4.0",
@@ -86,14 +87,14 @@
     "sharp": "^0.33.5",
     "snowflake-sdk": "^1.6.22",
     "stripe": "^11.10.0",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.0",
     "twilio": "^3.75.0",
     "util": "^0.12.4",
     "uuid": "^8.3.2",
     "validator": "^13.7.0",
     "winston": "^3.17.0",
-    "winston-daily-rotate-file": "^4.7.1",
-    "swagger-ui-express": "^5.0.0",
-    "swagger-jsdoc": "^6.2.8"
+    "winston-daily-rotate-file": "^4.7.1"
   },
   "devDependencies": {
     "@shelf/jest-mongodb": "^4.3.2",
