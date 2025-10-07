@@ -423,10 +423,8 @@ class ImprintController {
     // Remove leading './' and convert to public URL
     const relativePath = filePath.replace(/^\.\//, "");
 
-    // Get the base URL from the request
-    const protocol = req.protocol;
-    const host = req.get("host");
-    const baseUrl = `${protocol}://${host}`;
+    // Use API_URL from environment if available, otherwise fallback to request host
+    const baseUrl = process.env.API_URL || `${req.protocol}://${req.get("host")}`;
 
     return `${baseUrl}/${relativePath}`;
   }
@@ -441,10 +439,8 @@ class ImprintController {
     // Remove leading './' and convert to public URL
     const relativePath = filePath.replace(/^\.\//, "");
 
-    // Get the base URL from the request
-    const protocol = req.protocol;
-    const host = req.get("host");
-    const baseUrl = `${protocol}://${host}`;
+    // Use API_URL from environment if available, otherwise fallback to request host
+    const baseUrl = process.env.API_URL || `${req.protocol}://${req.get("host")}`;
 
     return `${baseUrl}/${relativePath}`;
   }

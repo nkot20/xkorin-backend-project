@@ -3287,10 +3287,33 @@ class ImprintRepository {
       if (!exam) {
         throw new Error(`Exam not found with ID: ${examId}`);
       }
-      const usagerId = exam.usagerId;
-      const usagers = await usager.findById(usagerId);
-      if (!usagers) {
-        throw new Error(`Usager not found for exam: ${examId}`);
+
+      // Get user from CorporateProject and UserOrganisation (new architecture)
+      let user = null;
+      let userOrganisation = null;
+
+      if (exam.corporateProjectId) {
+        const corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        );
+
+        if (corporateProject && corporateProject.userOrganisationId) {
+          const userOrgId = Array.isArray(corporateProject.userOrganisationId)
+            ? corporateProject.userOrganisationId[0]
+            : corporateProject.userOrganisationId;
+
+          userOrganisation = await UserOrganisation.findById(userOrgId).populate(
+            "user_id"
+          );
+
+          if (userOrganisation && userOrganisation.user_id) {
+            user = userOrganisation.user_id;
+          }
+        }
+      }
+
+      if (!user) {
+        throw new Error(`User not found for exam: ${examId}`);
       }
 
       // Calculate the imprint score
@@ -3453,7 +3476,7 @@ class ImprintRepository {
       const qrCodeData = {
         examId,
         imprintId,
-        usagerId: usagers._id,
+        userId: user._id,
         verified: true,
         date: new Date().toISOString(),
         verificationCode,
@@ -3465,7 +3488,6 @@ class ImprintRepository {
         currentDate,
         templateData.certificationPeriod || 12
       );
-      const usargerName = await UsagerRepository.getUsagerById(usagers._id);
 
       // Prepare data for the template by combining template data with specific certificate data
       const certificateData = {
@@ -3480,7 +3502,7 @@ class ImprintRepository {
           coordinatorSignature || templateData.coordinatorSignature,
         bandeImage: bandImage || "",
         patternHumanBet: patternHumanBetBase64,
-        recipientName: usargerName.user_id[0].name,
+        recipientName: user?.name || "Name not available",
         imprintName: imprint.name || "Training Imprint",
         imprintType: imprint.type || "",
         category: category.toUpperCase(), // EXPLORER, BRONZE, SILVER, etc.
@@ -4076,7 +4098,7 @@ class ImprintRepository {
 
       return outputPath;
     } catch (error) {
-      logger.error(`Errir in generate certificate: ${error.message}`);
+      logger.error(`Error in generate certificate: ${error.message}`);
       throw error;
     }
   }
