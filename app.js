@@ -222,6 +222,11 @@ app.use(
     swaggerUi.setup(swaggerSpec, { explorer: true })
 );
 
+// Health check endpoint
+app.get('/xkorin/api/v1/status', (req, res) => {
+  res.json({ ok: true, message: 'Backend running' });
+});
+
 // Catch 404 and forward to error handler
 app.use(errorHandler);
 
