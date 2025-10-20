@@ -813,18 +813,38 @@ class ProgramService {
         throw new NoOpenProgramsFoundError();
       }
 
-      // Format the programs to include only required information
+      // Format the programs to include all information from the Program model
       const formattedPrograms = programs.map((program) => ({
         id: program._id,
+        _id: program._id,
+        imprintIds: program.imprintIds || [],
         name: program.name,
-        status: program.status,
         acronym: program.acronym || "",
+        category: program.category,
         description: program.description || "",
-        numberOfParticipants: program.numberOfParticipants,
-        amount: program.amount,
+        generalObjective: program.generalObjective || "",
+        specificObjectives: program.specificObjectives || [],
+        totalAmountAllocated: program.totalAmountAllocated,
+        currency: program.currency,
+        participantCount: program.participantCount,
+        location: program.location || [],
+        // eligibility: program.eligibility,
+        // criteriaAssessmentIds: program.criteriaAssessmentIds,
+        archived: program.archived || false,
+        amount: program.amount || 0,
+        numberOfParticipants: program.numberOfParticipants || 0,
+        status: program.status,
+        aim: program.aim,
+        startDate: program.startDate,
         endDate: program.endDate,
         logoProgram: program.logoProgram,
-        specificObjectives: program.specificObjectives || "",
+        executionLocation: program.executionLocation,
+        numberOfEvaluationsForParticipant:
+          program.numberOfEvaluationsForParticipant || 0,
+        code: program.code,
+        createdAt: program.createdAt,
+        updatedAt: program.updatedAt,
+        // Legacy fields if they exist
         projectManagerName: program.projectManagerName || "",
         coordinatorName: program.coordinatorName || "",
         generalObjectives: program.generalObjectives || "",
@@ -1113,7 +1133,9 @@ class ProgramService {
       }));
 
       // Find current phase and step based on active status
-      const currentPhaseAndStep = this.findCurrentPhaseAndStep(formattedProgramSteps);
+      const currentPhaseAndStep = this.findCurrentPhaseAndStep(
+        formattedProgramSteps
+      );
 
       // Build complete response
       const result = {
@@ -1197,11 +1219,13 @@ class ProgramService {
     let currentStep = null;
 
     // Sort steps by start date to ensure proper order
-    const sortedSteps = programSteps.sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
+    const sortedSteps = programSteps.sort(
+      (a, b) => new Date(a.startDate) - new Date(b.startDate)
+    );
 
     // Find the current active step or the next pending step
     for (const programStep of sortedSteps) {
-      if (programStep.status === 'active') {
+      if (programStep.status === "active") {
         currentStep = {
           _id: programStep._id,
           stepId: programStep.step?._id,
@@ -1211,16 +1235,18 @@ class ProgramService {
           status: programStep.status,
           startDate: programStep.startDate,
           endDate: programStep.endDate,
-          durationInDays: programStep.durationInDays
+          durationInDays: programStep.durationInDays,
         };
-        
-        currentPhase = programStep.step?.phase ? {
-          _id: programStep.step.phase._id,
-          phaseName: programStep.step.phase.name,
-          phaseNumber: programStep.step.phase.phaseNumber,
-          phaseDescription: programStep.step.phase.description
-        } : null;
-        
+
+        currentPhase = programStep.step?.phase
+          ? {
+              _id: programStep.step.phase._id,
+              phaseName: programStep.step.phase.name,
+              phaseNumber: programStep.step.phase.phaseNumber,
+              phaseDescription: programStep.step.phase.description,
+            }
+          : null;
+
         break;
       }
     }
@@ -1228,7 +1254,7 @@ class ProgramService {
     // If no active step found, find the first pending step
     if (!currentStep) {
       for (const programStep of sortedSteps) {
-        if (programStep.status === 'pending') {
+        if (programStep.status === "pending") {
           currentStep = {
             _id: programStep._id,
             stepId: programStep.step?._id,
@@ -1238,16 +1264,18 @@ class ProgramService {
             status: programStep.status,
             startDate: programStep.startDate,
             endDate: programStep.endDate,
-            durationInDays: programStep.durationInDays
+            durationInDays: programStep.durationInDays,
           };
-          
-          currentPhase = programStep.step?.phase ? {
-            _id: programStep.step.phase._id,
-            phaseName: programStep.step.phase.name,
-            phaseNumber: programStep.step.phase.phaseNumber,
-            phaseDescription: programStep.step.phase.description
-          } : null;
-          
+
+          currentPhase = programStep.step?.phase
+            ? {
+                _id: programStep.step.phase._id,
+                phaseName: programStep.step.phase.name,
+                phaseNumber: programStep.step.phase.phaseNumber,
+                phaseDescription: programStep.step.phase.description,
+              }
+            : null;
+
           break;
         }
       }
@@ -1255,7 +1283,7 @@ class ProgramService {
 
     return {
       currentPhase,
-      currentStep
+      currentStep,
     };
   }
 
@@ -1289,14 +1317,11 @@ class ProgramService {
       const program = await Program.findById(programProject.programId)
         .populate({
           path: "eligibility.criteria",
-          populate: [
-            { path: "standardFieldId" },
-            { path: "optionId" }
-          ]
+          populate: [{ path: "standardFieldId" }, { path: "optionId" }],
         })
         .populate({
           path: "criteriaAssessmentIds.criteria",
-          populate: { path: "optionId" }
+          populate: { path: "optionId" },
         })
         .lean();
 
@@ -1307,10 +1332,10 @@ class ProgramService {
       // Get UserOrganisation information instead of usager
       const CorporateProject = require("../models/CorporateProject");
       const UserOrganisation = require("../models/UserOrganisation");
-      
+
       // Find which UserOrganisation owns this project
       const corporateProject = await CorporateProject.findOne({
-        projectId: { $in: [programProject.projectId] }
+        projectId: { $in: [programProject.projectId] },
       }).lean();
 
       let participant = null;
@@ -1319,24 +1344,24 @@ class ProgramService {
 
       if (corporateProject && corporateProject.userOrganisationId) {
         // Get the first userOrganisationId (since it's an array)
-        const userOrgId = Array.isArray(corporateProject.userOrganisationId) 
-          ? corporateProject.userOrganisationId[0] 
+        const userOrgId = Array.isArray(corporateProject.userOrganisationId)
+          ? corporateProject.userOrganisationId[0]
           : corporateProject.userOrganisationId;
 
         userOrganisation = await UserOrganisation.findById(userOrgId)
-          .populate('user_id')
-          .populate('organisation_id')
+          .populate("user_id")
+          .populate("organisation_id")
           .lean();
 
         if (userOrganisation && userOrganisation.user_id) {
           user = userOrganisation.user_id;
-          
+
           // Find participant based on user's email
           if (user && user.email) {
             const Participant = require("../models/Participant");
-            participant = await Participant.findOne({ 
-              email: user.email.toLowerCase(), 
-              programId: program._id 
+            participant = await Participant.findOne({
+              email: user.email.toLowerCase(),
+              programId: program._id,
             }).lean();
           }
         }
@@ -1353,34 +1378,42 @@ class ProgramService {
         const programCreator = await ProgIntActors.findOne({
           ProgramId: program._id,
           creator: true,
-          status: "active"
+          status: "active",
         })
-        .populate({
-          path: 'UserOrganisationId',
-          populate: {
-            path: 'organisation_id'
-          }
-        })
-        .lean();
+          .populate({
+            path: "UserOrganisationId",
+            populate: {
+              path: "organisation_id",
+            },
+          })
+          .lean();
 
-        if (programCreator && programCreator.UserOrganisationId && programCreator.UserOrganisationId.organisation_id) {
+        if (
+          programCreator &&
+          programCreator.UserOrganisationId &&
+          programCreator.UserOrganisationId.organisation_id
+        ) {
           institution = programCreator.UserOrganisationId.organisation_id;
           institutionName = institution.name || "Unknown Institution";
         } else {
           // Fallback: try to find any active stakeholder with an organization
           const anyStakeholder = await ProgIntActors.findOne({
             ProgramId: program._id,
-            status: "active"
+            status: "active",
           })
-          .populate({
-            path: 'UserOrganisationId',
-            populate: {
-              path: 'organisation_id'
-            }
-          })
-          .lean();
+            .populate({
+              path: "UserOrganisationId",
+              populate: {
+                path: "organisation_id",
+              },
+            })
+            .lean();
 
-          if (anyStakeholder && anyStakeholder.UserOrganisationId && anyStakeholder.UserOrganisationId.organisation_id) {
+          if (
+            anyStakeholder &&
+            anyStakeholder.UserOrganisationId &&
+            anyStakeholder.UserOrganisationId.organisation_id
+          ) {
             institution = anyStakeholder.UserOrganisationId.organisation_id;
             institutionName = institution.name || "Unknown Institution";
           }
@@ -1390,47 +1423,52 @@ class ProgramService {
         const allStakeholders = await ProgIntActors.find({
           ProgramId: program._id,
           status: "active",
-          isActive: true
+          isActive: true,
         })
-        .populate({
-          path: 'UserOrganisationId',
-          populate: [
-            {
-              path: 'organisation_id',
-              select: 'name logoUrl type'
-            },
-            {
-              path: 'user_id',
-              select: 'name email avatar'
-            }
-          ]
-        })
-        .sort({ role: 1, createdAt: 1 })
-        .lean();
+          .populate({
+            path: "UserOrganisationId",
+            populate: [
+              {
+                path: "organisation_id",
+                select: "name logoUrl type",
+              },
+              {
+                path: "user_id",
+                select: "name email avatar",
+              },
+            ],
+          })
+          .sort({ role: 1, createdAt: 1 })
+          .lean();
 
-        stakeholders = allStakeholders.map(stakeholder => ({
+        stakeholders = allStakeholders.map((stakeholder) => ({
           _id: stakeholder._id,
           role: stakeholder.role,
           creator: stakeholder.creator || false,
           status: stakeholder.status,
           activationDate: stakeholder.activationDate,
           acceptedAt: stakeholder.acceptedAt,
-          user: stakeholder.UserOrganisationId?.user_id ? {
-            _id: stakeholder.UserOrganisationId.user_id._id,
-            name: stakeholder.UserOrganisationId.user_id.name,
-            email: stakeholder.UserOrganisationId.user_id.email,
-            avatar: stakeholder.UserOrganisationId.user_id.avatar
-          } : null,
-          organisation: stakeholder.UserOrganisationId?.organisation_id ? {
-            _id: stakeholder.UserOrganisationId.organisation_id._id,
-            name: stakeholder.UserOrganisationId.organisation_id.name,
-            logoUrl: stakeholder.UserOrganisationId.organisation_id.logoUrl,
-            type: stakeholder.UserOrganisationId.organisation_id.type
-          } : null
+          user: stakeholder.UserOrganisationId?.user_id
+            ? {
+                _id: stakeholder.UserOrganisationId.user_id._id,
+                name: stakeholder.UserOrganisationId.user_id.name,
+                email: stakeholder.UserOrganisationId.user_id.email,
+                avatar: stakeholder.UserOrganisationId.user_id.avatar,
+              }
+            : null,
+          organisation: stakeholder.UserOrganisationId?.organisation_id
+            ? {
+                _id: stakeholder.UserOrganisationId.organisation_id._id,
+                name: stakeholder.UserOrganisationId.organisation_id.name,
+                logoUrl: stakeholder.UserOrganisationId.organisation_id.logoUrl,
+                type: stakeholder.UserOrganisationId.organisation_id.type,
+              }
+            : null,
         }));
-
       } catch (error) {
-        logger.warn(`Could not fetch institution/stakeholders information for program ${program._id}: ${error.message}`);
+        logger.warn(
+          `Could not fetch institution/stakeholders information for program ${program._id}: ${error.message}`
+        );
         // Keep defaults: institution = null, institutionName = "Unknown Institution", stakeholders = []
       }
 
@@ -1438,14 +1476,16 @@ class ProgramService {
       const ProgramStep = require("../models/ProgramStep");
       const programSteps = await ProgramStep.find({ programId: program._id })
         .populate({
-          path: 'step',
+          path: "step",
           populate: {
-            path: 'phaseId'
-          }
+            path: "phaseId",
+          },
         })
         .sort({ startDate: 1 });
 
-      logger.info(`Found ${programSteps.length} ProgramSteps for program ${program._id}`);
+      logger.info(
+        `Found ${programSteps.length} ProgramSteps for program ${program._id}`
+      );
 
       // Map to store phase information by ID
       const phaseInfoMap = {};
@@ -1454,7 +1494,7 @@ class ProgramService {
       programSteps.forEach((programStep) => {
         if (programStep.step && programStep.step.phaseId) {
           const phaseId = programStep.step.phaseId._id.toString();
-          
+
           // Store phase info
           if (!phaseInfoMap[phaseId]) {
             phaseInfoMap[phaseId] = {
@@ -1499,14 +1539,18 @@ class ProgramService {
         const phaseSteps = stepsByPhase[phaseId] || [];
 
         // Determine phase status based on step statuses
-        let phaseStatus = 'pending';
-        const hasActiveStep = phaseSteps.some(step => step.status === 'active');
-        const allCompleted = phaseSteps.length > 0 && phaseSteps.every(step => step.status === 'completed');
-        
+        let phaseStatus = "pending";
+        const hasActiveStep = phaseSteps.some(
+          (step) => step.status === "active"
+        );
+        const allCompleted =
+          phaseSteps.length > 0 &&
+          phaseSteps.every((step) => step.status === "completed");
+
         if (hasActiveStep) {
-          phaseStatus = 'in progress';
+          phaseStatus = "in progress";
         } else if (allCompleted) {
-          phaseStatus = 'completed';
+          phaseStatus = "completed";
         }
 
         // Format steps for this phase
@@ -1515,7 +1559,7 @@ class ProgramService {
           name: step.name,
           description: step.description,
           status: step.status,
-          isCurrentStep: step.status === 'active',
+          isCurrentStep: step.status === "active",
           number: step.number,
           startDate: step.startDate,
           endDate: step.endDate,
@@ -1530,7 +1574,7 @@ class ProgramService {
           number: phaseInfo.number,
           status: phaseStatus,
           steps: formattedSteps,
-          isCurrentPhase: phaseStatus === 'in progress',
+          isCurrentPhase: phaseStatus === "in progress",
           startDate: phaseInfo.startDate,
           endDate: phaseInfo.endDate,
           createdAt: phaseInfo.createdAt,
@@ -1546,14 +1590,14 @@ class ProgramService {
       currentStep = null;
 
       if (currentPhase && currentPhase.steps.length > 0) {
-        currentStep = currentPhase.steps.find(
-          (s) => s.status === 'active'
-        );
+        currentStep = currentPhase.steps.find((s) => s.status === "active");
         if (currentStep) {
           currentStep.isCurrentStep = true;
         } else {
           // If no active step is found, mark the first pending step
-          const firstPendingStep = currentPhase.steps.find(s => s.status === 'pending');
+          const firstPendingStep = currentPhase.steps.find(
+            (s) => s.status === "pending"
+          );
           if (firstPendingStep) {
             firstPendingStep.isCurrentStep = true;
             currentStep = firstPendingStep;
@@ -1563,7 +1607,9 @@ class ProgramService {
 
       // Fallback: If no current phase found, check if we have phases and use the first one
       if (!currentPhase && phases.length > 0) {
-        logger.warn(`No active phase found for program ${program._id}, using first phase as fallback`);
+        logger.warn(
+          `No active phase found for program ${program._id}, using first phase as fallback`
+        );
         currentPhase = phases[0];
         if (currentPhase.steps && currentPhase.steps.length > 0) {
           currentStep = currentPhase.steps[0];
@@ -1571,7 +1617,11 @@ class ProgramService {
         }
       }
 
-      logger.info(`Current phase: ${currentPhase ? currentPhase.name : 'None'}, Current step: ${currentStep ? currentStep.name : 'None'}`);
+      logger.info(
+        `Current phase: ${
+          currentPhase ? currentPhase.name : "None"
+        }, Current step: ${currentStep ? currentStep.name : "None"}`
+      );
 
       // Get criteria from the populated program
       const criteriaEligibility = program.eligibility?.criteria || [];
@@ -1721,7 +1771,7 @@ class ProgramService {
         throw error;
       }
       // Log the error
-      
+
       logger.error("Error in getCandidatureDetail:", error);
       // Wrap other errors
       throw new CandidaturesFetchFailedError();
@@ -1736,15 +1786,19 @@ class ProgramService {
    */
   getApplicationStatus(programProject, phases) {
     // Simple status logic - you can enhance this based on your business rules
-    const hasActivePhase = phases.some(phase => phase.status === 'in progress');
-    const allPhasesCompleted = phases.length > 0 && phases.every(phase => phase.status === 'completed');
-    
+    const hasActivePhase = phases.some(
+      (phase) => phase.status === "in progress"
+    );
+    const allPhasesCompleted =
+      phases.length > 0 &&
+      phases.every((phase) => phase.status === "completed");
+
     if (allPhasesCompleted) {
-      return 'completed';
+      return "completed";
     } else if (hasActivePhase) {
-      return 'in_progress';
+      return "in_progress";
     } else {
-      return 'pending';
+      return "pending";
     }
   }
 
@@ -2441,7 +2495,9 @@ class ProgramService {
 
       // 2. Get user organizations IDs
       const userOrgIds = userOrgs.map((uo) => uo._id);
-      logger.info(`Found ${userOrgIds.length} user organizations for user: ${userId}`);
+      logger.info(
+        `Found ${userOrgIds.length} user organizations for user: ${userId}`
+      );
 
       // 3. Get projects owned by these user organizations
       const corpLinks = await CorporateProject.find({
@@ -2672,16 +2728,20 @@ class ProgramService {
    */
   async getAllUserCandidaturesByUserOrganisation(userOrganisationId) {
     try {
-      logger.info(`Getting all candidatures for user organisation: ${userOrganisationId}`);
+      logger.info(
+        `Getting all candidatures for user organisation: ${userOrganisationId}`
+      );
 
       // 1. Validate userOrganisationId
       if (!mongoose.Types.ObjectId.isValid(userOrganisationId)) {
-        throw new Error('Invalid UserOrganisation ID format');
+        throw new Error("Invalid UserOrganisation ID format");
       }
 
       // 2. Check if UserOrganisation exists
       const UserOrganisation = require("../models/UserOrganisation");
-      const userOrg = await UserOrganisation.findById(userOrganisationId).lean();
+      const userOrg = await UserOrganisation.findById(
+        userOrganisationId
+      ).lean();
       if (!userOrg) {
         logger.info(`UserOrganisation not found: ${userOrganisationId}`);
         return [];
@@ -2705,11 +2765,15 @@ class ProgramService {
       ];
 
       if (projectIds.length === 0) {
-        logger.info(`No projects found for user organisation: ${userOrganisationId}`);
+        logger.info(
+          `No projects found for user organisation: ${userOrganisationId}`
+        );
         return [];
       }
 
-      logger.info(`Found ${projectIds.length} projects for user organisation: ${userOrganisationId}`);
+      logger.info(
+        `Found ${projectIds.length} projects for user organisation: ${userOrganisationId}`
+      );
 
       // 4. Get program-projects for these projects
       const programProjects = await ProgramProject.find({
@@ -2717,7 +2781,9 @@ class ProgramService {
       });
 
       if (!programProjects || programProjects.length === 0) {
-        logger.info(`No program projects found for user organisation: ${userOrganisationId}`);
+        logger.info(
+          `No program projects found for user organisation: ${userOrganisationId}`
+        );
         return [];
       }
 
@@ -2905,7 +2971,10 @@ class ProgramService {
       );
       return candidatures;
     } catch (error) {
-      logger.error(`Error getting candidatures for user organisation ${userOrganisationId}:`, error);
+      logger.error(
+        `Error getting candidatures for user organisation ${userOrganisationId}:`,
+        error
+      );
       throw error;
     }
   }

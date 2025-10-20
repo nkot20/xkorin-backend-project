@@ -418,6 +418,140 @@ class PhaseTransitionService {
   }
 
   /**
+   * Process automatic transition from candidature to preselection phase
+   * when the candidature phase end date is reached
+   * @param {String} programId - Program ID
+   * @returns {Promise<Object>} Transition result
+   */
+  async processAutomaticCandidatureTransition(programId) {
+    try {
+      logger.info(
+        `Processing automatic candidature transition for program ${programId}`
+      );
+
+      // 1. Get program
+      const Program = require("../models/Program");
+      const program = await Program.findById(programId);
+
+      if (!program) {
+        return { success: false, message: "Program not found" };
+      }
+
+      // 2. Find the "Identification of the Beneficiaries" phase
+      const identificationPhase = await Phase.findOne({
+        name: { $regex: /identification.*beneficiaries/i },
+      });
+
+      if (!identificationPhase) {
+        logger.warn(`Identification phase not found for program ${programId}`);
+        return { success: false, message: "Identification phase not found" };
+      }
+
+      // 3. Find the candidature step within this phase
+      const candidatureStep = await Step.findOne({
+        phaseId: identificationPhase._id,
+        name: { $regex: /candidature|application/i },
+      });
+
+      if (!candidatureStep) {
+        logger.warn(`Candidature step not found for program ${programId}`);
+        return { success: false, message: "Candidature step not found" };
+      }
+
+      // 4. Find the ProgramStep for candidature to check the end date
+      const candidatureProgramStep = await ProgramStep.findOne({
+        programId,
+        step: candidatureStep._id,
+      });
+
+      if (!candidatureProgramStep) {
+        logger.warn(
+          `Candidature program step not found for program ${programId}`
+        );
+        return {
+          success: false,
+          message: "Candidature program step not found",
+        };
+      }
+
+      // 5. Check if candidature phase has ended
+      const now = new Date();
+      if (candidatureProgramStep.endDate > now) {
+        logger.info(
+          `Candidature phase not yet ended for program ${programId}. Ends at: ${candidatureProgramStep.endDate}`
+        );
+        return {
+          success: false,
+          message: "Candidature phase not yet ended",
+          endDate: candidatureProgramStep.endDate,
+        };
+      }
+
+      // 6. Update program status to IN_PROGRESS
+      if (program.status !== "In progress") {
+        program.status = "In progress";
+        await program.save();
+        logger.info(
+          `Program ${programId} status updated to IN_PROGRESS`
+        );
+      }
+
+      // 7. Find all ProgramProjects for this program
+      const programProjects = await ProgramProject.find({ programId });
+
+      // 8. Update all candidature steps to completed
+      const updateResults = await Promise.allSettled(
+        programProjects.map(async (programProject) => {
+          // Mark candidature step as completed
+          await ProgramProjectStep.findOneAndUpdate(
+            {
+              programProjectId: programProject._id,
+              stepId: candidatureStep._id,
+            },
+            {
+              $set: {
+                status: "completed",
+                completedAt: new Date(),
+              },
+            },
+            { upsert: true, new: true }
+          );
+
+          return {
+            programProjectId: programProject._id,
+            success: true,
+          };
+        })
+      );
+
+      const successCount = updateResults.filter(
+        (r) => r.status === "fulfilled"
+      ).length;
+
+      logger.info(
+        `Candidature phase transition completed for program ${programId}: ${successCount}/${programProjects.length} projects updated`
+      );
+
+      return {
+        success: true,
+        message: `Candidature phase ended, program status updated to IN_PROGRESS, ${successCount} projects transitioned`,
+        data: {
+          programId,
+          programName: program.name,
+          projectsUpdated: successCount,
+          totalProjects: programProjects.length,
+          programStatus: program.status,
+        },
+      };
+    } catch (error) {
+      logger.error(
+        `Error in processAutomaticCandidatureTransition: ${error.message}`
+      );
+      throw error;
+    }
+  }
+
+  /**
    * Check and execute automatic transitions for all programs
    * This method can be called periodically by a cron job
    * @returns {Promise<Array>} Transition results for all programs
@@ -428,25 +562,37 @@ class PhaseTransitionService {
 
       // 1. Get all active programs
       const Program = require("../models/Program");
-      const programs = await Program.find({ isActive: true });
+      const { ProgramStatus } = require("../utils/enum");
 
-      // 2. Process each program
-      const results = await Promise.allSettled(
+      // Get programs that are OPEN or IN_PROGRESS
+      const programs = await Program.find({
+        status: { $in: [ProgramStatus.OPEN, "In progress"] },
+        archived: { $ne: true },
+      });
+
+      logger.info(`Found ${programs.length} programs to process`);
+
+      // 2. Process each program for candidature transition
+      const candidatureResults = await Promise.allSettled(
         programs.map(async (program) => {
           try {
-            const result = await this.transitionToSelectionPhase(program._id);
-            return {
-              programId: program._id,
-              programName: program.name,
-              ...result,
-            };
-          } catch (error) {
-            logger.error(
-              `Error processing program ${program._id}: ${error.message}`
+            const result = await this.processAutomaticCandidatureTransition(
+              program._id
             );
             return {
               programId: program._id,
               programName: program.name,
+              transitionType: "candidature_to_preselection",
+              ...result,
+            };
+          } catch (error) {
+            logger.error(
+              `Error processing candidature transition for program ${program._id}: ${error.message}`
+            );
+            return {
+              programId: program._id,
+              programName: program.name,
+              transitionType: "candidature_to_preselection",
               success: false,
               error: error.message,
             };
@@ -454,15 +600,50 @@ class PhaseTransitionService {
         })
       );
 
-      const processedResults = results.map((result) =>
-        result.status === "fulfilled" ? result.value : result.reason
+      // 3. Process each program for selection transition
+      const selectionResults = await Promise.allSettled(
+        programs.map(async (program) => {
+          try {
+            const result = await this.transitionToSelectionPhase(program._id);
+            return {
+              programId: program._id,
+              programName: program.name,
+              transitionType: "preselection_to_selection",
+              ...result,
+            };
+          } catch (error) {
+            logger.error(
+              `Error processing selection transition for program ${program._id}: ${error.message}`
+            );
+            return {
+              programId: program._id,
+              programName: program.name,
+              transitionType: "preselection_to_selection",
+              success: false,
+              error: error.message,
+            };
+          }
+        })
       );
+
+      const allResults = [
+        ...candidatureResults.map((r) =>
+          r.status === "fulfilled" ? r.value : r.reason
+        ),
+        ...selectionResults.map((r) =>
+          r.status === "fulfilled" ? r.value : r.reason
+        ),
+      ];
+
+      const successfulTransitions = allResults.filter(
+        (r) => r.success === true
+      ).length;
 
       logger.info(
-        `Completed automatic transitions for ${programs.length} programs`
+        `Completed automatic transitions for ${programs.length} programs: ${successfulTransitions} successful transitions`
       );
 
-      return processedResults;
+      return allResults;
     } catch (error) {
       logger.error(`Error in processAllAutomaticTransitions: ${error.message}`);
       throw error;
