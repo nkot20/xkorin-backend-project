@@ -1752,6 +1752,8 @@ class ProgramSetupService {
         startDate: startDate,
         endDate: endDate,
         status: ProgramStatus.DRAFT,
+        // Ensure numberOfParticipants is set from participantCount or numberOfParticipants
+        numberOfParticipants: generalInformation.participantCount || generalInformation.numberOfParticipants || 0,
         eligibility: {
           applicantType: eligibility.applicantType,
           criteria: [], // Will be populated later
@@ -2133,6 +2135,7 @@ class ProgramSetupService {
         totalAmountAllocated: programData.totalAmountAllocated,
         currency: programData.currency,
         participantCount: programData.participantCount,
+        numberOfParticipants: programData.participantCount || programData.numberOfParticipants || 0,
         executionLocation: programData.executionLocation || "",
         logoProgram: programData.logoProgram,
         imprintIds: programData.imprints || [],

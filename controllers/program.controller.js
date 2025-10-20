@@ -742,6 +742,28 @@ class ProgramController {
     }
   }
 
+  async listAllProgramsByUserOrganisation(req, res, next) {
+    try {
+      const userOrganisationId = req.params.userOrganisationId;
+      const options = {
+        page: parseInt(req.query.page) || 1,
+        limit: parseInt(req.query.limit) || 10,
+        search: req.query.search || "",
+        sortDirection: req.query.order === "asc" ? 1 : -1,
+        sortBy: req.query.sort || "createdAt",
+      };
+
+      const response = await ProgramService.listAllProgramsByUserOrganisation(
+        userOrganisationId,
+        options
+      );
+
+      res.status(200).json(response);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async listProgramsWithParticipantCount(req, res, next) {
     try {
       const institutionId = req.params.institutionId;
