@@ -289,6 +289,170 @@ class PhaseTransitionController {
       });
     }
   });
+
+  /**
+   * Manually trigger candidature phase transition for a specific program
+   * This will end the candidature phase and activate preselection
+   */
+  triggerCandidatureTransition = asyncHandler(async (req, res) => {
+    try {
+      const { programId } = req.params;
+
+      logger.info(
+        `Manual candidature transition triggered for program ${programId}`
+      );
+
+      const result = await phaseTransitionService.processAutomaticCandidatureTransition(
+        programId
+      );
+
+      return res.status(200).json({
+        status: result.success,
+        message: result.message,
+        data: result.data || null,
+      });
+    } catch (error) {
+      logger.error(`Error in manual candidature transition: ${error.message}`);
+      return res.status(500).json({
+        status: false,
+        message: "Error during candidature phase transition",
+        error: error.message,
+      });
+    }
+  });
+
+  /**
+   * Test endpoint to check program step status
+   * Useful for debugging transition issues
+   */
+  getProgramStepStatus = asyncHandler(async (req, res) => {
+    try {
+      const { programId } = req.params;
+
+      const ProgramStep = require("../models/ProgramStep");
+      const ProgramProject = require("../models/ProgramProject");
+      const ProgramProjectStep = require("../models/ProgramProjectStep");
+      const Phase = require("../models/Phase");
+      const Step = require("../models/Step");
+
+      // Get all program steps
+      const programSteps = await ProgramStep.find({ programId })
+        .populate("step")
+        .sort({ startDate: 1 });
+
+      // Get all program projects
+      const programProjects = await ProgramProject.find({ programId });
+
+      // Get identification phase
+      const identificationPhase = await Phase.findOne({
+        name: { $regex: /identification.*beneficiaries/i },
+      });
+
+      let candidatureStepInfo = null;
+      let preselectedStepInfo = null;
+
+      if (identificationPhase) {
+        const candidatureStep = await Step.findOne({
+          phaseId: identificationPhase._id,
+          name: { $regex: /candidature|application/i },
+        });
+
+        const preselectedStep = await Step.findOne({
+          phaseId: identificationPhase._id,
+          name: { $regex: /pre.?selected/i },
+        });
+
+        if (candidatureStep) {
+          // Get all project steps for candidature
+          const candidatureProjectSteps = await ProgramProjectStep.find({
+            programProjectId: { $in: programProjects.map((pp) => pp._id) },
+            stepId: candidatureStep._id,
+          });
+
+          candidatureStepInfo = {
+            stepId: candidatureStep._id,
+            stepName: candidatureStep.name,
+            totalProjects: programProjects.length,
+            projectsWithStep: candidatureProjectSteps.length,
+            statusBreakdown: {
+              completed: candidatureProjectSteps.filter(
+                (ps) => ps.status === "completed"
+              ).length,
+              pending_action: candidatureProjectSteps.filter(
+                (ps) => ps.status === "pending_action"
+              ).length,
+              pending_review: candidatureProjectSteps.filter(
+                (ps) => ps.status === "pending_review"
+              ).length,
+              locked: candidatureProjectSteps.filter(
+                (ps) => ps.status === "locked"
+              ).length,
+            },
+          };
+        }
+
+        if (preselectedStep) {
+          // Get all project steps for preselected
+          const preselectedProjectSteps = await ProgramProjectStep.find({
+            programProjectId: { $in: programProjects.map((pp) => pp._id) },
+            stepId: preselectedStep._id,
+          });
+
+          preselectedStepInfo = {
+            stepId: preselectedStep._id,
+            stepName: preselectedStep.name,
+            totalProjects: programProjects.length,
+            projectsWithStep: preselectedProjectSteps.length,
+            statusBreakdown: {
+              completed: preselectedProjectSteps.filter(
+                (ps) => ps.status === "completed"
+              ).length,
+              pending_action: preselectedProjectSteps.filter(
+                (ps) => ps.status === "pending_action"
+              ).length,
+              pending_review: preselectedProjectSteps.filter(
+                (ps) => ps.status === "pending_review"
+              ).length,
+              locked: preselectedProjectSteps.filter(
+                (ps) => ps.status === "locked"
+              ).length,
+            },
+          };
+        }
+      }
+
+      const now = new Date();
+      const stepSummary = programSteps.map((ps) => ({
+        stepId: ps.step._id,
+        stepName: ps.step.name,
+        startDate: ps.startDate,
+        endDate: ps.endDate,
+        isActive: ps.startDate <= now && ps.endDate >= now,
+        hasEnded: ps.endDate < now,
+        daysUntilEnd: Math.ceil((ps.endDate - now) / (1000 * 60 * 60 * 24)),
+      }));
+
+      return res.status(200).json({
+        status: true,
+        message: "Program step status retrieved successfully",
+        data: {
+          programId,
+          totalProjects: programProjects.length,
+          currentTime: now,
+          programSteps: stepSummary,
+          candidatureStep: candidatureStepInfo,
+          preselectedStep: preselectedStepInfo,
+        },
+      });
+    } catch (error) {
+      logger.error(`Error getting program step status: ${error.message}`);
+      return res.status(500).json({
+        status: false,
+        message: "Error retrieving program step status",
+        error: error.message,
+      });
+    }
+  });
 }
 
 module.exports = new PhaseTransitionController();

@@ -21,6 +21,12 @@ router.post(
   phaseTransitionController.triggerSelectionTransition
 );
 
+// Candidature phase transition
+router.post(
+  "/candidature/:programId",
+  phaseTransitionController.triggerCandidatureTransition
+);
+
 router.post(
   "/process-all",
   phaseTransitionController.processAllAutomaticTransitions
@@ -29,6 +35,12 @@ router.post(
 router.get(
   "/status/:programId",
   phaseTransitionController.getProgramPhaseStatus
+);
+
+// Test endpoint to check program step status
+router.get(
+  "/step-status/:programId",
+  phaseTransitionController.getProgramStepStatus
 );
 
 // Participant individual status

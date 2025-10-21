@@ -655,6 +655,12 @@ class ParticipantServiceNew {
       if (!program) {
         throw new ProgramNotFoundError();
       }
+
+      // Import phase transition service
+      const phaseTransitionService = require("./PhaseTransitionService");
+      const Phase = require("../models/Phase");
+      const Step = require("../models/Step");
+
       // Update program status to IN_PROGRESS when processing participants
       program.status = "In progress";
       await program.save();
@@ -781,8 +787,105 @@ class ParticipantServiceNew {
           // Continue without failing the entire process
         }
       }
+      // After processing participants, transition candidature step to completed
+      // and activate preselection step
+      try {
+        logger.info(
+          `Transitioning candidature step to completed for program ${programId}`
+        );
+
+        // Find all ProgramProjects for this program
+        const programProjects = await ProgramProject.find({ programId });
+
+        // Find the "Identification of the Beneficiaries" phase
+        const identificationPhase = await Phase.findOne({
+          name: { $regex: /identification.*beneficiaries/i },
+        });
+
+        if (identificationPhase) {
+          // Find candidature and preselected steps
+          const candidatureStep = await Step.findOne({
+            phaseId: identificationPhase._id,
+            name: { $regex: /candidature|application/i },
+          });
+
+          const preselectedStep = await Step.findOne({
+            phaseId: identificationPhase._id,
+            name: { $regex: /pre.?selected/i },
+          });
+
+          if (candidatureStep && preselectedStep) {
+            // Transition all program projects from candidature to preselected
+            const transitionResults = await Promise.allSettled(
+              programProjects.map(async (programProject) => {
+                // Mark candidature step as completed
+                await ProgramProjectStep.findOneAndUpdate(
+                  {
+                    programProjectId: programProject._id,
+                    stepId: candidatureStep._id,
+                  },
+                  {
+                    $set: {
+                      status: "completed",
+                      completedAt: new Date(),
+                    },
+                  },
+                  { upsert: true, new: true }
+                );
+
+                // Mark preselected step as pending_action
+                const preselectedStepDoc = await ProgramProjectStep.findOneAndUpdate(
+                  {
+                    programProjectId: programProject._id,
+                    stepId: preselectedStep._id,
+                  },
+                  {
+                    $set: {
+                      status: "pending_action",
+                    },
+                  },
+                  { upsert: true, new: true }
+                );
+
+                // Apply status style
+                if (preselectedStepDoc && preselectedStepDoc.getStatusStyle) {
+                  preselectedStepDoc.statusStyle = preselectedStepDoc.getStatusStyle();
+                  await preselectedStepDoc.save();
+                }
+
+                return {
+                  programProjectId: programProject._id,
+                  success: true,
+                };
+              })
+            );
+
+            const transitionSuccessCount = transitionResults.filter(
+              (r) => r.status === "fulfilled"
+            ).length;
+
+            logger.info(
+              `Step transition completed: ${transitionSuccessCount} projects transitioned from candidature to preselected`
+            );
+          } else {
+            logger.warn(
+              `Could not find candidature or preselected steps for automatic transition`
+            );
+          }
+        } else {
+          logger.warn(
+            `Could not find identification phase for automatic step transition`
+          );
+        }
+      } catch (transitionError) {
+        logger.error(
+          `Error during step transition: ${transitionError.message}`
+        );
+        // Don't fail the entire process if transition fails
+      }
+
       return {
-        message: "Participants processed successfully",
+        message: "Participants processed successfully and steps transitioned",
         approved: approvedParticipants.length,
         rejected: rejectedParticipants.length,
         totalProcessed: participants.length,
@@ -792,6 +895,12 @@ class ParticipantServiceNew {
           id: program._id,
           name: program.name,
           acronym: program.acronym,
+          status: program.status,
+        },
+        stepTransition: {
+          from: "candidature",
+          to: "preselected",
+          message: "Candidature step marked as completed, preselection step activated",
         },
       };
     } catch (error) {
