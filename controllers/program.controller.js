@@ -469,7 +469,7 @@ class ProgramController {
    */
   async getOpenPrograms(req, res) {
     try {
-      const programs = await ProgramService.getOpenPrograms();
+      const programs = await ProgramService.getOpenPrograms(req);
       return res.status(200).json(programs);
     } catch (error) {
       logger.error(`Error in getOpenPrograms controller: ${error.message}`);
@@ -726,7 +726,8 @@ class ProgramController {
 
       const programs =
         await ProgramService.listProgramsByUserOrganisationWithoutPagination(
-          userOrganisationId
+          userOrganisationId,
+          req
         );
 
       res.status(200).json(programs);
