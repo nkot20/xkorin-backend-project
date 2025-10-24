@@ -344,6 +344,83 @@ class ProgramService {
     }
   }
 
+  async listProgramsByUserOrganisationWithoutPagination(userOrganisationId) {
+    try {
+      // Validate userOrganisationId
+      if (!mongoose.Types.ObjectId.isValid(userOrganisationId)) {
+        throw new InvalidIdError("Invalid UserOrganisation ID format");
+      }
+
+      // Find all Prog_Int_Actors entries for this UserOrganisation
+      const progIntActors = await ProgIntActors.find({
+        UserOrganisationId: userOrganisationId,
+        status: "active",
+        isActive: true,
+      }).populate("ProgramId");
+
+      // Extract unique program IDs
+      const programIds = progIntActors
+        .map((actor) => actor.ProgramId)
+        .filter((programId) => programId)
+        .map((program) => program._id);
+
+      if (programIds.length === 0) {
+        return [];
+      }
+
+      // Build aggregation pipeline without pagination
+      const pipeline = [
+        {
+          $match: {
+            _id: { $in: programIds },
+          },
+        },
+        {
+          $lookup: {
+            from: "institutions",
+            localField: "targetInstitutionId",
+            foreignField: "_id",
+            as: "targetInstitution",
+          },
+        },
+        {
+          $lookup: {
+            from: "currencies",
+            localField: "currency",
+            foreignField: "_id",
+            as: "currencyDetails",
+          },
+        },
+        {
+          $addFields: {
+            targetInstitution: {
+              $arrayElemAt: ["$targetInstitution", 0],
+            },
+            currencyDetails: {
+              $arrayElemAt: ["$currencyDetails", 0],
+            },
+          },
+        },
+        {
+          $sort: {
+            createdAt: -1,
+          },
+        },
+      ];
+
+      // Execute aggregation without pagination
+      const programs = await Program.aggregate(pipeline);
+
+      return programs;
+    } catch (error) {
+      logger.error(
+        "Error listing programs by UserOrganisation without pagination:",
+        error
+      );
+      throw new GeneralInternalServerError();
+    }
+  }
+
   async listAllProgramsByUserOrganisation(userOrganisationId, options) {
     try {
       // Validate userOrganisationId

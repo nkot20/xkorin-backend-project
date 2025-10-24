@@ -1748,7 +1748,8 @@ class ProgramSetupService {
         location: [], // Will be populated after program creation
         category:
           generalInformation.category || generalInformation.aim || "financing", // Ensure category is set
-        logoProgram: programData.logoProgram,
+        logoProgram: programData.logoProgram || generalInformation.logoProgram,
+        coordinatorSignature: programData.coordinatorSignature || generalInformation.coordinatorSignature,
         startDate: startDate,
         endDate: endDate,
         status: ProgramStatus.DRAFT,
@@ -2138,6 +2139,7 @@ class ProgramSetupService {
         numberOfParticipants: programData.participantCount || programData.numberOfParticipants || 0,
         executionLocation: programData.executionLocation || "",
         logoProgram: programData.logoProgram,
+        coordinatorSignature: programData.coordinatorSignature,
         imprintIds: programData.imprints || [],
         status: "Not open", // Initial status
         eligibility: {
@@ -2199,6 +2201,7 @@ class ProgramSetupService {
         participantCount: program.participantCount,
         executionLocation: program.executionLocation,
         logoProgram: program.logoProgram,
+        coordinatorSignature: program.coordinatorSignature,
         locations: createdLocations,
         status: program.status,
         createdAt: program.createdAt,
@@ -3385,11 +3388,17 @@ class ProgramSetupService {
   /**
    * Create a complete program in one request (all 5 steps)
    * @param {Object} programData - Complete program data
-   * @param {Object} logoFile - Uploaded logo file
+   * @param {string} logoProgram - Logo file path
+   * @param {string} coordinatorSignature - Coordinator signature file path
    * @param {Object} user - Current user
    * @returns {Promise<Object>} Created program with all steps completed
    */
-  async createCompleteProgram(programData, logoFile, user) {
+  async createCompleteProgram(
+    programData,
+    logoProgram,
+    coordinatorSignature,
+    user
+  ) {
     try {
       logger.info("Creating complete program with all 5 steps");
 
@@ -3407,8 +3416,13 @@ class ProgramSetupService {
       logger.info("Executing Step 1: General Information");
 
       const step1Data = { ...programData.step1 };
-      if (logoFile) {
-        step1Data.logoProgram = logoFile.filename;
+      if (logoProgram) {
+        step1Data.logoProgram = logoProgram;
+        logger.info(`Using logo path: ${logoProgram}`);
+      }
+      if (coordinatorSignature) {
+        step1Data.coordinatorSignature = coordinatorSignature;
+        logger.info(`Using coordinator signature path: ${coordinatorSignature}`);
       }
 
       // Handle organizationId priority: step1.organizationId > root organizationId

@@ -715,7 +715,7 @@ class ProgramController {
   }
 
   /**
-   * List programs by institution with the new pagination method that includes participant count.
+   * List programs by user organisation without pagination.
    * @param {Object} req - Express request object.
    * @param {Object} res - Express response object.
    * @param {Function} next - Express next middleware function.
@@ -723,20 +723,13 @@ class ProgramController {
   async listProgramsByUserOrganisation(req, res, next) {
     try {
       const userOrganisationId = req.params.userOrganisationId;
-      const options = {
-        page: parseInt(req.query.page) || 1,
-        limit: parseInt(req.query.limit) || 10,
-        search: req.query.search || "",
-        sortDirection: req.query.order === "asc" ? 1 : -1,
-        sortBy: req.query.sort || "createdAt",
-      };
 
-      const response = await ProgramService.listProgramsByUserOrganisation(
-        userOrganisationId,
-        options
-      );
+      const programs =
+        await ProgramService.listProgramsByUserOrganisationWithoutPagination(
+          userOrganisationId
+        );
 
-      res.status(200).json(response);
+      res.status(200).json(programs);
     } catch (error) {
       next(error);
     }

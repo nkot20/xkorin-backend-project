@@ -49,16 +49,16 @@ const projectCache = {
 /**
  * Calculate project evaluation based on exam status
  * @param {string} projectId - Project ID
- * @param {string} usagerId - User ID
  * @param {Object} latestExam - Latest exam of the project (optional)
  * @param {string} isoCode - ISO code for language
+ * @param {string} corporateProjectId - Corporate Project ID (optional for backward compatibility)
  * @returns {Promise<Object>} Evaluation data
  */
 async function calculateProjectEvaluation(
   projectId,
-  usagerId,
   latestExam = null,
-  isoCode = "fr" // Default to French
+  isoCode = "fr", // Default to French
+  corporateProjectId = null // New parameter for corporate project ID
 ) {
   // Check if data is in cache
   const cacheKey = `evaluation_${projectId}`;
@@ -81,9 +81,12 @@ async function calculateProjectEvaluation(
   try {
     // Find the latest exam for this project if not provided
     if (!latestExam) {
-      latestExam = await Exam.findOne({
-        projectId: projectId,
-      }).sort({ createdAt: -1 });
+      // Use corporateProjectId if available (new logic), otherwise fallback to projectId (legacy)
+      const examQuery = corporateProjectId
+        ? { corporateProjectId: corporateProjectId }
+        : { projectId: projectId };
+
+      latestExam = await Exam.findOne(examQuery).sort({ createdAt: -1 });
     }
 
     // Special case: if the exam ID is "todo" or if no exam is found, provide default information
@@ -139,8 +142,13 @@ async function calculateProjectEvaluation(
           }
 
           // Find previous exam to calculate index difference
+          // Use corporateProjectId if available (new logic), otherwise fallback to projectId (legacy)
+          const examQuery = corporateProjectId
+            ? { corporateProjectId: corporateProjectId }
+            : { projectId: projectId };
+
           const previousExam = await Exam.findOne({
-            projectId: projectId,
+            ...examQuery,
             status: "completed",
             createdAt: { $lt: latestExam.createdAt },
           }).sort({ createdAt: -1 });
@@ -216,8 +224,13 @@ async function calculateProjectEvaluation(
           };
 
           // Find the most recent completed evaluation to determine current category
+          // Use corporateProjectId if available (new logic), otherwise fallback to projectId (legacy)
+          const examQuery = corporateProjectId
+            ? { corporateProjectId: corporateProjectId }
+            : { projectId: projectId };
+
           const lastCompletedExam = await Exam.findOne({
-            projectId: projectId,
+            ...examQuery,
             status: "completed",
           }).sort({ createdAt: -1 });
 
@@ -264,7 +277,7 @@ async function calculateProjectEvaluation(
           await ExamService.getConfidenceIndexEvolution(
             null, // No program ID needed
             projectId, // Project ID
-            usagerId // User ID
+            null // No usagerId needed with new logic
           );
       } catch (evolError) {
         // Multilingual messages
@@ -617,18 +630,40 @@ class ProjectController {
 
       // Handle evaluation data only if explicitly requested
       if (includeEvaluation) {
-        // Find the latest exam
-        const latestExam = await Exam.findOne({
+        // Find the CorporateProject for the new logic
+        const corporateProject = await CorporateProject.findOne({
           projectId: id,
-        }).sort({ createdAt: -1 });
+        }).lean();
 
-        // Asynchronous retrieval of evaluation data
-        response.evaluation = await calculateProjectEvaluation(
-          id,
-          project.usagerId,
-          latestExam,
-          req.lang
-        );
+        if (corporateProject) {
+          // Use new logic with CorporateProject
+          const latestExam = await Exam.findOne({
+            corporateProjectId: corporateProject._id,
+          })
+            .sort({ createdAt: -1 })
+            .lean();
+
+          response.evaluation = await calculateProjectEvaluation(
+            id,
+            latestExam,
+            req.lang,
+            corporateProject._id
+          );
+        } else {
+          // Fallback to legacy logic if no CorporateProject found
+          logger.warn(
+            `No CorporateProject found for project ${id}, using legacy logic`
+          );
+          const latestExam = await Exam.findOne({
+            projectId: id,
+          }).sort({ createdAt: -1 });
+
+          response.evaluation = await calculateProjectEvaluation(
+            id,
+            latestExam,
+            req.lang
+          );
+        }
       }
 
       // Handle programProjects only if explicitly requested
@@ -673,18 +708,48 @@ class ProjectController {
         this.invalidateProjectCache(id, true);
       }
 
-      // Find the latest exam for this project
-      const latestExam = await Exam.findOne({
+      // Find the CorporateProject associated with this project
+      const corporateProject = await CorporateProject.findOne({
         projectId: id,
-      }).sort({ createdAt: -1 });
+      })
+        .populate({
+          path: "userOrganisationId",
+          populate: {
+            path: "user_id",
+            select: "name email",
+          },
+        })
+        .lean();
 
-      // Calculate project evaluation
+      if (!corporateProject) {
+        logger.warn(`CorporateProject not found for project ID: ${id}`);
+        return res.status(404).json({
+          success: false,
+          message: "Corporate project link not found",
+        });
+      }
+
+      // Find the latest exam for this corporate project
+      const latestExam = await Exam.findOne({
+        corporateProjectId: corporateProject._id,
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      // Calculate project evaluation using corporateProject
       const evaluationData = await calculateProjectEvaluation(
         id,
-        project.usagerId,
         latestExam,
-        req.lang
+        req.lang,
+        corporateProject._id // Pass corporateProjectId for the new logic
       );
+
+      // Add corporate project info to response
+      evaluationData.corporateProject = {
+        id: corporateProject._id,
+        userOrganisation: corporateProject.userOrganisationId[0],
+        isOwner: corporateProject.isOwner,
+      };
 
       res.status(200).json(evaluationData);
     } catch (error) {

@@ -349,9 +349,131 @@ router.get(
 router.get("/:id", asyncHandler(ProjectController.getProjectById));
 
 /**
- * @route GET /api/projects/:id/evaluation
- * @desc Get evaluation data for a project
- * @access Private
+ * @swagger
+ * /front-office/project/{id}/details/assessment:
+ *   get:
+ *     summary: Get evaluation data for a project using CorporateProject
+ *     description: Retrieves evaluation data for a project by finding the associated CorporateProject and exam. The exam is now linked to CorporateProject instead of directly to the project.
+ *     tags: [Project]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the project
+ *       - in: query
+ *         name: refresh
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum: [true, false]
+ *         description: Set to 'true' to invalidate cache and fetch fresh data
+ *     responses:
+ *       200:
+ *         description: Project evaluation data retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 index:
+ *                   type: object
+ *                   description: Global index value and category
+ *                   properties:
+ *                     available:
+ *                       type: boolean
+ *                     value:
+ *                       type: number
+ *                     category:
+ *                       type: string
+ *                     message:
+ *                       type: string
+ *                 evolution:
+ *                   type: string
+ *                   nullable: true
+ *                   description: Evolution trend of the project
+ *                 examStatus:
+ *                   type: string
+ *                   enum: [todo, in progress, completed, pending]
+ *                   description: Status of the latest exam
+ *                 examId:
+ *                   type: string
+ *                   description: ID of the latest exam
+ *                 examDate:
+ *                   type: string
+ *                   format: date-time
+ *                   description: Date of the latest exam
+ *                 currentCategory:
+ *                   type: string
+ *                   description: Current evaluation category
+ *                 indexDifference:
+ *                   type: object
+ *                   nullable: true
+ *                   description: Difference between current and previous exam
+ *                   properties:
+ *                     absoluteDifference:
+ *                       type: number
+ *                     percentageDifference:
+ *                       type: number
+ *                     previousIndexValue:
+ *                       type: number
+ *                     previousExamId:
+ *                       type: string
+ *                     previousExamDate:
+ *                       type: string
+ *                       format: date-time
+ *                 corporateProject:
+ *                   type: object
+ *                   description: Information about the corporate project link
+ *                   properties:
+ *                     id:
+ *                       type: string
+ *                       description: CorporateProject ID
+ *                     userOrganisation:
+ *                       type: object
+ *                       description: User organization details
+ *                       properties:
+ *                         _id:
+ *                           type: string
+ *                         user_id:
+ *                           type: object
+ *                           properties:
+ *                             _id:
+ *                               type: string
+ *                             name:
+ *                               type: string
+ *                             email:
+ *                               type: string
+ *                         organisation_id:
+ *                           type: string
+ *                     isOwner:
+ *                       type: boolean
+ *                       description: Whether the user organization is the owner
+ *       404:
+ *         description: Project or CorporateProject not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: false
+ *                 message:
+ *                   type: string
+ *                   example: Corporate project link not found
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 code:
+ *                   type: string
+ *                 message:
+ *                   type: string
  */
 router.get(
   "/:id/details/assessment",

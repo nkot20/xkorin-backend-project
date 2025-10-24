@@ -552,6 +552,222 @@ class PhaseTransitionService {
   }
 
   /**
+   * Get current step for a program project
+   * @param {String} programProjectId - ProgramProject ID
+   * @returns {Promise<Object>} Current step information
+   */
+  async getCurrentStepForProject(programProjectId) {
+    try {
+      // Find the most recent non-completed or in-progress step
+      const currentStepDoc = await ProgramProjectStep.findOne({
+        programProjectId,
+        status: { $in: ["pending_action", "pending_review", "in_progress"] },
+      })
+        .populate("stepId")
+        .sort({ createdAt: 1 }); // Get the earliest started step
+
+      if (!currentStepDoc) {
+        // If no active step, find the last completed step
+        const lastCompletedStep = await ProgramProjectStep.findOne({
+          programProjectId,
+          status: "completed",
+        })
+          .populate("stepId")
+          .sort({ completedAt: -1 });
+
+        return {
+          currentStep: null,
+          lastCompletedStep: lastCompletedStep
+            ? lastCompletedStep.stepId
+            : null,
+        };
+      }
+
+      return {
+        currentStep: currentStepDoc.stepId,
+        currentStepDoc,
+      };
+    } catch (error) {
+      logger.error(`Error getting current step: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Process automatic step transitions for all program projects
+   * This handles ALL phases and steps based on ProgramStep dates
+   * @param {String} programId - Program ID
+   * @returns {Promise<Object>} Transition results
+   */
+  async processAutomaticStepTransitions(programId) {
+    try {
+      logger.info(
+        `Processing automatic step transitions for program ${programId}`
+      );
+
+      // 1. Get all ProgramSteps for this program with their dates
+      const programSteps = await ProgramStep.find({ programId })
+        .populate("step")
+        .sort({ startDate: 1 });
+
+      if (!programSteps || programSteps.length === 0) {
+        return {
+          success: false,
+          message: "No program steps configured",
+        };
+      }
+
+      // 2. Get all ProgramProjects for this program
+      const programProjects = await ProgramProject.find({ programId });
+
+      if (!programProjects || programProjects.length === 0) {
+        return {
+          success: false,
+          message: "No projects in this program",
+        };
+      }
+
+      const now = new Date();
+      let transitionCount = 0;
+      const transitionResults = [];
+
+      // 3. For each program project, check if we need to transition
+      for (const programProject of programProjects) {
+        try {
+          // Get current step for this project
+          const { currentStep } = await this.getCurrentStepForProject(
+            programProject._id
+          );
+
+          // If no current step, start with the first step
+          if (!currentStep && programSteps.length > 0) {
+            const firstProgramStep = programSteps[0];
+
+            // Check if first step should already be active
+            if (firstProgramStep.startDate <= now) {
+              await ProgramProjectStep.findOneAndUpdate(
+                {
+                  programProjectId: programProject._id,
+                  stepId: firstProgramStep.step._id,
+                },
+                {
+                  $set: {
+                    status: "pending_action",
+                    startedAt: new Date(),
+                  },
+                },
+                { upsert: true, new: true }
+              );
+
+              transitionCount++;
+              transitionResults.push({
+                projectId: programProject.projectId,
+                action: "started_first_step",
+                step: firstProgramStep.step.name,
+              });
+            }
+            continue;
+          }
+
+          if (!currentStep) continue;
+
+          // Find the ProgramStep for the current step
+          const currentProgramStep = programSteps.find(
+            (ps) =>
+              ps.step && ps.step._id.toString() === currentStep._id.toString()
+          );
+
+          if (!currentProgramStep) continue;
+
+          // Check if current step end date has passed
+          if (currentProgramStep.endDate > now) {
+            // Current step not yet ended
+            continue;
+          }
+
+          // Current step has ended, transition to next step
+          const currentStepIndex = programSteps.findIndex(
+            (ps) =>
+              ps.step && ps.step._id.toString() === currentStep._id.toString()
+          );
+
+          if (currentStepIndex < programSteps.length - 1) {
+            const nextProgramStep = programSteps[currentStepIndex + 1];
+
+            // Transition to next step
+            await this.transitionProjectStep(
+              programProject._id,
+              currentStep._id,
+              nextProgramStep.step._id
+            );
+
+            transitionCount++;
+            transitionResults.push({
+              projectId: programProject.projectId,
+              action: "transitioned",
+              fromStep: currentStep.name,
+              toStep: nextProgramStep.step.name,
+            });
+
+            logger.info(
+              `Transitioned project ${programProject.projectId} from ${currentStep.name} to ${nextProgramStep.step.name}`
+            );
+          } else {
+            // This is the last step, mark program as completed
+            await ProgramProjectStep.findOneAndUpdate(
+              {
+                programProjectId: programProject._id,
+                stepId: currentStep._id,
+              },
+              {
+                $set: {
+                  status: "completed",
+                  completedAt: new Date(),
+                },
+              }
+            );
+
+            transitionCount++;
+            transitionResults.push({
+              projectId: programProject.projectId,
+              action: "completed_program",
+              lastStep: currentStep.name,
+            });
+
+            logger.info(
+              `Program completed for project ${programProject.projectId}`
+            );
+          }
+        } catch (error) {
+          logger.error(
+            `Error processing project ${programProject._id}: ${error.message}`
+          );
+          transitionResults.push({
+            projectId: programProject.projectId,
+            error: error.message,
+          });
+        }
+      }
+
+      return {
+        success: true,
+        message: `Processed ${transitionCount} automatic step transitions`,
+        data: {
+          programId,
+          totalProjects: programProjects.length,
+          transitionsExecuted: transitionCount,
+          details: transitionResults,
+        },
+      };
+    } catch (error) {
+      logger.error(
+        `Error in processAutomaticStepTransitions: ${error.message}`
+      );
+      throw error;
+    }
+  }
+
+  /**
    * Check and execute automatic transitions for all programs
    * This method can be called periodically by a cron job
    * @returns {Promise<Array>} Transition results for all programs
@@ -572,27 +788,27 @@ class PhaseTransitionService {
 
       logger.info(`Found ${programs.length} programs to process`);
 
-      // 2. Process each program for candidature transition
-      const candidatureResults = await Promise.allSettled(
+      // 2. Process each program using the new generic step transition method
+      const transitionResults = await Promise.allSettled(
         programs.map(async (program) => {
           try {
-            const result = await this.processAutomaticCandidatureTransition(
+            const result = await this.processAutomaticStepTransitions(
               program._id
             );
             return {
               programId: program._id,
               programName: program.name,
-              transitionType: "candidature_to_preselection",
+              transitionType: "automatic_step_transition",
               ...result,
             };
           } catch (error) {
             logger.error(
-              `Error processing candidature transition for program ${program._id}: ${error.message}`
+              `Error processing automatic transitions for program ${program._id}: ${error.message}`
             );
             return {
               programId: program._id,
               programName: program.name,
-              transitionType: "candidature_to_preselection",
+              transitionType: "automatic_step_transition",
               success: false,
               error: error.message,
             };
@@ -600,47 +816,23 @@ class PhaseTransitionService {
         })
       );
 
-      // 3. Process each program for selection transition
-      const selectionResults = await Promise.allSettled(
-        programs.map(async (program) => {
-          try {
-            const result = await this.transitionToSelectionPhase(program._id);
-            return {
-              programId: program._id,
-              programName: program.name,
-              transitionType: "preselection_to_selection",
-              ...result,
-            };
-          } catch (error) {
-            logger.error(
-              `Error processing selection transition for program ${program._id}: ${error.message}`
-            );
-            return {
-              programId: program._id,
-              programName: program.name,
-              transitionType: "preselection_to_selection",
-              success: false,
-              error: error.message,
-            };
-          }
-        })
+      const allResults = transitionResults.map((r) =>
+        r.status === "fulfilled" ? r.value : r.reason
       );
-
-      const allResults = [
-        ...candidatureResults.map((r) =>
-          r.status === "fulfilled" ? r.value : r.reason
-        ),
-        ...selectionResults.map((r) =>
-          r.status === "fulfilled" ? r.value : r.reason
-        ),
-      ];
 
       const successfulTransitions = allResults.filter(
         (r) => r.success === true
       ).length;
 
+      const totalTransitionsExecuted = allResults.reduce((sum, result) => {
+        if (result.data && result.data.transitionsExecuted) {
+          return sum + result.data.transitionsExecuted;
+        }
+        return sum;
+      }, 0);
+
       logger.info(
-        `Completed automatic transitions for ${programs.length} programs: ${successfulTransitions} successful transitions`
+        `Completed automatic transitions for ${programs.length} programs: ${successfulTransitions} programs processed, ${totalTransitionsExecuted} total step transitions executed`
       );
 
       return allResults;
