@@ -32,6 +32,12 @@ router.post(
   phaseTransitionController.processAllAutomaticTransitions
 );
 
+// Process automatic transitions for a specific program
+router.post(
+  "/process-program/:programId",
+  phaseTransitionController.processAutomaticTransitionsForProgram
+);
+
 router.get(
   "/status/:programId",
   phaseTransitionController.getProgramPhaseStatus
@@ -41,6 +47,12 @@ router.get(
 router.get(
   "/step-status/:programId",
   phaseTransitionController.getProgramStepStatus
+);
+
+// Get preselected candidates for a program
+router.get(
+  "/preselected-candidates/:programId",
+  phaseTransitionController.getPreselectedCandidates
 );
 
 // Participant individual status

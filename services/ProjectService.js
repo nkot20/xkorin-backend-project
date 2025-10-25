@@ -112,6 +112,10 @@ class ProjectService {
         logger.warn(`Project not found with ID: ${id}`);
         throw new ProjectNotFoundError();
       }
+
+      // Populate currency details
+      await project.populate('currency');
+
       return project;
     } catch (error) {
       if (error instanceof CustomError) {

@@ -36,6 +36,8 @@ const UserOrganizationRepository = require("../repositories/UserOrganizationRepo
 const ProgramProject = require("../models/ProgramProject");
 const CorporateProject = require("../models/CorporateProject");
 const Currency = require("../models/Currency");
+const imprintControllerInstance = require("../controllers/imprint.controller");
+const ImprintControllerClass = imprintControllerInstance.constructor;
 
 class ProgramService {
   async create(payload) {
@@ -340,6 +342,116 @@ class ProgramService {
       };
     } catch (error) {
       logger.error("Error listing programs by UserOrganisation:", error);
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  async listProgramsByUserOrganisationWithoutPagination(
+    userOrganisationId,
+    req
+  ) {
+    try {
+      // Validate userOrganisationId
+      if (!mongoose.Types.ObjectId.isValid(userOrganisationId)) {
+        throw new InvalidIdError("Invalid UserOrganisation ID format");
+      }
+
+      // Find all Prog_Int_Actors entries for this UserOrganisation
+      const progIntActors = await ProgIntActors.find({
+        UserOrganisationId: userOrganisationId,
+        status: "active",
+        isActive: true,
+      }).populate("ProgramId");
+
+      // Extract unique program IDs
+      const programIds = progIntActors
+        .map((actor) => actor.ProgramId)
+        .filter((programId) => programId)
+        .map((program) => program._id);
+
+      if (programIds.length === 0) {
+        return [];
+      }
+
+      // Build aggregation pipeline without pagination
+      const pipeline = [
+        {
+          $match: {
+            _id: { $in: programIds },
+          },
+        },
+        {
+          $lookup: {
+            from: "institutions",
+            localField: "targetInstitutionId",
+            foreignField: "_id",
+            as: "targetInstitution",
+          },
+        },
+        {
+          $lookup: {
+            from: "currencies",
+            localField: "currency",
+            foreignField: "_id",
+            as: "currencyDetails",
+          },
+        },
+        {
+          $addFields: {
+            targetInstitution: {
+              $arrayElemAt: ["$targetInstitution", 0],
+            },
+            currencyDetails: {
+              $arrayElemAt: ["$currencyDetails", 0],
+            },
+          },
+        },
+        {
+          $sort: {
+            createdAt: -1,
+          },
+        },
+      ];
+
+      // Execute aggregation without pagination
+      const programs = await Program.aggregate(pipeline);
+
+      if (!req) {
+        return programs;
+      }
+
+      const convertAssetPath = (assetPath) => {
+        if (!assetPath || typeof assetPath !== "string") {
+          return assetPath;
+        }
+
+        if (/^https?:\/\//i.test(assetPath)) {
+          return assetPath;
+        }
+
+        if (
+          !ImprintControllerClass ||
+          typeof ImprintControllerClass.convertPathToPublicUrl !== "function"
+        ) {
+          return assetPath;
+        }
+
+        return ImprintControllerClass.convertPathToPublicUrl(assetPath, req);
+      };
+
+      // Convert stored file paths to public URLs when the request context is available.
+      const programsWithPublicAssets = programs.map((program) => ({
+        ...program,
+        logoProgram: convertAssetPath(program.logoProgram),
+        coordinatorSignature: convertAssetPath(program.coordinatorSignature),
+      }));
+
+      return programsWithPublicAssets;
+    } catch (error) {
+      logger.error(
+        "Error listing programs by UserOrganisation without pagination:",
+        error
+      );
       throw new GeneralInternalServerError();
     }
   }
@@ -805,13 +917,32 @@ class ProgramService {
    * Get all open programs with specific information
    * @returns {Promise<Array>} List of open programs with specific details
    */
-  async getOpenPrograms() {
+  async getOpenPrograms(req) {
     try {
       const programs = await programRepository.findByStatus(ProgramStatus.OPEN);
 
       if (!programs || programs.length === 0) {
         throw new NoOpenProgramsFoundError();
       }
+
+      const formatLogoPath = (logoPath) => {
+        if (!req || !logoPath || typeof logoPath !== "string") {
+          return logoPath;
+        }
+
+        if (/^https?:\/\//i.test(logoPath)) {
+          return logoPath;
+        }
+
+        if (
+          !ImprintControllerClass ||
+          typeof ImprintControllerClass.convertPathToPublicUrl !== "function"
+        ) {
+          return logoPath;
+        }
+
+        return ImprintControllerClass.convertPathToPublicUrl(logoPath, req);
+      };
 
       // Format the programs to include all information from the Program model
       const formattedPrograms = programs.map((program) => ({
@@ -837,7 +968,7 @@ class ProgramService {
         aim: program.aim,
         startDate: program.startDate,
         endDate: program.endDate,
-        logoProgram: program.logoProgram,
+        logoProgram: formatLogoPath(program.logoProgram),
         executionLocation: program.executionLocation,
         numberOfEvaluationsForParticipant:
           program.numberOfEvaluationsForParticipant || 0,

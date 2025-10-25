@@ -322,6 +322,39 @@ class PhaseTransitionController {
   });
 
   /**
+   * Process automatic step transitions for a specific program
+   * Test endpoint to manually trigger transitions for a single program
+   */
+  processAutomaticTransitionsForProgram = asyncHandler(async (req, res) => {
+    try {
+      const { programId } = req.params;
+
+      logger.info(
+        `Manual automatic step transitions triggered for program ${programId}`
+      );
+
+      const result = await phaseTransitionService.processAutomaticStepTransitions(
+        programId
+      );
+
+      return res.status(200).json({
+        status: result.success,
+        message: result.message,
+        data: result.data || null,
+      });
+    } catch (error) {
+      logger.error(
+        `Error in automatic step transitions for program: ${error.message}`
+      );
+      return res.status(500).json({
+        status: false,
+        message: "Error during automatic step transitions",
+        error: error.message,
+      });
+    }
+  });
+
+  /**
    * Test endpoint to check program step status
    * Useful for debugging transition issues
    */
