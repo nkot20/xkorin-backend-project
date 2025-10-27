@@ -320,6 +320,9 @@ class AuthService {
         throw new EmailConfirmationSentError(lang);
       }
 
+      // Check if this is the user's first login
+      const isFirstLogin = !user.alreadyLogin;
+
       // Get tokens from Keycloak
       const tokens = await this.authenticateUserWithKeycloak(email, password);
 
@@ -337,12 +340,20 @@ class AuthService {
       let responseData = {
         user: userData,
         tokens: tokens, // Keep tokens for setting cookies in controller
+        firstLogin: isFirstLogin, // Add first login indicator
       };
 
       // Add password change requirement flag if present
       if (tokens.requiresPasswordChange) {
         responseData.requiresPasswordChange = true;
         responseData.isTemporaryPassword = tokens.isTemporaryPassword;
+      }
+
+      // Update alreadyLogin flag if this is the first login
+      if (isFirstLogin) {
+        user.alreadyLogin = true;
+        await user.save();
+        logger.info(`🎉 First login detected for user: ${user.email}`);
       }
 
       logger.info(

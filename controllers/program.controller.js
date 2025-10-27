@@ -469,7 +469,7 @@ class ProgramController {
    */
   async getOpenPrograms(req, res) {
     try {
-      const programs = await ProgramService.getOpenPrograms();
+      const programs = await ProgramService.getOpenPrograms(req);
       return res.status(200).json(programs);
     } catch (error) {
       logger.error(`Error in getOpenPrograms controller: ${error.message}`);
@@ -715,12 +715,28 @@ class ProgramController {
   }
 
   /**
-   * List programs by institution with the new pagination method that includes participant count.
+   * List programs by user organisation without pagination.
    * @param {Object} req - Express request object.
    * @param {Object} res - Express response object.
    * @param {Function} next - Express next middleware function.
    */
   async listProgramsByUserOrganisation(req, res, next) {
+    try {
+      const userOrganisationId = req.params.userOrganisationId;
+
+      const programs =
+        await ProgramService.listProgramsByUserOrganisationWithoutPagination(
+          userOrganisationId,
+          req
+        );
+
+      res.status(200).json(programs);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async listAllProgramsByUserOrganisation(req, res, next) {
     try {
       const userOrganisationId = req.params.userOrganisationId;
       const options = {
@@ -731,7 +747,7 @@ class ProgramController {
         sortBy: req.query.sort || "createdAt",
       };
 
-      const response = await ProgramService.listProgramsByUserOrganisation(
+      const response = await ProgramService.listAllProgramsByUserOrganisation(
         userOrganisationId,
         options
       );

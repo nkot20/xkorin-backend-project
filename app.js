@@ -44,6 +44,8 @@ logger.info("🚀 Starting XKorin Backend Application...");
 app.use(statusMonitor({
   title: 'XKorin Backend Status',
   path: '/status',
+  websocket: true, // Enable websocket explicitly
+  iframe: true,    // Enable iframe mode as fallback
   spans: [{
     interval: 1,     // Every second
     retention: 60    // Keep 60 datapoints (60 seconds)
@@ -63,12 +65,6 @@ app.use(statusMonitor({
     rps: true,
     statusCodes: true
   },
-  healthChecks: [{
-    protocol: 'http',
-    host: 'localhost',
-    path: '/health',
-    port: process.env.PORT || '4005'
-  }],
   ignoreStartsWith: '/health'
 }));
 logger.info("✅ Express Status Monitor configured at /status");
@@ -168,7 +164,7 @@ app.use((_, res, next) => {
   // Content Security Policy
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:;"
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:;"
   );
 
   // Anti-XSS headers

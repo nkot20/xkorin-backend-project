@@ -261,23 +261,62 @@ class AuthController {
 
       // Handle duplicate key error gracefully if it occurs at DB level
       if (error && error.code === 11000) {
+        // Extract which field caused the duplicate key error
+        const duplicateField = error.keyValue
+          ? Object.keys(error.keyValue)[0]
+          : "unknown";
+        const duplicateValue = error.keyValue
+          ? error.keyValue[duplicateField]
+          : "";
+
+        logger.warn(
+          `Duplicate key error on field '${duplicateField}': ${duplicateValue}`
+        );
+
+        let message = "This user already exists";
+        if (duplicateField === "email") {
+          message = "User with this email already exists";
+        } else if (duplicateField === "keycloakId") {
+          message = "This Keycloak account is already registered";
+        }
+
         return res.status(409).json({
           success: false,
-          message: "User with this email already exists",
+          message,
+          field: duplicateField,
         });
       }
 
-      if (error?.response?.status === 409) {
-        return res.status(409).json({
+      // Handle Keycloak errors (409 conflict or other HTTP errors)
+      if (error?.response?.status) {
+        const status = error.response.status;
+        const keycloakError = error.response?.data?.errorMessage || error.response?.data?.error;
+
+        logger.error(`Keycloak error (${status}):`, keycloakError || error.message);
+
+        if (status === 409) {
+          return res.status(409).json({
+            success: false,
+            message: "User with this email already exists in Keycloak",
+          });
+        }
+
+        // Other Keycloak errors
+        return res.status(status).json({
           success: false,
-          message: "User with this email already exists in Keycloak",
+          message: keycloakError || "Error communicating with authentication service",
         });
       }
 
-      logger.error("Error during signupNewModel:", error);
+      logger.error("Error during signupNewModel:", {
+        message: error.message,
+        stack: error.stack,
+        code: error.code,
+      });
+
       return res.status(500).json({
         success: false,
-        message: "Internal server error",
+        message: error.message || "Internal server error during signup",
       });
     }
   }

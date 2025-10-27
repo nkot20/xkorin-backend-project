@@ -450,11 +450,17 @@ class DashboardInstitutionService {
 
       // Get programs using Prog_Int_Actors model
       const { ProgIntActors } = require("../models/Prog_Int_Actors");
-      
-      const progIntActors = await ProgIntActors.find({ 
+
+      const progIntActors = await ProgIntActors.find({
         UserOrganisationId: userOrganisationId,
         status: 'active'
-      }).populate('ProgramId');
+      }).populate({
+        path: 'ProgramId',
+        populate: {
+          path: 'currency',
+          model: 'currency'
+        }
+      });
 
       const programs = progIntActors
         .filter(actor => actor.ProgramId)
@@ -481,12 +487,24 @@ class DashboardInstitutionService {
 
         // Calculate budget usage
         const budgetUsage = await this.calculateBudgetUsage(program._id);
-        const totalBudget = program.amount || 0;
+        const totalBudget = program.totalAmountAllocated || 0;
         const budgetRemaining = totalBudget - budgetUsage.used;
         const budgetUsagePercentage =
           totalBudget > 0
             ? Math.round((budgetUsage.used / totalBudget) * 100)
             : 0;
+
+        // Extract currency information
+        let currencyInfo = null;
+        if (program.currency) {
+          currencyInfo = {
+            currencyId: program.currency._id,
+            isoCode: program.currency.isoCode,
+            name: program.currency.name,
+            USD_value: program.currency.USD_value,
+            USD_value_date: program.currency.USD_value_date
+          };
+        }
 
         // Get current step using ProgramStep instead of PhaseProgram
         const currentStep = await this.getCurrentStep(program._id);
@@ -518,6 +536,7 @@ class DashboardInstitutionService {
             used: budgetUsage.used,
             remaining: budgetRemaining,
             usagePercentage: budgetUsagePercentage,
+            currency: currencyInfo, // Add currency information
           },
           currentPhase: currentStep, // Renamed but keeping same structure
           createdAt: program.createdAt,
@@ -1048,17 +1067,37 @@ class DashboardInstitutionService {
 
       // Get programs using Prog_Int_Actors model
       const { ProgIntActors } = require("../models/Prog_Int_Actors");
-      
-      const progIntActors = await ProgIntActors.find({ 
+
+      const progIntActors = await ProgIntActors.find({
         UserOrganisationId: userOrganisationId,
         status: 'active'
-      }).populate('ProgramId');
+      }).populate({
+        path: 'ProgramId',
+        populate: {
+          path: 'currency',
+          model: 'currency'
+        }
+      });
 
       const institutionPrograms = progIntActors
         .filter(actor => actor.ProgramId)
         .map(actor => actor.ProgramId);
-      
+
       const institutionProgramIds = institutionPrograms.map((p) => p._id);
+
+      // Extract currency information from institution programs
+      // Use the first program's currency if available
+      let currencyInfo = null;
+      if (institutionPrograms.length > 0 && institutionPrograms[0].currency) {
+        const currency = institutionPrograms[0].currency;
+        currencyInfo = {
+          currencyId: currency._id,
+          isoCode: currency.isoCode,
+          name: currency.name,
+          USD_value: currency.USD_value,
+          USD_value_date: currency.USD_value_date
+        };
+      }
 
       // Get all programs in Xkorin
       const allPrograms = await Program.find({});
@@ -1117,6 +1156,7 @@ class DashboardInstitutionService {
                 )
               : 0,
         },
+        currency: currencyInfo, // Add currency information
         chartData: {
           financial: [
             {
@@ -2609,24 +2649,43 @@ class DashboardInstitutionService {
       }
 
       // Get institution name for response
-      const institutionName = userOrg.organisation_id.legalName || 
-                             userOrg.organisation_id.commercialName || 
-                             userOrg.organisation_id.name || 
+      const institutionName = userOrg.organisation_id.legalName ||
+                             userOrg.organisation_id.commercialName ||
+                             userOrg.organisation_id.name ||
                              'Institution';
 
       // Get programs using Prog_Int_Actors model
       const { ProgIntActors } = require("../models/Prog_Int_Actors");
-      
-      const progIntActors = await ProgIntActors.find({ 
+
+      const progIntActors = await ProgIntActors.find({
         UserOrganisationId: userOrganisationId,
         status: 'active'
-      }).populate('ProgramId');
+      }).populate({
+        path: 'ProgramId',
+        populate: {
+          path: 'currency',
+          model: 'currency'
+        }
+      });
 
       const programs = progIntActors
         .filter(actor => actor.ProgramId)
         .map(actor => actor.ProgramId);
-      
+
       const programIds = programs.map((p) => p._id);
+
+      // Extract currency information from institution programs
+      let currencyInfo = null;
+      if (programs.length > 0 && programs[0].currency) {
+        const currency = programs[0].currency;
+        currencyInfo = {
+          currencyId: currency._id,
+          isoCode: currency.isoCode,
+          name: currency.name,
+          USD_value: currency.USD_value,
+          USD_value_date: currency.USD_value_date
+        };
+      }
 
       // Get institution data by using existing method with program IDs
       const institutionData = programIds.length > 0 
@@ -2643,6 +2702,7 @@ class DashboardInstitutionService {
         institutionName: institutionName,
         institution: institutionData,
         xkorinPrograms: xkorinData,
+        currency: currencyInfo, // Add currency information
         chartData: [
           {
             category: "Me",

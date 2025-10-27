@@ -693,54 +693,76 @@ class ProgramSetupController {
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
    */
-  async createCompleteProgram(req, res) {
-    try {
-      logger.info("Request received for creating complete program");
+  // async createCompleteProgram(req, res) {
+  //   try {
+  //     logger.info("Request received for creating complete program");
 
-      // Process logo upload
-      let logoProgram = null;
-      if (req.files && req.files.logoProgram) {
-        const logoFile = Array.isArray(req.files.logoProgram)
-          ? req.files.logoProgram[0]
-          : req.files.logoProgram;
-        logoProgram = logoFile.filename;
-        logger.info(`Logo uploaded: ${logoProgram}`);
-      }
+  //     // Process logo upload
+  //     let logoProgram = null;
+  //     if (req.files && req.files.logoProgram) {
+  //       const logoFile = Array.isArray(req.files.logoProgram)
+  //         ? req.files.logoProgram[0]
+  //         : req.files.logoProgram;
+  //       // Store relative path to the logo file
+  //       logoProgram = `/${logoFile.path.replace(/\\/g, "/")}`;
+  //       logger.info(`Logo uploaded: ${logoProgram}`);
+  //     }
 
-      const payload = { ...req.body, logoProgram };
-      const creatorUser = req.user;
-      const organizationId =
-        req.body.organizationId || req.user?.organizationId;
+  //     // Process coordinator signature upload
+  //     let coordinatorSignature = null;
+  //     if (req.files && req.files.coordinatorSignature) {
+  //       const signatureFile = Array.isArray(req.files.coordinatorSignature)
+  //         ? req.files.coordinatorSignature[0]
+  //         : req.files.coordinatorSignature;
+  //       // Store relative path to the signature file
+  //       coordinatorSignature = `/${signatureFile.path.replace(/\\/g, "/")}`;
+  //       logger.info(`Coordinator signature uploaded: ${coordinatorSignature}`);
+  //     }
 
-      const result = await programSetupService.createCompleteProgram(
-        payload,
-        creatorUser,
-        organizationId
-      );
+  //     // Add logo and signature to generalInformation if they exist
+  //     const payload = { ...req.body };
+  //     if (logoProgram && payload.generalInformation) {
+  //       payload.generalInformation.logoProgram = logoProgram;
+  //     }
+  //     if (coordinatorSignature && payload.generalInformation) {
+  //       payload.generalInformation.coordinatorSignature = coordinatorSignature;
+  //     }
+  //     // Also add at root level for backward compatibility
+  //     payload.logoProgram = logoProgram;
+  //     payload.coordinatorSignature = coordinatorSignature;
+  //     const creatorUser = req.user;
+  //     const organizationId =
+  //       req.body.organizationId || req.user?.organizationId;
 
-      return res.status(201).json({
-        status: true,
-        message: "Complete program created successfully",
-        data: result,
-      });
-    } catch (error) {
-      logger.error(`Error creating complete program: ${error.message}`);
+  //     const result = await programSetupService.createCompleteProgram(
+  //       payload,
+  //       creatorUser,
+  //       organizationId
+  //     );
 
-      if (error instanceof CustomError) {
-        return res.status(error.statusCode || 500).json({
-          status: false,
-          message: error.message,
-          error: error.message,
-        });
-      }
+  //     return res.status(201).json({
+  //       status: true,
+  //       message: "Complete program created successfully",
+  //       data: result,
+  //     });
+  //   } catch (error) {
+  //     logger.error(`Error creating complete program: ${error.message}`);
 
-      return res.status(500).json({
-        status: false,
-        message: "An error occurred while creating the complete program",
-        error: error.message,
-      });
-    }
-  }
+  //     if (error instanceof CustomError) {
+  //       return res.status(error.statusCode || 500).json({
+  //         status: false,
+  //         message: error.message,
+  //         error: error.message,
+  //       });
+  //     }
+
+  //     return res.status(500).json({
+  //       status: false,
+  //       message: "An error occurred while creating the complete program",
+  //       error: error.message,
+  //     });
+  //   }
+  // }
 
   /**
    * Get available currencies
@@ -1398,12 +1420,33 @@ class ProgramSetupController {
       // Parse JSON data from FormData
       const programData = JSON.parse(req.body.programData);
 
-      // Get uploaded logo if present
-      const logoFile = req.files && req.files.length > 0 ? req.files[0] : null;
+      // Get uploaded files if present (multer.fields() structure)
+      let logoProgram = null;
+      let coordinatorSignature = null;
+
+      if (req.files) {
+        // Process logo upload
+        if (req.files.logoProgram && req.files.logoProgram.length > 0) {
+          const logoFile = req.files.logoProgram[0];
+          logoProgram = `/${logoFile.path.replace(/\\/g, "/")}`;
+          logger.info(`Logo uploaded: ${logoProgram}`);
+        }
+
+        // Process coordinator signature upload
+        if (
+          req.files.coordinatorSignature &&
+          req.files.coordinatorSignature.length > 0
+        ) {
+          const signatureFile = req.files.coordinatorSignature[0];
+          coordinatorSignature = `/${signatureFile.path.replace(/\\/g, "/")}`;
+          logger.info(`Coordinator signature uploaded: ${coordinatorSignature}`);
+        }
+      }
 
       const result = await programSetupService.createCompleteProgram(
         programData,
-        logoFile,
+        logoProgram,
+        coordinatorSignature,
         req.user
       );
 

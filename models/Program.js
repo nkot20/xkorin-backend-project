@@ -101,6 +101,9 @@ const programSchema = Schema(
     logoProgram: {
       type: String,
     },
+    coordinatorSignature: {
+      type: String,
+    },
     executionLocation: {
       type: String,
     },
