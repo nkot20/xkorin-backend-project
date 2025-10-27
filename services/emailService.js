@@ -396,7 +396,7 @@ class EmailService {
       const mailOptions = {
         from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
         to: data.email,
-        subject: `URGENT: Date limite approche - ${data.programName}`,
+        subject: `ALERT:Deadline Approaching - ${data.programName}`,
         html: emailContent,
         attachments: this.getLogoAttachment(),
       };
@@ -499,7 +499,7 @@ class EmailService {
       const mailOptions = {
         from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
         to: data.email,
-        subject: `🎉 Candidature Approuvée - ${data.programName}`,
+        subject: `🎉 Application Approved - ${data.programName}`,
         html: emailContent,
         attachments: this.getLogoAttachment(),
       };
@@ -536,7 +536,7 @@ class EmailService {
       const mailOptions = {
         from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
         to: data.email,
-        subject: `Résultat de candidature - ${data.programName}`,
+        subject: `Application Result - ${data.programName}`,
         html: emailContent,
         attachments: this.getLogoAttachment(),
       };
@@ -623,7 +623,7 @@ class EmailService {
       const mailOptions = {
         from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
         to: data.to,
-        subject: data.subject || `Invitation au Jury - ${data.programName}`,
+        subject: data.subject || `Jury Invitation - ${data.programName}`,
         html: emailContent,
         attachments: this.getLogoAttachment(),
       };
@@ -705,7 +705,7 @@ class EmailService {
         subject:
           subject ||
           (language === "fr"
-            ? `Invitation au programme ${programName}`
+            ? `Program Invitation - ${programName}`
             : `Invitation to ${programName} program`),
         html: emailContent,
         attachments: this.getLogoAttachment(),
