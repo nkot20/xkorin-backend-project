@@ -18,7 +18,6 @@ const ImprintService = require("./ImprintService");
 const mongoose = require("mongoose");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 const ProgramNotFoundError = require("../exceptions/programs/ProgramNotFoundError");
-const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
 const ProgramProject = require("../models/ProgramProject");
 const UserOrganisation = require("../models/UserOrganisation");
 const CorporateProject = require("../models/CorporateProject");
@@ -832,7 +831,10 @@ class ProgramProjectService {
         logger.warn(
           `Invalid UserOrganisation ID format: ${userOrganisationId}`
         );
-        throw new UsagerNotFoundError();
+        throw new CustomError("USER_ORGANISATION_NOT_FOUND", 404, {
+          en: "User organisation not found",
+          fr: "Organisation utilisateur non trouvée",
+        });
       }
 
       // Find the specific UserOrganisation
@@ -924,48 +926,17 @@ class ProgramProjectService {
         userProjects.map((project) => [project._id.toString(), project])
       );
 
-      // Resolve the usagerId from the populated user data when available
-      let resolvedUser = userOrganisation.user_id;
-      if (Array.isArray(resolvedUser)) {
-        resolvedUser = resolvedUser[0];
-      }
+      // Get exams by corporate project IDs
+      const examsByCorporateProject = corporateProjectIds.length
+        ? await ExamRepository.findByCorporateProjectIds(corporateProjectIds)
+        : [];
 
-      const usagerId =
-        resolvedUser && resolvedUser._id ? resolvedUser._id : resolvedUser;
-
-      const [examsByUsager, examsByCorporateProject] = await Promise.all([
-        usagerId ? ExamRepository.findByUsagerId(usagerId) : Promise.resolve([]),
-        corporateProjectIds.length
-          ? ExamRepository.findByCorporateProjectIds(corporateProjectIds)
-          : Promise.resolve([]),
-      ]);
-
-      const totalExamsFetched =
-        (examsByUsager?.length || 0) +
-        (examsByCorporateProject?.length || 0);
+      const totalExamsFetched = examsByCorporateProject?.length || 0;
 
       const normalizeExam = (examDoc) =>
         typeof examDoc?.toObject === "function" ? examDoc.toObject() : examDoc;
 
-      // Track the most recent exam per project (legacy linkage)
-      const examByProjectId = new Map();
-      examsByUsager.forEach((examDoc) => {
-        const exam = normalizeExam(examDoc);
-        const projectId = exam?.projectId?.toString?.();
-        if (!projectId) {
-          return;
-        }
-
-        const current = examByProjectId.get(projectId);
-        if (
-          !current ||
-          new Date(exam.createdAt || 0) > new Date(current.createdAt || 0)
-        ) {
-          examByProjectId.set(projectId, exam);
-        }
-      });
-
-      // Track the most recent exam per corporate project (new linkage)
+      // Track the most recent exam per corporate project
       const examByCorporateProjectId = new Map();
       examsByCorporateProject.forEach((examDoc) => {
         const exam = normalizeExam(examDoc);
@@ -994,6 +965,7 @@ class ProgramProjectService {
 
         const candidateExams = [];
 
+        // Get all exams for this project's corporate projects
         aggregate.corporateProjectIds.forEach((corporateProjectId) => {
           const exam = examByCorporateProjectId.get(corporateProjectId);
           if (exam) {
@@ -1001,11 +973,7 @@ class ProgramProjectService {
           }
         });
 
-        const legacyExam = examByProjectId.get(projectId);
-        if (legacyExam) {
-          candidateExams.push(legacyExam);
-        }
-
+        // Select the most recent exam
         const selectedExam = candidateExams.reduce((latest, exam) => {
           if (!exam) {
             return latest;
@@ -1051,7 +1019,7 @@ class ProgramProjectService {
                 type: selectedExam.type || "standard",
                 programId: selectedExam.programId,
                 projectId: selectedExam.projectId,
-                usagerId: selectedExam.usagerId,
+                userId: selectedExam.userId,
                 audited: selectedExam.audited,
               }
             : null,
@@ -1087,7 +1055,10 @@ class ProgramProjectService {
         logger.warn(
           `Invalid UserOrganisation ID format: ${userOrganisationId}`
         );
-        throw new UsagerNotFoundError();
+        throw new CustomError("USER_ORGANISATION_NOT_FOUND", 404, {
+          en: "User organisation not found",
+          fr: "Organisation utilisateur non trouvée",
+        });
       }
 
       // If projectId is provided, validate the format

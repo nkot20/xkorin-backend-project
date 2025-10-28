@@ -1803,18 +1803,31 @@ class ProgramSetupService {
           // Map condition to validation rule type
           const conditionTypeMap = {
             in: "IN_LIST",
+            IN: "IN_LIST",
             equals: "EQUALS",
+            EQUALS: "EQUALS",
             less_than: "LESS_THAN",
+            LESS_THAN: "LESS_THAN",
             greater_than: "GREATER_THAN",
+            GREATER_THAN: "GREATER_THAN",
             between: "BETWEEN",
-            less_than_or_equal_to: "LESS_THAN",
-            greater_than_or_equal_to: "GREATER_THAN",
+            BETWEEN: "BETWEEN",
+            less_than_or_equal_to: "LESS_THAN_OR_EQUAL",
+            LESS_THAN_OR_EQUAL_TO: "LESS_THAN_OR_EQUAL",
+            LESS_OR_EQUAL: "LESS_THAN_OR_EQUAL",
+            less_or_equal: "LESS_THAN_OR_EQUAL",
+            greater_than_or_equal_to: "GREATER_THAN_OR_EQUAL",
+            GREATER_THAN_OR_EQUAL_TO: "GREATER_THAN_OR_EQUAL",
+            GREATER_OR_EQUAL: "GREATER_THAN_OR_EQUAL",
+            greater_or_equal: "GREATER_THAN_OR_EQUAL",
             not_in: "NOT_IN_LIST",
+            NOT_IN: "NOT_IN_LIST",
           };
 
           const validationRuleType = conditionTypeMap[condition] || "EQUALS";
 
           const criteriaEligibility = new CriteriaEligibility({
+            programId: program._id,  // IMPORTANT: Add programId so criteria can be found later
             entity,
             standardFieldId: new mongoose.Types.ObjectId(standardFieldId),
             optionId: new mongoose.Types.ObjectId(), // Placeholder
@@ -1824,6 +1837,7 @@ class ProgramSetupService {
                 value: Array.isArray(value) ? value : [value],
               },
             ],
+            isActive: true,  // IMPORTANT: Set isActive so criteria are returned by getEligibilityCriteria
           });
 
           await criteriaEligibility.save();
@@ -4084,6 +4098,8 @@ class ProgramSetupService {
 
       // Create criteria if provided
       const createdCriteria = [];
+      const skippedCriteria = [];
+
       if (criteria && Array.isArray(criteria) && criteria.length > 0) {
         for (const criterion of criteria) {
           const {
@@ -4098,7 +4114,12 @@ class ProgramSetupService {
           // Validate standard field exists
           const standardField = await StandardField.findById(standardFieldId);
           if (!standardField) {
-            logger.warn(`Standard field ${standardFieldId} not found, skipping criterion`);
+            const skipReason = `Standard field ${standardFieldId} not found`;
+            logger.warn(`${skipReason}, skipping criterion`);
+            skippedCriteria.push({
+              ...criterion,
+              reason: skipReason,
+            });
             continue;
           }
 
@@ -4106,7 +4127,12 @@ class ProgramSetupService {
           if (optionId) {
             const option = await optionRepository.findById(optionId);
             if (!option) {
-              logger.warn(`Option ${optionId} not found, skipping criterion`);
+              const skipReason = `Option ${optionId} not found`;
+              logger.warn(`${skipReason}, skipping criterion`);
+              skippedCriteria.push({
+                ...criterion,
+                reason: skipReason,
+              });
               continue;
             }
           }
@@ -4125,8 +4151,12 @@ class ProgramSetupService {
             BETWEEN: "BETWEEN",
             less_than_or_equal_to: "LESS_THAN_OR_EQUAL",
             LESS_THAN_OR_EQUAL_TO: "LESS_THAN_OR_EQUAL",
+            LESS_OR_EQUAL: "LESS_THAN_OR_EQUAL",
+            less_or_equal: "LESS_THAN_OR_EQUAL",
             greater_than_or_equal_to: "GREATER_THAN_OR_EQUAL",
             GREATER_THAN_OR_EQUAL_TO: "GREATER_THAN_OR_EQUAL",
+            GREATER_OR_EQUAL: "GREATER_THAN_OR_EQUAL",
+            greater_or_equal: "GREATER_THAN_OR_EQUAL",
             not_in: "NOT_IN_LIST",
             NOT_IN: "NOT_IN_LIST",
           };
@@ -4163,8 +4193,15 @@ class ProgramSetupService {
       await program.save();
 
       logger.info(
-        `Eligibility set for program ${programId}: ${createdCriteria.length} criteria created`
+        `Eligibility set for program ${programId}: ${createdCriteria.length} criteria created, ${skippedCriteria.length} skipped`
       );
+
+      // Warn if all criteria were skipped
+      if (criteria && criteria.length > 0 && createdCriteria.length === 0) {
+        logger.warn(
+          `⚠️  All ${criteria.length} eligibility criteria were skipped for program ${programId}. Check if standardFieldIds and optionIds exist in the database.`
+        );
+      }
 
       return {
         programId,
@@ -4172,6 +4209,10 @@ class ProgramSetupService {
         applicantType,
         totalCriteria: createdCriteria.length,
         criteria: createdCriteria,
+        skippedCriteria: skippedCriteria.length > 0 ? skippedCriteria : undefined,
+        warning: skippedCriteria.length > 0
+          ? `${skippedCriteria.length} criteria were skipped. Please check the logs for details.`
+          : undefined,
       };
     } catch (error) {
       logger.error(`Error setting eligibility criteria: ${error.message}`);
