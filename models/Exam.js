@@ -32,9 +32,6 @@ const examSchema = Schema({
 examSchema.plugin(aggregatePaginate);
 
 // Add indexes for performance optimization
-examSchema.index({ projectId: 1 });
-examSchema.index({ usagerId: 1 });
-examSchema.index({ projectId: 1, usagerId: 1 });
 examSchema.index({ corporateProjectId: 1 });
 
 const Exam = mongoose.model("exam", examSchema);

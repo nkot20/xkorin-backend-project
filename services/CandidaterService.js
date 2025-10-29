@@ -372,9 +372,13 @@ class CandidaterService {
 
     try {
       // Combine user and userOrganisation for value lookup
+      const userOrgData = userOrganisation && typeof userOrganisation.toObject === 'function'
+        ? userOrganisation.toObject()
+        : userOrganisation || {};
+
       const userData = {
         ...user,
-        ...userOrganisation.toObject(),
+        ...userOrgData,
       };
 
       criteria.forEach((criterion) => {
@@ -567,14 +571,30 @@ class CandidaterService {
       // Combine user and userOrganisation data for evaluation
       const userData = {
         ...user,
-        ...(userOrganisation && typeof userOrganisation.toObject === 'function' 
-            ? userOrganisation.toObject() 
+        ...(userOrganisation && typeof userOrganisation.toObject === 'function'
+            ? userOrganisation.toObject()
             : userOrganisation || {}),
         ...formData,
       };
 
+      logger.info('=== ELIGIBILITY CALCULATION DEBUG ===');
+      logger.info(`Total criteria: ${criteria.length}`);
+      logger.info(`Form data received: ${JSON.stringify(formData)}`);
+      logger.info(`User data keys: ${Object.keys(userData).join(', ')}`);
+
       // Only calculate on weighted criteria (with optionId)
       const weightedCriteria = criteria.filter(criterion => criterion.optionId);
+
+      logger.info(`Weighted criteria count: ${weightedCriteria.length}`);
+
+      // Log each criterion for debugging
+      weightedCriteria.forEach((criterion, index) => {
+        logger.info(`Criterion ${index + 1}:`);
+        logger.info(`  - StandardField name: ${criterion.standardFieldId?.name}`);
+        logger.info(`  - OptionId: ${criterion.optionId?._id || criterion.optionId}`);
+        logger.info(`  - Option value (weight): ${criterion.optionId?.value}`);
+        logger.info(`  - Validation rules: ${JSON.stringify(criterion.validationRules)}`);
+      });
 
       // If no weighted criteria, return 0% (no scoring possible)
       if (weightedCriteria.length === 0) {
@@ -602,16 +622,24 @@ class CandidaterService {
           const fieldValue = userData[fieldName];
           const weight = this.getFieldWeight(criterion); // Points for this criterion (e.g., 3)
 
+          logger.info(`  Evaluating criterion for field "${fieldName}":`);
+          logger.info(`    - Field value from userData: ${JSON.stringify(fieldValue)}`);
+          logger.info(`    - Weight: ${weight}`);
+
           totalWeight += weight; // Add to total possible points
 
           // Check if criterion is satisfied (ALL rules must pass)
           let criterionPassed = true;
           criterion.validationRules.forEach((rule, ruleIndex) => {
+            logger.info(`    - Rule ${ruleIndex + 1}: type=${rule.type}, value=${JSON.stringify(rule.value)}, values=${JSON.stringify(rule.values)}`);
+
             const ruleResult = this.evaluateRule(
               rule,
               fieldValue,
               criterion.standardFieldId.type
             );
+
+            logger.info(`      Result: ${ruleResult}`);
 
             if (!ruleResult) {
               criterionPassed = false;
@@ -620,7 +648,10 @@ class CandidaterService {
 
           // If criterion is satisfied, earn the points
           if (criterionPassed) {
+            logger.info(`    ✓ Criterion PASSED - earned ${weight} points`);
             earnedWeight += weight; // Earn the points (e.g., +3 points)
+          } else {
+            logger.info(`    ✗ Criterion FAILED - no points earned`);
           }
         });
 
@@ -628,11 +659,16 @@ class CandidaterService {
         const groupPercentage =
           totalWeight > 0 ? (earnedWeight / totalWeight) * 100 : 0;
 
+        logger.info(`${groupKey} group: earned ${earnedWeight}/${totalWeight} points = ${groupPercentage.toFixed(2)}%`);
+
         // Take the maximum percentage across all groups
         if (groupPercentage > maxPercentage) {
           maxPercentage = groupPercentage;
         }
       });
+
+      logger.info(`Final eligibility percentage: ${Math.round(maxPercentage)}%`);
+      logger.info('=== END ELIGIBILITY CALCULATION ===\n');
 
       return Math.round(maxPercentage);
     } catch (error) {

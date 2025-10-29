@@ -44,10 +44,8 @@ const CustomError = require("../exceptions/CustomError");
 const precomputedImprint = require("../models/PrecomputedImprint");
 const PrecomputedImprintRepository = require("./PrecomputedImprintRepository");
 const { Marginal_Category } = require("../utils/enum");
-const usager = require("../models/Usager");
 const mustache = require("mustache");
 const puppeteer = require("puppeteer");
-const UsagerRepository = require("./UsagerRepository");
 const ProgramProject = require("../models/ProgramProject");
 const Project = require("../models/Project");
 const Program = require("../models/Program");
@@ -80,6 +78,41 @@ class ImprintRepository {
       return await Imprint.find();
     } catch (error) {
       throw ListFetchError();
+    }
+  }
+
+  /**
+   * Helper function to get user information from an exam
+   * @param {String} examId - The exam ID
+   * @returns {Promise<Object>} User and UserOrganisation information
+   */
+  async getUserFromExam(examId) {
+    try {
+      const exam = await Exam.findById(examId);
+      if (!exam || !exam.corporateProjectId) {
+        throw new Error("Exam or corporateProjectId not found");
+      }
+
+      const corporateProject = await CorporateProject.findById(exam.corporateProjectId);
+      if (!corporateProject || !corporateProject.userOrganisationId || corporateProject.userOrganisationId.length === 0) {
+        throw new Error("CorporateProject or userOrganisationId not found");
+      }
+
+      // Take the first userOrganisationId
+      const userOrgId = corporateProject.userOrganisationId[0];
+      const userOrganisation = await UserOrganisation.findById(userOrgId).populate('user_id');
+
+      if (!userOrganisation) {
+        throw new Error("UserOrganisation not found");
+      }
+
+      return {
+        userOrganisation,
+        user: userOrganisation.user_id
+      };
+    } catch (error) {
+      logger.error("Error in getUserFromExam:", error);
+      throw error;
     }
   }
 
@@ -1310,11 +1343,9 @@ class ImprintRepository {
    * @param {String} usagerId
    * @returns {Promise<Object>}
    */
-  async getDatasForEachExamOfInstitution(institutionId, usagerId) {
+  async getDatasForEachExamOfInstitution(institutionId, userId) {
     try {
-      const company = await Company.findOne({
-        institutionId: institutionId,
-      });
+      const company = await Company.findById(institutionId);
       if (!company) {
         const foundUsers = await Institution.findById(institutionId);
         const usersId = foundUsers.usersId;
@@ -1325,37 +1356,57 @@ class ImprintRepository {
         };
         return newData;
       }
-      const usagers = await usager.find({ companyId: company._id });
 
-      const exams = await Exam.find({
-        usagerId: { $in: usagers.map((u) => u._id) },
-      }).sort({ createdAt: -1 });
+      // Find all UserOrganisations for this company
+      const userOrganisations = await UserOrganisation.find({
+        organisation_id: company._id,
+      }).populate('user_id');
 
-      const latestExams = {};
-      exams.forEach((exam) => {
-        const usagerId = exam.usagerId.toString();
-        if (
-          !latestExams[usagerId] ||
-          exam.createdAt > latestExams[usagerId].createdAt
-        ) {
-          latestExams[usagerId] = exam;
-        }
+      // Get all userOrganisation IDs
+      const userOrgIds = userOrganisations.map((uo) => uo._id);
+
+      // Find all CorporateProjects for these users
+      const corporateProjects = await CorporateProject.find({
+        userOrganisationId: { $in: userOrgIds },
       });
 
-      const usagerWithExams = [];
-      for (const u of usagers) {
-        const examLatest = latestExams[u._id.toString()];
+      // Get all corporateProject IDs
+      const corporateProjectIds = corporateProjects.map((cp) => cp._id);
+
+      // Find all exams for these corporate projects
+      const exams = await Exam.find({
+        corporateProjectId: { $in: corporateProjectIds },
+      }).sort({ createdAt: -1 });
+
+      // Group exams by userOrganisationId (taking the first one from each corporateProject)
+      const latestExams = {};
+      for (const exam of exams) {
+        const corporateProject = await CorporateProject.findById(exam.corporateProjectId);
+        if (corporateProject && corporateProject.userOrganisationId.length > 0) {
+          const userOrgId = corporateProject.userOrganisationId[0].toString();
+          if (
+            !latestExams[userOrgId] ||
+            exam.createdAt > latestExams[userOrgId].createdAt
+          ) {
+            latestExams[userOrgId] = exam;
+          }
+        }
+      }
+
+      const userWithExams = [];
+      for (const uo of userOrganisations) {
+        const examLatest = latestExams[uo._id.toString()];
         if (examLatest) {
           const examDetails = await Exam.findById(examLatest._id).populate(
-            "projectId"
+            "corporateProjectId"
           );
-          usagerWithExams.push({
-            person: u,
+          userWithExams.push({
+            person: uo.user_id,
             exam: examDetails || {},
           });
         } else {
-          usagerWithExams.push({
-            person: u,
+          userWithExams.push({
+            person: uo.user_id,
             exam: {},
           });
         }
@@ -1363,7 +1414,7 @@ class ImprintRepository {
 
       const newData = {
         institution: company,
-        persons: usagerWithExams,
+        persons: userWithExams,
       };
       return newData;
     } catch (error) {
@@ -1376,12 +1427,33 @@ class ImprintRepository {
 
   /**
    * @description Get data for each exam of a person
-   * @param {String} usagerId
+   * @param {String} userId
    * @returns {Promise<Object>}
    */
-  async getDatasForEachExamOfUsager(usagerId, isoCode) {
+  async getDatasForEachExamOfUsager(userId, isoCode) {
     try {
-      const exams = await Exam.find({ usagerId: usagerId }).sort({
+      // Find all UserOrganisations for this user
+      const userOrganisations = await UserOrganisation.find({
+        user_id: userId,
+      });
+
+      if (!userOrganisations || userOrganisations.length === 0) {
+        return [];
+      }
+
+      const userOrgIds = userOrganisations.map((uo) => uo._id);
+
+      // Find all CorporateProjects for these userOrganisations
+      const corporateProjects = await CorporateProject.find({
+        userOrganisationId: { $in: userOrgIds },
+      });
+
+      const corporateProjectIds = corporateProjects.map((cp) => cp._id);
+
+      // Find all exams for these corporate projects
+      const exams = await Exam.find({
+        corporateProjectId: { $in: corporateProjectIds },
+      }).sort({
         createdAt: -1,
       });
 
@@ -1389,14 +1461,14 @@ class ImprintRepository {
       // For each exam, we get the imprint data
       for (const e of exams) {
         try {
-          const exam = await Exam.findById(e._id).populate("projectId");
-          if (exam && exam.projectId) {
+          const exam = await Exam.findById(e._id).populate("corporateProjectId");
+          if (exam && exam.corporateProjectId) {
             const confidenceIndex = await this.getConfidenceIndex(exam._id);
             if (confidenceIndex) {
               result.push({
                 confidence_index: confidenceIndex,
                 created_at: exam.createdAt,
-                project: exam.projectId,
+                corporateProject: exam.corporateProjectId,
               });
             }
           }
@@ -1541,8 +1613,29 @@ class ImprintRepository {
   }
 
   // Fetch the latest exam by person ID
-  async getLatestExamByUsagerId(usagerId) {
-    return Exam.findOne({ usagerId }).sort({ createdAt: -1 }).lean();
+  async getLatestExamByUserId(userId) {
+    // Find all UserOrganisations for this user
+    const userOrganisations = await UserOrganisation.find({
+      user_id: userId,
+    });
+
+    if (!userOrganisations || userOrganisations.length === 0) {
+      return null;
+    }
+
+    const userOrgIds = userOrganisations.map((uo) => uo._id);
+
+    // Find all CorporateProjects for these userOrganisations
+    const corporateProjects = await CorporateProject.find({
+      userOrganisationId: { $in: userOrgIds },
+    });
+
+    const corporateProjectIds = corporateProjects.map((cp) => cp._id);
+
+    // Find the latest exam for these corporate projects
+    return Exam.findOne({ corporateProjectId: { $in: corporateProjectIds } })
+      .sort({ createdAt: -1 })
+      .lean();
   }
 
   // Fetch exam details by exam ID
@@ -2115,17 +2208,27 @@ class ImprintRepository {
 
       if (!programId) {
         const exam = await Exam.findById(examId).lean();
-        if (!exam || !exam.projectId) {
-          logger.warn(`No project found for exam ${examId}`);
+        if (!exam || !exam.corporateProjectId) {
+          logger.warn(`No corporateProject found for exam ${examId}`);
           throw new NoDataAvailableError();
         }
 
+        // Get the CorporateProject to find the projectId
+        const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
+        if (!corporateProject || !corporateProject.projectId || corporateProject.projectId.length === 0) {
+          logger.warn(`No projectId found in corporateProject ${exam.corporateProjectId}`);
+          throw new NoDataAvailableError();
+        }
+
+        // Take the first projectId
+        const projectId = corporateProject.projectId[0];
+
         const programProject = await ProgramProject.findOne({
-          projectId: exam.projectId,
+          projectId: projectId,
         }).lean();
 
         if (!programProject) {
-          logger.warn(`No program associated with project ${exam.projectId}`);
+          logger.warn(`No program associated with project ${projectId}`);
           throw new NoDataAvailableError();
         }
 
@@ -2146,9 +2249,21 @@ class ImprintRepository {
       // Get all projectIds
       const projectIds = programProjects.map((pp) => pp.projectId);
 
-      // Get all exams associated with these projects
-      const programExams = await Exam.find({
+      // Find all CorporateProjects that have these projectIds
+      const corporateProjects = await CorporateProject.find({
         projectId: { $in: projectIds },
+      }).lean();
+
+      if (corporateProjects.length === 0) {
+        logger.warn(`No corporate projects found for program ${programId}`);
+        throw new NoDataAvailableError();
+      }
+
+      const corporateProjectIds = corporateProjects.map((cp) => cp._id);
+
+      // Get all exams associated with these corporate projects
+      const programExams = await Exam.find({
+        corporateProjectId: { $in: corporateProjectIds },
         status: "completed",
       }).lean();
 
@@ -2265,11 +2380,24 @@ class ImprintRepository {
 
       // 10. Get the exam to find the projectId
       const exam = await Exam.findById(examId).lean();
-      if (exam && exam.projectId) {
+      let programProject = null;
+      let projectId = null;
+
+      if (exam && exam.corporateProjectId) {
+        // Get the CorporateProject to find the projectId
+        const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
+        if (!corporateProject || !corporateProject.projectId || corporateProject.projectId.length === 0) {
+          logger.warn(`No projectId found in corporateProject ${exam.corporateProjectId}`);
+          return resultData; // Return results even if we can't update programProject
+        }
+
+        // Take the first projectId
+        projectId = corporateProject.projectId[0];
+
         // 11. Find the programProject document
-        const programProject = await ProgramProject.findOne({
+        programProject = await ProgramProject.findOne({
           programId,
-          projectId: exam.projectId,
+          projectId: projectId,
         });
 
         if (programProject) {
@@ -2304,10 +2432,14 @@ class ImprintRepository {
             try {
               // Get the exam to find the user for email notification
               const examWithUser = await Exam.findById(examId).populate({
-                path: "usagerId",
+                path: "corporateProjectId",
                 populate: {
-                  path: "user_id",
-                  model: "users",
+                  path: "userOrganisationId",
+                  model: "userOrganization",
+                  populate: {
+                    path: "user_id",
+                    model: "users",
+                  },
                 },
               });
 
@@ -2321,16 +2453,16 @@ class ImprintRepository {
                 const transitionResult =
                   await phaseTransitionService.transitionToSelectionStep(
                     programId,
-                    exam.projectId
+                    projectId
                   );
 
                 if (transitionResult.success) {
                   logger.info(
-                    `Project successfully preselected for project ${exam.projectId}: ${transitionResult.data.previousStep} -> ${transitionResult.data.currentStep}`
+                    `Project successfully preselected for project ${projectId}: ${transitionResult.data.previousStep} -> ${transitionResult.data.currentStep}`
                   );
                 } else {
                   logger.warn(
-                    `Project preselection transition failed for project ${exam.projectId}: ${transitionResult.message}`
+                    `Project preselection transition failed for project ${projectId}: ${transitionResult.message}`
                   );
                 }
               } catch (phaseError) {
@@ -2338,7 +2470,7 @@ class ImprintRepository {
                   `Error during project preselection transition: ${phaseError.message}`,
                   {
                     examId,
-                    projectId: exam.projectId,
+                    projectId: projectId,
                     programId,
                     error: phaseError,
                   }
@@ -2349,11 +2481,12 @@ class ImprintRepository {
               // Send notification email to project owner if user data is available
               if (
                 examWithUser &&
-                examWithUser.usagerId &&
-                examWithUser.usagerId.user_id &&
-                examWithUser.usagerId.user_id.length > 0
+                examWithUser.corporateProjectId &&
+                examWithUser.corporateProjectId.userOrganisationId &&
+                examWithUser.corporateProjectId.userOrganisationId.length > 0
               ) {
-                const user = examWithUser.usagerId.user_id[0];
+                const userOrg = examWithUser.corporateProjectId.userOrganisationId[0];
+                const user = userOrg.user_id;
                 logger.info(`User found: ${user ? user.email : "no email"}`);
 
                 if (user && user.email) {
@@ -2394,7 +2527,7 @@ class ImprintRepository {
                       });
 
                       logger.info(
-                        `Project preselection notification email sent to participant ${participant._id} (${participant.email}) - project ${exam.projectId} is now preselected and ready for selection`
+                        `Project preselection notification email sent to participant ${participant._id} (${participant.email}) - project ${projectId} is now preselected and ready for selection`
                       );
                     } else {
                       logger.warn(
@@ -2411,8 +2544,8 @@ class ImprintRepository {
                 }
               } else {
                 logger.warn(
-                  `Exam user data incomplete: examWithUser=${!!examWithUser}, usagerId=${!!examWithUser?.usagerId}, user_id length=${
-                    examWithUser?.usagerId?.user_id?.length || 0
+                  `Exam user data incomplete: examWithUser=${!!examWithUser}, corporateProjectId=${!!examWithUser?.corporateProjectId}, userOrganisationId length=${
+                    examWithUser?.corporateProjectId?.userOrganisationId?.length || 0
                   }`
                 );
               }
@@ -2422,7 +2555,7 @@ class ImprintRepository {
                 {
                   examId,
                   programId,
-                  projectId: exam.projectId,
+                  projectId: projectId,
                   error: emailError,
                 }
               );
@@ -2490,17 +2623,27 @@ class ImprintRepository {
 
       if (!programId) {
         const exam = await Exam.findById(examId).lean();
-        if (!exam || !exam.projectId) {
-          logger.warn(`No project found for exam ${examId}`);
+        if (!exam || !exam.corporateProjectId) {
+          logger.warn(`No corporateProject found for exam ${examId}`);
           throw new NoDataAvailableError();
         }
 
+        // Get the CorporateProject to find the projectId
+        const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
+        if (!corporateProject || !corporateProject.projectId || corporateProject.projectId.length === 0) {
+          logger.warn(`No projectId found in corporateProject ${exam.corporateProjectId}`);
+          throw new NoDataAvailableError();
+        }
+
+        // Take the first projectId
+        const projectId = corporateProject.projectId[0];
+
         const programProject = await ProgramProject.findOne({
-          projectId: exam.projectId,
+          projectId: projectId,
         }).lean();
 
         if (!programProject) {
-          logger.warn(`No program associated with project ${exam.projectId}`);
+          logger.warn(`No program associated with project ${projectId}`);
           throw new NoDataAvailableError();
         }
 
@@ -2520,9 +2663,21 @@ class ImprintRepository {
       // Get all projectIds
       const projectIds = programProjects.map((pp) => pp.projectId);
 
-      // Get all exams associated with these projects
-      const programExams = await Exam.find({
+      // Find all CorporateProjects that have these projectIds
+      const corporateProjects = await CorporateProject.find({
         projectId: { $in: projectIds },
+      }).lean();
+
+      if (corporateProjects.length === 0) {
+        logger.warn(`No corporate projects found for program ${programId}`);
+        throw new NoDataAvailableError();
+      }
+
+      const corporateProjectIds = corporateProjects.map((cp) => cp._id);
+
+      // Get all exams associated with these corporate projects
+      const programExams = await Exam.find({
+        corporateProjectId: { $in: corporateProjectIds },
         status: "completed",
       }).lean();
 
@@ -2660,20 +2815,30 @@ class ImprintRepository {
 
       // If programId is not provided, we need to determine it from the examId
       if (!programId) {
-        // 1. Get the exam to obtain the projectId
+        // 1. Get the exam to obtain the corporateProjectId
         const exam = await Exam.findById(examId).lean();
-        if (!exam || !exam.projectId) {
-          logger.warn(`No project found for exam ${examId}`);
+        if (!exam || !exam.corporateProjectId) {
+          logger.warn(`No corporateProject found for exam ${examId}`);
           throw new NoDataAvailableError();
         }
 
+        // Get the CorporateProject to find the projectId
+        const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
+        if (!corporateProject || !corporateProject.projectId || corporateProject.projectId.length === 0) {
+          logger.warn(`No projectId found in corporateProject ${exam.corporateProjectId}`);
+          throw new NoDataAvailableError();
+        }
+
+        // Take the first projectId
+        const projectId = corporateProject.projectId[0];
+
         // 2. Look for the programId associated with the project in the ProgramProject collection
         const programProject = await ProgramProject.findOne({
-          projectId: exam.projectId,
+          projectId: projectId,
         }).lean();
 
         if (!programProject) {
-          logger.warn(`No program associated with project ${exam.projectId}`);
+          logger.warn(`No program associated with project ${projectId}`);
           throw new NoDataAvailableError();
         }
 
@@ -2694,9 +2859,21 @@ class ImprintRepository {
       // Get all projectIds
       const projectIds = programProjects.map((pp) => pp.projectId);
 
-      // Get all audited exams associated with these projects
-      const programExams = await Exam.find({
+      // Find all CorporateProjects that have these projectIds
+      const corporateProjects = await CorporateProject.find({
         projectId: { $in: projectIds },
+      }).lean();
+
+      if (corporateProjects.length === 0) {
+        logger.warn(`No corporate projects found for program ${programId}`);
+        throw new NoDataAvailableError();
+      }
+
+      const corporateProjectIds = corporateProjects.map((cp) => cp._id);
+
+      // Get all audited exams associated with these corporate projects
+      const programExams = await Exam.find({
+        corporateProjectId: { $in: corporateProjectIds },
         audited: true,
       }).lean();
 
@@ -3802,9 +3979,8 @@ class ImprintRepository {
       }
 
       // Retrieve the user
-      const usagerId = exam.usagerId;
-      const usagers = await usager.findById(usagerId);
-      if (!usagers) {
+      const { userOrganisation, user } = await this.getUserFromExam(examId);
+      if (!user) {
         throw new Error(`User not found for exam: ${examId}`);
       }
 
@@ -3899,7 +4075,7 @@ class ImprintRepository {
       const qrCodeData = {
         examId,
         imprintId,
-        usagerId: usagers._id,
+        userId: user._id,
         verified: true,
         date: new Date().toISOString(),
         verificationCode,
