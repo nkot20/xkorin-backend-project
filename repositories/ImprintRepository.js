@@ -108,6 +108,12 @@ class ImprintRepository {
         throw new ImprintNotFoundError(isoCode); // Imprint not found
       }
 
+      // Define the wellbeing imprint ID
+      const WELLBEING_IMPRINT_ID = "68f63fe41ed06f37fa6247f3";
+
+      // Only use profilId filter if this is the wellbeing imprint
+      const shouldFilterByProfil = imprintId === WELLBEING_IMPRINT_ID && profilId;
+
       // 2. Retrieve root variables (those without a parent)
       const variables = await Variable.find({
         imprintId: imprint._id,
@@ -141,7 +147,13 @@ class ImprintRepository {
 
       // 4. Function to fetch translated question(s) for a variable
       const getTranslatedQuestionForVariable = async (variableId) => {
-        const questions = await Question.find({ variableId, profilId }).lean();
+        // Build the filter conditionally based on profilId
+        const filter = { variableId };
+        if (shouldFilterByProfil) {
+          filter.profilId = profilId;
+        }
+
+        const questions = await Question.find(filter).lean();
 
         // Transform each question using `selectLabel`
         return questions.map((question) => this.selectLabel(question, isoCode));
