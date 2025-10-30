@@ -118,7 +118,7 @@ class KeycloakService {
           enabled: true,
           credentials: [
             {
-              type: "client_credentials",
+              type: "password",
               value: password,
               temporary: false,
             },
