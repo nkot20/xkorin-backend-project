@@ -706,6 +706,7 @@ class ProjectController {
   async getProjectsByUserOrganisation(req, res) {
     try {
       const { userOrganisationId } = req.params;
+      const lang = req.lang || "en"; // Default to English if no language specified
 
       // Validate UserOrganisation exists
       const userOrg = await UserOrganisation.findById(
@@ -722,15 +723,38 @@ class ProjectController {
       const corporateProjects = await CorporateProject.find({
         userOrganisationId: userOrganisationId,
       })
-        .populate("projectId")
+        .populate({
+          path: "projectId",
+          populate: [
+            { path: "activitySector" },
+            { path: "currency" }
+          ]
+        })
         .lean();
 
       // Extract project data
-      const projects = corporateProjects
+      let projects = corporateProjects
         .flatMap((cp) =>
           Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]
         )
         .filter((project) => project); // Remove any null/undefined projects
+
+      // Transform projects to add activitySector label with translation
+      projects = projects.map((project) => {
+        if (project.activitySector && project.activitySector.ACTIVITY_SECTOR) {
+          const activitySectorData = project.activitySector.ACTIVITY_SECTOR;
+
+          // Replace activitySector with an object containing both id and label
+          return {
+            ...project,
+            activitySector: {
+              _id: project.activitySector._id,
+              label: activitySectorData.Title[lang] || activitySectorData.Title.en
+            }
+          };
+        }
+        return project;
+      });
 
       res.status(200).json({
         success: true,
@@ -764,12 +788,22 @@ class ProjectController {
     try {
       const { id } = req.params;
       const { include = "" } = req.query;
+      const lang = req.lang || "en"; // Default to English if no language specified
 
       // Get project info
       const project = await ProjectService.getProjectById(id);
 
       // Initialize the response with project data
       const response = { ...project.toObject() };
+
+      // Transform activitySector to add label with translation
+      if (response.activitySector && response.activitySector.ACTIVITY_SECTOR) {
+        const activitySectorData = response.activitySector.ACTIVITY_SECTOR;
+        response.activitySector = {
+          _id: response.activitySector._id,
+          label: activitySectorData.Title[lang] || activitySectorData.Title.en
+        };
+      }
 
       // Flag to know if we should include additional data
       const includeEvaluation = include.includes("evaluation");
