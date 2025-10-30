@@ -3167,16 +3167,30 @@ class ImprintRepository {
       logger.info(`Calculating global population index for exam ${examId}`);
 
       // 1. Get all exams
-      const allExams = await Exam.find({
+      let allExams = await Exam.find({
         status: "completed",
       }).lean();
 
+      // Bootstrap fallback: if no completed exams, use the current exam
+      let isBootstrap = false;
       if (allExams.length === 0) {
-        logger.warn(`No completed exams found`);
-        throw new NoDataAvailableError();
+        logger.warn(`No completed exams found, using current exam as bootstrap`);
+        const currentExam = await Exam.findById(examId).lean();
+        if (!currentExam) {
+          logger.error(`Current exam ${examId} not found`);
+          throw new NoDataAvailableError();
+        }
+        allExams = [currentExam];
+        isBootstrap = true;
       }
 
       const allExamIds = allExams.map((exam) => exam._id);
+
+      logger.info(
+        `Using ${allExams.length} exam(s) for global population calculation ${
+          isBootstrap ? "(bootstrap mode)" : ""
+        }`
+      );
 
       // 2. Get the weighting questions
       const weightingQuestions = await Question.find({
@@ -3193,19 +3207,37 @@ class ImprintRepository {
 
       // 4. Get the important options
       const optionIds = answers.map((answer) => answer.optionId);
-      const importantOptions = await Option.find({
+      let importantOptions = await Option.find({
         _id: { $in: optionIds },
         isItImportant: true,
       }).lean();
 
+      // Fallback: if no important options, use all options
+      if (importantOptions.length === 0) {
+        logger.warn(
+          `No important options found, using all options as fallback`
+        );
+        importantOptions = await Option.find({
+          _id: { $in: optionIds },
+        }).lean();
+      }
+
       const importantOptionIds = new Set(
         importantOptions.map((option) => option._id.toString())
+      );
+
+      logger.info(
+        `Found ${importantOptions.length} option(s) to use for global importance calculation`
       );
 
       // 5. Filter the important answers
       const importantAnswers = answers.filter(
         (answer) =>
           answer.optionId && importantOptionIds.has(answer.optionId.toString())
+      );
+
+      logger.info(
+        `Filtered to ${importantAnswers.length} answer(s) with selected options`
       );
 
       // 6. Create the mappings for quick access
@@ -3325,16 +3357,30 @@ class ImprintRepository {
       );
 
       // 1. Get all completed exams to build population importance
-      const allExams = await Exam.find({
+      let allExams = await Exam.find({
         status: "completed",
       }).lean();
 
+      // Bootstrap fallback: if no completed exams, use the current exam
+      let isBootstrap = false;
       if (allExams.length === 0) {
-        logger.warn(`No completed exams found`);
-        throw new NoDataAvailableError();
+        logger.warn(`No completed exams found, using current exam as bootstrap`);
+        const currentExam = await Exam.findById(examId).lean();
+        if (!currentExam) {
+          logger.error(`Current exam ${examId} not found`);
+          throw new NoDataAvailableError();
+        }
+        allExams = [currentExam];
+        isBootstrap = true;
       }
 
       const allExamIds = allExams.map((exam) => exam._id);
+
+      logger.info(
+        `Using ${allExams.length} exam(s) for population calculation ${
+          isBootstrap ? "(bootstrap mode)" : ""
+        }`
+      );
 
       // 2. Get the weighting questions (questions used for importance calculation)
       const weightingQuestions = await Question.find({
@@ -3355,25 +3401,37 @@ class ImprintRepository {
 
       // 4. Get the important options (options marked as important)
       const optionIds = answers.map((answer) => answer.optionId);
-      const importantOptions = await Option.find({
+      let importantOptions = await Option.find({
         _id: { $in: optionIds },
         isItImportant: true,
       }).lean();
+
+      // Fallback: if no important options, use all options
+      if (importantOptions.length === 0) {
+        logger.warn(
+          `No important options found, using all options as fallback`
+        );
+        importantOptions = await Option.find({
+          _id: { $in: optionIds },
+        }).lean();
+      }
 
       const importantOptionIds = new Set(
         importantOptions.map((option) => option._id.toString())
       );
 
-      logger.info(`Found ${importantOptions.length} important options`);
+      logger.info(
+        `Found ${importantOptions.length} option(s) to use for importance calculation`
+      );
 
-      // 5. Filter to keep only answers with important options
+      // 5. Filter to keep only answers with these options
       const importantAnswers = answers.filter(
         (answer) =>
           answer.optionId && importantOptionIds.has(answer.optionId.toString())
       );
 
       logger.info(
-        `Filtered to ${importantAnswers.length} answers with important options`
+        `Filtered to ${importantAnswers.length} answer(s) with selected options`
       );
 
       // 6. Create mappings for quick access
@@ -3431,11 +3489,10 @@ class ImprintRepository {
       logger.info(
         `Calculated imprint index for imprint ${imprintId}: ${result.imprintValue}`
       );
-
       return {
         imprintId,
         examId,
-        imprintValue: result.imprintValue,
+        imprintValue: result.value,
         value: result.imprintValue,
         category: result.category,
         calculationDetails: result.calculationDetails || {},
