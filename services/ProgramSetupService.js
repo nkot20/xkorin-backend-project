@@ -2012,7 +2012,7 @@ class ProgramSetupService {
           }
 
           const criteriaEligibility = new CriteriaEligibility({
-            programId: program._id,  // IMPORTANT: Add programId so criteria can be found later
+            programId: program._id, 
             entity,
             standardFieldId: new mongoose.Types.ObjectId(standardFieldId),
             optionId: criterionOptionId, // Use the actual optionId or default
@@ -2023,7 +2023,7 @@ class ProgramSetupService {
                 values: ruleValues,
               },
             ],
-            isActive: true,  // IMPORTANT: Set isActive so criteria are returned by getEligibilityCriteria
+            isActive: true,  
           });
 
           await criteriaEligibility.save();
