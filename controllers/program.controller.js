@@ -607,12 +607,12 @@ class ProgramController {
                 isImportant: option.isItImportant,
               }
             : null,
-          validationRules: (criterion.validationRules || []).map((rule) => ({
-            type: rule.type,
-            value: rule.value ?? null,
-            values: rule.values || [],
-            errorMessage: rule.errorMessage || null,
-          })),
+          // validationRules: (criterion.validationRules || []).map((rule) => ({
+          //   type: rule.type,
+          //   value: rule.value ?? null,
+          //   values: rule.values || [],
+          //   errorMessage: rule.errorMessage || null,
+          // })),
           createdAt: criterion.createdAt,
           updatedAt: criterion.updatedAt,
         };

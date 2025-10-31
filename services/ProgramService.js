@@ -1204,7 +1204,6 @@ class ProgramService {
                 value: criteria.optionId.value,
               }
             : null,
-          validationRules: criteria.validationRules || [],
         })
       );
 

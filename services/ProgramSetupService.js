@@ -308,6 +308,14 @@ class ProgramSetupService {
             throw new StandardFieldNotFoundError();
           }
 
+          // Validate that entity matches the standardField's entity
+          const entity = criteria.entity || "applicant";
+          if (!standardField.entity.includes(entity)) {
+            throw new Error(
+              `Entity mismatch: criterion has entity "${entity}" but StandardField "${standardField.name}" only supports [${standardField.entity.join(", ")}]. Please use entity: "${standardField.entity[0]}" for this field.`
+            );
+          }
+
           // Verify that option exists (required for weighting)
           if (!criteria.optionId) {
             throw new Error("optionId is required for eligibility criteria");
@@ -321,6 +329,7 @@ class ProgramSetupService {
           // Create eligibility criterion
           return await CriteriaEligibility.create({
             programId,
+            entity,
             standardFieldId: criteria.standardFieldId,
             optionId: criteria.optionId,
             name: criteria.name || standardField.name,
@@ -2702,6 +2711,14 @@ class ProgramSetupService {
               );
             }
 
+            // Validate that entity matches the standardField's entity
+            const criterionEntity = criterion.entity || "applicant";
+            if (!standardField.entity.includes(criterionEntity)) {
+              throw new Error(
+                `Entity mismatch: criterion has entity "${criterionEntity}" but StandardField "${standardField.name}" only supports [${standardField.entity.join(", ")}]. Please use entity: "${standardField.entity[0]}" for this field.`
+              );
+            }
+
             // Validation adapted to the field type
             const validation = validateCriterion(criterion, standardField);
             if (!validation.isValid && !validation.isOptional) {
@@ -2773,7 +2790,7 @@ class ProgramSetupService {
 
             const criteriaPayload = {
               programId: programId,
-              entity: criterion.entity || "applicant",
+              entity: criterionEntity,
               standardFieldId: criterion.standardFieldId,
               optionId: criterion.optionId,
               name: criterion.name || "",
@@ -4332,6 +4349,17 @@ class ProgramSetupService {
           const standardField = await StandardField.findById(standardFieldId);
           if (!standardField) {
             const skipReason = `Standard field ${standardFieldId} not found`;
+            logger.warn(`${skipReason}, skipping criterion`);
+            skippedCriteria.push({
+              ...criterion,
+              reason: skipReason,
+            });
+            continue;
+          }
+
+          // Validate that entity matches the standardField's entity
+          if (entity && !standardField.entity.includes(entity)) {
+            const skipReason = `Entity mismatch: criterion has entity "${entity}" but StandardField "${standardField.name}" only supports [${standardField.entity.join(", ")}]`;
             logger.warn(`${skipReason}, skipping criterion`);
             skippedCriteria.push({
               ...criterion,
