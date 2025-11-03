@@ -28,6 +28,7 @@ const mongoose = require("mongoose");
 const ProgramStep = require("../models/ProgramStep");
 const Phase = require("../models/Phase");
 const Step = require("../models/Step");
+const { requiresCriteria } = require("../utils/criteriaValidation");
 const { ProgIntActors } = require("../models/Prog_Int_Actors");
 const UserOrganisation = require("../models/UserOrganisation");
 const User = require("../models/User");
@@ -1080,7 +1081,7 @@ class ProgramService {
         })
           .populate({
             path: "standardFieldId",
-            select: "name description fieldType",
+            select: "name description type",
           })
           .sort({ createdAt: 1 }),
 
@@ -1183,28 +1184,41 @@ class ProgramService {
 
       // Format eligibility criteria
       const formattedEligibilityCriteria = eligibilityCriteria.map(
-        (criteria) => ({
-          _id: criteria._id,
-          entity: criteria.entity,
-          name: criteria.name,
-          description: criteria.description,
-          isActive: criteria.isActive,
-          standardField: criteria.standardFieldId
-            ? {
-                _id: criteria.standardFieldId._id,
-                name: criteria.standardFieldId.name,
-                description: criteria.standardFieldId.description,
-                fieldType: criteria.standardFieldId.fieldType,
-              }
-            : null,
-          option: criteria.optionId
-            ? {
-                _id: criteria.optionId._id,
-                name: criteria.optionId.name,
-                value: criteria.optionId.value,
-              }
-            : null,
-        })
+        (criteria) => {
+          const fieldType = criteria.standardFieldId?.type;
+          const fieldRequiresCriteria = fieldType ? requiresCriteria(fieldType) : false;
+
+          const formattedCriteria = {
+            _id: criteria._id,
+            entity: criteria.entity,
+            name: criteria.name,
+            description: criteria.description,
+            isActive: criteria.isActive,
+            standardField: criteria.standardFieldId
+              ? {
+                  _id: criteria.standardFieldId._id,
+                  name: criteria.standardFieldId.name,
+                  description: criteria.standardFieldId.description,
+                  type: criteria.standardFieldId.type,
+                }
+              : null,
+            option: criteria.optionId
+              ? {
+                  _id: criteria.optionId._id,
+                  name: criteria.optionId.name,
+                  value: criteria.optionId.value,
+                }
+              : null,
+          };
+
+          // Only include validationRules for fields that require criteria
+          // Exclude TEXT, EMAIL, PHONE, URL types
+          if (fieldRequiresCriteria) {
+            formattedCriteria.validationRules = criteria.validationRules || [];
+          }
+
+          return formattedCriteria;
+        }
       );
 
       // Format assessment criteria

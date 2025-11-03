@@ -78,7 +78,7 @@ async function diagnoseImprintCalculation(examId, imprintId) {
     if (importantOptions.length === 0) {
       logger.info('  ✗ ERROR: No important options found!');
       logger.info('  ⚠️  You need options with isItImportant=true for population calculation.\n');
-      return;
+      return; 
     }
     logger.info('');
 

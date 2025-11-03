@@ -315,7 +315,6 @@ class EmailService {
         to: data.email,
         subject: `Confirmation de candidature - ${data.programName}`,
         html: emailContent,
-        attachments: this.getLogoAttachment(),
       };
 
       return new Promise((resolve, reject) => {
@@ -398,7 +397,6 @@ class EmailService {
         to: data.email,
         subject: `ALERT:Deadline Approaching - ${data.programName}`,
         html: emailContent,
-        attachments: this.getLogoAttachment(),
       };
 
       return new Promise((resolve, reject) => {
@@ -501,7 +499,6 @@ class EmailService {
         to: data.email,
         subject: `🎉 Application Approved - ${data.programName}`,
         html: emailContent,
-        attachments: this.getLogoAttachment(),
       };
 
       return new Promise((resolve, reject) => {
@@ -538,7 +535,6 @@ class EmailService {
         to: data.email,
         subject: `Application Result - ${data.programName}`,
         html: emailContent,
-        attachments: this.getLogoAttachment(),
       };
 
       return new Promise((resolve, reject) => {
@@ -584,7 +580,6 @@ class EmailService {
         to: data.email,
         subject: subject,
         html: emailContent,
-        attachments: this.getLogoAttachment(),
       };
 
       return new Promise((resolve, reject) => {
@@ -625,7 +620,6 @@ class EmailService {
         to: data.to,
         subject: data.subject || `Jury Invitation - ${data.programName}`,
         html: emailContent,
-        attachments: this.getLogoAttachment(),
       };
 
       return new Promise((resolve, reject) => {
@@ -708,7 +702,6 @@ class EmailService {
             ? `Program Invitation - ${programName}`
             : `Invitation to ${programName} program`),
         html: emailContent,
-        attachments: this.getLogoAttachment(),
       };
 
       return new Promise((resolve, reject) => {

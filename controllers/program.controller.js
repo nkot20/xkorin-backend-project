@@ -582,7 +582,8 @@ class ProgramController {
         const availableConditions = fieldType ? FIELD_CONDITIONS[fieldType] || [] : [];
         const fieldRequiresCriteria = fieldType ? requiresCriteria(fieldType) : false;
 
-        return {
+        // Build the response object
+        const responseObject = {
           id: criterion._id,
           programId: criterion.programId,
           entity: criterion.entity || "applicant",
@@ -607,15 +608,22 @@ class ProgramController {
                 isImportant: option.isItImportant,
               }
             : null,
-          // validationRules: (criterion.validationRules || []).map((rule) => ({
-          //   type: rule.type,
-          //   value: rule.value ?? null,
-          //   values: rule.values || [],
-          //   errorMessage: rule.errorMessage || null,
-          // })),
           createdAt: criterion.createdAt,
           updatedAt: criterion.updatedAt,
         };
+
+        // Only include validationRules for fields that require criteria
+        // Exclude TEXT, EMAIL, PHONE, URL types
+        if (fieldRequiresCriteria) {
+          responseObject.validationRules = (criterion.validationRules || []).map((rule) => ({
+            type: rule.type,
+            value: rule.value ?? null,
+            values: rule.values || [],
+            errorMessage: rule.errorMessage || null,
+          }));
+        }
+
+        return responseObject;
       });
 
       const summary = {

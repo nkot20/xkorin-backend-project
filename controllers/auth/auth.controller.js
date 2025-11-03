@@ -201,7 +201,7 @@ class AuthController {
         emailService.sendMailForValidateEmail(emailData);
         logger.info(`Validation email sent to ${normalizedEmail}`);
       } catch (emailError) {
-        logger.warn("Failed to send validation email:", emailError.message);
+        logger.warn("Failed to send validation email:", emailError);
         // Don't fail the signup if email fails
       }
 
