@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
-// Define the Employee schema extending the User schema
+
 const EmployeeSchema = new mongoose.Schema(
   {
     userId: {
