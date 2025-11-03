@@ -18,44 +18,39 @@
       0; padding-bottom: 0; } .info-box { background-color: #eff6ff;
       border-left: 4px solid #2563eb; padding: 15px 20px; border-radius: 4px;
       margin: 20px 0; } .info-box p { margin: 8px 0; } .info-label {
-      font-weight: 600; color: #1e40af; display: inline-block;
-      min-width: 160px; } .button { display: inline-block; background:
-      #2563eb; color: white; text-decoration: none; padding: 14px 28px;
-      border-radius: 8px; margin: 20px 0; font-weight: 600; font-size: 16px;
-      transition: all 0.3s ease; box-shadow: 0 2px 4px rgba(37, 99, 235, 0.3); }
-      .button:hover { background: #1e40af; transform: translateY(-2px);
-      box-shadow: 0 4px 8px rgba(37, 99, 235, 0.4); }
-      .credentials { background-color: #f9fafb; border: 2px solid #e5e7eb;
-      border-radius: 8px; padding: 20px; margin: 20px 0; }
-      .credentials-title { font-weight: 600; font-size: 16px; color: #374151;
-      margin-bottom: 15px; }
-      .credential-item { margin: 10px 0; }
+      font-weight: 600; color: #1e40af; display: inline-block; min-width: 160px;
+      } .button { display: inline-block; background: #2563eb; color: white;
+      text-decoration: none; padding: 14px 28px; border-radius: 8px; margin:
+      20px 0; font-weight: 600; font-size: 16px; transition: all 0.3s ease;
+      box-shadow: 0 2px 4px rgba(37, 99, 235, 0.3); } .button:hover {
+      background: #1e40af; transform: translateY(-2px); box-shadow: 0 4px 8px
+      rgba(37, 99, 235, 0.4); } .credentials { background-color: #f9fafb;
+      border: 2px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 20px
+      0; } .credentials-title { font-weight: 600; font-size: 16px; color:
+      #374151; margin-bottom: 15px; } .credential-item { margin: 10px 0; }
       .credential-label { font-weight: 500; color: #6b7280; display: block;
-      margin-bottom: 5px; font-size: 14px; }
-      .credential-value { font-family: 'Courier New', monospace; font-weight: 600;
-      font-size: 16px; color: #2563eb; padding: 10px 15px; border: 2px dashed #cbd5e1;
-      border-radius: 6px; background-color: #ffffff; display: inline-block;
-      word-break: break-all; }
-      .warning-box { background-color: #fef3c7; border-left: 4px solid #f59e0b;
-      padding: 15px 20px; border-radius: 4px; margin: 20px 0; }
-      .warning-box p { margin: 5px 0; color: #92400e; }
-      .footer { text-align: center; margin-top: 30px; font-size: 14px;
-      color: #6b7280; padding: 20px; }
-      .language-divider { border-top: 2px solid #e5e7eb; margin: 40px 0; }
-      .steps { margin: 20px 0; }
-      .step { display: flex; margin: 15px 0; align-items: flex-start; }
-      .step-number { background: #2563eb; color: white; border-radius: 50%;
-      width: 28px; height: 28px; display: flex; align-items: center;
-      justify-content: center; font-weight: 600; margin-right: 15px;
-      flex-shrink: 0; }
-      .step-text { flex: 1; padding-top: 3px; }
+      margin-bottom: 5px; font-size: 14px; } .credential-value { font-family:
+      'Courier New', monospace; font-weight: 600; font-size: 16px; color:
+      #2563eb; padding: 10px 15px; border: 2px dashed #cbd5e1; border-radius:
+      6px; background-color: #ffffff; display: inline-block; word-break:
+      break-all; } .warning-box { background-color: #fef3c7; border-left: 4px
+      solid #f59e0b; padding: 15px 20px; border-radius: 4px; margin: 20px 0; }
+      .warning-box p { margin: 5px 0; color: #92400e; } .footer { text-align:
+      center; margin-top: 30px; font-size: 14px; color: #6b7280; padding: 20px;
+      } .language-divider { border-top: 2px solid #e5e7eb; margin: 40px 0; }
+      .steps { margin: 20px 0; } .step { display: flex; margin: 15px 0;
+      align-items: flex-start; } .step-number { background: #2563eb; color:
+      white; border-radius: 50%; width: 28px; height: 28px; display: flex;
+      align-items: center; justify-content: center; font-weight: 600;
+      margin-right: 15px; flex-shrink: 0; } .step-text { flex: 1; padding-top:
+      3px; }
     </style>
   </head>
   <body>
     <div class="container">
       <div class="header">
         <img
-          src="http://185.98.139.202:4200/assets/images/logo/logo-bg-white.jpg"
+          src="cid:logo-xkorin"
           alt="Logo Xkorin"
           style="max-width: 180px; height: auto; margin: 0 auto; display: block; border: 0; outline: none;"
           border="0"
@@ -67,70 +62,87 @@
         <div class="section">
           <p style="font-size: 16px;">Bonjour <strong>{{userName}}</strong>,</p>
 
-          <p>Vous avez été invité(e) à rejoindre le programme <strong>{{programName}}</strong> en tant que <strong>{{role}}</strong>{{#if subRole}} - {{subRole}}{{/if}}.</p>
+          <p>Vous avez été invité(e) à rejoindre le programme
+            <strong>{{programName}}</strong>
+            en tant que
+            <strong>{{role}}</strong>{{#if subRole}} - {{subRole}}{{/if}}.</p>
 
           <div class="info-box">
             <p><span class="info-label">Programme :</span> {{programName}}</p>
-            <p><span class="info-label">Organisation :</span> {{organizationName}}</p>
-            <p><span class="info-label">Rôle :</span> {{role}}{{#if subRole}} - {{subRole}}{{/if}}</p>
+            <p><span class="info-label">Organisation :</span>
+              {{organizationName}}</p>
+            <p><span class="info-label">Rôle :</span>
+              {{role}}{{#if subRole}} - {{subRole}}{{/if}}</p>
           </div>
 
           {{#if isNewUser}}
-          <p style="font-weight: 600; font-size: 16px; color: #2563eb; margin-top: 30px;">🎉 Un compte a été créé pour vous !</p>
+            <p
+              style="font-weight: 600; font-size: 16px; color: #2563eb; margin-top: 30px;"
+            >🎉 Un compte a été créé pour vous !</p>
 
-          <div class="credentials">
-            <div class="credentials-title">📧 Vos identifiants de connexion :</div>
+            <div class="credentials">
+              <div class="credentials-title">📧 Vos identifiants de connexion :</div>
 
-            <div class="credential-item">
-              <span class="credential-label">Email :</span>
-              <div class="credential-value">{{to}}</div>
+              <div class="credential-item">
+                <span class="credential-label">Email :</span>
+                <div class="credential-value">{{to}}</div>
+              </div>
+
+              <div class="credential-item">
+                <span class="credential-label">Mot de passe temporaire :</span>
+                <div class="credential-value">{{tempPassword}}</div>
+              </div>
             </div>
 
-            <div class="credential-item">
-              <span class="credential-label">Mot de passe temporaire :</span>
-              <div class="credential-value">{{tempPassword}}</div>
+            <div class="warning-box">
+              <p style="font-weight: 600;">⚠️ Important : Changement de mot de
+                passe requis</p>
+              <p>Pour des raisons de sécurité, vous devrez créer un nouveau mot
+                de passe lors de votre première connexion.</p>
             </div>
-          </div>
 
-          <div class="warning-box">
-            <p style="font-weight: 600;">⚠️ Important : Changement de mot de passe requis</p>
-            <p>Pour des raisons de sécurité, vous devrez créer un nouveau mot de passe lors de votre première connexion.</p>
-          </div>
+            <p style="font-weight: 600; font-size: 16px; margin-top: 30px;">📝
+              Étapes pour commencer :</p>
+            <div class="steps">
+              <div class="step">
+                <div class="step-number">1</div>
+                <div class="step-text">Cliquez sur le bouton "Se connecter"
+                  ci-dessous</div>
+              </div>
+              <div class="step">
+                <div class="step-number">2</div>
+                <div class="step-text">Connectez-vous avec votre email et le mot
+                  de passe temporaire</div>
+              </div>
+              <div class="step">
+                <div class="step-number">3</div>
+                <div class="step-text">Créez votre nouveau mot de passe sécurisé</div>
+              </div>
+              <div class="step">
+                <div class="step-number">4</div>
+                <div class="step-text">Accédez au programme et commencez à
+                  collaborer !</div>
+              </div>
+            </div>
 
-          <p style="font-weight: 600; font-size: 16px; margin-top: 30px;">📝 Étapes pour commencer :</p>
-          <div class="steps">
-            <div class="step">
-              <div class="step-number">1</div>
-              <div class="step-text">Cliquez sur le bouton "Se connecter" ci-dessous</div>
+            <div style="text-align: center; margin: 30px 0;">
+              <a href="{{loginUrl}}" class="button">🔐 Se connecter maintenant</a>
             </div>
-            <div class="step">
-              <div class="step-number">2</div>
-              <div class="step-text">Connectez-vous avec votre email et le mot de passe temporaire</div>
-            </div>
-            <div class="step">
-              <div class="step-number">3</div>
-              <div class="step-text">Créez votre nouveau mot de passe sécurisé</div>
-            </div>
-            <div class="step">
-              <div class="step-number">4</div>
-              <div class="step-text">Accédez au programme et commencez à collaborer !</div>
-            </div>
-          </div>
-
-          <div style="text-align: center; margin: 30px 0;">
-            <a href="{{loginUrl}}" class="button">🔐 Se connecter maintenant</a>
-          </div>
           {{else}}
-          <p>Vous pouvez maintenant accéder au programme avec votre compte existant.</p>
+            <p>Vous pouvez maintenant accéder au programme avec votre compte
+              existant.</p>
 
-          <div style="text-align: center; margin: 30px 0;">
-            <a href="{{acceptInvitationUrl}}" class="button">✓ Accepter l'invitation</a>
-          </div>
+            <div style="text-align: center; margin: 30px 0;">
+              <a href="{{acceptInvitationUrl}}" class="button">✓ Accepter
+                l'invitation</a>
+            </div>
           {{/if}}
 
-          <p style="margin-top: 30px;">Si vous avez des questions ou rencontrez des difficultés, n'hésitez pas à nous contacter.</p>
+          <p style="margin-top: 30px;">Si vous avez des questions ou rencontrez
+            des difficultés, n'hésitez pas à nous contacter.</p>
 
-          <p style="margin-top: 20px;">Cordialement,<br /><strong>L'équipe Xkorin</strong></p>
+          <p style="margin-top: 20px;">Cordialement,<br /><strong>L'équipe
+              Xkorin</strong></p>
         </div>
 
         <div class="language-divider"></div>
@@ -139,76 +151,96 @@
         <div class="section">
           <p style="font-size: 16px;">Hello <strong>{{userName}}</strong>,</p>
 
-          <p>You have been invited to join the program <strong>{{programName}}</strong> as <strong>{{role}}</strong>{{#if subRole}} - {{subRole}}{{/if}}.</p>
+          <p>You have been invited to join the program
+            <strong>{{programName}}</strong>
+            as
+            <strong>{{role}}</strong>{{#if subRole}} - {{subRole}}{{/if}}.</p>
 
           <div class="info-box">
             <p><span class="info-label">Program:</span> {{programName}}</p>
-            <p><span class="info-label">Organization:</span> {{organizationName}}</p>
-            <p><span class="info-label">Role:</span> {{role}}{{#if subRole}} - {{subRole}}{{/if}}</p>
+            <p><span class="info-label">Organization:</span>
+              {{organizationName}}</p>
+            <p><span class="info-label">Role:</span>
+              {{role}}{{#if subRole}} - {{subRole}}{{/if}}</p>
           </div>
 
           {{#if isNewUser}}
-          <p style="font-weight: 600; font-size: 16px; color: #2563eb; margin-top: 30px;">🎉 An account has been created for you!</p>
+            <p
+              style="font-weight: 600; font-size: 16px; color: #2563eb; margin-top: 30px;"
+            >🎉 An account has been created for you!</p>
 
-          <div class="credentials">
-            <div class="credentials-title">📧 Your login credentials:</div>
+            <div class="credentials">
+              <div class="credentials-title">📧 Your login credentials:</div>
 
-            <div class="credential-item">
-              <span class="credential-label">Email:</span>
-              <div class="credential-value">{{to}}</div>
+              <div class="credential-item">
+                <span class="credential-label">Email:</span>
+                <div class="credential-value">{{to}}</div>
+              </div>
+
+              <div class="credential-item">
+                <span class="credential-label">Temporary password:</span>
+                <div class="credential-value">{{tempPassword}}</div>
+              </div>
             </div>
 
-            <div class="credential-item">
-              <span class="credential-label">Temporary password:</span>
-              <div class="credential-value">{{tempPassword}}</div>
+            <div class="warning-box">
+              <p style="font-weight: 600;">⚠️ Important: password change
+                required</p>
+              <p>For security reasons, you will need to create a new password
+                when you first log in.</p>
             </div>
-          </div>
 
-          <div class="warning-box">
-            <p style="font-weight: 600;">⚠️ Important: Password change required</p>
-            <p>For security reasons, you will need to create a new password when you first log in.</p>
-          </div>
+            <p style="font-weight: 600; font-size: 16px; margin-top: 30px;">📝
+              Steps to get started:</p>
+            <div class="steps">
+              <div class="step">
+                <div class="step-number">1</div>
+                <div class="step-text">Click the "Log in" button below</div>
+              </div>
+              <div class="step">
+                <div class="step-number">2</div>
+                <div class="step-text">Log in with your email and temporary
+                  password</div>
+              </div>
+              <div class="step">
+                <div class="step-number">3</div>
+                <div class="step-text">Create your new secure password</div>
+              </div>
+              <div class="step">
+                <div class="step-number">4</div>
+                <div class="step-text">Access the program and start
+                  collaborating!</div>
+              </div>
+            </div>
 
-          <p style="font-weight: 600; font-size: 16px; margin-top: 30px;">📝 Steps to get started:</p>
-          <div class="steps">
-            <div class="step">
-              <div class="step-number">1</div>
-              <div class="step-text">Click the "Log in" button below</div>
+            <div style="text-align: center; margin: 30px 0;">
+              <a href="{{loginUrl}}" class="button">🔐 Log in now</a>
             </div>
-            <div class="step">
-              <div class="step-number">2</div>
-              <div class="step-text">Log in with your email and temporary password</div>
-            </div>
-            <div class="step">
-              <div class="step-number">3</div>
-              <div class="step-text">Create your new secure password</div>
-            </div>
-            <div class="step">
-              <div class="step-number">4</div>
-              <div class="step-text">Access the program and start collaborating!</div>
-            </div>
-          </div>
-
-          <div style="text-align: center; margin: 30px 0;">
-            <a href="{{loginUrl}}" class="button">🔐 Log in now</a>
-          </div>
           {{else}}
-          <p>You can now access the program with your existing account.</p>
+            <p>You can now access the program with your existing account.</p>
 
-          <div style="text-align: center; margin: 30px 0;">
-            <a href="{{acceptInvitationUrl}}" class="button">✓ Accept invitation</a>
-          </div>
+            <div style="text-align: center; margin: 30px 0;">
+              <a href="{{acceptInvitationUrl}}" class="button">✓ Accept
+                invitation</a>
+            </div>
           {{/if}}
 
-          <p style="margin-top: 30px;">If you have any questions or encounter any difficulties, please don't hesitate to contact us.</p>
+          <p style="margin-top: 30px;">If you have any questions or encounter
+            any difficulties, please don't hesitate to contact us.</p>
 
-          <p style="margin-top: 20px;">Best regards,<br /><strong>The Xkorin Team</strong></p>
+          <p style="margin-top: 20px;">Best regards,<br /><strong>The Xkorin
+              Team</strong></p>
         </div>
       </div>
       <div class="footer">
-        <p>© {{currentYear}} Xkorin. Tous droits réservés | All rights reserved.</p>
+        <p>©
+          {{currentYear}}
+          Xkorin. Tous droits réservés | All rights reserved.</p>
         <p style="font-size: 12px; margin-top: 10px; color: #9ca3af;">
-          Cet email a été envoyé à {{to}} | This email was sent to {{to}}
+          Cet email a été envoyé à
+          {{to}}
+          | This email was sent to
+          {{to}}
         </p>
       </div>
     </div>

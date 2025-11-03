@@ -96,6 +96,20 @@ Handlebars.registerHelper("contains", function (str, substring) {
 });
 
 class EmailService {
+  // Sender name for all emails
+  senderName = "Xkorin";
+
+  // Logo attachment configuration
+  getLogoAttachment() {
+    return [
+      {
+        filename: "logo-xkorin.jpg",
+        path: "https://xkorin.com/assets/images/logo/logo-bg-white.jpg",
+        cid: "logo-xkorin", // Content ID for referencing in HTML
+      },
+    ];
+  }
+
   transporter = nodemailer.createTransport({
     // service: process.env.MAIL_SERVICE,
     host: process.env.MAIL_HOST,
@@ -165,10 +179,11 @@ class EmailService {
   sendMailForConnection = (data) => {
     const emailContent = templateConnexion(data);
     const mailOptions = {
-      from: process.env.MAIL_SOURCE,
+      from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
       to: data.email,
       subject: "Création compte Xkorin / Creating account Xkorin",
       html: emailContent,
+      attachments: this.getLogoAttachment(),
     };
 
     this.transporter.sendMail(mailOptions, (error, info) => {
@@ -183,10 +198,11 @@ class EmailService {
   sendMailForResetPassword = (data) => {
     const emailContent = templateReset(data);
     const mailOptions = {
-      from: process.env.MAIL_SOURCE,
+      from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
       to: data.email,
       subject: "Password Reset",
       html: emailContent,
+      attachments: this.getLogoAttachment(),
     };
 
     this.transporter.sendMail(mailOptions, (error, info) => {
@@ -203,10 +219,11 @@ class EmailService {
     const emailContent = templateForgot(data);
     // Definition of email options
     const mailOptions = {
-      from: process.env.MAIL_SOURCE,
+      from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
       to: data.email,
       subject: "Forgot Password",
       html: emailContent,
+      attachments: this.getLogoAttachment(),
     };
 
     this.transporter.sendMail(mailOptions, (error, info) => {
@@ -222,10 +239,17 @@ class EmailService {
   sendMailForValidateEmail = (data) => {
     const emailContent = templateValidate(data);
     const mailOptions = {
-      from: process.env.MAIL_SOURCE,
+      from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
       to: data.email,
       subject: "Confirm your e-mail address, Xkorin",
       html: emailContent,
+      attachments: [
+        {
+          filename: "logo-xkorin.jpg",
+          path: "https://xkorin.com/assets/images/logo/logo-bg-white.jpg",
+          cid: "logo-xkorin", // Content ID for referencing in HTML
+        },
+      ],
     };
 
     this.transporter.sendMail(mailOptions, (error, info) => {
@@ -245,10 +269,11 @@ class EmailService {
 
     const emailContent = templateInvitation(dataWithYear);
     const mailOptions = {
-      from: process.env.MAIL_SOURCE,
+      from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
       to: data.email,
       subject: `Invitation to join ${data.programName} program`,
       html: emailContent,
+      attachments: this.getLogoAttachment(),
     };
 
     return new Promise((resolve, reject) => {
@@ -286,7 +311,7 @@ class EmailService {
 
       const emailContent = templateApplicationConfirmation(emailData);
       const mailOptions = {
-        from: process.env.MAIL_SOURCE,
+        from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
         to: data.email,
         subject: `Confirmation de candidature - ${data.programName}`,
         html: emailContent,
@@ -368,9 +393,9 @@ class EmailService {
 
       const emailContent = templateDeadlineNotification(emailData);
       const mailOptions = {
-        from: process.env.MAIL_SOURCE,
+        from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
         to: data.email,
-        subject: `URGENT: Date limite approche - ${data.programName}`,
+        subject: `ALERT:Deadline Approaching - ${data.programName}`,
         html: emailContent,
       };
 
@@ -470,9 +495,9 @@ class EmailService {
 
       const emailContent = templateApproval(emailData);
       const mailOptions = {
-        from: process.env.MAIL_SOURCE,
+        from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
         to: data.email,
-        subject: `🎉 Candidature Approuvée - ${data.programName}`,
+        subject: `🎉 Application Approved - ${data.programName}`,
         html: emailContent,
       };
 
@@ -506,9 +531,9 @@ class EmailService {
 
       const emailContent = templateRejection(emailData);
       const mailOptions = {
-        from: process.env.MAIL_SOURCE,
+        from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
         to: data.email,
-        subject: `Résultat de candidature - ${data.programName}`,
+        subject: `Application Result - ${data.programName}`,
         html: emailContent,
       };
 
@@ -551,7 +576,7 @@ class EmailService {
           : `🎉 Succès de la Présélection - ${data.programName}`;
 
       const mailOptions = {
-        from: process.env.MAIL_SOURCE,
+        from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
         to: data.email,
         subject: subject,
         html: emailContent,
@@ -591,9 +616,9 @@ class EmailService {
 
       const emailContent = templateJuryInvitation(emailData);
       const mailOptions = {
-        from: process.env.MAIL_SOURCE,
+        from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
         to: data.to,
-        subject: data.subject || `Invitation au Jury - ${data.programName}`,
+        subject: data.subject || `Jury Invitation - ${data.programName}`,
         html: emailContent,
       };
 
@@ -669,12 +694,12 @@ class EmailService {
       const emailContent = template(templateData);
 
       const mailOptions = {
-        from: process.env.MAIL_SOURCE,
+        from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
         to: to,
         subject:
           subject ||
           (language === "fr"
-            ? `Invitation au programme ${programName}`
+            ? `Program Invitation - ${programName}`
             : `Invitation to ${programName} program`),
         html: emailContent,
       };

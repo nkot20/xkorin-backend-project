@@ -308,6 +308,14 @@ class ProgramSetupService {
             throw new StandardFieldNotFoundError();
           }
 
+          // Validate that entity matches the standardField's entity
+          const entity = criteria.entity || "applicant";
+          if (!standardField.entity.includes(entity)) {
+            throw new Error(
+              `Entity mismatch: criterion has entity "${entity}" but StandardField "${standardField.name}" only supports [${standardField.entity.join(", ")}]. Please use entity: "${standardField.entity[0]}" for this field.`
+            );
+          }
+
           // Verify that option exists (required for weighting)
           if (!criteria.optionId) {
             throw new Error("optionId is required for eligibility criteria");
@@ -321,6 +329,7 @@ class ProgramSetupService {
           // Create eligibility criterion
           return await CriteriaEligibility.create({
             programId,
+            entity,
             standardFieldId: criteria.standardFieldId,
             optionId: criteria.optionId,
             name: criteria.name || standardField.name,
@@ -1212,36 +1221,104 @@ class ProgramSetupService {
           // Map condition to valid enum values
           const mapConditionToType = (condition) => {
             const conditionMap = {
+              // SELECT conditions
+              select: "EQUALS",
+              SELECT: "EQUALS",
+
+              // EQUALS conditions
               equals: "EQUALS",
+              EQUALS: "EQUALS",
+              equal: "EQUALS",
+
+              // NOT EQUALS conditions
               not_equals: "NOT_EQUALS",
+              NOT_EQUALS: "NOT_EQUALS",
+              notEquals: "NOT_EQUALS",
+
+              // GREATER THAN conditions
               greater_than: "GREATER_THAN",
+              GREATER_THAN: "GREATER_THAN",
+              gt: "GREATER_THAN",
+
+              // LESS THAN conditions
               less_than: "LESS_THAN",
-              greater_than_or_equal_to: "GREATER_THAN",
-              less_than_or_equal_to: "LESS_THAN",
+              LESS_THAN: "LESS_THAN",
+              lt: "LESS_THAN",
+
+              // GREATER OR EQUAL conditions
+              greater_than_or_equal_to: "GREATER_OR_EQUALS",
+              GREATER_THAN_OR_EQUAL_TO: "GREATER_OR_EQUALS",
+              greater_or_equal: "GREATER_OR_EQUALS",
+              gte: "GREATER_OR_EQUALS",
+
+              // LESS OR EQUAL conditions
+              less_than_or_equal_to: "LESS_OR_EQUALS",
+              LESS_THAN_OR_EQUAL_TO: "LESS_OR_EQUALS",
+              less_or_equal: "LESS_OR_EQUALS",
+              lte: "LESS_OR_EQUALS",
+
+              // BETWEEN conditions
               between: "BETWEEN",
+              BETWEEN: "BETWEEN",
+
+              // IN LIST conditions
               in: "IN_LIST",
+              IN: "IN_LIST",
+              in_list: "IN_LIST",
+
+              // NOT IN LIST conditions
               not_in: "NOT_IN_LIST",
+              NOT_IN: "NOT_IN_LIST",
+              not_in_list: "NOT_IN_LIST",
+
+              // REGEX conditions
               contains: "REGEX",
+              REGEX: "REGEX",
               not_contains: "REGEX",
+
+              // BOOLEAN conditions
               is_true: "EQUALS",
               is_false: "EQUALS",
             };
             return conditionMap[condition] || "EQUALS";
           };
 
-          // For now, we'll create minimal StandardField and Option objects
-          // In production, you should look up existing ones or create them properly
+          // Use provided optionId or create a default one
+          let criterionOptionId;
+          if (criterion.optionId) {
+            // Use the provided optionId from the request
+            criterionOptionId = new mongoose.Types.ObjectId(criterion.optionId);
+          } else {
+            // Find or create a default option for criteria without optionId
+            const Option = require("../models/Option");
+            let defaultOption = await Option.findOne({
+              en: "Default Eligibility Weight",
+              type: "eligibility"
+            });
 
-          // Create a temporary StandardField-like entry (you might want to create actual StandardField records)
-          const standardFieldObjectId = new mongoose.Types.ObjectId();
+            if (!defaultOption) {
+              defaultOption = await Option.create({
+                value: 1, // Default weight of 1 point per criterion
+                isItImportant: false,
+                en: "Default Eligibility Weight",
+                fr: "Poids d'éligibilité par défaut",
+                type: "eligibility",
+                position: "default",
+              });
+              logger.info(`Created default eligibility option with ID: ${defaultOption._id}`);
+            }
+            criterionOptionId = defaultOption._id;
+          }
 
-          // Create a temporary Option-like entry
-          const optionObjectId = new mongoose.Types.ObjectId();
+          // Use provided standardFieldId
+          const standardFieldObjectId = criterion.standardFieldId
+            ? new mongoose.Types.ObjectId(criterion.standardFieldId)
+            : new mongoose.Types.ObjectId();
 
           const criteriaEligibility = new CriteriaEligibility({
             programId: program._id,
             standardFieldId: standardFieldObjectId,
-            optionId: optionObjectId,
+            optionId: criterionOptionId,
             name: criterion.standardFieldId,
             description: `${criterion.entity}.${criterion.standardFieldId} ${
               criterion.condition
@@ -1802,28 +1879,151 @@ class ProgramSetupService {
 
           // Map condition to validation rule type
           const conditionTypeMap = {
-            in: "IN_LIST",
+            // SELECT conditions (dropdown, radio, single choice)
+            select: "EQUALS",
+            SELECT: "EQUALS",
+
+            // EQUALS conditions
             equals: "EQUALS",
-            less_than: "LESS_THAN",
-            greater_than: "GREATER_THAN",
-            between: "BETWEEN",
-            less_than_or_equal_to: "LESS_THAN",
-            greater_than_or_equal_to: "GREATER_THAN",
+            EQUALS: "EQUALS",
+            equal: "EQUALS",
+            EQUAL: "EQUALS",
+
+            // NOT EQUALS conditions
+            not_equals: "NOT_EQUALS",
+            NOT_EQUALS: "NOT_EQUALS",
+            notEquals: "NOT_EQUALS",
+            different: "NOT_EQUALS",
+            DIFFERENT: "NOT_EQUALS",
+
+            // IN LIST conditions (multiple choice, checkbox)
+            in: "IN_LIST",
+            IN: "IN_LIST",
+            in_list: "IN_LIST",
+            IN_LIST: "IN_LIST",
+            inList: "IN_LIST",
+            belongs_to: "IN_LIST",
+            BELONGS_TO: "IN_LIST",
+
+            // NOT IN LIST conditions
             not_in: "NOT_IN_LIST",
+            NOT_IN: "NOT_IN_LIST",
+            not_in_list: "NOT_IN_LIST",
+            NOT_IN_LIST: "NOT_IN_LIST",
+            notInList: "NOT_IN_LIST",
+            doesnt_belong_to: "NOT_IN_LIST",
+            DOESNT_BELONG_TO: "NOT_IN_LIST",
+
+            // GREATER THAN conditions
+            greater_than: "GREATER_THAN",
+            GREATER_THAN: "GREATER_THAN",
+            greaterThan: "GREATER_THAN",
+            gt: "GREATER_THAN",
+            GT: "GREATER_THAN",
+
+            // GREATER OR EQUAL conditions
+            greater_than_or_equal_to: "GREATER_OR_EQUALS",
+            GREATER_THAN_OR_EQUAL_TO: "GREATER_OR_EQUALS",
+            greater_or_equal: "GREATER_OR_EQUALS",
+            GREATER_OR_EQUAL: "GREATER_OR_EQUALS",
+            greaterOrEqual: "GREATER_OR_EQUALS",
+            gte: "GREATER_OR_EQUALS",
+            GTE: "GREATER_OR_EQUALS",
+
+            // LESS THAN conditions
+            less_than: "LESS_THAN",
+            LESS_THAN: "LESS_THAN",
+            lessThan: "LESS_THAN",
+            lt: "LESS_THAN",
+            LT: "LESS_THAN",
+
+            // LESS OR EQUAL conditions
+            less_than_or_equal_to: "LESS_OR_EQUALS",
+            LESS_THAN_OR_EQUAL_TO: "LESS_OR_EQUALS",
+            less_or_equal: "LESS_OR_EQUALS",
+            LESS_OR_EQUAL: "LESS_OR_EQUALS",
+            lessOrEqual: "LESS_OR_EQUALS",
+            lte: "LESS_OR_EQUALS",
+            LTE: "LESS_OR_EQUALS",
+
+            // BETWEEN conditions
+            between: "BETWEEN",
+            BETWEEN: "BETWEEN",
+
+            // REGEX conditions
+            regex: "REGEX",
+            REGEX: "REGEX",
+            pattern: "REGEX",
+            PATTERN: "REGEX",
+            matches: "REGEX",
+            MATCHES: "REGEX",
+
+            // REQUIRED conditions
+            required: "REQUIRED",
+            REQUIRED: "REQUIRED",
+            is_required: "REQUIRED",
+            IS_REQUIRED: "REQUIRED",
           };
 
           const validationRuleType = conditionTypeMap[condition] || "EQUALS";
 
+          // Types that need array values
+          const arrayValueTypes = ["IN_LIST", "NOT_IN_LIST", "BETWEEN"];
+
+          // Prepare value based on validation type
+          let ruleValue;
+          let ruleValues = [];
+
+          if (arrayValueTypes.includes(validationRuleType)) {
+            // For array types, use values field
+            ruleValues = Array.isArray(value) ? value : [value];
+            ruleValue = undefined;
+          } else {
+            // For comparison types (EQUALS, LESS_THAN, etc.), use value field
+            ruleValue = Array.isArray(value) ? value[0] : value;
+            ruleValues = [];
+          }
+
+          // Use provided optionId or create a default one
+          let criterionOptionId;
+          if (optionId) {
+            // Use the provided optionId from the request
+            criterionOptionId = new mongoose.Types.ObjectId(optionId);
+          } else {
+            // Find or create a default option for criteria without optionId
+            const Option = require("../models/Option");
+            let defaultOption = await Option.findOne({
+              en: "Default Eligibility Weight",
+              type: "eligibility"
+            });
+
+            if (!defaultOption) {
+              defaultOption = await Option.create({
+                value: 1, // Default weight of 1 point per criterion
+                isItImportant: false,
+                en: "Default Eligibility Weight",
+                fr: "Poids d'éligibilité par défaut",
+                type: "eligibility",
+                position: "default",
+              });
+              logger.info(`Created default eligibility option with ID: ${defaultOption._id}`);
+            }
+            criterionOptionId = defaultOption._id;
+          }
+
           const criteriaEligibility = new CriteriaEligibility({
+            programId: program._id, 
             entity,
             standardFieldId: new mongoose.Types.ObjectId(standardFieldId),
-            optionId: new mongoose.Types.ObjectId(), // Placeholder
+            optionId: criterionOptionId, // Use the actual optionId or default
             validationRules: [
               {
                 type: validationRuleType,
-                value: Array.isArray(value) ? value : [value],
+                value: ruleValue,
+                values: ruleValues,
               },
             ],
+            isActive: true,  
           });
 
           await criteriaEligibility.save();
@@ -2511,6 +2711,14 @@ class ProgramSetupService {
               );
             }
 
+            // Validate that entity matches the standardField's entity
+            const criterionEntity = criterion.entity || "applicant";
+            if (!standardField.entity.includes(criterionEntity)) {
+              throw new Error(
+                `Entity mismatch: criterion has entity "${criterionEntity}" but StandardField "${standardField.name}" only supports [${standardField.entity.join(", ")}]. Please use entity: "${standardField.entity[0]}" for this field.`
+              );
+            }
+
             // Validation adapted to the field type
             const validation = validateCriterion(criterion, standardField);
             if (!validation.isValid && !validation.isOptional) {
@@ -2533,16 +2741,56 @@ class ProgramSetupService {
             // Transform condition and value to validationRules format
             const validationRules = [];
             if (criterion.condition && criterion.value) {
+              // Map the condition to a proper validation rule type
+              const conditionMap = {
+                SELECT: "EQUALS",
+                select: "EQUALS",
+                EQUALS: "EQUALS",
+                equals: "EQUALS",
+                IN_LIST: "IN_LIST",
+                in_list: "IN_LIST",
+                in: "IN_LIST",
+                NOT_IN_LIST: "NOT_IN_LIST",
+                not_in_list: "NOT_IN_LIST",
+                not_in: "NOT_IN_LIST",
+                BETWEEN: "BETWEEN",
+                between: "BETWEEN",
+                GREATER_THAN: "GREATER_THAN",
+                greater_than: "GREATER_THAN",
+                LESS_THAN: "LESS_THAN",
+                less_than: "LESS_THAN",
+                GREATER_OR_EQUALS: "GREATER_OR_EQUALS",
+                greater_or_equals: "GREATER_OR_EQUALS",
+                LESS_OR_EQUALS: "LESS_OR_EQUALS",
+                less_or_equals: "LESS_OR_EQUALS",
+              };
+
+              const ruleType = conditionMap[criterion.condition] || criterion.condition;
+              const arrayValueTypes = ["IN_LIST", "NOT_IN_LIST", "BETWEEN"];
+
+              let ruleValue;
+              let ruleValues = [];
+
+              if (arrayValueTypes.includes(ruleType)) {
+                // For array types, use values field
+                ruleValues = Array.isArray(criterion.value) ? criterion.value : [criterion.value];
+                ruleValue = undefined;
+              } else {
+                // For comparison types, use value field
+                ruleValue = Array.isArray(criterion.value) ? criterion.value[0] : criterion.value;
+                ruleValues = [];
+              }
+
               validationRules.push({
-                type: criterion.condition,
-                value: Array.isArray(criterion.value) ? criterion.value : [criterion.value],
-                values: [],
+                type: ruleType,
+                value: ruleValue,
+                values: ruleValues,
               });
             }
 
             const criteriaPayload = {
               programId: programId,
-              entity: criterion.entity || "applicant",
+              entity: criterionEntity,
               standardFieldId: criterion.standardFieldId,
               optionId: criterion.optionId,
               name: criterion.name || "",
@@ -4084,6 +4332,8 @@ class ProgramSetupService {
 
       // Create criteria if provided
       const createdCriteria = [];
+      const skippedCriteria = [];
+
       if (criteria && Array.isArray(criteria) && criteria.length > 0) {
         for (const criterion of criteria) {
           const {
@@ -4098,7 +4348,23 @@ class ProgramSetupService {
           // Validate standard field exists
           const standardField = await StandardField.findById(standardFieldId);
           if (!standardField) {
-            logger.warn(`Standard field ${standardFieldId} not found, skipping criterion`);
+            const skipReason = `Standard field ${standardFieldId} not found`;
+            logger.warn(`${skipReason}, skipping criterion`);
+            skippedCriteria.push({
+              ...criterion,
+              reason: skipReason,
+            });
+            continue;
+          }
+
+          // Validate that entity matches the standardField's entity
+          if (entity && !standardField.entity.includes(entity)) {
+            const skipReason = `Entity mismatch: criterion has entity "${entity}" but StandardField "${standardField.name}" only supports [${standardField.entity.join(", ")}]`;
+            logger.warn(`${skipReason}, skipping criterion`);
+            skippedCriteria.push({
+              ...criterion,
+              reason: skipReason,
+            });
             continue;
           }
 
@@ -4106,32 +4372,71 @@ class ProgramSetupService {
           if (optionId) {
             const option = await optionRepository.findById(optionId);
             if (!option) {
-              logger.warn(`Option ${optionId} not found, skipping criterion`);
+              const skipReason = `Option ${optionId} not found`;
+              logger.warn(`${skipReason}, skipping criterion`);
+              skippedCriteria.push({
+                ...criterion,
+                reason: skipReason,
+              });
               continue;
             }
           }
 
           // Map condition to validation rule type (handle both uppercase and lowercase)
           const conditionTypeMap = {
+            // SELECT conditions
+            select: "EQUALS",
+            SELECT: "EQUALS",
+
+            // EQUALS conditions
             in: "IN_LIST",
             IN: "IN_LIST",
             equals: "EQUALS",
             EQUALS: "EQUALS",
+
+            // COMPARISON conditions
             less_than: "LESS_THAN",
             LESS_THAN: "LESS_THAN",
             greater_than: "GREATER_THAN",
             GREATER_THAN: "GREATER_THAN",
             between: "BETWEEN",
             BETWEEN: "BETWEEN",
-            less_than_or_equal_to: "LESS_THAN_OR_EQUAL",
-            LESS_THAN_OR_EQUAL_TO: "LESS_THAN_OR_EQUAL",
-            greater_than_or_equal_to: "GREATER_THAN_OR_EQUAL",
-            GREATER_THAN_OR_EQUAL_TO: "GREATER_THAN_OR_EQUAL",
+
+            // LESS OR EQUAL conditions
+            less_than_or_equal_to: "LESS_OR_EQUALS",
+            LESS_THAN_OR_EQUAL_TO: "LESS_OR_EQUALS",
+            LESS_OR_EQUAL: "LESS_OR_EQUALS",
+            less_or_equal: "LESS_OR_EQUALS",
+
+            // GREATER OR EQUAL conditions
+            greater_than_or_equal_to: "GREATER_OR_EQUALS",
+            GREATER_THAN_OR_EQUAL_TO: "GREATER_OR_EQUALS",
+            GREATER_OR_EQUAL: "GREATER_OR_EQUALS",
+            greater_or_equal: "GREATER_OR_EQUALS",
+
+            // NOT IN conditions
             not_in: "NOT_IN_LIST",
             NOT_IN: "NOT_IN_LIST",
           };
 
           const validationRuleType = conditionTypeMap[condition] || "EQUALS";
+
+          // Types that need array values
+          const arrayValueTypes = ["IN_LIST", "NOT_IN_LIST", "BETWEEN"];
+
+          // Prepare value based on validation type
+          let ruleValue;
+          let ruleValues = [];
+
+          if (arrayValueTypes.includes(validationRuleType)) {
+            // For array types, use values field
+            ruleValues = Array.isArray(value) ? value : [value];
+            ruleValue = undefined;
+          } else {
+            // For comparison types (EQUALS, LESS_THAN, etc.), use value field
+            ruleValue = Array.isArray(value) ? value[0] : value;
+            ruleValues = [];
+          }
 
           // Create eligibility criterion
           const criteriaEligibility = new CriteriaEligibility({
@@ -4143,7 +4448,8 @@ class ProgramSetupService {
             validationRules: [
               {
                 type: validationRuleType,
-                value: Array.isArray(value) ? value : [value],
+                value: ruleValue,
+                values: ruleValues,
               },
             ],
             isActive: true,
@@ -4163,8 +4469,15 @@ class ProgramSetupService {
       await program.save();
 
       logger.info(
-        `Eligibility set for program ${programId}: ${createdCriteria.length} criteria created`
+        `Eligibility set for program ${programId}: ${createdCriteria.length} criteria created, ${skippedCriteria.length} skipped`
       );
+
+      // Warn if all criteria were skipped
+      if (criteria && criteria.length > 0 && createdCriteria.length === 0) {
+        logger.warn(
+          `⚠️  All ${criteria.length} eligibility criteria were skipped for program ${programId}. Check if standardFieldIds and optionIds exist in the database.`
+        );
+      }
 
       return {
         programId,
@@ -4172,6 +4485,10 @@ class ProgramSetupService {
         applicantType,
         totalCriteria: createdCriteria.length,
         criteria: createdCriteria,
+        skippedCriteria: skippedCriteria.length > 0 ? skippedCriteria : undefined,
+        warning: skippedCriteria.length > 0
+          ? `${skippedCriteria.length} criteria were skipped. Please check the logs for details.`
+          : undefined,
       };
     } catch (error) {
       logger.error(`Error setting eligibility criteria: ${error.message}`);

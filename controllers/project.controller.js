@@ -60,8 +60,10 @@ async function calculateProjectEvaluation(
   isoCode = "fr", // Default to French
   corporateProjectId = null // New parameter for corporate project ID
 ) {
-  // Check if data is in cache
-  const cacheKey = `evaluation_${projectId}`;
+  // Check if data is in cache - include corporateProjectId in cache key
+  const cacheKey = corporateProjectId
+    ? `evaluation_${projectId}_${corporateProjectId}`
+    : `evaluation_${projectId}`;
   const cachedData = projectCache.get(cacheKey);
   if (cachedData) {
     return cachedData;
@@ -76,6 +78,7 @@ async function calculateProjectEvaluation(
     examDate: null, // New addition - Exam date
     currentCategory: null, // New addition - Current category
     indexDifference: null, // New addition - Difference between old and new index
+    score: null, // Raw exam score
   };
 
   try {
@@ -121,6 +124,10 @@ async function calculateProjectEvaluation(
     evaluationData.examId = latestExam._id;
     evaluationData.examDate = latestExam.createdAt;
 
+    // Add raw score from exam, rounded to 2 decimal places
+    const rawScore = latestExam.score || 0;
+    evaluationData.score = Math.round(rawScore * 100) / 100;
+
     // For in progress or completed exams, also calculate imprint indices
     if (
       latestExam.status === "in progress" ||
@@ -129,16 +136,66 @@ async function calculateProjectEvaluation(
       try {
         // Try to calculate the global index for completed exams
         if (latestExam.status === "completed") {
-          const globalIndex =
-            await ImprintRepository.calculateGlobalPopulationIndex(
+          // Check if this project is associated with a program
+          const ProgramProject = require("../models/ProgramProject");
+          const programProject = await ProgramProject.findOne({
+            projectId: projectId,
+          }).lean();
+
+          let globalIndex;
+
+          if (programProject) {
+            // Exam is in a program - use calculateProgramPopulationIndex
+            logger.info(
+              `Project ${projectId} is associated with program ${programProject.programId}, using program-based calculation`
+            );
+
+            globalIndex = await ImprintRepository.calculateProgramPopulationIndex(
+              latestExam._id,
+              programProject.programId
+            );
+
+            // Get the score from ProgramProject (lastIndex or initialIndex)
+            const updatedProgramProject = await ProgramProject.findOne({
+              projectId: projectId,
+              programId: programProject.programId,
+            }).lean();
+
+            if (updatedProgramProject) {
+              const lastIndexScore = updatedProgramProject.lastIndex?.score;
+              const initialIndexScore = updatedProgramProject.initialIndex?.score;
+
+              // Use lastIndex if available, otherwise initialIndex
+              const scoreFromProgramProject = lastIndexScore || initialIndexScore;
+
+              if (scoreFromProgramProject) {
+                evaluationData.score = Math.round(scoreFromProgramProject * 100) / 100;
+                logger.info(
+                  `Score retrieved from ProgramProject: ${evaluationData.score}`
+                );
+              }
+            }
+          } else {
+            // Exam is NOT in a program - use calculateGlobalPopulationIndex
+            logger.info(
+              `Project ${projectId} is NOT associated with a program, using global population calculation`
+            );
+
+            globalIndex = await ImprintRepository.calculateGlobalPopulationIndex(
               latestExam._id
             );
 
+            // Score is stored directly in Exam.score and updated by calculateGlobalPopulationIndex
+            if (globalIndex && globalIndex.globalIndex !== undefined) {
+              evaluationData.score = Math.round(globalIndex.globalIndex * 100) / 100;
+            }
+          }
+
           evaluationData.index = globalIndex;
 
-          // Directly use the category from the result
-          if (globalIndex && globalIndex.category) {
-            evaluationData.currentCategory = globalIndex.category;
+          // Calculate category from the score using determineGlobalIndexCategory
+          if (evaluationData.score !== null && evaluationData.score !== undefined) {
+            evaluationData.currentCategory = ImprintRepository.determineGlobalIndexCategory(evaluationData.score);
           }
 
           // Find previous exam to calculate index difference
@@ -160,15 +217,18 @@ async function calculateProjectEvaluation(
 
               // calculate difference
               if (currentScore !== undefined && previousScore !== undefined) {
+                const absDiff = currentScore - previousScore;
+                const percDiff = previousScore !== 0
+                  ? ((currentScore - previousScore) / previousScore) * 100
+                  : 0;
+
                 evaluationData.indexDifference = {
-                  absoluteDifference: currentScore - previousScore,
-                  percentageDifference:
-                    previousScore !== 0
-                      ? ((currentScore - previousScore) / previousScore) * 100
-                      : 0,
-                  previousIndexValue: previousScore,
+                  absoluteDifference: Math.round(absDiff * 100) / 100,
+                  percentageDifference: Math.round(percDiff * 100) / 100,
+                  previousIndexValue: Math.round(previousScore * 100) / 100,
                   previousExamId: previousExam._id,
                   previousExamDate: previousExam.createdAt,
+                  previousCategory: ImprintRepository.determineGlobalIndexCategory(previousScore),
                 };
               }
             } catch (prevIndexError) {
@@ -229,28 +289,109 @@ async function calculateProjectEvaluation(
             ? { corporateProjectId: corporateProjectId }
             : { projectId: projectId };
 
-          const lastCompletedExam = await Exam.findOne({
-            ...examQuery,
-            status: "completed",
-          }).sort({ createdAt: -1 });
+          // Check if this project is associated with a program
+          const ProgramProject = require("../models/ProgramProject");
+          const programProject = await ProgramProject.findOne({
+            projectId: projectId,
+          }).lean();
 
-          if (lastCompletedExam) {
-            try {
-              const lastGlobalIndex =
-                await ImprintRepository.calculateProgramPopulationIndex(
-                  lastCompletedExam._id,
-                  null,
-                  false
-                );
+          let previousScore = null;
+          let previousCategory = null;
+          let previousExamId = null;
+          let previousExamDate = null;
+          let previousExamStatus = null;
 
-              if (lastGlobalIndex && lastGlobalIndex.category) {
-                evaluationData.currentCategory = lastGlobalIndex.category;
+          if (programProject) {
+            // Project is in a program - check ProgramProject for previous scores
+            logger.info(
+              `Project ${projectId} is in program ${programProject.programId}, checking ProgramProject for previous scores`
+            );
+
+            // Use initialIndex if available (first calculation)
+            if (programProject.initialIndex && programProject.initialIndex.score) {
+              previousScore = programProject.initialIndex.score;
+              previousExamId = programProject.initialIndex.examId;
+              previousCategory = ImprintRepository.determineGlobalIndexCategory(previousScore);
+
+              // Try to get the exam date
+              const Exam = require("../models/Exam");
+              const prevExam = await Exam.findById(previousExamId).lean();
+              if (prevExam) {
+                previousExamDate = prevExam.createdAt;
+                previousExamStatus = prevExam.status;
               }
+
+              logger.info(
+                `Found previous score in ProgramProject.initialIndex: ${previousScore}`
+              );
+
+              // Set current category from initialIndex if not already set
+              if (!evaluationData.currentCategory) {
+                evaluationData.currentCategory = previousCategory;
+              }
+            }
+          } else {
+            // Project is NOT in a program - find previous exam with score
+            logger.info(
+              `Project ${projectId} is NOT in a program, checking Exam.score for previous exams`
+            );
+
+            const previousExamWithScore = await Exam.findOne({
+              ...examQuery,
+              _id: { $ne: latestExam._id }, // Exclude current exam
+              score: { $exists: true, $ne: null, $ne: 0 },
+              createdAt: { $lt: latestExam.createdAt },
+            }).sort({ createdAt: -1 });
+
+            if (previousExamWithScore && previousExamWithScore.score) {
+              previousScore = previousExamWithScore.score;
+              previousExamId = previousExamWithScore._id;
+              previousExamDate = previousExamWithScore.createdAt;
+              previousExamStatus = previousExamWithScore.status;
+              previousCategory = ImprintRepository.determineGlobalIndexCategory(previousScore);
+
+              logger.info(
+                `Found previous exam with score: ${previousScore}`
+              );
+
+              // Set current category from previous exam if not already set
+              if (!evaluationData.currentCategory) {
+                evaluationData.currentCategory = previousCategory;
+              }
+            }
+          }
+
+          // Calculate index difference if we have both current and previous scores
+          if (previousScore && evaluationData.score) {
+            try {
+              const currentScore = evaluationData.score;
+              const absDiff = currentScore - previousScore;
+              const percDiff = previousScore !== 0
+                ? ((currentScore - previousScore) / previousScore) * 100
+                : 0;
+
+              evaluationData.indexDifference = {
+                absoluteDifference: Math.round(absDiff * 100) / 100,
+                percentageDifference: Math.round(percDiff * 100) / 100,
+                previousIndexValue: Math.round(previousScore * 100) / 100,
+                previousExamId: previousExamId,
+                previousExamDate: previousExamDate,
+                previousExamStatus: previousExamStatus,
+                previousCategory: previousCategory,
+              };
+
+              logger.info(
+                `Index difference calculated: current=${currentScore}, previous=${previousScore}, diff=${absDiff}`
+              );
             } catch (err) {
               logger.warn(
-                `Error fetching last completed exam's index: ${err.message}`
+                `Error calculating index difference: ${err.message}`
               );
             }
+          } else {
+            logger.info(
+              `No previous score found for projectId: ${projectId} (corporateProjectId: ${corporateProjectId || 'N/A'})`
+            );
           }
         }
       } catch (indexError) {
@@ -268,6 +409,15 @@ async function calculateProjectEvaluation(
           available: false,
           error: indexError.message,
         };
+      }
+
+      // Calculate category from score if not already set and score is available
+      if (!evaluationData.currentCategory && evaluationData.score !== null && evaluationData.score !== undefined) {
+        try {
+          evaluationData.currentCategory = ImprintRepository.determineGlobalIndexCategory(evaluationData.score);
+        } catch (catError) {
+          logger.warn(`Error calculating category from score: ${catError.message}`);
+        }
       }
 
       // Get confidence index evolution
@@ -556,6 +706,7 @@ class ProjectController {
   async getProjectsByUserOrganisation(req, res) {
     try {
       const { userOrganisationId } = req.params;
+      const lang = req.lang || "en"; // Default to English if no language specified
 
       // Validate UserOrganisation exists
       const userOrg = await UserOrganisation.findById(
@@ -572,15 +723,38 @@ class ProjectController {
       const corporateProjects = await CorporateProject.find({
         userOrganisationId: userOrganisationId,
       })
-        .populate("projectId")
+        .populate({
+          path: "projectId",
+          populate: [
+            { path: "activitySector" },
+            { path: "currency" }
+          ]
+        })
         .lean();
 
       // Extract project data
-      const projects = corporateProjects
+      let projects = corporateProjects
         .flatMap((cp) =>
           Array.isArray(cp.projectId) ? cp.projectId : [cp.projectId]
         )
         .filter((project) => project); // Remove any null/undefined projects
+
+      // Transform projects to add activitySector label with translation
+      projects = projects.map((project) => {
+        if (project.activitySector && project.activitySector.ACTIVITY_SECTOR) {
+          const activitySectorData = project.activitySector.ACTIVITY_SECTOR;
+
+          // Replace activitySector with an object containing both id and label
+          return {
+            ...project,
+            activitySector: {
+              _id: project.activitySector._id,
+              label: activitySectorData.Title[lang] || activitySectorData.Title.en
+            }
+          };
+        }
+        return project;
+      });
 
       res.status(200).json({
         success: true,
@@ -614,12 +788,22 @@ class ProjectController {
     try {
       const { id } = req.params;
       const { include = "" } = req.query;
+      const lang = req.lang || "en"; // Default to English if no language specified
 
       // Get project info
       const project = await ProjectService.getProjectById(id);
 
       // Initialize the response with project data
       const response = { ...project.toObject() };
+
+      // Transform activitySector to add label with translation
+      if (response.activitySector && response.activitySector.ACTIVITY_SECTOR) {
+        const activitySectorData = response.activitySector.ACTIVITY_SECTOR;
+        response.activitySector = {
+          _id: response.activitySector._id,
+          label: activitySectorData.Title[lang] || activitySectorData.Title.en
+        };
+      }
 
       // Flag to know if we should include additional data
       const includeEvaluation = include.includes("evaluation");
@@ -729,12 +913,20 @@ class ProjectController {
         });
       }
 
+      logger.info(
+        `Found corporateProject ${corporateProject._id} for project ${id}`
+      );
+
       // Find the latest exam for this corporate project
       const latestExam = await Exam.findOne({
         corporateProjectId: corporateProject._id,
       })
         .sort({ createdAt: -1 })
         .lean();
+
+      logger.info(
+        `Latest exam for corporateProject ${corporateProject._id}: ${latestExam ? latestExam._id : 'none'}`
+      );
 
       // Calculate project evaluation using corporateProject
       const evaluationData = await calculateProjectEvaluation(

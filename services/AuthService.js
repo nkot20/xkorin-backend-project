@@ -286,7 +286,7 @@ class AuthService {
       };
 
       logger.info(
-        `📧 Envoi de l'email avec logo : http://185.98.139.202:4200/assets/images/logo/logo-bg-white.jpg`
+        `📧 Envoi de l'email avec logo : https://xkorin.com/assets/images/logo/logo-bg-white.jpg`
       );
       emailService.sendMailForValidateEmail(emailData);
     } catch (error) {
@@ -861,7 +861,7 @@ class AuthService {
           user.keycloakId
         );
         user.validationToken = newToken;
-        user.validationExpirationToken = new Date(Date.now() + 3600000); 
+        user.validationExpirationToken = new Date(Date.now() + 3600000);
         await user.save();
 
         const validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${newToken}`;

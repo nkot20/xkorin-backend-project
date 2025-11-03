@@ -113,8 +113,8 @@ class ProjectService {
         throw new ProjectNotFoundError();
       }
 
-      // Populate currency details
-      await project.populate('currency');
+      // Populate currency and activitySector details
+      await project.populate(['currency', 'activitySector']);
 
       return project;
     } catch (error) {

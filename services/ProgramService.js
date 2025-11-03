@@ -28,6 +28,7 @@ const mongoose = require("mongoose");
 const ProgramStep = require("../models/ProgramStep");
 const Phase = require("../models/Phase");
 const Step = require("../models/Step");
+const { requiresCriteria } = require("../utils/criteriaValidation");
 const { ProgIntActors } = require("../models/Prog_Int_Actors");
 const UserOrganisation = require("../models/UserOrganisation");
 const User = require("../models/User");
@@ -944,44 +945,101 @@ class ProgramService {
         return ImprintControllerClass.convertPathToPublicUrl(logoPath, req);
       };
 
-      // Format the programs to include all information from the Program model
-      const formattedPrograms = programs.map((program) => ({
-        id: program._id,
-        _id: program._id,
-        imprintIds: program.imprintIds || [],
-        name: program.name,
-        acronym: program.acronym || "",
-        category: program.category,
-        description: program.description || "",
-        generalObjective: program.generalObjective || "",
-        specificObjectives: program.specificObjectives || [],
-        totalAmountAllocated: program.totalAmountAllocated,
-        currency: program.currency,
-        participantCount: program.participantCount,
-        location: program.location || [],
-        // eligibility: program.eligibility,
-        // criteriaAssessmentIds: program.criteriaAssessmentIds,
-        archived: program.archived || false,
-        amount: program.amount || 0,
-        numberOfParticipants: program.numberOfParticipants || 0,
-        status: program.status,
-        aim: program.aim,
-        startDate: program.startDate,
-        endDate: program.endDate,
-        logoProgram: formatLogoPath(program.logoProgram),
-        executionLocation: program.executionLocation,
-        numberOfEvaluationsForParticipant:
-          program.numberOfEvaluationsForParticipant || 0,
-        code: program.code,
-        createdAt: program.createdAt,
-        updatedAt: program.updatedAt,
-        // Legacy fields if they exist
-        projectManagerName: program.projectManagerName || "",
-        coordinatorName: program.coordinatorName || "",
-        generalObjectives: program.generalObjectives || "",
-      }));
+      // Get ProgramSteps for all programs to find candidature dates
+      const ProgramStep = require("../models/ProgramStep");
+      const Step = require("../models/Step");
 
-      return formattedPrograms;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      // Format the programs with candidature dates
+      const formattedProgramsPromises = programs.map(async (program) => {
+        // Get all program steps for this program
+        const programSteps = await ProgramStep.find({
+          programId: program._id
+        }).populate('step').lean();
+
+        // Find the "Candidature" step
+        const candidatureStep = programSteps.find(ps =>
+          ps.step &&
+          ps.step.name &&
+          ps.step.name.toLowerCase().includes('candidature')
+        );
+
+        // If there's a candidature step, use its dates
+        let applicationStartDate = null;
+        let applicationEndDate = null;
+        let isApplicationOpen = true; // Default to true if no candidature step found
+
+        if (candidatureStep) {
+          applicationStartDate = candidatureStep.startDate;
+          applicationEndDate = candidatureStep.endDate;
+
+          // Check if application is still open
+          const endDate = new Date(applicationEndDate);
+          endDate.setHours(23, 59, 59, 999); // End of day
+          isApplicationOpen = today <= endDate;
+        }
+
+        return {
+          id: program._id,
+          _id: program._id,
+          imprintIds: program.imprintIds || [],
+          name: program.name,
+          acronym: program.acronym || "",
+          category: program.category,
+          description: program.description || "",
+          generalObjective: program.generalObjective || "",
+          specificObjectives: program.specificObjectives || [],
+          totalAmountAllocated: program.totalAmountAllocated,
+          currency: program.currency,
+          participantCount: program.participantCount,
+          location: program.location || [],
+          archived: program.archived || false,
+          amount: program.amount || 0,
+          numberOfParticipants: program.numberOfParticipants || 0,
+          status: program.status,
+          aim: program.aim,
+          startDate: program.startDate,
+          endDate: program.endDate,
+          // Application/Candidature dates
+          applicationStartDate: applicationStartDate,
+          applicationEndDate: applicationEndDate,
+          applicationDeadline: applicationEndDate, // Alias for clarity
+          isApplicationOpen: isApplicationOpen,
+          // Logo - ensure proper path formatting
+          logoProgram: formatLogoPath(program.logoProgram),
+          logo: formatLogoPath(program.logoProgram), // Alias for convenience
+          executionLocation: program.executionLocation,
+          numberOfEvaluationsForParticipant:
+            program.numberOfEvaluationsForParticipant || 0,
+          code: program.code,
+          createdAt: program.createdAt,
+          updatedAt: program.updatedAt,
+          // Legacy fields if they exist
+          projectManagerName: program.projectManagerName || "",
+          coordinatorName: program.coordinatorName || "",
+          generalObjectives: program.generalObjectives || "",
+        };
+      });
+
+      const allFormattedPrograms = await Promise.all(formattedProgramsPromises);
+
+      // Filter to only return programs where applications are still open
+      const openForApplicationPrograms = allFormattedPrograms.filter(
+        program => program.isApplicationOpen
+      );
+
+      if (openForApplicationPrograms.length === 0) {
+        logger.info('No programs currently open for applications');
+        throw new NoOpenProgramsFoundError();
+      }
+
+      logger.info(
+        `Found ${openForApplicationPrograms.length} programs open for applications (out of ${allFormattedPrograms.length} with status "Open")`
+      );
+
+      return openForApplicationPrograms;
     } catch (error) {
       logger.error(`Error getting open programs: ${error.message}`);
       if (error instanceof NoOpenProgramsFoundError) {
@@ -1023,7 +1081,7 @@ class ProgramService {
         })
           .populate({
             path: "standardFieldId",
-            select: "name description fieldType",
+            select: "name description type",
           })
           .sort({ createdAt: 1 }),
 
@@ -1126,29 +1184,41 @@ class ProgramService {
 
       // Format eligibility criteria
       const formattedEligibilityCriteria = eligibilityCriteria.map(
-        (criteria) => ({
-          _id: criteria._id,
-          entity: criteria.entity,
-          name: criteria.name,
-          description: criteria.description,
-          isActive: criteria.isActive,
-          standardField: criteria.standardFieldId
-            ? {
-                _id: criteria.standardFieldId._id,
-                name: criteria.standardFieldId.name,
-                description: criteria.standardFieldId.description,
-                fieldType: criteria.standardFieldId.fieldType,
-              }
-            : null,
-          option: criteria.optionId
-            ? {
-                _id: criteria.optionId._id,
-                name: criteria.optionId.name,
-                value: criteria.optionId.value,
-              }
-            : null,
-          validationRules: criteria.validationRules || [],
-        })
+        (criteria) => {
+          const fieldType = criteria.standardFieldId?.type;
+          const fieldRequiresCriteria = fieldType ? requiresCriteria(fieldType) : false;
+
+          const formattedCriteria = {
+            _id: criteria._id,
+            entity: criteria.entity,
+            name: criteria.name,
+            description: criteria.description,
+            isActive: criteria.isActive,
+            standardField: criteria.standardFieldId
+              ? {
+                  _id: criteria.standardFieldId._id,
+                  name: criteria.standardFieldId.name,
+                  description: criteria.standardFieldId.description,
+                  type: criteria.standardFieldId.type,
+                }
+              : null,
+            option: criteria.optionId
+              ? {
+                  _id: criteria.optionId._id,
+                  name: criteria.optionId.name,
+                  value: criteria.optionId.value,
+                }
+              : null,
+          };
+
+          // Only include validationRules for fields that require criteria
+          // Exclude TEXT, EMAIL, PHONE, URL types
+          if (fieldRequiresCriteria) {
+            formattedCriteria.validationRules = criteria.validationRules || [];
+          }
+
+          return formattedCriteria;
+        }
       );
 
       // Format assessment criteria
