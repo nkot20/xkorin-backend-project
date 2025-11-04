@@ -3,17 +3,70 @@ const { ImprintCategory } = require("../utils/enum");
 
 const imprintSchema = new mongoose.Schema(
   {
-    name: {
+    slug: {
       type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
     },
-    color: {
-      type: String,
+    name: {
+      fr: {
+        type: String,
+        required: true,
+      },
+      en: {
+        type: String,
+        required: true,
+      },
     },
     number: {
       type: Number,
+      required: true,
     },
-    preambule: {
+    color: {
       type: String,
+      required: true,
+    },
+    objective: {
+      fr: {
+        type: String,
+        required: true,
+      },
+      en: {
+        type: String,
+        required: true,
+      },
+    },
+    description: {
+      fr: {
+        type: String,
+        required: true,
+      },
+      en: {
+        type: String,
+        required: true,
+      },
+    },
+    indicators: {
+      fr: {
+        type: String,
+        required: true,
+      },
+      en: {
+        type: String,
+        required: true,
+      },
+    },
+    utility: {
+      fr: {
+        type: String,
+        required: true,
+      },
+      en: {
+        type: String,
+        required: true,
+      },
     },
     isAddedForAnInstitution: {
       type: Boolean,
@@ -29,6 +82,12 @@ const imprintSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Index for slug (unique search)
+imprintSchema.index({ slug: 1 });
+
+// Index for number (ordering)
+imprintSchema.index({ number: 1 });
 
 const imprint = mongoose.model("imprint", imprintSchema);
 
