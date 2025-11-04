@@ -5,7 +5,7 @@ const ImprintRepository = require("../../../repositories/ImprintRepository");
 const logger = require("../../../logger");
 const asyncHandler = require("../../../middlewares/asyncHandler");
 const imprintController = require("../../../controllers/imprint.controller");
-
+const imprintCrudController= require("../../../controllers/ImprintCrudController")
 /**
  * @route GET /variable-questions/:profilId/:subcategoryId/:isoCode
  * @desc Get variable questions for imprints
@@ -24,7 +24,7 @@ router.get(
  * @desc Get imprints list
  * @access Public
  */
-router.get("/list", asyncHandler(imprintController.getListImprint));
+router.get("/list", asyncHandler(imprintCrudController.getAllImprints));
 
 /**
  * @route GET /population-imprint
