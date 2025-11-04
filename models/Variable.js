@@ -26,6 +26,16 @@ const VariableSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    objective: {
+      fr: {
+        type: String,
+        required: false,
+      },
+      en: {
+        type: String,
+        required: false,
+      },
+    },
     //factors: [{ type: mongoose.Schema.Types.ObjectId, ref: 'factors' }], // The factors related to this variable
     parent: { type: mongoose.Schema.Types.ObjectId, ref: "variables" },
     children: [{ type: mongoose.Schema.Types.ObjectId, ref: "variables" }], // The variables related to this variable

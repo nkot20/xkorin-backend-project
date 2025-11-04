@@ -121,8 +121,20 @@ class ImprintRepository {
 
     const { fr, en, ...rest } = obj; // Exclure fr et en
     const label = isoCode === "fr" ? fr : en;
+
+    // Handle nested multilingual fields (e.g., objective: {fr: "...", en: "..."})
+    const transformedRest = {};
+    for (const [key, value] of Object.entries(rest)) {
+      if (value && typeof value === 'object' && !Array.isArray(value) && (value.fr || value.en)) {
+        // Transform nested multilingual field to selected language
+        transformedRest[key] = value[isoCode] || value.fr || value.en;
+      } else {
+        transformedRest[key] = value;
+      }
+    }
+
     return {
-      ...rest,
+      ...transformedRest,
       label: label || obj.name || "", // Fallback sur `name` si `fr`/`en` est absent
     };
   }
