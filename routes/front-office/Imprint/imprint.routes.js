@@ -24,7 +24,7 @@ router.get(
  * @desc Get imprints list
  * @access Public
  */
-router.get("/list", asyncHandler(imprintCrudController.getAllImprints));
+router.get("/list", asyncHandler(imprintCrudController.getAllImprints.bind(imprintCrudController)));
 
 /**
  * @route GET /population-imprint

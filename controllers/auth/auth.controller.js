@@ -190,12 +190,16 @@ class AuthController {
         savedUser.validLink = `${process.env.CONFIRM_ACCOUNT_LINK}/${token.access_token}`;
         await savedUser.save();
 
+        // Determine user profile based on type
+        const userProfile = type === "company" ? "Resource Seeker" : "Program Provider";
+
         // Send validation email
         const emailData = {
           name: username,
           email: normalizedEmail,
           validLink: `${process.env.CONFIRM_ACCOUNT_LINK}/${token.access_token}`,
           currentYear: new Date().getFullYear(),
+          userProfile,
         };
 
         emailService.sendMailForValidateEmail(emailData);
