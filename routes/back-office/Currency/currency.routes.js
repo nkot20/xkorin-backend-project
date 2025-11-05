@@ -93,9 +93,74 @@ router.post("/", async (req, res) => {
 });
 
 /**
- * @route GET /api/back-office/currency
- * @desc Get all currencies
- * @access Private/Admin
+ * @swagger
+ * /api/back-office/currency:
+ *   get:
+ *     summary: Get all currencies
+ *     description: Retrieves a list of all currencies sorted by ISO code in ascending order
+ *     tags: [Currency Management]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Currencies retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: "Currencies retrieved successfully"
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       _id:
+ *                         type: string
+ *                         example: "507f1f77bcf86cd799439011"
+ *                       name:
+ *                         type: string
+ *                         example: "US Dollar"
+ *                       isoCode:
+ *                         type: string
+ *                         example: "USD"
+ *                       USD_value:
+ *                         type: number
+ *                         example: 1.0
+ *                       USD_value_date:
+ *                         type: string
+ *                         format: date-time
+ *                         example: "2025-11-05T00:00:00.000Z"
+ *                       createdAt:
+ *                         type: string
+ *                         format: date-time
+ *                       updatedAt:
+ *                         type: string
+ *                         format: date-time
+ *                 count:
+ *                   type: integer
+ *                   example: 5
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status:
+ *                   type: boolean
+ *                   example: false
+ *                 message:
+ *                   type: string
+ *                   example: "An error occurred while getting currencies"
+ *                 error:
+ *                   type: string
+ *                   example: "Database connection error"
  */
 router.get("/", async (req, res) => {
   try {
