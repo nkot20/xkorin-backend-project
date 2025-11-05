@@ -101,7 +101,7 @@ router.get("/", async (req, res) => {
   try {
     logger.info("Request received for getting all currencies");
 
-    const currencies = await Currency.find({}).sort({ name: 1 });
+    const currencies = await Currency.find({}).sort({ isoCode: 1 });
 
     return res.status(200).json({
       status: true,

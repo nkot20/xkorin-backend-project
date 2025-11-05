@@ -104,7 +104,7 @@ class EmailService {
     return [
       {
         filename: "logo-xkorin.jpg",
-        path: "https://xkorin.com/assets/images/logo/logo-bg-white.jpg",
+        path: path.join(__dirname, "../public/logos/logo-xkorin.jpg"),
         cid: "logo-xkorin", // Content ID for referencing in HTML
       },
     ];
@@ -243,13 +243,7 @@ class EmailService {
       to: data.email,
       subject: "Confirm your e-mail address, Xkorin",
       html: emailContent,
-      attachments: [
-        {
-          filename: "logo-xkorin.jpg",
-          path: "https://xkorin.com/assets/images/logo/logo-bg-white.jpg",
-          cid: "logo-xkorin", // Content ID for referencing in HTML
-        },
-      ],
+      attachments: this.getLogoAttachment(),
     };
 
     this.transporter.sendMail(mailOptions, (error, info) => {
