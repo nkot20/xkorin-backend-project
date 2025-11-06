@@ -4349,7 +4349,7 @@ class ImprintRepository {
         programName: program.name,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: "Dr Mathias MONDO", // Default value
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "Dr Mathias MONDO",
         technicalReferentTitle: lang.technical_referent_title,
         // translations
         awardedTo: lang.awarded_to,
@@ -4616,7 +4616,7 @@ class ImprintRepository {
 
       // Default values if we don't find the data
       const projectName = project ? project.title : `Project ${examId}`;
-      const programName = program ? program.name : "Programme par défaut";
+      const programName = program ? program.name : (isoCode === "en" ? "Default Program" : "Programme par défaut");
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}`
@@ -4915,8 +4915,8 @@ class ImprintRepository {
         category: category.name.toUpperCase(),
         categoryDescription: category.description,
         categoryClass: getCategoryClass(category.name), // CSS class for the color
-        globalIndex: indexData.globalIndex.toFixed(0),
-        confidenceScore: indexData.globalIndex.toFixed(0), // Absolute score, not in percentage
+        globalIndex: `${indexData.globalIndex.toFixed(0)} /6080`,
+        confidenceScore: `${indexData.globalIndex.toFixed(0)} /6080`, // Absolute score, not in percentage
         evaluationDate: Helper.formatDate(currentDate),
         decisionDate: Helper.formatDate(
           new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
@@ -4928,7 +4928,7 @@ class ImprintRepository {
         programName: programName,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: "Dr Mathias Mondo",
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "Dr Mathias MONDO",
         technicalReferentTitle: lang.technical_referent_title,
         // Program/project information instead of company/project
         companyProject: `${programName} / ${projectName}`,
@@ -5194,8 +5194,8 @@ class ImprintRepository {
       }
 
       // Default values if we don't find the data
-      const projectName = project ? project.title : `Projet ${examId}`;
-      const programName = program ? program.name : "Évaluation individuelle";
+      const projectName = project ? project.title : (isoCode === "en" ? `Project ${examId}` : `Projet ${examId}`);
+      const programName = program ? program.name : (isoCode === "en" ? "Individual Assessment" : "Évaluation individuelle");
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}, Imprint: ${imprint.name}`
@@ -5489,7 +5489,7 @@ class ImprintRepository {
         programName: programName,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: "Dr Mathias Mondo",
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "Dr Mathias MONDO",
         technicalReferentTitle: lang.technical_referent_title,
         // Program/project information
         companyProject: `${programName} / ${projectName}`,
@@ -5755,8 +5755,8 @@ class ImprintRepository {
       }
 
       // Default values if we don't find the data
-      const projectName = project ? project.title : `Évaluation ${examId}`;
-      const programName = program ? program.name : "Évaluation globale";
+      const projectName = project ? project.title : (isoCode === "en" ? `Assessment ${examId}` : `Évaluation ${examId}`);
+      const programName = program ? program.name : (isoCode === "en" ? "Global Assessment" : "Évaluation globale");
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}`
@@ -6035,8 +6035,8 @@ class ImprintRepository {
         category: category.name.toUpperCase(),
         categoryDescription: category.description,
         categoryClass: getCategoryClass(category.name), // CSS class for the color
-        globalIndex: indexData.globalIndex.toFixed(0),
-        confidenceScore: indexData.globalIndex.toFixed(0), // Absolute score, not in percentage
+        globalIndex: `${indexData.globalIndex.toFixed(0)} /6080`,
+        confidenceScore: `${indexData.globalIndex.toFixed(0)} /6080`, // Absolute score, not in percentage
         evaluationDate: Helper.formatDate(currentDate),
         decisionDate: Helper.formatDate(
           new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
@@ -6048,7 +6048,7 @@ class ImprintRepository {
         programName: programName,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: "Dr Mathias Mondo",
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "Dr Mathias MONDO",
         technicalReferentTitle: lang.technical_referent_title,
         // Program/project information instead of company/project
         companyProject: `${programName} / ${projectName}`,

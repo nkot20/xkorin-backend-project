@@ -293,7 +293,7 @@ router.post(
 
 router.post(
   "/token/refresh",
-  asyncHandler(authController.refreshToken.bind(authController))
+  asyncHandler(authController.refresh)
 );
 
 /**

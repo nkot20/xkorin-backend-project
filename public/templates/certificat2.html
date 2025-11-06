@@ -940,6 +940,30 @@
           <div class="additional-info">{{additionalInfo}}</div>
 
           <div class="footer">
+            <div class="signature-section">
+              <div class="signature">
+                <img
+                  src="data:image/png;base64,{{{coordinatorSignature}}}"
+                  alt="signature"
+                  width="100px"
+                  height="100px"
+                />
+              </div>
+              <div class="signer-title">{{coordinatorTitle}}</div>
+              <div class="signer-name">{{coordinatorName}}</div>
+            </div>
+
+            {{#showAuditor}}
+            <div class="auditor-stamp">
+              <div class="auditor-stamp-inner">
+                <div class="auditor-stamp-title">{{auditorTitle}}</div>
+                <div class="auditor-stamp-date">{{evaluationDate}}</div>
+              </div>
+            </div>
+            {{/showAuditor}} {{^showAuditor}}
+            <div style="flex: 1"></div>
+            {{/showAuditor}}
+
             <div class="technical-reference">
               <img
                 src="data:image/png;base64,{{{mainLogo}}}"
@@ -957,30 +981,6 @@
                 />
               </div>
               <div class="verification-code">{{verificationCode}}</div>
-            </div>
-
-            {{#showAuditor}}
-            <div class="auditor-stamp">
-              <div class="auditor-stamp-inner">
-                <div class="auditor-stamp-title">{{auditorTitle}}</div>
-                <div class="auditor-stamp-date">{{evaluationDate}}</div>
-              </div>
-            </div>
-            {{/showAuditor}} {{^showAuditor}}
-            <div style="flex: 1"></div>
-            {{/showAuditor}}
-
-            <div class="signature-section">
-              <div class="signature">
-                <img
-                  src="data:image/png;base64,{{{coordinatorSignature}}}"
-                  alt="signature"
-                  width="100px"
-                  height="100px"
-                />
-              </div>
-              <div class="signer-title">{{coordinatorTitle}}</div>
-              <div class="signer-name">{{coordinatorName}}</div>
             </div>
           </div>
         </div>
