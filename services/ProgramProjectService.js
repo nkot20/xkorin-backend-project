@@ -608,40 +608,8 @@ class ProgramProjectService {
    * @param {number} score - The score to evaluate
    * @returns {string} The corresponding category
    */
-  determineGlobalIndexCategory(score) {
-    const ranges = [
-      { min: 5815.001, max: 6080, name: "O-AAA" },
-      { min: 5551.001, max: 5815, name: "O-AA+" },
-      { min: 5286.001, max: 5551, name: "O-AA" },
-      { min: 5022.001, max: 5286, name: "O-AA-" },
-      { min: 4758.001, max: 5022, name: "O-A+" },
-      { min: 4758, max: 4758, name: "O-A" },
-      { min: 4493, max: 4493, name: "O-A-" },
-      { min: 4229, max: 4229, name: "O-BBB+" },
-      { min: 3965, max: 3965, name: "O-BBB" },
-      { min: 3700, max: 3700, name: "O-BBB-" },
-      { min: 3172.001, max: 3436, name: "O-BB+" },
-      { min: 2907.001, max: 3172, name: "O-BB" },
-      { min: 2643.001, max: 2907, name: "O-BB-" },
-      { min: 2379.001, max: 2643, name: "O-B+" },
-      { min: 2114.001, max: 2379, name: "O-B" },
-      { min: 1850.001, max: 2114, name: "O-B-" },
-      { min: 1586.001, max: 1850, name: "O-CCC+" },
-      { min: 1321.001, max: 1586, name: "O-CCC" },
-      { min: 1057.001, max: 1321, name: "O-CC" },
-      { min: 793.001, max: 1057, name: "O-C" },
-      { min: 528.001, max: 793, name: "O-DDD" },
-      { min: 264.001, max: 528, name: "O-DD" },
-      { min: 0, max: 264, name: "O-D" },
-    ];
-
-    for (const r of ranges) {
-      if (score >= r.min && score <= r.max) {
-        return r.name || "";
-      }
-    }
-
-    return "";
+  determineGlobalIndexCategory(score, lang = "fr") {
+    return require("../repositories/ImprintRepository").determineGlobalIndexCategory(score, lang);
   }
 
   determineCategory(score) {
@@ -926,7 +894,20 @@ class ProgramProjectService {
         userProjects.map((project) => [project._id.toString(), project])
       );
 
-      // Get exams by corporate project IDs
+      // Get ProgramProjects for these projects to check if they're in a program
+      const ProgramProject = require("../models/ProgramProject");
+      const programProjects = await ProgramProject.find({
+        projectId: { $in: projectIds },
+      })
+        .select("projectId lastIndex initialIndex")
+        .lean();
+
+      // Create a map of projectId -> ProgramProject
+      const programProjectMap = new Map(
+        programProjects.map((pp) => [pp.projectId.toString(), pp])
+      );
+
+      // Get exams by corporate project IDs (for projects NOT in a program)
       const examsByCorporateProject = corporateProjectIds.length
         ? await ExamRepository.findByCorporateProjectIds(corporateProjectIds)
         : [];
@@ -963,37 +944,70 @@ class ProgramProjectService {
           return;
         }
 
-        const candidateExams = [];
+        // Check if project is in a program
+        const programProject = programProjectMap.get(projectId);
 
-        // Get all exams for this project's corporate projects
-        aggregate.corporateProjectIds.forEach((corporateProjectId) => {
-          const exam = examByCorporateProjectId.get(corporateProjectId);
-          if (exam) {
-            candidateExams.push(exam);
-          }
-        });
+        let numericScore = 0;
+        let selectedExam = null;
+        let examIdToUse = null;
 
-        // Select the most recent exam
-        const selectedExam = candidateExams.reduce((latest, exam) => {
-          if (!exam) {
-            return latest;
-          }
-
-          if (!latest) {
-            return exam;
+        if (programProject) {
+          // Project is in a program - use lastIndex or initialIndex
+          if (programProject.lastIndex && programProject.lastIndex.score != null) {
+            numericScore = programProject.lastIndex.score;
+            examIdToUse = programProject.lastIndex.examId;
+          } else if (programProject.initialIndex && programProject.initialIndex.score != null) {
+            numericScore = programProject.initialIndex.score;
+            examIdToUse = programProject.initialIndex.examId;
           }
 
-          const latestDate = new Date(latest.createdAt || 0);
-          const examDate = new Date(exam.createdAt || 0);
+          // If we have an examId, try to find the corresponding exam
+          if (examIdToUse) {
+            // Search in all exams we fetched
+            for (const examDoc of examsByCorporateProject) {
+              const exam = normalizeExam(examDoc);
+              if (exam._id && exam._id.toString() === examIdToUse.toString()) {
+                selectedExam = exam;
+                break;
+              }
+            }
+          }
+        } else {
+          // Project is NOT in a program - use the latest exam
+          const candidateExams = [];
 
-          return examDate > latestDate ? exam : latest;
-        }, null);
+          // Get all exams for this project's corporate projects
+          aggregate.corporateProjectIds.forEach((corporateProjectId) => {
+            const exam = examByCorporateProjectId.get(corporateProjectId);
+            if (exam) {
+              candidateExams.push(exam);
+            }
+          });
 
-        const rawScore = selectedExam?.score;
-        const numericScore =
-          typeof rawScore === "number" ? rawScore : parseFloat(rawScore) || 0;
+          // Select the most recent exam
+          selectedExam = candidateExams.reduce((latest, exam) => {
+            if (!exam) {
+              return latest;
+            }
+
+            if (!latest) {
+              return exam;
+            }
+
+            const latestDate = new Date(latest.createdAt || 0);
+            const examDate = new Date(exam.createdAt || 0);
+
+            return examDate > latestDate ? exam : latest;
+          }, null);
+
+          // Use exam score
+          const rawScore = selectedExam?.score;
+          numericScore =
+            typeof rawScore === "number" ? rawScore : parseFloat(rawScore) || 0;
+        }
+
         const category =
-          selectedExam || totalExamsFetched > 0
+          selectedExam || totalExamsFetched > 0 || programProject
             ? this.determineGlobalIndexCategory(numericScore)
             : this.determineCategory(numericScore);
 
@@ -1006,6 +1020,7 @@ class ProgramProjectService {
           value: numericScore,
           category,
           status: selectedExam?.status || "todo",
+          inProgram: !!programProject,
           exam: selectedExam
             ? {
                 _id: selectedExam._id,

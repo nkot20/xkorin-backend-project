@@ -195,7 +195,7 @@ async function calculateProjectEvaluation(
 
           // Calculate category from the score using determineGlobalIndexCategory
           if (evaluationData.score !== null && evaluationData.score !== undefined) {
-            evaluationData.currentCategory = ImprintRepository.determineGlobalIndexCategory(evaluationData.score);
+            evaluationData.currentCategory = ImprintRepository.determineGlobalIndexCategory(evaluationData.score, isoCode);
           }
 
           // Find previous exam to calculate index difference
@@ -228,7 +228,7 @@ async function calculateProjectEvaluation(
                   previousIndexValue: Math.round(previousScore * 100) / 100,
                   previousExamId: previousExam._id,
                   previousExamDate: previousExam.createdAt,
-                  previousCategory: ImprintRepository.determineGlobalIndexCategory(previousScore),
+                  previousCategory: ImprintRepository.determineGlobalIndexCategory(previousScore, isoCode),
                 };
               }
             } catch (prevIndexError) {
@@ -311,7 +311,7 @@ async function calculateProjectEvaluation(
             if (programProject.initialIndex && programProject.initialIndex.score) {
               previousScore = programProject.initialIndex.score;
               previousExamId = programProject.initialIndex.examId;
-              previousCategory = ImprintRepository.determineGlobalIndexCategory(previousScore);
+              previousCategory = ImprintRepository.determineGlobalIndexCategory(previousScore, isoCode);
 
               // Try to get the exam date
               const Exam = require("../models/Exam");
@@ -348,7 +348,7 @@ async function calculateProjectEvaluation(
               previousExamId = previousExamWithScore._id;
               previousExamDate = previousExamWithScore.createdAt;
               previousExamStatus = previousExamWithScore.status;
-              previousCategory = ImprintRepository.determineGlobalIndexCategory(previousScore);
+              previousCategory = ImprintRepository.determineGlobalIndexCategory(previousScore, isoCode);
 
               logger.info(
                 `Found previous exam with score: ${previousScore}`
@@ -414,7 +414,7 @@ async function calculateProjectEvaluation(
       // Calculate category from score if not already set and score is available
       if (!evaluationData.currentCategory && evaluationData.score !== null && evaluationData.score !== undefined) {
         try {
-          evaluationData.currentCategory = ImprintRepository.determineGlobalIndexCategory(evaluationData.score);
+          evaluationData.currentCategory = ImprintRepository.determineGlobalIndexCategory(evaluationData.score, isoCode);
         } catch (catError) {
           logger.warn(`Error calculating category from score: ${catError.message}`);
         }

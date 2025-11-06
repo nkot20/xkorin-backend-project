@@ -212,6 +212,8 @@ class AnswerService {
    */
   async checkImprintCompletion(examId, imprintId, isoCode = "fr") {
     try {
+      logger.info(`[DEBUG] checkImprintCompletion called for exam ${examId}, imprint ${imprintId}`);
+
       // Get the exam to find the corporateProjectId
       const exam = await ExamRepository.findById(examId);
       if (!exam) throw new ExamNotFoundError();
@@ -239,6 +241,7 @@ class AnswerService {
 
       // Extract the first profil_id from the UserOrganisation
       const profilId = corporateProject.userOrganisationId[0].profil_id[0];
+      logger.info(`[DEBUG] Found profilId: ${profilId} for imprint check`);
 
       // Get all variables (leaves) for this imprint
       const variables = await Variable.find({
@@ -269,6 +272,8 @@ class AnswerService {
         answeredQuestionIds.has(q._id.toString())
       );
 
+      logger.info(`[DEBUG] Imprint ${imprintId}: ${answers.length}/${questions.length} questions answered (profilId: ${profilId})`);
+
       // IMPORTANT: Don't mark exam as completed here, only check if THIS imprint is complete
       // The exam should only be completed when ALL imprints are complete
       if (allQuestionsAnswered) {
@@ -276,6 +281,9 @@ class AnswerService {
         // Check if ALL imprints are now complete
         await this.checkExamCompletion(examId, isoCode);
         return true;
+      } else {
+        const unansweredQuestions = questions.filter(q => !answeredQuestionIds.has(q._id.toString()));
+        logger.info(`[DEBUG] Imprint ${imprintId} not complete. Missing ${unansweredQuestions.length} answers`);
       }
 
       return false;
@@ -294,6 +302,8 @@ class AnswerService {
    */
   async checkExamCompletion(examId, isoCode = "fr") {
     try {
+      logger.info(`[DEBUG] checkExamCompletion called for exam ${examId}`);
+
       // 1. Get the exam
       const exam = await ExamRepository.findById(examId);
       if (!exam) throw new ExamNotFoundError();
@@ -321,6 +331,7 @@ class AnswerService {
 
       // Extract the first profil_id from the UserOrganisation
       const profilId = corporateProject.userOrganisationId[0].profil_id[0];
+      logger.info(`[DEBUG] Found profilId: ${profilId} for exam ${examId}`);
 
       // 2. Get the project associated with the exam via CorporateProject
       const projectId = corporateProject.projectId && corporateProject.projectId[0];
@@ -384,6 +395,8 @@ class AnswerService {
       // Check completion for each imprint individually
       let allImprintsComplete = true;
 
+      logger.info(`Checking completion for ${imprints.length} imprints for exam ${examId} with profilId ${profilId}`);
+
       for (const imp of imprints) {
         // Get all leaf variables (without children) for this imprint
         const leafVariables = await Variable.find({
@@ -414,7 +427,11 @@ class AnswerService {
           answeredQuestionIds.has(q._id.toString())
         );
 
+        logger.info(`Imprint ${imp.name || imp._id}: ${answers.length}/${questions.length} questions answered - Complete: ${imprintComplete}`);
+
         if (!imprintComplete) {
+          const unansweredQuestions = questions.filter(q => !answeredQuestionIds.has(q._id.toString()));
+          logger.warn(`Imprint ${imp.name || imp._id} incomplete. Missing ${unansweredQuestions.length} answers for questions: ${unansweredQuestions.map(q => q._id).join(', ')}`);
           allImprintsComplete = false;
           break; // No need to check other imprints
         }
@@ -430,6 +447,171 @@ class AnswerService {
       return false;
     } catch (error) {
       logger.error(`Error checking exam completion: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Debug endpoint to analyze exam completion status
+   * @param {string} examId - ID of the exam to debug
+   * @param {string} [isoCode="fr"] - Language ISO code
+   * @returns {Promise<Object>} Detailed completion status
+   */
+  async debugExamCompletion(examId, isoCode = "fr") {
+    try {
+      const result = {
+        examId,
+        examStatus: null,
+        profilId: null,
+        imprints: [],
+        summary: {
+          totalImprints: 0,
+          completeImprints: 0,
+          incompleteImprints: 0,
+          isExamComplete: false,
+        },
+        errors: [],
+      };
+
+      // 1. Get the exam
+      const exam = await ExamRepository.findById(examId);
+      if (!exam) {
+        result.errors.push("Exam not found");
+        return result;
+      }
+      result.examStatus = exam.status;
+
+      // Get the profilId from the exam's CorporateProject → UserOrganisation
+      const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
+
+      if (!corporateProject || !corporateProject.userOrganisationId || corporateProject.userOrganisationId.length === 0) {
+        result.errors.push("No CorporateProject or UserOrganisation found for this exam");
+        return result;
+      }
+
+      // Get the UserOrganisation to access profil_id
+      const userOrganisation = await UserOrganisation.findById(corporateProject.userOrganisationId[0]).lean();
+
+      if (!userOrganisation || !userOrganisation.profil_id || userOrganisation.profil_id.length === 0) {
+        result.errors.push("No profile found for this exam");
+        return result;
+      }
+
+      const profilId = userOrganisation.profil_id[0];
+      result.profilId = profilId;
+
+      // 2. Get the project and program
+      const projectId = corporateProject.projectId && corporateProject.projectId[0];
+      if (!projectId) {
+        result.errors.push("Project not found");
+        return result;
+      }
+
+      const project = await Project.findById(projectId).lean();
+      if (!project) {
+        result.errors.push("Project not found");
+        return result;
+      }
+
+      const program = await programService.getById(project.programId);
+      if (!program) {
+        result.errors.push("Program not found");
+        return result;
+      }
+
+      const institution = await institutionService.getInstitutionById(program.institutionId);
+      if (!institution) {
+        result.errors.push("Institution not found");
+        return result;
+      }
+
+      const subcategoryId = institution.subCategoryId;
+
+      // 3. Get all imprints
+      let imprints = [];
+      if (subcategoryId) {
+        const imprintIds = await subcategoryImprintRepository.findImprintIdsBySubcategoryId(subcategoryId);
+        imprints = await imprint.find({ _id: { $in: imprintIds } }).sort({ number: 1 }).lean();
+      } else {
+        const imprintId = await this.getImprintIdForExam(examId);
+        const foundImprint = await imprint.findById(imprintId).lean();
+        if (foundImprint) {
+          imprints = [foundImprint];
+        }
+      }
+
+      if (imprints.length === 0) {
+        result.errors.push("No imprints found");
+        return result;
+      }
+
+      result.summary.totalImprints = imprints.length;
+
+      // 4. Check completion for each imprint
+      for (const imp of imprints) {
+        const imprintInfo = {
+          imprintId: imp._id,
+          imprintName: imp.name,
+          imprintNumber: imp.number,
+          totalQuestions: 0,
+          answeredQuestions: 0,
+          isComplete: false,
+          missingQuestions: [],
+        };
+
+        // Get leaf variables for this imprint
+        const leafVariables = await Variable.find({
+          imprintId: imp._id,
+          $or: [{ children: { $exists: false } }, { children: { $size: 0 } }],
+        }).lean();
+
+        // Get questions for these variables with profilId filter
+        const variableIds = leafVariables.map((v) => v._id);
+        const questions = await Question.find({
+          variableId: { $in: variableIds },
+          profilId: profilId,
+        }).lean();
+
+        imprintInfo.totalQuestions = questions.length;
+
+        // Get answers for this exam
+        const questionIds = questions.map((q) => q._id);
+        const answers = await Answer.find({
+          examId,
+          questionId: { $in: questionIds },
+        }).lean();
+
+        imprintInfo.answeredQuestions = answers.length;
+
+        const answeredQuestionIds = new Set(answers.map((a) => a.questionId.toString()));
+
+        const unansweredQuestions = questions.filter(
+          (q) => !answeredQuestionIds.has(q._id.toString())
+        );
+
+        imprintInfo.isComplete = unansweredQuestions.length === 0;
+
+        if (!imprintInfo.isComplete) {
+          imprintInfo.missingQuestions = unansweredQuestions.map((q) => ({
+            questionId: q._id,
+            variableId: q.variableId,
+            text: q.text,
+          }));
+          result.summary.incompleteImprints++;
+        } else {
+          result.summary.completeImprints++;
+        }
+
+        result.imprints.push(imprintInfo);
+      }
+
+      result.summary.isExamComplete =
+        result.summary.incompleteImprints === 0 &&
+        result.summary.completeImprints === result.summary.totalImprints;
+
+      return result;
+    } catch (error) {
+      logger.error(`Error in debugExamCompletion: ${error.message}`);
       throw error;
     }
   }
