@@ -1069,40 +1069,179 @@ class ImprintRepository {
   }
 
   // Specific category determination for global index using explicit ranges
-  determineGlobalIndexCategory(score) {
+   determineGlobalIndexCategory(score, lang = "fr") {
     const ranges = [
-      { min: 5815.001, max: 6080, name: "O-AAA" },
-      { min: 5551.001, max: 5815, name: "O-AA+" },
-      { min: 5286.001, max: 5551, name: "O-AA" },
-      { min: 5022.001, max: 5286, name: "O-AA-" },
-      { min: 4758.001, max: 5022, name: "O-A+" },
-      { min: 4758, max: 4758, name: "O-A" },
-      { min: 4493, max: 4493, name: "O-A-" },
-      { min: 4229, max: 4229, name: "O-BBB+" },
-      { min: 3965, max: 3965, name: "O-BBB" },
-      { min: 3700, max: 3700, name: "O-BBB-" },
-      { min: 3172.001, max: 3436, name: "O-BB+" },
-      { min: 2907.001, max: 3172, name: "O-BB" },
-      { min: 2643.001, max: 2907, name: "O-BB-" },
-      { min: 2379.001, max: 2643, name: "O-B+" },
-      { min: 2114.001, max: 2379, name: "O-B" },
-      { min: 1850.001, max: 2114, name: "O-B-" },
-      { min: 1586.001, max: 1850, name: "O-CCC+" },
-      { min: 1321.001, max: 1586, name: "O-CCC" },
-      { min: 1057.001, max: 1321, name: "O-CC" },
-      { min: 793.001, max: 1057, name: "O-C" },
-      { min: 528.001, max: 793, name: "O-DDD" },
-      { min: 264.001, max: 528, name: "O-DD" },
-      { min: 0, max: 264, name: "O-D" },
+      {
+        min: 5815.001, max: 6080, name: "O-AAA",
+        description: {
+          fr: "Profil très stable et fiable, référence du système.",
+          en: "Very stable and reliable profile, system reference."
+        }
+      },
+      {
+        min: 5551.001, max: 5815, name: "O-AA+",
+        description: {
+          fr: "Solide et cohérent, capable de gérer les risques.",
+          en: "Solid and consistent, capable of managing risks."
+        }
+      },
+      {
+        min: 5286.001, max: 5551, name: "O-AA",
+        description: {
+          fr: "Solide et cohérent, capable de gérer les risques.",
+          en: "Solid and consistent, capable of managing risks."
+        }
+      },
+      {
+        min: 5022.001, max: 5286, name: "O-AA-",
+        description: {
+          fr: "Solide et cohérent, capable de gérer les risques.",
+          en: "Solid and consistent, capable of managing risks."
+        }
+      },
+      {
+        min: 4758.001, max: 5022, name: "O-A+",
+        description: {
+          fr: "Base saine mais encore fragile, en consolidation.",
+          en: "Healthy base but still fragile, consolidating."
+        }
+      },
+      {
+        min: 4758, max: 4758, name: "O-A",
+        description: {
+          fr: "Base saine mais encore fragile, en consolidation.",
+          en: "Healthy base but still fragile, consolidating."
+        }
+      },
+      {
+        min: 4493, max: 4493, name: "O-A-",
+        description: {
+          fr: "Base saine mais encore fragile, en consolidation.",
+          en: "Healthy base but still fragile, consolidating."
+        }
+      },
+      {
+        min: 4229, max: 4229, name: "O-BBB+",
+        description: {
+          fr: "Stable mais vulnérable aux changements externes.",
+          en: "Stable but vulnerable to external changes."
+        }
+      },
+      {
+        min: 3965, max: 3965, name: "O-BBB",
+        description: {
+          fr: "Stable mais vulnérable aux changements externes.",
+          en: "Stable but vulnerable to external changes."
+        }
+      },
+      {
+        min: 3700, max: 3700, name: "O-BBB-",
+        description: {
+          fr: "Stable mais vulnérable aux changements externes.",
+          en: "Stable but vulnerable to external changes."
+        }
+      },
+      {
+        min: 3172.001, max: 3436, name: "O-BB+",
+        description: {
+          fr: "Structure exposée, besoin d'accompagnement.",
+          en: "Exposed structure, needs support."
+        }
+      },
+      {
+        min: 2907.001, max: 3172, name: "O-BB",
+        description: {
+          fr: "Structure exposée, besoin d'accompagnement.",
+          en: "Exposed structure, needs support."
+        }
+      },
+      {
+        min: 2643.001, max: 2907, name: "O-BB-",
+        description: {
+          fr: "Structure exposée, besoin d'accompagnement.",
+          en: "Exposed structure, needs support."
+        }
+      },
+      {
+        min: 2379.001, max: 2643, name: "O-B+",
+        description: {
+          fr: "Manque de stabilité, nécessite un appui fort.",
+          en: "Lack of stability, requires strong support."
+        }
+      },
+      {
+        min: 2114.001, max: 2379, name: "O-B",
+        description: {
+          fr: "Manque de stabilité, nécessite un appui fort.",
+          en: "Lack of stability, requires strong support."
+        }
+      },
+      {
+        min: 1850.001, max: 2114, name: "O-B-",
+        description: {
+          fr: "Manque de stabilité, nécessite un appui fort.",
+          en: "Lack of stability, requires strong support."
+        }
+      },
+      {
+        min: 1586.001, max: 1850, name: "O-CCC+",
+        description: {
+          fr: "Situation précaire, suivi rapproché nécessaire.",
+          en: "Precarious situation, close monitoring required."
+        }
+      },
+      {
+        min: 1321.001, max: 1586, name: "O-CCC",
+        description: {
+          fr: "Situation précaire, suivi rapproché nécessaire.",
+          en: "Precarious situation, close monitoring required."
+        }
+      },
+      {
+        min: 1057.001, max: 1321, name: "O-CC",
+        description: {
+          fr: "Vulnérabilité extrême, prioritaire à aider.",
+          en: "Extreme vulnerability, priority for assistance."
+        }
+      },
+      {
+        min: 793.001, max: 1057, name: "O-C",
+        description: {
+          fr: "Vulnérabilité extrême, prioritaire à aider.",
+          en: "Extreme vulnerability, priority for assistance."
+        }
+      },
+      {
+        min: 528.001, max: 793, name: "O-DDD",
+        description: {
+          fr: "Situation d'urgence totale.",
+          en: "Total emergency situation."
+        }
+      },
+      {
+        min: 264.001, max: 528, name: "O-DD",
+        description: {
+          fr: "Situation d'urgence totale.",
+          en: "Total emergency situation."
+        }
+      },
+      {
+        min: 0, max: 264, name: "O-D",
+        description: {
+          fr: "Situation d'urgence totale.",
+          en: "Total emergency situation."
+        }
+      },
     ];
 
     for (const r of ranges) {
       if (score >= r.min && score <= r.max) {
-        return r.name || "";
+        const description = r.description[lang] || r.description.fr || "";
+        return { name: r.name || "", description };
       }
     }
 
-    return "";
+    return { name: "", description: "" };
   }
 
   /**
@@ -4210,7 +4349,7 @@ class ImprintRepository {
         programName: program.name,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: "Dr Mathias MONDO", // Default value
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "Dr Mathias MONDO",
         technicalReferentTitle: lang.technical_referent_title,
         // translations
         awardedTo: lang.awarded_to,
@@ -4477,7 +4616,7 @@ class ImprintRepository {
 
       // Default values if we don't find the data
       const projectName = project ? project.title : `Project ${examId}`;
-      const programName = program ? program.name : "Programme par défaut";
+      const programName = program ? program.name : (isoCode === "en" ? "Default Program" : "Programme par défaut");
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}`
@@ -4501,7 +4640,7 @@ class ImprintRepository {
       );
 
       // Determine the category based on the global score
-      const category = this.determineGlobalIndexCategory(indexData.globalIndex);
+      const category = this.determineGlobalIndexCategory(indexData.globalIndex, isoCode);
 
       // Function to convert the new O-rating category to a CSS class
       const getCategoryClass = (category) => {
@@ -4773,10 +4912,11 @@ class ImprintRepository {
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
         recipientName: user?.name || "Name not available",
-        category: category.toUpperCase(),
-        categoryClass: getCategoryClass(category), // CSS class for the color
-        globalIndex: indexData.globalIndex.toFixed(0),
-        confidenceScore: indexData.globalIndex.toFixed(0), // Absolute score, not in percentage
+        category: category.name.toUpperCase(),
+        categoryDescription: category.description,
+        categoryClass: getCategoryClass(category.name), // CSS class for the color
+        globalIndex: `${indexData.globalIndex.toFixed(0)} /6080`,
+        confidenceScore: `${indexData.globalIndex.toFixed(0)} /6080`, // Absolute score, not in percentage
         evaluationDate: Helper.formatDate(currentDate),
         decisionDate: Helper.formatDate(
           new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
@@ -4788,7 +4928,7 @@ class ImprintRepository {
         programName: programName,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: "Dr Mathias Mondo",
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "Dr Mathias MONDO",
         technicalReferentTitle: lang.technical_referent_title,
         // Program/project information instead of company/project
         companyProject: `${programName} / ${projectName}`,
@@ -5054,8 +5194,8 @@ class ImprintRepository {
       }
 
       // Default values if we don't find the data
-      const projectName = project ? project.title : `Projet ${examId}`;
-      const programName = program ? program.name : "Évaluation individuelle";
+      const projectName = project ? project.title : (isoCode === "en" ? `Project ${examId}` : `Projet ${examId}`);
+      const programName = program ? program.name : (isoCode === "en" ? "Individual Assessment" : "Évaluation individuelle");
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}, Imprint: ${imprint.name}`
@@ -5333,8 +5473,9 @@ class ImprintRepository {
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
         recipientName: user?.name || "Name not available",
-        category: category.toUpperCase(),
-        categoryClass: getCategoryClass(category), // CSS class for the color
+        category: category.name.toUpperCase(),
+        categoryDescription: category.description,
+        categoryClass: getCategoryClass(category.name), // CSS class for the color
         globalIndex: imprintScore.toFixed(0),
         confidenceScore: imprintScore.toFixed(0),
         evaluationDate: Helper.formatDate(currentDate),
@@ -5348,7 +5489,7 @@ class ImprintRepository {
         programName: programName,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: "Dr Mathias Mondo",
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "Dr Mathias MONDO",
         technicalReferentTitle: lang.technical_referent_title,
         // Program/project information
         companyProject: `${programName} / ${projectName}`,
@@ -5614,8 +5755,8 @@ class ImprintRepository {
       }
 
       // Default values if we don't find the data
-      const projectName = project ? project.title : `Évaluation ${examId}`;
-      const programName = program ? program.name : "Évaluation globale";
+      const projectName = project ? project.title : (isoCode === "en" ? `Assessment ${examId}` : `Évaluation ${examId}`);
+      const programName = program ? program.name : (isoCode === "en" ? "Global Assessment" : "Évaluation globale");
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}`
@@ -5635,7 +5776,7 @@ class ImprintRepository {
       const indexData = await this.calculateGlobalPopulationIndex(examId);
 
       // Determine the category based on the global score
-      const category = this.determineGlobalIndexCategory(indexData.globalIndex);
+      const category = this.determineGlobalIndexCategory(indexData.globalIndex, isoCode);
 
       // Function to convert the new O-rating category to a CSS class
       const getCategoryClass = (category) => {
@@ -5891,10 +6032,11 @@ class ImprintRepository {
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
         recipientName: user?.name || "Name not available",
-        category: category.toUpperCase(),
-        categoryClass: getCategoryClass(category), // CSS class for the color
-        globalIndex: indexData.globalIndex.toFixed(0),
-        confidenceScore: indexData.globalIndex.toFixed(0), // Absolute score, not in percentage
+        category: category.name.toUpperCase(),
+        categoryDescription: category.description,
+        categoryClass: getCategoryClass(category.name), // CSS class for the color
+        globalIndex: `${indexData.globalIndex.toFixed(0)} /6080`,
+        confidenceScore: `${indexData.globalIndex.toFixed(0)} /6080`, // Absolute score, not in percentage
         evaluationDate: Helper.formatDate(currentDate),
         decisionDate: Helper.formatDate(
           new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
@@ -5906,7 +6048,7 @@ class ImprintRepository {
         programName: programName,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: "Dr Mathias Mondo",
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "Dr Mathias MONDO",
         technicalReferentTitle: lang.technical_referent_title,
         // Program/project information instead of company/project
         companyProject: `${programName} / ${projectName}`,

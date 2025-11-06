@@ -531,43 +531,12 @@ class ParticipantService {
         };
       };
 
-      const determineGlobalIndexCategory = (score) => {
+      const ImprintRepository = require("../repositories/ImprintRepository");
+      const determineGlobalIndexCategory = (score, lang = "fr") => {
         if (typeof score !== "number") {
-          return "";
+          return { name: "", description: "" };
         }
-        const ranges = [
-          { min: 5815.001, max: 6080, name: "O-AAA" },
-          { min: 5551.001, max: 5815, name: "O-AA+" },
-          { min: 5286.001, max: 5551, name: "O-AA" },
-          { min: 5022.001, max: 5286, name: "O-AA-" },
-          { min: 4758.001, max: 5022, name: "O-A+" },
-          { min: 4758, max: 4758, name: "O-A" },
-          { min: 4493, max: 4493, name: "O-A-" },
-          { min: 4229, max: 4229, name: "O-BBB+" },
-          { min: 3965, max: 3965, name: "O-BBB" },
-          { min: 3700, max: 3700, name: "O-BBB-" },
-          { min: 3172.001, max: 3436, name: "O-BB+" },
-          { min: 2907.001, max: 3172, name: "O-BB" },
-          { min: 2643.001, max: 2907, name: "O-BB-" },
-          { min: 2379.001, max: 2643, name: "O-B+" },
-          { min: 2114.001, max: 2379, name: "O-B" },
-          { min: 1850.001, max: 2114, name: "O-B-" },
-          { min: 1586.001, max: 1850, name: "O-CCC+" },
-          { min: 1321.001, max: 1586, name: "O-CCC" },
-          { min: 1057.001, max: 1321, name: "O-CC" },
-          { min: 793.001, max: 1057, name: "O-C" },
-          { min: 528.001, max: 793, name: "O-DDD" },
-          { min: 264.001, max: 528, name: "O-DD" },
-          { min: 0, max: 264, name: "O-D" },
-        ];
-
-        for (const range of ranges) {
-          if (score >= range.min && score <= range.max) {
-            return range.name || "";
-          }
-        }
-
-        return "";
+        return ImprintRepository.determineGlobalIndexCategory(score, lang);
       };
 
       const indexCache = new Map();

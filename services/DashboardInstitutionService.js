@@ -2027,7 +2027,7 @@ class DashboardInstitutionService {
       };
 
       logger.info(
-        `Average institution index computed for userOrganisation ${userOrganisationId}: ${averageIndex} (${category})`
+        `Average institution index computed for userOrganisation ${userOrganisationId}: ${averageIndex} (${category.name})`
       );
       return result;
     } catch (error) {

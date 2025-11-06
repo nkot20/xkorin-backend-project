@@ -37,7 +37,19 @@ router.post(
  */
 router.post(
     '/create-single-answer',
-    validateSchema(questionOptionSchema), 
+    validateSchema(questionOptionSchema),
     asyncHandler(answerController.CreateSingleAnswer)
 );
+
+/**
+ * @route GET /debug-exam-completion/:examId
+ * @desc Debug endpoint to check exam completion status
+ * @access Public
+ * @param {string} examId - The exam ID to check
+ */
+router.get(
+    '/debug-exam-completion/:examId',
+    asyncHandler(answerController.DebugExamCompletion)
+);
+
 module.exports = router;
