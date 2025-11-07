@@ -214,34 +214,37 @@ class AnswerService {
     try {
       logger.info(`[DEBUG] checkImprintCompletion called for exam ${examId}, imprint ${imprintId}`);
 
-      // Get the exam to find the corporateProjectId
+      // Get the exam
       const exam = await ExamRepository.findById(examId);
       if (!exam) throw new ExamNotFoundError();
 
-      // Get the profilId from the exam's CorporateProject → UserOrganisation
-      const corporateProject = await CorporateProject.findById(exam.corporateProjectId)
-        .populate({
-          path: "userOrganisationId",
-          populate: {
-            path: "profil_id"
-          }
-        })
-        .lean();
+      // Define the wellbeing imprint ID
+      const WELLBEING_IMPRINT_ID = "68f63fe41ed06f37fa6247f3";
 
-      if (
-        !corporateProject ||
-        !corporateProject.userOrganisationId ||
-        !corporateProject.userOrganisationId[0] ||
-        !corporateProject.userOrganisationId[0].profil_id ||
-        corporateProject.userOrganisationId[0].profil_id.length === 0
-      ) {
-        logger.warn(`No profile found for exam ${examId}`);
-        return false;
+      // Only use profilId filter if this is the wellbeing imprint
+      const shouldFilterByProfil = imprintId === WELLBEING_IMPRINT_ID;
+
+      let profilId = null;
+
+      if (shouldFilterByProfil) {
+        // Get the profilId from the exam's usager
+        const profilResult = await ExamRepository.aggregateUsagerProfile(examId);
+
+        if (
+          !profilResult ||
+          profilResult.length === 0 ||
+          !profilResult[0].usagerProfile ||
+          !profilResult[0].usagerProfile.profil_id ||
+          profilResult[0].usagerProfile.profil_id.length === 0
+        ) {
+          logger.warn(`No profile found for exam ${examId}`);
+          return false;
+        }
+
+        // Extract the first profil_id from the usager
+        profilId = profilResult[0].usagerProfile.profil_id[0];
+        logger.info(`[DEBUG] Found profilId: ${profilId} for imprint check`);
       }
-
-      // Extract the first profil_id from the UserOrganisation
-      const profilId = corporateProject.userOrganisationId[0].profil_id[0];
-      logger.info(`[DEBUG] Found profilId: ${profilId} for imprint check`);
 
       // Get all variables (leaves) for this imprint
       const variables = await Variable.find({
@@ -249,12 +252,16 @@ class AnswerService {
         $or: [{ children: { $exists: false } }, { children: { $size: 0 } }],
       });
 
-      // Get all questions for these variables WITH profilId filter (same as in getVariablesForImprints)
+      // Get all questions for these variables
       const variableIds = variables.map((v) => v._id);
-      const questions = await Question.find({
-        variableId: { $in: variableIds },
-        profilId: profilId, // ✅ Add profilId filter
-      });
+      const questionFilter = { variableId: { $in: variableIds } };
+
+      // Only add profilId filter for wellbeing imprint
+      if (shouldFilterByProfil && profilId) {
+        questionFilter.profilId = profilId;
+      }
+
+      const questions = await Question.find(questionFilter);
 
       // Get answers already provided for this exam
       const questionIds = questions.map((q) => q._id);
@@ -272,7 +279,8 @@ class AnswerService {
         answeredQuestionIds.has(q._id.toString())
       );
 
-      logger.info(`[DEBUG] Imprint ${imprintId}: ${answers.length}/${questions.length} questions answered (profilId: ${profilId})`);
+      const filterInfo = shouldFilterByProfil ? `with profilId: ${profilId}` : 'without profilId filter';
+      logger.info(`[DEBUG] Imprint ${imprintId}: ${answers.length}/${questions.length} questions answered (${filterInfo})`);
 
       // IMPORTANT: Don't mark exam as completed here, only check if THIS imprint is complete
       // The exam should only be completed when ALL imprints are complete
@@ -308,32 +316,31 @@ class AnswerService {
       const exam = await ExamRepository.findById(examId);
       if (!exam) throw new ExamNotFoundError();
 
-      // Get the profilId from the exam's CorporateProject → UserOrganisation
-      const corporateProject = await CorporateProject.findById(exam.corporateProjectId)
-        .populate({
-          path: "userOrganisationId",
-          populate: {
-            path: "profil_id"
-          }
-        })
-        .lean();
+      // Get the profilId from the exam's usager (needed for wellbeing imprint)
+      let profilId = null;
+      const profilResult = await ExamRepository.aggregateUsagerProfile(examId);
 
       if (
-        !corporateProject ||
-        !corporateProject.userOrganisationId ||
-        !corporateProject.userOrganisationId[0] ||
-        !corporateProject.userOrganisationId[0].profil_id ||
-        corporateProject.userOrganisationId[0].profil_id.length === 0
+        profilResult &&
+        profilResult.length > 0 &&
+        profilResult[0].usagerProfile &&
+        profilResult[0].usagerProfile.profil_id &&
+        profilResult[0].usagerProfile.profil_id.length > 0
       ) {
-        logger.warn(`No profile found for exam ${examId}`);
+        // Extract the first profil_id from the usager
+        profilId = profilResult[0].usagerProfile.profil_id[0];
+        logger.info(`[DEBUG] Found profilId: ${profilId} for exam ${examId}`);
+      } else {
+        logger.warn(`No profile found for exam ${examId}, will check without profilId filter for non-wellbeing imprints`);
+      }
+
+      // 2. Get the project associated with the exam via CorporateProject
+      const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
+      if (!corporateProject) {
+        logger.error(`CorporateProject not found for exam ${examId}`);
         return false;
       }
 
-      // Extract the first profil_id from the UserOrganisation
-      const profilId = corporateProject.userOrganisationId[0].profil_id[0];
-      logger.info(`[DEBUG] Found profilId: ${profilId} for exam ${examId}`);
-
-      // 2. Get the project associated with the exam via CorporateProject
       const projectId = corporateProject.projectId && corporateProject.projectId[0];
       if (!projectId) {
         logger.error(`Project not found for exam ${examId}`);
@@ -395,7 +402,11 @@ class AnswerService {
       // Check completion for each imprint individually
       let allImprintsComplete = true;
 
-      logger.info(`Checking completion for ${imprints.length} imprints for exam ${examId} with profilId ${profilId}`);
+      // Define the wellbeing imprint ID
+      const WELLBEING_IMPRINT_ID = "68f63fe41ed06f37fa6247f3";
+
+      const profilInfo = profilId ? `with profilId ${profilId}` : 'without profilId';
+      logger.info(`Checking completion for ${imprints.length} imprints for exam ${examId} ${profilInfo}`);
 
       for (const imp of imprints) {
         // Get all leaf variables (without children) for this imprint
@@ -404,12 +415,19 @@ class AnswerService {
           $or: [{ children: { $exists: false } }, { children: { $size: 0 } }],
         }).lean();
 
-        // Get all questions for these variables with profilId filter
+        // Only use profilId filter if this is the wellbeing imprint
+        const shouldFilterByProfil = imp._id.toString() === WELLBEING_IMPRINT_ID;
+
+        // Get all questions for these variables
         const variableIds = leafVariables.map((v) => v._id);
-        const questions = await Question.find({
-          variableId: { $in: variableIds },
-          profilId: profilId, // ✅ Add profilId filter
-        });
+        const questionFilter = { variableId: { $in: variableIds } };
+
+        // Only add profilId filter for wellbeing imprint
+        if (shouldFilterByProfil && profilId) {
+          questionFilter.profilId = profilId;
+        }
+
+        const questions = await Question.find(questionFilter);
 
         // Get answers already provided for this exam for these questions
         const questionIds = questions.map((q) => q._id);
@@ -427,7 +445,8 @@ class AnswerService {
           answeredQuestionIds.has(q._id.toString())
         );
 
-        logger.info(`Imprint ${imp.name || imp._id}: ${answers.length}/${questions.length} questions answered - Complete: ${imprintComplete}`);
+        const filterApplied = shouldFilterByProfil ? ` (filtered by profilId: ${profilId})` : ' (no profilId filter)';
+        logger.info(`Imprint ${imp.name || imp._id}: ${answers.length}/${questions.length} questions answered${filterApplied} - Complete: ${imprintComplete}`);
 
         if (!imprintComplete) {
           const unansweredQuestions = questions.filter(q => !answeredQuestionIds.has(q._id.toString()));
