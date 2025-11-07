@@ -7,12 +7,50 @@ const asyncHandler = require("../../../middlewares/asyncHandler");
 const imprintController = require("../../../controllers/imprint.controller");
 const imprintCrudController= require("../../../controllers/ImprintCrudController")
 /**
- * @route GET /variable-questions/:profilId/:subcategoryId/:isoCode
- * @desc Get variable questions for imprints
- * @access Public
- * @param {string} profilId - The ID of the profile
- * @param {string} subcategoryId - The ID of the subcategory
- * @param {string} isoCode - The ISO code for the language
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/variable-questions/{profilId}/{imprintId}:
+ *   get:
+ *     summary: Get variable questions for an imprint
+ *     description: Retrieves the hierarchical structure of variables for an imprint with all their questions. This is used to start a new evaluation.
+ *     tags: [Imprint Evaluation]
+ *     parameters:
+ *       - in: path
+ *         name: profilId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The ID of the profile (used to filter questions for the well-being imprint only)
+ *       - in: path
+ *         name: imprintId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The ID of the imprint (e.g., well-being, governance, etc.)
+ *       - in: header
+ *         name: Accept-Language
+ *         schema:
+ *           type: string
+ *           enum: [fr, en]
+ *           default: en
+ *         description: Language for labels and translations
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved the variables and questions
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 imprint:
+ *                   type: object
+ *                   description: The imprint with translated labels
+ *                 variables:
+ *                   type: array
+ *                   description: Root variables with their hierarchical children and questions
+ *       404:
+ *         description: Imprint not found or no data available
+ *       500:
+ *         description: Server error
  */
 router.get(
   "/variable-questions/:profilId/:imprintId",

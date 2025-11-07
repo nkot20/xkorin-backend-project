@@ -211,28 +211,30 @@ class ImprintRepository {
             variableObj.children.map(async (child) => {
               const translatedChild = this.selectLabel(child, isoCode);
 
-              // `child.leaves` contains all the leaves
-              // Retrieve their questions:
-              const updatedLeaves = await Promise.all(
-                (child.leaves || []).map(async (leaf) => {
-                  const translatedLeaf = this.selectLabel(leaf, isoCode);
-                  const questions = await getTranslatedQuestionForVariable(
-                    leaf._id
-                  );
-                  return { ...translatedLeaf, questions };
-                })
-              );
+              // Check if this child has leaf variables
+              const hasLeaves = child.leaves && child.leaves.length > 0;
 
-              // Also retrieve possible questions on `child` itself
-              const childQuestions = await getTranslatedQuestionForVariable(
-                child._id
-              );
+              let allQuestions = [];
 
-              // Merge questions (child + leaves)
-              const allQuestions = [
-                ...childQuestions,
-                ...updatedLeaves.flatMap((leafObj) => leafObj.questions),
-              ];
+              if (hasLeaves) {
+                // This child has leaves, so questions are on the leaves only
+                // Retrieve questions for all leaf nodes
+                const updatedLeaves = await Promise.all(
+                  child.leaves.map(async (leaf) => {
+                    const translatedLeaf = this.selectLabel(leaf, isoCode);
+                    const questions = await getTranslatedQuestionForVariable(
+                      leaf._id
+                    );
+                    return { ...translatedLeaf, questions };
+                  })
+                );
+
+                // Collect all questions from leaves
+                allQuestions = updatedLeaves.flatMap((leafObj) => leafObj.questions);
+              } else {
+                // This child is itself a leaf, so questions are directly on it
+                allQuestions = await getTranslatedQuestionForVariable(child._id);
+              }
 
               // Do not return `leaves` or `lastChildren` ⇒ remove them
               return {
