@@ -2255,6 +2255,48 @@ const ERROR_CATALOG = {
       fr: "Échec de la modification de la configuration complète du programme",
     },
   },
+
+  // Contact Form Errors
+  CONTACT_FORM_CREATION_FAILED: {
+    code: "CONTACT_FORM_CREATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to create contact form submission",
+      fr: "Échec de la création de la soumission du formulaire de contact",
+    },
+  },
+  CONTACT_FORM_NOT_FOUND: {
+    code: "CONTACT_FORM_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Contact form submission not found",
+      fr: "Soumission du formulaire de contact introuvable",
+    },
+  },
+  CONTACT_FORM_INVALID_DATA: {
+    code: "CONTACT_FORM_INVALID_DATA",
+    status: 400,
+    messages: {
+      en: "Invalid contact form data provided",
+      fr: "Données du formulaire de contact invalides",
+    },
+  },
+  CONTACT_FORM_FETCH_FAILED: {
+    code: "CONTACT_FORM_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch contact form submissions",
+      fr: "Échec de la récupération des soumissions du formulaire de contact",
+    },
+  },
+  CONTACT_FORM_UPDATE_FAILED: {
+    code: "CONTACT_FORM_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to update contact form submission",
+      fr: "Échec de la mise à jour de la soumission du formulaire de contact",
+    },
+  },
 };
 
 module.exports = { ERROR_CATALOG };

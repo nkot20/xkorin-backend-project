@@ -26,6 +26,7 @@ router.get(
  */
 router.get("/list", asyncHandler(imprintCrudController.getAllImprints.bind(imprintCrudController)));
 
+
 /**
  * @route GET /population-imprint
  * @desc Calculate imprint for a population based on the latest exams
