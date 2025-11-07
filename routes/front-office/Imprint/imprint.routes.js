@@ -25,7 +25,6 @@ router.get(
  * @access Public
  */
 router.get("/list", asyncHandler(imprintCrudController.getAllImprints.bind(imprintCrudController)));
-router.get("/list2", asyncHandler(imprintController.getListImprint));
 
 
 /**
