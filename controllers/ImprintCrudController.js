@@ -63,16 +63,13 @@ class ImprintCrudController {
 
       // Transform imprints to show only the requested language
       const lang = req.lang || "fr";
-      const transformedResult = this.transformImprintsToLanguage(result, lang);
+      const transformed = this.transformImprintsToLanguage(result, lang);
 
-      res.status(200).json({
-        success: true,
-        message:
-          lang === "fr"
-            ? "Empreintes récupérées avec succès"
-            : "Imprints retrieved successfully",
-        data: transformedResult,
-      });
+      // Extract the array of imprints to return the same structure as getListImprint (/list2)
+      // Should return [{ name: {...}, ... }] not { imprints: [...] }
+      const imprints = transformed.imprints || transformed;
+
+      return res.status(200).json(imprints);
     } catch (error) {
       handleErrorResponse(res, error, req.lang);
     }
