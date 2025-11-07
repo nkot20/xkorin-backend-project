@@ -211,28 +211,30 @@ class ImprintRepository {
             variableObj.children.map(async (child) => {
               const translatedChild = this.selectLabel(child, isoCode);
 
-              // `child.leaves` contains all the leaves
-              // Retrieve their questions:
-              const updatedLeaves = await Promise.all(
-                (child.leaves || []).map(async (leaf) => {
-                  const translatedLeaf = this.selectLabel(leaf, isoCode);
-                  const questions = await getTranslatedQuestionForVariable(
-                    leaf._id
-                  );
-                  return { ...translatedLeaf, questions };
-                })
-              );
+              // Check if this child has leaf variables
+              const hasLeaves = child.leaves && child.leaves.length > 0;
 
-              // Also retrieve possible questions on `child` itself
-              const childQuestions = await getTranslatedQuestionForVariable(
-                child._id
-              );
+              let allQuestions = [];
 
-              // Merge questions (child + leaves)
-              const allQuestions = [
-                ...childQuestions,
-                ...updatedLeaves.flatMap((leafObj) => leafObj.questions),
-              ];
+              if (hasLeaves) {
+                // This child has leaves, so questions are on the leaves only
+                // Retrieve questions for all leaf nodes
+                const updatedLeaves = await Promise.all(
+                  child.leaves.map(async (leaf) => {
+                    const translatedLeaf = this.selectLabel(leaf, isoCode);
+                    const questions = await getTranslatedQuestionForVariable(
+                      leaf._id
+                    );
+                    return { ...translatedLeaf, questions };
+                  })
+                );
+
+                // Collect all questions from leaves
+                allQuestions = updatedLeaves.flatMap((leafObj) => leafObj.questions);
+              } else {
+                // This child is itself a leaf, so questions are directly on it
+                allQuestions = await getTranslatedQuestionForVariable(child._id);
+              }
 
               // Do not return `leaves` or `lastChildren` ⇒ remove them
               return {
@@ -298,10 +300,12 @@ class ImprintRepository {
       const responsePromises = orphanVariables.map(async (variable) => {
         const transformedVariable = this.selectLabel(variable, isoCode);
 
-        // **Here**, we DO NOT return `lastChildren`,
-        // we return `leaves` or another suitable structure
+        // Fetch the leaf children for this variable
+        const leaves = await findLastChildrenWithoutChildren(variable._id);
+
         return {
           ...transformedVariable,
+          leaves, // Add the leaves so they can be used to fetch questions
         };
       });
 
@@ -1825,6 +1829,12 @@ class ImprintRepository {
         throw new ImprintNotFoundError(isoCode);
       }
 
+      // Define the wellbeing imprint ID
+      const WELLBEING_IMPRINT_ID = "68f63fe41ed06f37fa6247f3";
+
+      // Only use profilId filter if this is the wellbeing imprint
+      const shouldFilterByProfil = imprintId === WELLBEING_IMPRINT_ID && profilId;
+
       // 2. Get root variables (those without a parent)
       const variables = await Variable.find({
         imprintId: imprint._id,
@@ -1845,8 +1855,14 @@ class ImprintRepository {
           return false;
         }
 
+        // Build the filter conditionally based on profilId
+        const questionFilter = { variableId };
+        if (shouldFilterByProfil) {
+          questionFilter.profilId = profilId;
+        }
+
         // Get all questions for this variable
-        const questions = await Question.find({ variableId, profilId }).lean();
+        const questions = await Question.find(questionFilter).lean();
 
         // If there are no questions, consider the variable as evaluated
         if (!questions || questions.length === 0) {
@@ -1873,7 +1889,13 @@ class ImprintRepository {
 
       // 4. Function to get translated questions for a variable
       const getTranslatedQuestionForVariable = async (variableId) => {
-        const questions = await Question.find({ variableId, profilId }).lean();
+        // Build the filter conditionally based on profilId
+        const questionFilter = { variableId };
+        if (shouldFilterByProfil) {
+          questionFilter.profilId = profilId;
+        }
+
+        const questions = await Question.find(questionFilter).lean();
 
         // For each question, check if it's been answered
         const questionsWithAnswerStatus = await Promise.all(
@@ -1921,41 +1943,40 @@ class ImprintRepository {
             variableObj.children.map(async (child) => {
               const translatedChild = this.selectLabel(child, isoCode);
 
-              // Check if this variable is a leaf (has no children)
-              const hasChildren = await Variable.exists({ parent: child._id });
+              // Check if this child has leaf variables
+              const hasLeaves = child.leaves && child.leaves.length > 0;
 
-              // If it's a leaf, check if it has been evaluated
+              let allQuestions = [];
               let finished = false;
-              if (!hasChildren) {
+
+              if (hasLeaves) {
+                // This child has leaves, so questions are on the leaves
+                // Process all leaf nodes
+                const updatedLeaves = await Promise.all(
+                  child.leaves.map(async (leaf) => {
+                    const translatedLeaf = this.selectLabel(leaf, isoCode);
+                    const leafFinished = await isVariableEvaluated(leaf._id);
+                    const questions = await getTranslatedQuestionForVariable(
+                      leaf._id
+                    );
+                    return {
+                      ...translatedLeaf,
+                      questions,
+                      finished: !!leafFinished,
+                    };
+                  })
+                );
+
+                // Collect all questions from leaves
+                allQuestions = updatedLeaves.flatMap((leafObj) => leafObj.questions);
+
+                // The child is finished if ALL its leaves are finished
+                finished = updatedLeaves.every((leaf) => leaf.finished);
+              } else {
+                // This child is itself a leaf, so questions are directly on it
+                allQuestions = await getTranslatedQuestionForVariable(child._id);
                 finished = await isVariableEvaluated(child._id);
               }
-
-              // Get questions for this variable
-              const childQuestions = await getTranslatedQuestionForVariable(
-                child._id
-              );
-
-              // Process any leaf nodes of this variable
-              const updatedLeaves = await Promise.all(
-                (child.leaves || []).map(async (leaf) => {
-                  const translatedLeaf = this.selectLabel(leaf, isoCode);
-                  const leafFinished = await isVariableEvaluated(leaf._id);
-                  const questions = await getTranslatedQuestionForVariable(
-                    leaf._id
-                  );
-                  return {
-                    ...translatedLeaf,
-                    questions,
-                    finished: !!leafFinished,
-                  };
-                })
-              );
-
-              // Merge questions (child + leaves)
-              const allQuestions = [
-                ...childQuestions,
-                ...updatedLeaves.flatMap((leafObj) => leafObj.questions),
-              ];
 
               // Don't return `leaves` or `lastChildren` => remove them
               return {

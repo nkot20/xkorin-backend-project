@@ -7,12 +7,50 @@ const asyncHandler = require("../../../middlewares/asyncHandler");
 const imprintController = require("../../../controllers/imprint.controller");
 const imprintCrudController= require("../../../controllers/ImprintCrudController")
 /**
- * @route GET /variable-questions/:profilId/:subcategoryId/:isoCode
- * @desc Get variable questions for imprints
- * @access Public
- * @param {string} profilId - The ID of the profile
- * @param {string} subcategoryId - The ID of the subcategory
- * @param {string} isoCode - The ISO code for the language
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/variable-questions/{profilId}/{imprintId}:
+ *   get:
+ *     summary: Get variable questions for an imprint
+ *     description: Retrieves the hierarchical structure of variables for an imprint with all their questions. This is used to start a new evaluation.
+ *     tags: [Imprint Evaluation]
+ *     parameters:
+ *       - in: path
+ *         name: profilId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The ID of the profile (used to filter questions for the well-being imprint only)
+ *       - in: path
+ *         name: imprintId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The ID of the imprint (e.g., well-being, governance, etc.)
+ *       - in: header
+ *         name: Accept-Language
+ *         schema:
+ *           type: string
+ *           enum: [fr, en]
+ *           default: en
+ *         description: Language for labels and translations
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved the variables and questions
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 imprint:
+ *                   type: object
+ *                   description: The imprint with translated labels
+ *                 variables:
+ *                   type: array
+ *                   description: Root variables with their hierarchical children and questions
+ *       404:
+ *         description: Imprint not found or no data available
+ *       500:
+ *         description: Server error
  */
 router.get(
   "/variable-questions/:profilId/:imprintId",
@@ -49,13 +87,87 @@ router.get(
 );
 
 /**
- * @route GET /continue-evaluation-full/:subcategoryId/:profilId/:examId
- * @description Retrieves the complete structure of imprints for an exam with evaluation status
- * @access Public
- * @param {string} subcategoryId - The ID of the subcategory
- * @param {string} profilId - The ID of the profile
- * @param {string} examId - The ID of the exam
- * @returns {Object} JSON object containing the evaluation data
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/continue-evaluation-full/{imprintId}/{profilId}/{examId}:
+ *   get:
+ *     summary: Continue evaluation with full structure
+ *     description: Retrieves the complete hierarchical structure of variables for an imprint with their questions and evaluation status. Each variable shows if it has been evaluated (all questions answered) and each question shows if it has been answered.
+ *     tags: [Imprint Evaluation]
+ *     parameters:
+ *       - in: path
+ *         name: imprintId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The ID of the imprint (e.g., well-being imprint)
+ *       - in: path
+ *         name: profilId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The ID of the profile (used to filter questions specific to that profile)
+ *       - in: path
+ *         name: examId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The ID of the exam being evaluated
+ *       - in: header
+ *         name: Accept-Language
+ *         schema:
+ *           type: string
+ *           enum: [fr, en]
+ *           default: en
+ *         description: Language for labels and translations
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved the evaluation structure
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 imprint:
+ *                   type: object
+ *                   description: The imprint with translated labels
+ *                 variables:
+ *                   type: array
+ *                   description: Root variables with their hierarchical children
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       variable:
+ *                         type: object
+ *                         description: Root variable information
+ *                       children:
+ *                         type: array
+ *                         description: Child variables with questions and evaluation status
+ *                         items:
+ *                           type: object
+ *                           properties:
+ *                             _id:
+ *                               type: string
+ *                             label:
+ *                               type: string
+ *                             questions:
+ *                               type: array
+ *                               items:
+ *                                 type: object
+ *                                 properties:
+ *                                   _id:
+ *                                     type: string
+ *                                   label:
+ *                                     type: string
+ *                                   finished:
+ *                                     type: boolean
+ *                                     description: Whether this question has been answered
+ *                             finished:
+ *                               type: boolean
+ *                               description: Whether all questions for this variable have been answered
+ *       404:
+ *         description: Imprint not found
+ *       500:
+ *         description: Server error
  */
 router.get(
   "/continue-evaluation-full/:imprintId/:profilId/:examId",
