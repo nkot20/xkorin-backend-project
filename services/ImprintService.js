@@ -8,6 +8,8 @@ const ListFetchError = require("../exceptions/imprints/ListFetchError");
 const ImprintNotFoundError = require("../exceptions/imprints/ImprintNotFoundError");
 const ExamNotFoundError = require("../exceptions/exam/ExamNotFoundError");
 const ImprintCalculationFailedError = require("../exceptions/imprints/ImprintCalculationFailedError");
+const NoDataAvailableError = require("../exceptions/imprints/NoDataAvailableError");
+const VariablesFetchError = require("../exceptions/imprints/VariablesFetchError");
 class ImprintService {
   async getListImprint() {
     try {
