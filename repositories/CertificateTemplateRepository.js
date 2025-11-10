@@ -458,13 +458,13 @@ class CertificateTemplateRepository {
           name: "Default Template",
           isDefault: true,
           technicalReferent: {
-            name: "Dr Mathias MONDO",
-            title: "Référent technique",
+            name: "",
+            title: "Technical referent",
             signature: "./public/logos/signaturemondo.PNG",
           },
           coordinator: {
-            name: "M. Désiré Boniface AMBADIANGGG",
-            title: "Coordinateur Général",
+            name: "",
+            title: "General Coordinator",
             signature: "./public/logos/signatureCoordonateur.png",
           },
           logos: {
@@ -479,8 +479,8 @@ class CertificateTemplateRepository {
               validity: "VALIDITÉ",
               verification_title:
                 "Pour vérifier l'authenticité de cette notation",
-              technical_referent_title: "Référent technique",
-              coordinator_title: "Coordinateur Général",
+              technical_referent_title: "Technical referent",
+              coordinator_title: "General Coordinator",
               auditor_title: "AUDITEUR",
             },
             en: {
@@ -606,11 +606,11 @@ class CertificateTemplateRepository {
         technicalReferentSignature,
         coordinatorSignature,
         technicalReferent:
-          template.technicalReferent?.name || "Dr Mathias MONDO",
+          template.technicalReferent?.name || "",
         technicalReferentTitle:
           template.technicalReferent?.title || "Technical referent",
         coordinator:
-          template.coordinator?.name || "Mr. Désiré Boniface AMBADIANG",
+          template.coordinator?.name || "",
         coordinatorTitle: template.coordinator?.title || "General Coordinator",
         awarded_to: languageTranslations.awarded_to || "AWARDED TO",
         validity: languageTranslations.validity || "VALID UNTIL",

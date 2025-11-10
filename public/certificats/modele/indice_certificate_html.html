@@ -332,6 +332,16 @@
         gap: 0.3rem;
       }
 
+      .signature-block:first-child {
+        align-items: flex-start;
+        justify-self: start;
+      }
+
+      .signature-block:last-child {
+        align-items: flex-end;
+        justify-self: end;
+      }
+
       .signature-logo {
         height: 1.8rem;
         width: auto;
@@ -451,9 +461,9 @@
             </div>
           </div>
 
-          <div class="progression-band">
+          <!-- <div class="progression-band">
             <img src="/bande.png" alt="Progression: Explorer to Ultimate" />
-          </div>
+          </div> -->
 
           <!-- Beneficiary block -->
           <div class="recipient-section">
@@ -468,7 +478,7 @@
             <div class="scores-title">{{imprintsSummary}}</div>
             <div class="scores-grid">
               {{#imprintScores}}
-              <div>Empreinte {{name}} : <b>{{percentage}}%</b></div>
+              <div>Imprint {{name}} : <b>{{percentage}}%</b></div>
               {{/imprintScores}}
             </div>
           </div>
@@ -496,17 +506,22 @@
         <div class="signatures">
           <!-- Director of Operations -->
           <div class="signature-block">
-            <img
+            <!-- <img
               src="{{mainLogo}}"
               alt="Logo Technique"
               class="signature-logo"
-            />
+            /> -->
             <div class="signature-title">{{coordinatorTitle}}</div>
+            {{#coordinatorSignature}}
             <img
               src="/signatureMondo.png"
               alt="Signature"
               class="signature-image"
             />
+            {{/coordinatorSignature}}
+            {{^coordinatorSignature}}
+            <div class="signature-image" style="height: 1.8rem;"></div>
+            {{/coordinatorSignature}}
             <div class="signature-name">{{coordinatorName}}</div>
           </div>
 
@@ -526,11 +541,16 @@
           <!-- Technical referent -->
           <div class="signature-block">
             <div class="signature-title">{{technicalReferentTitle}}</div>
+            {{#technicalReferentSignature}}
             <img
               src="/signatureCoordonateur.png"
               alt="Signature"
               class="signature-image"
             />
+            {{/technicalReferentSignature}}
+            {{^technicalReferentSignature}}
+            <div class="signature-image" style="height: 1.8rem;"></div>
+            {{/technicalReferentSignature}}
             <div class="signature-name">{{technicalReferentName}}</div>
           </div>
         </div>

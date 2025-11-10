@@ -3850,12 +3850,12 @@ class ImprintRepository {
           loadImageWithFallbacks(
             originalTemplate.technicalReferent?.signature,
             "signature technique",
-            "./public/logos/signaturemondo.PNG"
+            null
           ),
           loadImageWithFallbacks(
             originalTemplate.coordinator?.signature,
             "signature coordinateur",
-            "./public/logos/signatureCoordonateur.png"
+            null
           ),
         ]);
       } else {
@@ -3863,12 +3863,9 @@ class ImprintRepository {
         xkorinLogo = loadImageFromFile("./public/logos/xkorin.png");
         partnerLogo = loadImageFromFile("./public/logos/main_humanbet.png");
         bandImage = loadImageFromFile("./public/templates/bande.png");
-        technicalReferentSignature = loadImageFromFile(
-          "./public/logos/signaturemondo.PNG"
-        );
-        coordinatorSignature = loadImageFromFile(
-          "./public/logos/signatureCoordonateur.png"
-        );
+        // Keep signatures empty so users can sign manually
+        technicalReferentSignature = "";
+        coordinatorSignature = "";
       }
 
       // load additional images needed
@@ -3907,6 +3904,12 @@ class ImprintRepository {
         templateData.certificationPeriod || 12
       );
 
+      // Extract the imprint name based on the language (isoCode)
+      let imprintName = imprint.name;
+      if (typeof imprintName === 'object' && imprintName !== null) {
+        imprintName = imprintName[isoCode] || imprintName.en || imprintName.fr || 'Training Imprint';
+      }
+      console.log("description",imprint.description.en)
       // Prepare data for the template by combining template data with specific certificate data
       const certificateData = {
         ...templateData,
@@ -3921,14 +3924,20 @@ class ImprintRepository {
         bandeImage: bandImage || "",
         patternHumanBet: patternHumanBetBase64,
         recipientName: user?.name || "Name not available",
-        imprintName: imprint.name || "Training Imprint",
-        imprintType: imprint.type || "",
+        description: imprint.description.en,
+        imprintType: imprint.type,
+        awardedTo: "AWARDED TO",
+        verificationTitle: "To verify the authenticity of this certificate",
+        additionalInfo:"Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform.",
+        evaluationText: "Given the assessment of" ,
         category: category.toUpperCase(), // EXPLORER, BRONZE, SILVER, etc.
         score: score.toFixed(0),
         evaluationDate: Helper.formatDate(currentDate),
-        decisionDate: Helper.formatDate(
+        // Decision date only for programs
+        decisionText: programId ? "Given the decision of" : null,
+        decisionDate: programId ? Helper.formatDate(
           new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
-        ), // 2 days after evaluation
+        ) : null, // 2 days after evaluation
         expirationDate: Helper.formatDate(expirationDate),
         verificationCode: verificationCode,
       };
@@ -4370,7 +4379,7 @@ class ImprintRepository {
         programName: program.name,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "Dr Mathias MONDO",
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "",
         technicalReferentTitle: lang.technical_referent_title,
         // translations
         awardedTo: lang.awarded_to,
@@ -4380,19 +4389,12 @@ class ImprintRepository {
         // show or hide the auditor section
         showAuditor: hasAudits,
         // additional program information (multilingual)
-        additionalInfo:
-          (program.additionalInfo && program.additionalInfo[isoCode]) ||
-          (program.additionalInfo && program.additionalInfo.fr) ||
-          (isoCode === "en"
-            ? "Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform."
-            : "Des informations complémentaires concernant son champ d'applications, sont disponibles sur demande, conformément aux dispositions en vigueur sur la plateforme Xkorin"),
+        additionalInfo:"Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform.",
         description: program.description || "",
         objectives: program.generalObjectives || "",
         // translation for evaluation and decision section
-        evaluationText:
-          isoCode === "en" ? "Given the assessment of" : "Vu l'évaluation du",
-        decisionText:
-          isoCode === "en" ? "Given the decision of" : "Vu la décision du",
+        evaluationText: "Given the assessment of" ,
+        decisionText: "Given the decision of" ,
       };
 
       // create directory for certificates if it doesn't exist
@@ -4746,7 +4748,7 @@ class ImprintRepository {
       }
 
       // Get coordinator from ProgIntActors for generateIndexCertificateFromProgram
-      let coordinatorName = "Jean Philippe Bossou";
+      let coordinatorName = "";
       if (program) {
         const coordinator = await ProgIntActors.findOne({
           ProgramId: program._id,
@@ -4832,13 +4834,21 @@ class ImprintRepository {
 
       // Convert only the imprint scores to percentages
       const imprintScoresWithPercentages = (indexData.imprintIndexes || []).map(
-        (imprint) => ({
-          name: imprint.imprintName || imprint.name,
-          score: imprint.indexValue || imprint.score || 0,
-          percentage: Math.round(
-            ((imprint.indexValue || imprint.score || 0) / MAX_SCORE) * 100
-          ),
-        })
+        (imprint) => {
+          // Extract the name based on the language (isoCode)
+          let imprintName = imprint.imprintName || imprint.name;
+          if (typeof imprintName === 'object' && imprintName !== null) {
+            imprintName = imprintName[isoCode] || imprintName.en || imprintName.fr || 'Unknown';
+          }
+
+          return {
+            name: imprintName,
+            score: imprint.indexValue || imprint.score || 0,
+            percentage: Math.round(
+              ((imprint.indexValue || imprint.score || 0) / MAX_SCORE) * 100
+            ),
+          };
+        }
       );
 
       // Create the data for the QR code
@@ -4884,7 +4894,7 @@ class ImprintRepository {
           awarded_to: "EST DÉCERNÉ À",
           validity: "VALIDITÉ",
           verification_title: "Pour vérifier l'authenticité de ce score",
-          technical_referent_title: "Référent Technique",
+          technical_referent_title: "Technical referent",
           coordinator_title: "Directeur des Opérations",
           confidence_title: "VOTRE INDICE INCLUSIF DE CONFIANCE",
           imprints_summary: "RÉCAPITULATIFS DE VOS EMPREINTES",
@@ -4949,7 +4959,7 @@ class ImprintRepository {
         programName: programName,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "Dr Mathias MONDO",
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "",
         technicalReferentTitle: lang.technical_referent_title,
         // Program/project information instead of company/project
         companyProject: `${programName} / ${projectName}`,
@@ -5395,9 +5405,15 @@ class ImprintRepository {
       const MAX_SCORE = 76; // Maximum score for a single imprint
 
       // Convert the imprint score to percentage
+      // Extract the name based on the language (isoCode)
+      let imprintName = imprint.name;
+      if (typeof imprintName === 'object' && imprintName !== null) {
+        imprintName = imprintName[isoCode] || imprintName.en || imprintName.fr || 'Unknown';
+      }
+
       const imprintScoresWithPercentages = [
         {
-          name: imprint.name,
+          name: imprintName,
           score: imprintScore,
           percentage: Math.round((imprintScore / MAX_SCORE) * 100),
         },
@@ -5445,7 +5461,7 @@ class ImprintRepository {
           awarded_to: "EST DÉCERNÉ À",
           validity: "VALIDITÉ",
           verification_title: "Pour vérifier l'authenticité de ce score",
-          technical_referent_title: "Référent Technique",
+          technical_referent_title: "Technical referent",
           coordinator_title: "Directeur des Opérations",
           confidence_title: "VOTRE INDICE D'EMPREINTE",
           imprints_summary: "DÉTAIL DE VOTRE EMPREINTE",
@@ -5510,7 +5526,7 @@ class ImprintRepository {
         programName: programName,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "Dr Mathias MONDO",
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "",
         technicalReferentTitle: lang.technical_referent_title,
         // Program/project information
         companyProject: `${programName} / ${projectName}`,
@@ -5523,6 +5539,7 @@ class ImprintRepository {
         confidenceLevelLabel: lang.confidence_level,
         givenEvaluation: lang.given_evaluation,
         givenDecision: lang.given_decision,
+        evaluationText: "Given the assessment of" ,
         companyProjectLabel: lang.program_project,
         // Imprint scores (formatted in percentage)
         imprintScores: imprintScoresWithPercentages,
@@ -5860,9 +5877,8 @@ class ImprintRepository {
       let mainLogo =
         loadImageFromFile("./public/logos/main_humanbet.png") || "";
 
-      // Technical referent signature (signaturemondo.PNG)
-      let technicalReferentSignature =
-        loadImageFromFile("./public/logos/signaturemondo.PNG") || "";
+      // Keep signatures empty for manual signing
+      let technicalReferentSignature = "";
       let coordinatorSignature = "";
 
       // If the program has a logo, use it as the main logo
@@ -5882,7 +5898,7 @@ class ImprintRepository {
       }
 
       // Get coordinator from ProgIntActors for generateIndexCertificateFromExam
-      let coordinatorName = "Jean Philippe Bossou";
+      let coordinatorName = "";
       if (program) {
         const coordinator = await ProgIntActors.findOne({
           ProgramId: program._id,
@@ -5898,23 +5914,8 @@ class ImprintRepository {
             coordinatorName = coordinatorUser.name;
           }
         }
-
-        // Use the coordinator's signature if available
-        if (
-          coordinator &&
-          coordinator.coordinatorSignature &&
-          fs.existsSync(coordinator.coordinatorSignature)
-        ) {
-          coordinatorSignature =
-            loadImageFromFile(coordinator.coordinatorSignature) || "";
-        } else {
-          coordinatorSignature =
-            loadImageFromFile("./public/logos/signatureCoordonateur.png") || "";
-        }
-      } else {
-        coordinatorSignature =
-          loadImageFromFile("./public/logos/signatureCoordonateur.png") || "";
       }
+      // Signatures are kept empty for manual signing
 
       // Load the background pattern
       let patternHumanBetBase64 = "";
@@ -5952,13 +5953,21 @@ class ImprintRepository {
 
       // Convert only the imprint scores to percentages
       const imprintScoresWithPercentages = (indexData.imprintIndexes || []).map(
-        (imprint) => ({
-          name: imprint.imprintName || imprint.name,
-          score: imprint.indexValue || imprint.score || 0,
-          percentage: Math.round(
-            ((imprint.indexValue || imprint.score || 0) / MAX_SCORE) * 100
-          ),
-        })
+        (imprint) => {
+          // Extract the name based on the language (isoCode)
+          let imprintName = imprint.imprintName || imprint.name;
+          if (typeof imprintName === 'object' && imprintName !== null) {
+            imprintName = imprintName[isoCode] || imprintName.en || imprintName.fr || 'Unknown';
+          }
+
+          return {
+            name: imprintName,
+            score: imprint.indexValue || imprint.score || 0,
+            percentage: Math.round(
+              ((imprint.indexValue || imprint.score || 0) / MAX_SCORE) * 100
+            ),
+          };
+        }
       );
 
       // Create the data for the QR code
@@ -6004,7 +6013,7 @@ class ImprintRepository {
           awarded_to: "EST DÉCERNÉ À",
           validity: "VALIDITÉ",
           verification_title: "Pour vérifier l'authenticité de ce score",
-          technical_referent_title: "Référent Technique",
+          technical_referent_title: "Technical referent",
           coordinator_title: "Directeur des Opérations",
           confidence_title: "VOTRE INDICE INCLUSIF DE CONFIANCE",
           imprints_summary: "RÉCAPITULATIFS DE VOS EMPREINTES",
@@ -6069,7 +6078,7 @@ class ImprintRepository {
         programName: programName,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "Dr Mathias MONDO",
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "",
         technicalReferentTitle: lang.technical_referent_title,
         // Program/project information instead of company/project
         companyProject: `${programName} / ${projectName}`,
