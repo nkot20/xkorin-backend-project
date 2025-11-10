@@ -1615,110 +1615,121 @@ class DashboardUsagerService {
         throw new UsagerNotFoundError();
       }
 
-      // Get projects through CorporateProject model
-      // Note: CorporateProject has arrays for both userOrganisationId and projectId
-      const corporateProjects = await CorporateProject.find({ 
+      // Get all CorporateProjects for this userOrganisation
+      const corporateProjects = await CorporateProject.find({
         userOrganisationId: { $in: [userOrganisationId] }
       });
-      
+
       logger.info(`Found ${corporateProjects.length} corporate projects for userOrganisation: ${userOrganisationId}`);
-      
+
       if (corporateProjects.length === 0) {
         logger.info(`No corporate projects found, returning default response`);
         return { ...defaultResponse };
       }
 
-      // Extract all project IDs from the arrays
-      const projectIds = [];
-      corporateProjects.forEach(cp => {
-        if (Array.isArray(cp.projectId)) {
-          projectIds.push(...cp.projectId.map(id => new mongoose.Types.ObjectId(id)));
-        } else if (cp.projectId) {
-          projectIds.push(new mongoose.Types.ObjectId(cp.projectId));
-        }
-      });
-        
-      logger.info(`Extracted ${projectIds.length} project IDs: ${projectIds.map(id => id.toString())}`);
+      // Extract all corporateProject IDs
+      const corporateProjectIds = corporateProjects.map(cp => cp._id);
+      logger.info(`Corporate project IDs: ${corporateProjectIds.map(id => id.toString())}`);
 
-      if (projectIds.length === 0) {
-        logger.info(`No valid project IDs found, returning default response`);
+      // Find the most recent exam across all corporate projects
+      const latestExam = await Exam.findOne({
+        corporateProjectId: { $in: corporateProjectIds }
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      if (!latestExam) {
+        logger.info(`No exam found for these corporate projects, returning default response`);
         return { ...defaultResponse };
       }
 
-      // Get all program projects for these projects
-      const programProjects = await ProgramProject.find({
-        projectId: { $in: projectIds },
+      logger.info(`Latest exam found: ${latestExam._id}, corporateProjectId: ${latestExam.corporateProjectId}, createdAt: ${latestExam.createdAt}`);
+
+      // Get the CorporateProject for this exam to extract projectIds
+      const corporateProject = await CorporateProject.findById(latestExam.corporateProjectId).lean();
+
+      if (!corporateProject || !corporateProject.projectId || corporateProject.projectId.length === 0) {
+        logger.warn(`No valid projectId found in CorporateProject ${latestExam.corporateProjectId}`);
+        return { ...defaultResponse };
+      }
+
+      // Get the first projectId (since it's an array)
+      const projectId = Array.isArray(corporateProject.projectId)
+        ? corporateProject.projectId[0]
+        : corporateProject.projectId;
+
+      logger.info(`Project ID from corporate project: ${projectId}`);
+
+      // Check if this project exists in ProgramProject
+      const programProject = await ProgramProject.findOne({
+        projectId: projectId
       })
         .populate("projectId", "title description")
         .populate("programId", "name acronym description")
-        .sort({ updatedAt: -1 })
         .lean();
 
-      logger.info(`Found ${programProjects.length} program projects`);
-
-      if (programProjects.length === 0) {
-        logger.info(`No program projects found, returning default response`);
-        return { ...defaultResponse };
-      }
-
-      let bestScore = 0;
-      let bestProgramProject = null;
+      let score = 0;
       let scoreSource = null;
+      let projectData = null;
+      let programData = null;
+      let lastUpdated = latestExam.createdAt;
 
-      // Find the highest score from lastIndex, auditedIndex, or initialIndex
-      for (const pp of programProjects) {
-        let currentScore = 0;
-        let currentSource = null;
+      if (programProject) {
+        // Project is in a program - use lastIndex or initialIndex
+        logger.info(`Project is in a program: ${programProject.programId?.name}`);
+        logger.info(`  - lastIndex: ${JSON.stringify(programProject.lastIndex)}`);
+        logger.info(`  - initialIndex: ${JSON.stringify(programProject.initialIndex)}`);
 
-        logger.info(`Checking program project ${pp._id}:`);
-        logger.info(`  - lastIndex: ${JSON.stringify(pp.lastIndex)}`);
-        logger.info(`  - auditedIndex: ${JSON.stringify(pp.auditedIndex)}`);
-        logger.info(`  - initialIndex: ${JSON.stringify(pp.initialIndex)}`);
-
-        if (pp.lastIndex && pp.lastIndex.score) {
-          currentScore = pp.lastIndex.score;
-          currentSource = "lastIndex";
-          logger.info(`  - Using lastIndex score: ${currentScore}`);
-        } else if (pp.auditedIndex && pp.auditedIndex.score) {
-          currentScore = pp.auditedIndex.score;
-          currentSource = "auditedIndex";
-          logger.info(`  - Using auditedIndex score: ${currentScore}`);
-        } else if (pp.initialIndex && pp.initialIndex.score) {
-          currentScore = pp.initialIndex.score;
-          currentSource = "initialIndex";
-          logger.info(`  - Using initialIndex score: ${currentScore}`);
+        if (programProject.lastIndex && programProject.lastIndex.score) {
+          score = programProject.lastIndex.score;
+          scoreSource = "lastIndex";
+          logger.info(`  - Using lastIndex score: ${score}`);
+        } else if (programProject.initialIndex && programProject.initialIndex.score) {
+          score = programProject.initialIndex.score;
+          scoreSource = "initialIndex";
+          logger.info(`  - Using initialIndex score: ${score}`);
         } else {
-          // If no score in ProgramProject, check if there's an exam with a score
-          const projectRef =
-            pp.projectId && pp.projectId._id ? pp.projectId._id : pp.projectId;
-          const exams = await Exam.find({
-            projectId: projectRef,
-            score: { $exists: true, $ne: null },
-          })
-            .sort({ createdAt: -1 })
-            .limit(1);
-
-          logger.info(`  - Found ${exams.length} exams for project ${projectRef}`);
-
-          if (exams.length > 0) {
-            currentScore = exams[0].score;
-            currentSource = "exam";
-            logger.info(`  - Using exam score: ${currentScore}`);
-          } else {
-            logger.info(`  - No score found`);
-          }
+          logger.info(`  - No score found in ProgramProject indexes`);
         }
 
-        if (currentScore > bestScore) {
-          bestScore = currentScore;
-          bestProgramProject = pp;
-          scoreSource = currentSource;
-          logger.info(`  - New best score: ${bestScore} from ${scoreSource}`);
+        // Get project and program data
+        projectData = programProject.projectId ? {
+          id: programProject.projectId._id || programProject.projectId,
+          title: programProject.projectId.title || null,
+          description: programProject.projectId.description || null,
+        } : null;
+
+        programData = programProject.programId ? {
+          id: programProject.programId._id || programProject.programId,
+          name: programProject.programId.name || null,
+          acronym: programProject.programId.acronym || null,
+          description: programProject.programId.description || null,
+        } : null;
+
+        lastUpdated = programProject.updatedAt || latestExam.createdAt;
+      } else {
+        // Project is not in a program - use exam score directly
+        logger.info(`Project is NOT in a program, using exam score`);
+        score = latestExam.score || 0;
+        scoreSource = "exam";
+        logger.info(`  - Using exam score: ${score}`);
+
+        // Get project data
+        const Project = require("../models/Project");
+        const project = await Project.findById(projectId).select("title description").lean();
+
+        if (project) {
+          projectData = {
+            id: project._id,
+            title: project.title || null,
+            description: project.description || null,
+          };
         }
       }
 
-      // If no score found anywhere
-      if (!bestProgramProject) {
+      // If no score found, return default
+      if (!score) {
+        logger.info(`No score found, returning default response`);
         return { ...defaultResponse };
       }
 
@@ -1728,40 +1739,23 @@ class DashboardUsagerService {
       const vsAveragePercentage =
         averageScore > 0
           ? Math.round(
-              ((bestScore - averageScore) / averageScore) * 100 * 100
+              ((score - averageScore) / averageScore) * 100 * 100
             ) / 100
           : 0;
 
       const result = {
-        score: Math.round(bestScore),
+        score: Math.round(score),
         maxScore: 6080,
-        project: bestProgramProject.projectId
-          ? {
-              id:
-                bestProgramProject.projectId._id ||
-                bestProgramProject.projectId,
-              title: bestProgramProject.projectId.title || null,
-              description: bestProgramProject.projectId.description || null,
-            }
-          : null,
-        program: bestProgramProject.programId
-          ? {
-              id:
-                bestProgramProject.programId._id ||
-                bestProgramProject.programId,
-              name: bestProgramProject.programId.name || null,
-              acronym: bestProgramProject.programId.acronym || null,
-              description: bestProgramProject.programId.description || null,
-            }
-          : null,
+        project: projectData,
+        program: programData,
         vsAveragePercentage: vsAveragePercentage,
         hasData: true,
         scoreSource: scoreSource,
-        lastUpdated: bestProgramProject.updatedAt || null,
+        lastUpdated: lastUpdated,
       };
 
       logger.info(
-        `Last confidence index retrieved for userOrganisation: ${userOrganisationId}, score: ${bestScore}`
+        `Last confidence index retrieved for userOrganisation: ${userOrganisationId}, score: ${score}, source: ${scoreSource}`
       );
       return result;
     } catch (error) {

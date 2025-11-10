@@ -249,9 +249,16 @@ async function calculateProjectEvaluation(
                   latestExam._id
                 );
 
+                // Select the correct imprint name based on language
+                const imprintName = imprint.name && imprint.name[isoCode]
+                  ? imprint.name[isoCode]
+                  : imprint.name && imprint.name.fr
+                    ? imprint.name.fr
+                    : imprint.name;
+
                 return {
                   imprintId: imprint._id,
-                  imprintName: imprint.name,
+                  imprintName: imprintName,
                   indexValue: result || 0,
                   category: ImprintRepository.determineCategory(result || 0),
                 };
@@ -259,9 +266,17 @@ async function calculateProjectEvaluation(
                 logger.warn(
                   `Error calculating value for imprint ${imprint._id}: ${err.message}`
                 );
+
+                // Select the correct imprint name based on language (error case)
+                const imprintName = imprint.name && imprint.name[isoCode]
+                  ? imprint.name[isoCode]
+                  : imprint.name && imprint.name.fr
+                    ? imprint.name.fr
+                    : imprint.name;
+
                 return {
                   imprintId: imprint._id,
-                  imprintName: imprint.name,
+                  imprintName: imprintName,
                   indexValue: 0,
                   category: "unavailable",
                 };
