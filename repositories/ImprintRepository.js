@@ -1,5 +1,6 @@
 require("dotenv").config();
 const mongoose = require("mongoose");
+const path = require("path");
 const Imprint = require("../models/Imprint");
 const Variable = require("../models/Variable");
 const Question = require("../models/Question");
