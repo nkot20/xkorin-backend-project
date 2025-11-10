@@ -24,11 +24,12 @@ const certificateTemplateSchema = new Schema(
     technicalReferent: {
       name: {
         type: String,
-        required: true,
+        required: false,
+        default: "",
       },
       title: {
         type: String,
-        default: "Référent technique",
+        default: "Technical referent",
       },
       signature: {
         type: String, // Path to signature image
@@ -38,11 +39,12 @@ const certificateTemplateSchema = new Schema(
     coordinator: {
       name: {
         type: String,
-        required: true,
+        required: false,
+        default: "",
       },
       title: {
         type: String,
-        default: "Coordinateur Général",
+        default: "General Coordinator",
       },
       signature: {
         type: String, // Path to signature image
@@ -84,8 +86,8 @@ const certificateTemplateSchema = new Schema(
           awarded_to: "EST DÉCERNÉ À",
           validity: "VALIDITÉ",
           verification_title: "Pour vérifier l'authenticité de cette notation",
-          technical_referent_title: "Référent technique",
-          coordinator_title: "Coordinateur Général",
+          technical_referent_title: "Technical referent",
+          coordinator_title: "General Coordinator",
           auditor_title: "AUDITEUR",
         },
         en: {
@@ -119,13 +121,13 @@ certificateTemplateSchema.statics.createDefaultIfNoneExists =
         name: "Default Template",
         isDefault: true,
         technicalReferent: {
-          name: "Dr Mathias MONDO",
-          title: "Référent technique",
+          name: "",
+          title: "Technical referent",
           signature: "./public/logos/signaturemondo.PNG",
         },
         coordinator: {
-          name: "M. Désiré Boniface AMBADIANG",
-          title: "Coordinateur Général",
+          name: "",
+          title: "General Coordinator",
           signature: "./public/logos/signatureCoordonateur.png",
         },
         logos: {

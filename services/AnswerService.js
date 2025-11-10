@@ -353,45 +353,49 @@ class AnswerService {
         return false;
       }
 
-      // 3. Get the program associated with the project
-      const program = await programService.getById(project.programId);
-      if (!program) {
-        logger.error(`Program not found for project ${project._id}`);
-        return false;
-      }
-
-      // 4. Get the institution associated with the program
-      const institution = await institutionService.getInstitutionById(
-        program.institutionId
-      );
-      if (!institution) {
-        logger.error(`Institution not found for program ${program._id}`);
-        return false;
-      }
-
-      // 5. Get the subcategory associated with the institution
-      const subcategoryId = institution.subCategoryId;
-
-      // 6. Get all imprints regardless of subcategory
+      // 3. Get all imprints - handle case where exam is not in a program
       let imprints = [];
+      let subcategoryId = null;
 
-      if (subcategoryId) {
-        // Get all imprints for this subcategory
-        const imprintIds =
-          await subcategoryImprintRepository.findImprintIdsBySubcategoryId(
-            subcategoryId
-          );
-        imprints = await imprint
-          .find({ _id: { $in: imprintIds } })
-          .sort({ number: 1 })
-          .lean();
-      } else {
-        // If no subcategory, get the imprint for this exam
-        const imprintId = await this.getImprintIdForExam(examId);
-        const foundImprint = await imprint.findById(imprintId).lean();
-        if (foundImprint) {
-          imprints = [foundImprint];
+      if (project.programId) {
+        // Exam is in a program - get imprints via program → institution → subcategory
+        try {
+          const program = await programService.getById(project.programId);
+          if (!program) {
+            logger.warn(`Program not found for project ${project._id}, will try to get all imprints`);
+          } else {
+            const institution = await institutionService.getInstitutionById(
+              program.institutionId
+            );
+            if (!institution) {
+              logger.warn(`Institution not found for program ${program._id}, will try to get all imprints`);
+            } else {
+              subcategoryId = institution.subCategoryId;
+
+              if (subcategoryId) {
+                // Get all imprints for this subcategory
+                const imprintIds =
+                  await subcategoryImprintRepository.findImprintIdsBySubcategoryId(
+                    subcategoryId
+                  );
+                imprints = await imprint
+                  .find({ _id: { $in: imprintIds } })
+                  .sort({ number: 1 })
+                  .lean();
+              }
+            }
+          }
+        } catch (error) {
+          logger.warn(`Error fetching program/institution: ${error.message}, will try to get all imprints`);
         }
+      } else {
+        logger.warn(`Exam ${examId} is not associated with a program, will try to get all imprints`);
+      }
+
+      // If no imprints found via subcategory or no program, get all available imprints
+      if (imprints.length === 0) {
+        logger.warn(`No imprints found via subcategory for exam ${examId}, retrieving all available imprints`);
+        imprints = await imprint.find().sort({ number: 1 }).lean();
       }
 
       if (imprints.length === 0) {
@@ -482,6 +486,12 @@ class AnswerService {
         examId,
         examStatus: null,
         profilId: null,
+        usagerInfo: null,
+        corporateProjectInfo: null,
+        projectInfo: null,
+        programInfo: null,
+        institutionInfo: null,
+        subcategoryId: null,
         imprints: [],
         summary: {
           totalImprints: 0,
@@ -489,78 +499,131 @@ class AnswerService {
           incompleteImprints: 0,
           isExamComplete: false,
         },
+        config: {
+          WELLBEING_IMPRINT_ID: "68f63fe41ed06f37fa6247f3",
+          profilFilterApplied: [],
+        },
         errors: [],
+        warnings: [],
       };
+
+      // Define the wellbeing imprint ID
+      const WELLBEING_IMPRINT_ID = "68f63fe41ed06f37fa6247f3";
 
       // 1. Get the exam
       const exam = await ExamRepository.findById(examId);
       if (!exam) {
-        result.errors.push("Exam not found");
+        result.errors.push("❌ Exam not found");
         return result;
       }
       result.examStatus = exam.status;
 
-      // Get the profilId from the exam's CorporateProject → UserOrganisation
+      // Get the profilId from the exam's usager
+      let profilId = null;
+      const profilResult = await ExamRepository.aggregateUsagerProfile(examId);
+
+      if (
+        profilResult &&
+        profilResult.length > 0 &&
+        profilResult[0].usagerProfile &&
+        profilResult[0].usagerProfile.profil_id &&
+        profilResult[0].usagerProfile.profil_id.length > 0
+      ) {
+        profilId = profilResult[0].usagerProfile.profil_id[0];
+        result.profilId = profilId;
+        result.usagerInfo = {
+          usagerId: profilResult[0].usagerProfile._id,
+          name: profilResult[0].usagerProfile.name,
+          email: profilResult[0].usagerProfile.email,
+          profilId: profilId,
+        };
+      } else {
+        result.warnings.push("⚠️ No profile found for this exam. Will check without profilId filter for non-wellbeing imprints.");
+      }
+
+      // Get CorporateProject info
       const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
-
-      if (!corporateProject || !corporateProject.userOrganisationId || corporateProject.userOrganisationId.length === 0) {
-        result.errors.push("No CorporateProject or UserOrganisation found for this exam");
+      if (!corporateProject) {
+        result.errors.push("❌ No CorporateProject found for this exam");
         return result;
       }
 
-      // Get the UserOrganisation to access profil_id
-      const userOrganisation = await UserOrganisation.findById(corporateProject.userOrganisationId[0]).lean();
-
-      if (!userOrganisation || !userOrganisation.profil_id || userOrganisation.profil_id.length === 0) {
-        result.errors.push("No profile found for this exam");
-        return result;
-      }
-
-      const profilId = userOrganisation.profil_id[0];
-      result.profilId = profilId;
+      result.corporateProjectInfo = {
+        corporateProjectId: corporateProject._id,
+        userOrganisationIds: corporateProject.userOrganisationId,
+        projectIds: corporateProject.projectId,
+      };
 
       // 2. Get the project and program
       const projectId = corporateProject.projectId && corporateProject.projectId[0];
       if (!projectId) {
-        result.errors.push("Project not found");
+        result.errors.push("❌ Project not found");
         return result;
       }
 
       const project = await Project.findById(projectId).lean();
       if (!project) {
-        result.errors.push("Project not found");
+        result.errors.push("❌ Project not found");
         return result;
       }
 
-      const program = await programService.getById(project.programId);
-      if (!program) {
-        result.errors.push("Program not found");
-        return result;
-      }
+      result.projectInfo = {
+        projectId: project._id,
+        projectName: project.name || project.title,
+        programId: project.programId || null,
+      };
 
-      const institution = await institutionService.getInstitutionById(program.institutionId);
-      if (!institution) {
-        result.errors.push("Institution not found");
-        return result;
-      }
-
-      const subcategoryId = institution.subCategoryId;
-
-      // 3. Get all imprints
+      // 3. Get all imprints - handle case where exam is not in a program
       let imprints = [];
-      if (subcategoryId) {
-        const imprintIds = await subcategoryImprintRepository.findImprintIdsBySubcategoryId(subcategoryId);
-        imprints = await imprint.find({ _id: { $in: imprintIds } }).sort({ number: 1 }).lean();
-      } else {
-        const imprintId = await this.getImprintIdForExam(examId);
-        const foundImprint = await imprint.findById(imprintId).lean();
-        if (foundImprint) {
-          imprints = [foundImprint];
+      let subcategoryId = null;
+
+      if (project.programId) {
+        // Exam is in a program - get imprints via program → institution → subcategory
+        try {
+          const program = await programService.getById(project.programId);
+          if (program) {
+            result.programInfo = {
+              programId: program._id,
+              programName: program.name || program.title,
+              institutionId: program.institutionId,
+            };
+
+            const institution = await institutionService.getInstitutionById(program.institutionId);
+            if (institution) {
+              result.institutionInfo = {
+                institutionId: institution._id,
+                institutionName: institution.name,
+                subCategoryId: institution.subCategoryId,
+              };
+
+              subcategoryId = institution.subCategoryId;
+              result.subcategoryId = subcategoryId;
+
+              if (subcategoryId) {
+                const imprintIds = await subcategoryImprintRepository.findImprintIdsBySubcategoryId(subcategoryId);
+                imprints = await imprint.find({ _id: { $in: imprintIds } }).sort({ number: 1 }).lean();
+              }
+            } else {
+              result.warnings.push("⚠️ Institution not found for this program");
+            }
+          } else {
+            result.warnings.push("⚠️ Program not found for this project");
+          }
+        } catch (error) {
+          result.warnings.push(`⚠️ Error fetching program/institution: ${error.message}`);
         }
+      } else {
+        result.warnings.push("⚠️ Exam is not associated with a program - will try to get all imprints");
+      }
+
+      // If no imprints found via subcategory or no program, get all available imprints
+      if (imprints.length === 0) {
+        result.warnings.push("⚠️ No imprints found via subcategory, retrieving all available imprints");
+        imprints = await imprint.find().sort({ number: 1 }).lean();
       }
 
       if (imprints.length === 0) {
-        result.errors.push("No imprints found");
+        result.errors.push("❌ No imprints found");
         return result;
       }
 
@@ -568,15 +631,27 @@ class AnswerService {
 
       // 4. Check completion for each imprint
       for (const imp of imprints) {
+        // Only use profilId filter if this is the wellbeing imprint
+        const shouldFilterByProfil = imp._id.toString() === WELLBEING_IMPRINT_ID;
+
         const imprintInfo = {
           imprintId: imp._id,
           imprintName: imp.name,
+          imprintSlug: imp.slug,
           imprintNumber: imp.number,
+          isWellbeingImprint: shouldFilterByProfil,
+          profilFilterApplied: shouldFilterByProfil && profilId !== null,
+          totalLeafVariables: 0,
           totalQuestions: 0,
           answeredQuestions: 0,
           isComplete: false,
           missingQuestions: [],
+          leafVariables: [],
         };
+
+        if (shouldFilterByProfil) {
+          result.config.profilFilterApplied.push(imp.name);
+        }
 
         // Get leaf variables for this imprint
         const leafVariables = await Variable.find({
@@ -584,14 +659,30 @@ class AnswerService {
           $or: [{ children: { $exists: false } }, { children: { $size: 0 } }],
         }).lean();
 
-        // Get questions for these variables with profilId filter
+        imprintInfo.totalLeafVariables = leafVariables.length;
+
+        // Get questions for these variables
         const variableIds = leafVariables.map((v) => v._id);
-        const questions = await Question.find({
-          variableId: { $in: variableIds },
-          profilId: profilId,
-        }).lean();
+        const questionFilter = { variableId: { $in: variableIds } };
+
+        // Only add profilId filter for wellbeing imprint
+        if (shouldFilterByProfil && profilId) {
+          questionFilter.profilId = profilId;
+        }
+
+        const questions = await Question.find(questionFilter).lean();
 
         imprintInfo.totalQuestions = questions.length;
+
+        // Add info about leaf variables and their questions
+        for (const variable of leafVariables) {
+          const varQuestions = questions.filter((q) => q.variableId.toString() === variable._id.toString());
+          imprintInfo.leafVariables.push({
+            variableId: variable._id,
+            variableName: variable.name,
+            questionsCount: varQuestions.length,
+          });
+        }
 
         // Get answers for this exam
         const questionIds = questions.map((q) => q._id);
@@ -611,11 +702,17 @@ class AnswerService {
         imprintInfo.isComplete = unansweredQuestions.length === 0;
 
         if (!imprintInfo.isComplete) {
-          imprintInfo.missingQuestions = unansweredQuestions.map((q) => ({
-            questionId: q._id,
-            variableId: q.variableId,
-            text: q.text,
-          }));
+          imprintInfo.missingQuestions = unansweredQuestions.map((q) => {
+            // Find the variable for this question
+            const variable = leafVariables.find((v) => v._id.toString() === q.variableId.toString());
+            return {
+              questionId: q._id,
+              questionLabel: q.label,
+              variableId: q.variableId,
+              variableName: variable ? variable.name : 'Unknown',
+              profilId: q.profilId || null,
+            };
+          });
           result.summary.incompleteImprints++;
         } else {
           result.summary.completeImprints++;
