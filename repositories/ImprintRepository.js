@@ -1074,167 +1074,181 @@ class ImprintRepository {
   }
 
   // Specific category determination for global index using explicit ranges
-   determineGlobalIndexCategory(score, lang = "fr") {
+   determineGlobalIndexCategory(score, lang = "en") {
     const ranges = [
       {
-        min: 5815.001, max: 6080, name: "O-AAA",
+        min: 5641, max: 6080, name: "O-∞",
         description: {
-          fr: "Profil très stable et fiable, référence du système.",
-          en: "Very stable and reliable profile, system reference."
+          fr: "Niveau d'exemplarité totale. Alliance éthique entre bailleurs et bénéficiaires. L'impact est collectif, mesuré et partagé.",
+          en: "Level of Total Exemplarity. Ethical alliance between funders and beneficiaries. The impact is collective, measured, and shared."
         }
       },
       {
-        min: 5551.001, max: 5815, name: "O-AA+",
+        min: 5201, max: 5640, name: "O-E",
         description: {
-          fr: "Solide et cohérent, capable de gérer les risques.",
-          en: "Solid and consistent, capable of managing risks."
+          fr: "Modèle de confiance intégrée. Xkorin devient catalyseur d'écosystèmes.",
+          en: "Integrated Confidence Model. Xkorin becomes an ecosystem catalyst."
         }
       },
       {
-        min: 5286.001, max: 5551, name: "O-AA",
+        min: 4801, max: 5200, name: "O-S",
         description: {
-          fr: "Solide et cohérent, capable de gérer les risques.",
-          en: "Solid and consistent, capable of managing risks."
+          fr: "Leadership inclusif et responsabilité sociale. Les impacts positifs sont démontrés.",
+          en: "Inclusive Leadership and Social Responsibility. Positive impacts are demonstrated."
         }
       },
       {
-        min: 5022.001, max: 5286, name: "O-AA-",
+        min: 4501, max: 4800, name: "O-AAA+",
         description: {
-          fr: "Solide et cohérent, capable de gérer les risques.",
-          en: "Solid and consistent, capable of managing risks."
+          fr: "Performance durable. Les résultats sont audités, vérifiables et socialement partagés.",
+          en: "Sustainable Performance. Results are audited, verifiable, and socially shared."
         }
       },
       {
-        min: 4758.001, max: 5022, name: "O-A+",
+        min: 4201, max: 4500, name: "O-AAA",
         description: {
-          fr: "Base saine mais encore fragile, en consolidation.",
-          en: "Healthy base but still fragile, consolidating."
+          fr: "Confiance optimale. Gouvernance digitale, conformité totale, communication proactive.",
+          en: "Optimal Confidence. Digital governance, full compliance, proactive communication."
         }
       },
       {
-        min: 4758, max: 4758, name: "O-A",
+        min: 3901, max: 4200, name: "O-AAA-",
         description: {
-          fr: "Base saine mais encore fragile, en consolidation.",
-          en: "Healthy base but still fragile, consolidating."
+          fr: "Excellence technique et éthique. L'organisation inspire confiance à long terme.",
+          en: "Technical and Ethical Excellence. The organization inspires long-term confidence."
         }
       },
       {
-        min: 4493, max: 4493, name: "O-A-",
+        min: 3601, max: 3900, name: "O-AA+",
         description: {
-          fr: "Base saine mais encore fragile, en consolidation.",
-          en: "Healthy base but still fragile, consolidating."
+          fr: "Sécurité des flux et transparence des opérations. Xkorin devient un label de référence.",
+          en: "Flow Security and Operational Transparency. Xkorin becomes a benchmark label."
         }
       },
       {
-        min: 4229, max: 4229, name: "O-BBB+",
+        min: 3301, max: 3600, name: "O-AA",
         description: {
-          fr: "Stable mais vulnérable aux changements externes.",
-          en: "Stable but vulnerable to external changes."
+          fr: "Confiance forte. Les porteurs de projets sont considérés comme partenaires durables.",
+          en: "Strong Confidence. Project leaders are considered sustainable partners."
         }
       },
       {
-        min: 3965, max: 3965, name: "O-BBB",
+        min: 3001, max: 3300, name: "O-AA-",
         description: {
-          fr: "Stable mais vulnérable aux changements externes.",
-          en: "Stable but vulnerable to external changes."
+          fr: "Alignement stratégique avec les ODD et normes internationales.",
+          en: "Strategic Alignment with SDGs and international standards."
         }
       },
       {
-        min: 3700, max: 3700, name: "O-BBB-",
+        min: 2801, max: 3000, name: "O-A+",
         description: {
-          fr: "Stable mais vulnérable aux changements externes.",
-          en: "Stable but vulnerable to external changes."
+          fr: "Maturité confirmée. Impacts mesurables, coordination inter-acteurs fluide.",
+          en: "Confirmed Maturity. Measurable impacts, fluid inter-stakeholder coordination."
         }
       },
       {
-        min: 3172.001, max: 3436, name: "O-BB+",
+        min: 2601, max: 2800, name: "O-A",
         description: {
-          fr: "Structure exposée, besoin d'accompagnement.",
-          en: "Exposed structure, needs support."
+          fr: "Niveau de fiabilité reconnu. Le bailleur perçoit une gestion saine et responsable.",
+          en: "Recognized Reliability Level. The funder perceives sound and responsible management."
         }
       },
       {
-        min: 2907.001, max: 3172, name: "O-BB",
+        min: 2401, max: 2600, name: "O-A-",
         description: {
-          fr: "Structure exposée, besoin d'accompagnement.",
-          en: "Exposed structure, needs support."
+          fr: "Solide intégration des processus. Indicateurs stables, reporting régulier.",
+          en: "Solid Process Integration. Stable indicators, regular reporting."
         }
       },
       {
-        min: 2643.001, max: 2907, name: "O-BB-",
+        min: 2201, max: 2400, name: "O-BBB+",
         description: {
-          fr: "Structure exposée, besoin d'accompagnement.",
-          en: "Exposed structure, needs support."
+          fr: "Gouvernance participative. Traçabilité financière et sociale crédible.",
+          en: "Participatory Governance. Credible financial and social traceability."
         }
       },
       {
-        min: 2379.001, max: 2643, name: "O-B+",
+        min: 2001, max: 2200, name: "O-BBB",
         description: {
-          fr: "Manque de stabilité, nécessite un appui fort.",
-          en: "Lack of stability, requires strong support."
+          fr: "Risque maîtrisé. La confiance s'installe, les partenaires commencent à déléguer.",
+          en: "Risk Controlled. Confidence sets in, partners begin to delegate."
         }
       },
       {
-        min: 2114.001, max: 2379, name: "O-B",
+        min: 1801, max: 2000, name: "O-BBB-",
         description: {
-          fr: "Manque de stabilité, nécessite un appui fort.",
-          en: "Lack of stability, requires strong support."
+          fr: "Niveau de confiance intermédiaire. Capacité de gestion démontrée, suivi-évaluation en place.",
+          en: "Intermediate Confidence Level. Demonstrated management capacity, monitoring-evaluation in place."
         }
       },
       {
-        min: 1850.001, max: 2114, name: "O-B-",
+        min: 1621, max: 1800, name: "O-BB+",
         description: {
-          fr: "Manque de stabilité, nécessite un appui fort.",
-          en: "Lack of stability, requires strong support."
+          fr: "Cohérence interne atteinte. Communication transparente mais impact modéré.",
+          en: "Internal Consistency Achieved. Transparent communication but moderate impact."
         }
       },
       {
-        min: 1586.001, max: 1850, name: "O-CCC+",
+        min: 1441, max: 1620, name: "O-BB",
         description: {
-          fr: "Situation précaire, suivi rapproché nécessaire.",
-          en: "Precarious situation, close monitoring required."
+          fr: "Maturité opérationnelle croissante, mais encore dépendante de soutiens externes.",
+          en: "Increasing Operational Maturity, but still dependent on external support."
         }
       },
       {
-        min: 1321.001, max: 1586, name: "O-CCC",
+        min: 1261, max: 1440, name: "O-BB-",
         description: {
-          fr: "Situation précaire, suivi rapproché nécessaire.",
-          en: "Precarious situation, close monitoring required."
+          fr: "Efforts de structuration visibles. Début de conformité documentaire et comptable.",
+          en: "Visible Structuring Efforts. Beginning of documentary and accounting compliance."
         }
       },
       {
-        min: 1057.001, max: 1321, name: "O-CC",
+        min: 1081, max: 1260, name: "O-B+",
         description: {
-          fr: "Vulnérabilité extrême, prioritaire à aider.",
-          en: "Extreme vulnerability, priority for assistance."
+          fr: "Données partiellement fiables. La confiance externe se reconstruit lentement.",
+          en: "Partially Reliable Data. External confidence is slowly being rebuilt."
         }
       },
       {
-        min: 793.001, max: 1057, name: "O-C",
+        min: 901, max: 1080, name: "O-B",
         description: {
-          fr: "Vulnérabilité extrême, prioritaire à aider.",
-          en: "Extreme vulnerability, priority for assistance."
+          fr: "Stabilisation des données. Le projet montre des signes de gouvernance émergente.",
+          en: "Data Stabilization. The project shows signs of emerging governance."
         }
       },
       {
-        min: 528.001, max: 793, name: "O-DDD",
+        min: 721, max: 900, name: "O-B-",
         description: {
-          fr: "Situation d'urgence totale.",
-          en: "Total emergency situation."
+          fr: "Risque en amélioration. Les acteurs reconnaissent les failles et amorcent un redressement.",
+          en: "Risk Improving. Stakeholders acknowledge flaws and initiate a recovery."
         }
       },
       {
-        min: 264.001, max: 528, name: "O-DD",
+        min: 601, max: 720, name: "O-C",
         description: {
-          fr: "Situation d'urgence totale.",
-          en: "Total emergency situation."
+          fr: "Phase de reconstruction. Les premiers indicateurs apparaissent, mais la confiance reste instable.",
+          en: "Reconstruction Phase. First indicators emerge, but confidence remains unstable."
         }
       },
       {
-        min: 0, max: 264, name: "O-D",
+        min: 481, max: 600, name: "O-CC",
         description: {
-          fr: "Situation d'urgence totale.",
-          en: "Total emergency situation."
+          fr: "Risque social et financier majeur. Les processus de base sont inexistants ou non fiables.",
+          en: "Major Social and Financial Risk. Basic processes are non-existent or unreliable."
+        }
+      },
+      {
+        min: 241, max: 480, name: "O-CD",
+        description: {
+          fr: "Défaillance critique. Absence de gouvernance, rupture de transparence, désorganisation structurelle.",
+          en: "Critical Failure. Absence of governance, breakdown of transparency, structural disorganization."
+        }
+      },
+      {
+        min: 0, max: 240, name: "O-D",
+        description: {
+          fr: "Défaut total. Données incohérentes, opacité totale, absence de traçabilité. Le projet ou l'organisation présente un risque systémique élevé.",
+          en: "Total Default. Inconsistent data, total opacity, absence of traceability. The project or organization presents a high systemic risk."
         }
       },
     ];
@@ -4670,7 +4684,12 @@ class ImprintRepository {
       const getCategoryClass = (category) => {
         const key = (category || "").toUpperCase();
         const map = {
+          "O-∞": "o-infinity",
+          "O-E": "o-e",
+          "O-S": "o-s",
+          "O-AAA+": "o-aaa-plus",
           "O-AAA": "o-aaa",
+          "O-AAA-": "o-aaa-minus",
           "O-AA+": "o-aa-plus",
           "O-AA": "o-aa",
           "O-AA-": "o-aa-minus",
@@ -4686,12 +4705,9 @@ class ImprintRepository {
           "O-B+": "o-b-plus",
           "O-B": "o-b",
           "O-B-": "o-b-minus",
-          "O-CCC+": "o-ccc-plus",
-          "O-CCC": "o-ccc",
-          "O-CC": "o-cc",
           "O-C": "o-c",
-          "O-DDD": "o-ddd",
-          "O-DD": "o-dd",
+          "O-CC": "o-cc",
+          "O-CD": "o-cd",
           "O-D": "o-d",
         };
         return map[key] || "o-unknown";
@@ -5821,7 +5837,12 @@ class ImprintRepository {
       const getCategoryClass = (category) => {
         const key = (category || "").toUpperCase();
         const map = {
+          "O-∞": "o-infinity",
+          "O-E": "o-e",
+          "O-S": "o-s",
+          "O-AAA+": "o-aaa-plus",
           "O-AAA": "o-aaa",
+          "O-AAA-": "o-aaa-minus",
           "O-AA+": "o-aa-plus",
           "O-AA": "o-aa",
           "O-AA-": "o-aa-minus",
@@ -5837,12 +5858,9 @@ class ImprintRepository {
           "O-B+": "o-b-plus",
           "O-B": "o-b",
           "O-B-": "o-b-minus",
-          "O-CCC+": "o-ccc-plus",
-          "O-CCC": "o-ccc",
-          "O-CC": "o-cc",
           "O-C": "o-c",
-          "O-DDD": "o-ddd",
-          "O-DD": "o-dd",
+          "O-CC": "o-cc",
+          "O-CD": "o-cd",
           "O-D": "o-d",
         };
         return map[key] || "o-unknown";
