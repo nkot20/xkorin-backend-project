@@ -252,8 +252,8 @@ async function calculateProjectEvaluation(
                 // Select the correct imprint name based on language
                 const imprintName = imprint.name && imprint.name[isoCode]
                   ? imprint.name[isoCode]
-                  : imprint.name && imprint.name.fr
-                    ? imprint.name.fr
+                  : imprint.name && imprint.name.en
+                    ? imprint.name.en
                     : imprint.name;
 
                 return {

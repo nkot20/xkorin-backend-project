@@ -9,6 +9,7 @@ const InvalidProgramIdError = require("../exceptions/activitySector/InvalidProgr
 const ActivitySectorDataCorruptedError = require("../exceptions/activitySector/ActivitySectorDataCorruptedError");
 const ProgramProjectsNotFoundError = require("../exceptions/activitySector/ProgramProjectsNotFoundError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
+const mongoose = require("mongoose");
 
 /**
  * Convert a Mongoose document to a plain JavaScript object
@@ -212,6 +213,14 @@ class ActivitySectorController {
           success: false,
           code: "MISSING_PARAMETER",
           message: "Program ID is required",
+        });
+      }
+
+      if (!mongoose.Types.ObjectId.isValid(programId)) {
+        return res.status(400).json({
+          success: false,
+          code: "INVALID_PROGRAM_ID",
+          message: "Invalid program ID format",
         });
       }
 

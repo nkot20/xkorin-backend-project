@@ -2,6 +2,8 @@
 /dist
 /tmp
 /out-tsc
+/.stryker-tmp
+
 # Only exists if Bazel was run
 /bazel-out
 
@@ -84,6 +86,7 @@ scripts/test-program-status.js
 *.drawio
 *.dio
 *.sh
+
 
 /scripts/recreate-standard-fields.js
 /scripts/test-program-status.js

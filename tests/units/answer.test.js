@@ -1,3 +1,4 @@
+process.env.JEST_USE_REAL_MONGOOSE = "true";
 const mongoose = require("mongoose");
 const { MongoMemoryServer } = require("mongodb-memory-server");
 
@@ -51,6 +52,8 @@ afterAll(async () => {
     }
   } catch (error) {
     logger.error("Failed to stop the in-memory database:", error);
+  } finally {
+    delete process.env.JEST_USE_REAL_MONGOOSE;
   }
 });
 

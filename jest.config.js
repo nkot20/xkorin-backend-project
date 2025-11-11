@@ -5,8 +5,10 @@ module.exports = {
   testTimeout: 10000,
   roots: ["<rootDir>"],
   testMatch: ["**/tests/**/*.test.js"],
+  setupFiles: ["<rootDir>/tests/dotenv-setup.js"],
+  setupFilesAfterEnv: ["<rootDir>/tests/setup.js"],
   moduleNameMapper: {
-    "^mongoose$": "<rootDir>/__mocks__/mongoose.js",
+    "^mongoose$": "<rootDir>/jest.mongoose.js",
     "^../logger$": "<rootDir>/__mocks__/logger.js",
     "^../../logger$": "<rootDir>/__mocks__/logger.js",
     "^../models/Program$": "<rootDir>/__mocks__/models/Program.js",

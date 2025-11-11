@@ -59,7 +59,7 @@ class AnswerService {
         answers.map(async (answer) => {
           // Find the question to obtain the variableId
           const question = await AnswerRepository.findQuestionById(
-            Answer.questionId
+            answer.questionId
           );
           if (!question) {
             throw new QuestionNotFoundError();
@@ -69,14 +69,14 @@ class AnswerService {
           const existingExamState =
             await AnswerRepository.findExamStateByVariableAndExam(
               question.variableId,
-              Answer.examId
+              answer.examId
             );
 
           // If it doesn't exist, create a new exam state
           if (!existingExamState) {
             const newExamState = new ExamState({
               variableId: question.variableId,
-              examId: Answer.examId,
+              examId: answer.examId,
             });
             try {
               await AnswerRepository.saveExamState(newExamState);

@@ -1,3 +1,58 @@
+const createChainableQuery = (defaultValue) => {
+  const chain = {
+    __result: defaultValue,
+  };
+
+  const chainMethods = [
+    "populate",
+    "sort",
+    "limit",
+    "skip",
+    "select",
+    "where",
+    "eq",
+    "ne",
+    "gte",
+    "lte",
+    "in",
+  ];
+
+  chainMethods.forEach((method) => {
+    chain[method] = jest.fn().mockImplementation(() => chain);
+  });
+
+  chain.lean = jest.fn().mockResolvedValue(defaultValue ?? []);
+  chain.exec = jest.fn().mockResolvedValue(defaultValue);
+
+  chain.then = (resolve, reject) =>
+    Promise.resolve(chain.__result).then(resolve, reject);
+  chain.catch = (reject) => Promise.resolve(chain.__result).catch(reject);
+
+  return chain;
+};
+
+const createAggregateChain = () => {
+  const chain = {};
+  const aggregateMethods = [
+    "match",
+    "group",
+    "sort",
+    "project",
+    "lookup",
+    "unwind",
+    "addFields",
+    "limit",
+    "skip",
+  ];
+
+  aggregateMethods.forEach((method) => {
+    chain[method] = jest.fn().mockImplementation(() => chain);
+  });
+
+  chain.exec = jest.fn().mockResolvedValue([]);
+  return chain;
+};
+
 const mockSession = {
   startTransaction: jest.fn(),
   commitTransaction: jest.fn(),
@@ -5,36 +60,56 @@ const mockSession = {
   endSession: jest.fn(),
 };
 
+const mockObjectId = jest.fn((id) => id || "mock-object-id");
+mockObjectId.isValid = jest.fn().mockReturnValue(true);
+
 const mockSchemaType = {
-  ObjectId: jest.fn().mockReturnValue("mock-object-id"),
+  ObjectId: mockObjectId,
 };
 
-const mockSchema = {
-  pre: jest.fn(),
-  post: jest.fn(),
-  virtual: jest.fn().mockReturnThis(),
-  set: jest.fn(),
-  get: jest.fn(),
-  plugin: jest.fn(),
-  index: jest.fn(),
-  methods: {},
-  statics: {},
-  Types: mockSchemaType,
-};
-
-function Schema(definition, options) {
-  // Clone the mock schema to avoid shared references
+function Schema(definition = {}, options = {}) {
   const schema = {
-    ...mockSchema,
-    methods: { ...mockSchema.methods },
-    statics: { ...mockSchema.statics },
-    // Added for schemas with discriminators
+    definition: { ...definition },
+    options,
+    methods: {},
+    statics: {
+      aggregatePaginate: jest
+        .fn()
+        .mockResolvedValue({ docs: [], totalDocs: 0 }),
+    },
+    pre: jest.fn(),
+    post: jest.fn(),
+    virtual: jest.fn().mockReturnValue({
+      get: jest.fn().mockReturnThis(),
+      set: jest.fn().mockReturnThis(),
+    }),
+    set: jest.fn(),
+    get: jest.fn(),
+    index: jest.fn(),
+    Types: mockSchemaType,
     discriminator: jest.fn().mockReturnThis(),
   };
 
-  // Store any definition passed to the constructor
-  schema.definition = definition;
-  schema.options = options;
+  schema.add = jest.fn().mockImplementation((fields = {}) => {
+    schema.definition = { ...schema.definition, ...fields };
+    return schema;
+  });
+
+  schema.plugin = jest.fn().mockImplementation((pluginFn, opts) => {
+    if (typeof pluginFn === "function") {
+      try {
+        pluginFn(schema, opts);
+      } catch (error) {
+        // Swallow plugin errors in the mock environment but ensure aggregatePaginate exists
+        if (!schema.statics.aggregatePaginate) {
+          schema.statics.aggregatePaginate = jest
+            .fn()
+            .mockResolvedValue({ docs: [], totalDocs: 0 });
+        }
+      }
+    }
+    return schema;
+  });
 
   return schema;
 }
@@ -43,58 +118,61 @@ Schema.Types = mockSchemaType;
 
 const modelMocks = {};
 
+const createModel = (name, schema) => {
+  const Model = jest.fn().mockImplementation((doc = {}) => ({
+    ...doc,
+    save: jest.fn().mockResolvedValue(doc),
+    toObject: jest.fn().mockReturnValue(doc),
+  }));
+
+  Model.modelName = name;
+  Model.schema = schema || {};
+  Model.find = jest.fn().mockImplementation(() => createChainableQuery([]));
+  Model.findOne = jest.fn().mockImplementation(() => createChainableQuery(null));
+  Model.findById = jest.fn().mockImplementation(() => createChainableQuery(null));
+  Model.findByIdAndUpdate = jest
+    .fn()
+    .mockImplementation(() => createChainableQuery(null));
+  Model.findOneAndUpdate = jest
+    .fn()
+    .mockImplementation(() => createChainableQuery(null));
+  Model.findByIdAndDelete = jest
+    .fn()
+    .mockImplementation(() => createChainableQuery(null));
+  Model.countDocuments = jest.fn().mockResolvedValue(0);
+  Model.create = jest.fn().mockResolvedValue(null);
+  Model.insertMany = jest.fn();
+  Model.updateOne = jest.fn();
+  Model.updateMany = jest.fn();
+  Model.deleteOne = jest.fn();
+  Model.deleteMany = jest.fn();
+  Model.distinct = jest.fn().mockResolvedValue([]);
+  Model.aggregate = jest.fn().mockImplementation(() => createAggregateChain());
+  Model.aggregatePaginate = jest
+    .fn()
+    .mockResolvedValue({ docs: [], totalDocs: 0 });
+  Model.populate = jest.fn();
+  Model.discriminator = jest.fn().mockReturnValue(Model);
+
+  if (schema && schema.statics) {
+    Object.assign(Model, schema.statics);
+  }
+
+  return Model;
+};
+
 module.exports = {
   startSession: jest.fn().mockResolvedValue(mockSession),
   Types: {
-    ObjectId: jest.fn((id) => id || "mock-object-id"),
+    ObjectId: mockObjectId,
   },
-  model: jest.fn().mockImplementation((name) => {
-    // Create the model if it doesn't exist yet
+  Schema,
+  model: jest.fn().mockImplementation((name, schema) => {
     if (!modelMocks[name]) {
-      modelMocks[name] = {
-        name,
-        findOne: jest.fn().mockReturnValue({
-          populate: jest.fn().mockReturnThis(),
-          lean: jest.fn().mockReturnThis(),
-          exec: jest.fn(),
-        }),
-        find: jest.fn().mockReturnValue({
-          sort: jest.fn().mockReturnThis(),
-          populate: jest.fn().mockReturnThis(),
-          limit: jest.fn().mockReturnThis(),
-          skip: jest.fn().mockReturnThis(),
-          lean: jest.fn().mockReturnThis(),
-          exec: jest.fn(),
-        }),
-        findById: jest.fn().mockReturnValue({
-          populate: jest.fn().mockReturnThis(),
-          exec: jest.fn(),
-        }),
-        create: jest.fn(),
-        save: jest.fn(),
-        updateOne: jest.fn(),
-        updateMany: jest.fn(),
-        deleteOne: jest.fn(),
-        deleteMany: jest.fn(),
-        countDocuments: jest.fn().mockResolvedValue(0),
-        aggregate: jest.fn().mockReturnValue({
-          match: jest.fn().mockReturnThis(),
-          group: jest.fn().mockReturnThis(),
-          sort: jest.fn().mockReturnThis(),
-          project: jest.fn().mockReturnThis(),
-          exec: jest.fn(),
-        }),
-        // Support for discriminators
-        discriminator: jest
-          .fn()
-          .mockImplementation((discriminatorName, schema) => {
-            // Store the discriminator model too
-            modelMocks[discriminatorName] = modelMocks[name];
-            return modelMocks[name];
-          }),
-      };
+      modelMocks[name] = createModel(name, schema);
+    } else if (schema && schema.statics) {
+      Object.assign(modelMocks[name], schema.statics);
     }
     return modelMocks[name];
   }),
-  Schema: Schema,
 };

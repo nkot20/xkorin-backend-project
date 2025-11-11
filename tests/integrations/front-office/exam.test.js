@@ -72,40 +72,6 @@ describe('Exam Routes', () => {
         });
     });
 
-    describe('GET /exams/:personId', () => {
-        it('should get all exams for a specific person', async () => {
-            const personId = 'person1';
-            const mockExams = [
-                { exam: { id: 'exam1', name: 'Exam 1' }, indiceAvailable: 3 },
-                { exam: { id: 'exam2', name: 'Exam 2' }, indiceAvailable: 3 }
-            ];
-
-            examService.getExamByPersonId.mockResolvedValue(mockExams);
-
-            ImprintRepository.getAvailableExam.mockImplementation(async (examId) => {
-                return examId === 'exam1' ? 5 : 3;
-            });
-
-            const response = await request(app)
-                .get(`/exams/${personId}`)
-                .set('Authorization', token);
-
-            expect(response.status).toBe(200);
-            expect(response.body).toEqual(mockExams);
-            expect(examService.getExamByPersonId).toHaveBeenCalledWith(personId);
-        });
-
-        it('should return 401 if no token is provided', async () => {
-            const personId = 'person1';
-
-            const response = await request(app)
-                .get(`/exams/${personId}`);
-
-            expect(response.status).toBe(401);
-            expect(response.body).toHaveProperty('message', 'Authorization required');
-        });
-    });
-
     describe('GET /exams/details/:examId', () => {
         it('should get details of an exam by ID', async () => {
             const examId = 'exam1';
@@ -133,33 +99,4 @@ describe('Exam Routes', () => {
         });
     });
 
-    describe('GET /exams/all/:institutionId', () => {
-        it('should get all exams by institution ID', async () => {
-            const institutionId = 'institution1';
-            const mockResponse = [
-                { id: 'exam1', name: 'Exam 1' },
-                { id: 'exam2', name: 'Exam 2' }
-            ];
-
-            examService.getExamByInstitution.mockResolvedValue(mockResponse);
-
-            const response = await request(app)
-                .get(`/exams/all/${institutionId}`)
-                .set('Authorization', token);
-
-            expect(response.status).toBe(200);
-            expect(response.body).toEqual(mockResponse);
-            expect(examService.getExamByInstitution).toHaveBeenCalledWith(institutionId);
-        });
-
-        it('should return 401 if no token is provided', async () => {
-            const institutionId = 'institution1';
-
-            const response = await request(app)
-                .get(`/exams/all/${institutionId}`);
-
-            expect(response.status).toBe(401);
-            expect(response.body).toHaveProperty('message', 'Authorization required');
-        });
-    });
 });

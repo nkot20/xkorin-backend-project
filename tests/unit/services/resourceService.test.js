@@ -1,11 +1,11 @@
-const ResourceService = require('../../services/ResourceService');
-const ResourceRepository = require('../../repositories/ResourceRepository');
-const InvalidIdError = require('../../exceptions/InvalidIdError');
-const GeneralInternalServerError = require('../../exceptions/GeneralInternalServerError');
+const ResourceService = require('../../../services/ResourceService');
+const ResourceRepository = require('../../../repositories/ResourceRepository');
+const InvalidIdError = require('../../../exceptions/InvalidIdError');
+const GeneralInternalServerError = require('../../../exceptions/GeneralInternalServerError');
 
 // Mock du repository
-jest.mock('../../repositories/ResourceRepository');
-jest.mock('../../logger');
+jest.mock('../../../repositories/ResourceRepository');
+jest.mock('../../../logger');
 
 describe('ResourceService', () => {
   const mockProgramId = '648f123456789abcdef12345';

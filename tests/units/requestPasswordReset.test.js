@@ -3,10 +3,8 @@ const UserRepository = require('../../repositories/UserRepository');
 const emailService = require('../../services/emailService');
 const logger = require('../../logger');
 const crypto = require('crypto');
-const path = require('path');
 const PasswordResetUserNotFoundError = require('../../exceptions/PasswordResetUserNotFoundError');
 const GeneralInternalServerError = require('../../exceptions/GeneralInternalServerError');
-const Helper = require('../../common/Helper');
 
 jest.mock('../../repositories/UserRepository');
 jest.mock('../../services/emailService', () => ({
@@ -19,9 +17,6 @@ jest.mock('../../logger', () => ({
 }));
 jest.mock('crypto', () => ({
   randomUUID: jest.fn(),
-}));
-jest.mock('../../common/Helper', () => ({
-  imageToBase64: jest.fn(),
 }));
 
 describe('AuthService - requestPasswordReset', () => {
@@ -40,10 +35,8 @@ describe('AuthService - requestPasswordReset', () => {
       email: 'user@example.com',
       save: jest.fn().mockResolvedValue(),
     };
-    const mockBase64Logo = 'mock-base64-image';
 
     UserRepository.getUserByEmail.mockResolvedValue(mockUser);
-    Helper.imageToBase64.mockResolvedValue(mockBase64Logo);
     emailService.sendMailForgotPassword.mockResolvedValue();
 
     const result = await AuthService.requestPasswordReset(mockUser.email);
@@ -55,7 +48,7 @@ describe('AuthService - requestPasswordReset', () => {
         name: mockUser.name,
         email: mockUser.email,
         resetLink: expect.stringContaining(process.env.FORGOT_PASSWORD_LINK),
-        logoXkorin: mockBase64Logo,
+        currentYear: expect.any(Number),
       })
     );
     expect(logger.info).toHaveBeenCalledWith(`Password reset requested for user: ${mockUser.email}`);
@@ -70,7 +63,7 @@ describe('AuthService - requestPasswordReset', () => {
     await expect(AuthService.requestPasswordReset(email)).rejects.toThrow(GeneralInternalServerError);
     expect(logger.error).toHaveBeenCalledWith(
       'Error during password reset request:',
-      expect.any(String)
+      expect.any(Error)
     );
   });
 });
