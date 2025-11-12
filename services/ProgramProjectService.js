@@ -609,7 +609,10 @@ class ProgramProjectService {
    * @returns {string} The corresponding category
    */
   determineGlobalIndexCategory(score, lang = "fr") {
-    return require("../repositories/ImprintRepository").determineGlobalIndexCategory(score, lang);
+    return require("../repositories/ImprintRepository").determineGlobalIndexCategory(
+      score,
+      lang
+    );
   }
 
   determineCategory(score) {
@@ -847,22 +850,20 @@ class ProgramProjectService {
           ? corporateProject.projectId
           : [corporateProject.projectId];
 
-        projectRefs
-          .filter(Boolean)
-          .forEach((projectRef) => {
-            const projectId = projectRef.toString();
+        projectRefs.filter(Boolean).forEach((projectRef) => {
+          const projectId = projectRef.toString();
 
-            if (!projectAggregates.has(projectId)) {
-              projectAggregates.set(projectId, {
-                projectId,
-                corporateProjectIds: new Set(),
-              });
-            }
+          if (!projectAggregates.has(projectId)) {
+            projectAggregates.set(projectId, {
+              projectId,
+              corporateProjectIds: new Set(),
+            });
+          }
 
-            projectAggregates
-              .get(projectId)
-              .corporateProjectIds.add(corporateProjectId);
-          });
+          projectAggregates
+            .get(projectId)
+            .corporateProjectIds.add(corporateProjectId);
+        });
       });
 
       if (projectAggregates.size === 0) {
@@ -878,9 +879,7 @@ class ProgramProjectService {
       const userProjects = await Project.find({
         _id: { $in: projectIds },
       })
-        .select(
-          "_id title description createdAt updatedAt"
-        )
+        .select("_id title description createdAt updatedAt")
         .lean();
 
       if (!userProjects || userProjects.length === 0) {
@@ -953,10 +952,16 @@ class ProgramProjectService {
 
         if (programProject) {
           // Project is in a program - use lastIndex or initialIndex
-          if (programProject.lastIndex && programProject.lastIndex.score != null) {
+          if (
+            programProject.lastIndex &&
+            programProject.lastIndex.score != null
+          ) {
             numericScore = programProject.lastIndex.score;
             examIdToUse = programProject.lastIndex.examId;
-          } else if (programProject.initialIndex && programProject.initialIndex.score != null) {
+          } else if (
+            programProject.initialIndex &&
+            programProject.initialIndex.score != null
+          ) {
             numericScore = programProject.initialIndex.score;
             examIdToUse = programProject.initialIndex.examId;
           }
@@ -1063,10 +1068,7 @@ class ProgramProjectService {
   async getUserProjectPrograms(userOrganisationId, projectId = null) {
     try {
       // Validate identifiers format
-      if (
-        !userOrganisationId ||
-        !this.isValidObjectId(userOrganisationId)
-      ) {
+      if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
         logger.warn(
           `Invalid UserOrganisation ID format: ${userOrganisationId}`
         );
@@ -1322,6 +1324,44 @@ class ProgramProjectService {
     } catch (error) {
       logger.error(
         `Error retrieving business sector statistics: ${error.message}`
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Get program-project with populated fields
+   * @param {string} programProjectId - ProgramProject ID
+   * @param {Array<string>} fields - Fields to populate (optional)
+   * @returns {Promise<Object>} ProgramProject with populated fields
+   */
+  async getProgramProjectWithDetails(programProjectId, fields = []) {
+    try {
+      logger.info(
+        `Retrieving program-project with details: ${programProjectId}`
+      );
+
+      const filter = { _id: programProjectId };
+      const result = await programProjectRepository.findWithPopulate(
+        filter,
+        fields
+      );
+
+      if (!result || result.length === 0) {
+        logger.error(`Program-project not found: ${programProjectId}`);
+        throw new ProgramProjectNotFoundError();
+      }
+
+      logger.info(
+        `Retrieved program-project with details: ${programProjectId}`
+      );
+      return result[0];
+    } catch (error) {
+      if (error instanceof ProgramProjectNotFoundError) {
+        throw error;
+      }
+      logger.error(
+        `Error retrieving program-project with details: ${error.message}`
       );
       throw error;
     }

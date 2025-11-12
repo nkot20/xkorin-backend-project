@@ -9,10 +9,10 @@ const asyncHandler = require('../../../middlewares/asyncHandler');
 const answerController = require('../../../controllers/answer.controller');
 
 const questionOptionSchema = Joi.object({
-    questionId: Joi.string().required(),
-    optionId: Joi.string().required(),
-    examId: Joi.string().required(),
-    lastImprintQuestion: Joi.boolean().required(),
+  questionId: Joi.string().required(),
+  optionId: Joi.string().required(),
+  examId: Joi.string().required(),
+  lastImprintQuestion: Joi.boolean().default(false),
 });
 
 const schemaAnswer = Joi.array().items(questionOptionSchema);
@@ -24,9 +24,10 @@ const schemaAnswer = Joi.array().items(questionOptionSchema);
  * @param {Array} body - Array of answer objects containing questionId, optionId, and examId
  */
 router.post(
-    '/create',
-    validateSchema(schemaAnswer), 
-    asyncHandler(answerController.Create)
+  "/create",
+  authMiddleware.authenticate,
+  validateSchema(schemaAnswer),
+  asyncHandler(answerController.Create)
 );
 
 /**
@@ -36,9 +37,10 @@ router.post(
  * @param {Array} body - Array of answer objects containing questionId, optionId, and examId
  */
 router.post(
-    '/create-single-answer',
-    validateSchema(questionOptionSchema),
-    asyncHandler(answerController.CreateSingleAnswer)
+  "/create-single-answer",
+  authMiddleware.authenticate,
+  validateSchema(questionOptionSchema),
+  asyncHandler(answerController.CreateSingleAnswer)
 );
 
 /**

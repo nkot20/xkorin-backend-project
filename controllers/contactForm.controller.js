@@ -31,7 +31,7 @@ class ContactFormController {
         contactData
       );
 
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       return res.status(201).json({
         success: true,
@@ -44,7 +44,7 @@ class ContactFormController {
     } catch (error) {
       logger.error("Error in createContactForm controller:", error.message);
 
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       if (error instanceof CustomError) {
         return res.status(error.status).json({
@@ -85,7 +85,8 @@ class ContactFormController {
       // Build filter
       const filter = {};
       if (status) filter.status = status;
-      if (isProcessed !== undefined) filter.isProcessed = isProcessed === "true";
+      if (isProcessed !== undefined)
+        filter.isProcessed = isProcessed === "true";
 
       // Build options
       const options = {
@@ -100,7 +101,7 @@ class ContactFormController {
         options
       );
 
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       return res.status(200).json({
         success: true,
@@ -114,7 +115,7 @@ class ContactFormController {
     } catch (error) {
       logger.error("Error in getAllContactForms controller:", error.message);
 
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       if (error instanceof CustomError) {
         return res.status(error.status).json({
@@ -155,7 +156,7 @@ class ContactFormController {
 
       const contactForm = await contactFormService.getContactFormById(id);
 
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       return res.status(200).json({
         success: true,
@@ -166,11 +167,9 @@ class ContactFormController {
         data: contactForm,
       });
     } catch (error) {
-      logger.error(
-        `Error in getContactFormById controller: ${error.message}`
-      );
+      logger.error(`Error in getContactFormById controller: ${error.message}`);
 
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       if (error instanceof CustomError) {
         return res.status(error.status).json({
@@ -215,7 +214,7 @@ class ContactFormController {
         updateData
       );
 
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       return res.status(200).json({
         success: true,
@@ -228,7 +227,7 @@ class ContactFormController {
     } catch (error) {
       logger.error(`Error in updateContactForm controller: ${error.message}`);
 
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       if (error instanceof CustomError) {
         return res.status(error.status).json({
@@ -259,7 +258,7 @@ class ContactFormController {
     try {
       const stats = await contactFormService.getStatistics();
 
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       return res.status(200).json({
         success: true,
@@ -272,7 +271,7 @@ class ContactFormController {
     } catch (error) {
       logger.error(`Error in getStatistics controller: ${error.message}`);
 
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       if (error instanceof CustomError) {
         return res.status(error.status).json({

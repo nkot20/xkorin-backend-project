@@ -3,10 +3,9 @@ const UserRepository = require('../../repositories/UserRepository');
 const emailService = require('../../services/emailService');
 const logger = require('../../logger');
 const crypto = require('crypto');
-const path = require('path');
 const PasswordResetUserNotFoundError = require('../../exceptions/PasswordResetUserNotFoundError');
 const GeneralInternalServerError = require('../../exceptions/GeneralInternalServerError');
-const Helper = require('../../common/Helper');
+const AuthMissingFieldError = require('../../exceptions/AuthMissingFieldError');
 
 jest.mock('../../repositories/UserRepository');
 jest.mock('../../services/emailService', () => ({
@@ -17,31 +16,42 @@ jest.mock('../../logger', () => ({
   warn: jest.fn(),
   error: jest.fn(),
 }));
-jest.mock('crypto', () => ({
-  randomUUID: jest.fn(),
-}));
-jest.mock('../../common/Helper', () => ({
-  imageToBase64: jest.fn(),
-}));
+jest.mock('crypto', () => {
+  const actualCrypto = jest.requireActual('crypto');
+  return {
+    ...actualCrypto,
+    randomBytes: jest.fn(),
+  };
+});
 describe('AuthService - requestPasswordReset', () => {
     beforeEach(() => {
       process.env.FORGOT_PASSWORD_LINK = 'http://example.com/reset-forgot';
-      crypto.randomUUID.mockReturnValue('mock-token'); // Mock constant
+      const mockBuffer = {
+        toString: jest.fn().mockReturnValue('mock-token'),
+      };
+      crypto.randomBytes.mockReturnValue(mockBuffer);
     });
   
     afterEach(() => {
       jest.clearAllMocks();
     });
   
+    it('should throw an error if email format is invalid', async () => {
+      const invalidEmail = 'invalid-email';
+
+      await expect(AuthService.requestPasswordReset(invalidEmail)).rejects.toThrow(
+        AuthMissingFieldError
+      );
+      expect(UserRepository.getUserByEmail).not.toHaveBeenCalled();
+    });
+
     it('should throw an error if user is not found', async () => {
       UserRepository.getUserByEmail.mockResolvedValue(null);
-  
-      const email = 'nonexistent@example.com';
-  
-      await expect(AuthService.requestPasswordReset(email)).rejects.toThrow(GeneralInternalServerError);
-expect(UserRepository.getUserByEmail).toHaveBeenCalledWith(email.toLowerCase());
-expect(logger.error).toHaveBeenCalledWith('Error during password reset request:', 'No account is associated with this email.');
 
+      const email = 'nonexistent@example.com';
+
+      await expect(AuthService.requestPasswordReset(email)).rejects.toThrow(PasswordResetUserNotFoundError);
+      expect(UserRepository.getUserByEmail).toHaveBeenCalledWith(email.toLowerCase());
     });
   
     it('should successfully send a password reset email', async () => {
@@ -50,23 +60,23 @@ expect(logger.error).toHaveBeenCalledWith('Error during password reset request:'
           email: 'user@example.com',
           save: jest.fn().mockResolvedValue(),
         };
-        const mockBase64Logo = 'mock-base64-image';
-      
+
         UserRepository.getUserByEmail.mockResolvedValue(mockUser);
-        Helper.imageToBase64.mockResolvedValue(mockBase64Logo);
         emailService.sendMailForgotPassword.mockResolvedValue();
       
         const result = await AuthService.requestPasswordReset(mockUser.email);
       
         expect(UserRepository.getUserByEmail).toHaveBeenCalledWith(mockUser.email.toLowerCase());
         expect(mockUser.save).toHaveBeenCalled();
+        expect(mockUser.resetPasswordToken).toBe('mock-token');
+        expect(typeof mockUser.resetPasswordExpires).toBe('number');
         
         expect(emailService.sendMailForgotPassword).toHaveBeenCalledWith(
             expect.objectContaining({
               name: mockUser.name,
               email: mockUser.email,
               resetLink: expect.stringContaining(process.env.FORGOT_PASSWORD_LINK),
-              logoXkorin: mockBase64Logo,
+              currentYear: expect.any(Number),
             })
           );
           
@@ -79,13 +89,13 @@ expect(logger.error).toHaveBeenCalledWith('Error during password reset request:'
   
     it('should handle unexpected errors', async () => {
       UserRepository.getUserByEmail.mockRejectedValue(new Error('Unexpected error'));
-  
+
       const email = 'user@example.com';
-  
+
       await expect(AuthService.requestPasswordReset(email)).rejects.toThrow(GeneralInternalServerError);
       expect(logger.error).toHaveBeenCalledWith(
         'Error during password reset request:',
-        expect.any(String)
+        expect.any(Error)
       );
     });
   });

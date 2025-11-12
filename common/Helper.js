@@ -7,11 +7,11 @@ const fs = require("fs");
 const path = require("path");
 // Read HTML Template
 const templateCertificat = fs.readFileSync(
-  "./templates/Certificat/page.html",
+  path.join(__dirname, "..", "templates", "Certificat", "page.html"),
   "utf8"
 );
 const templateDashboard = fs.readFileSync(
-  "./templates/Dashboard/imprint-dashboard.html",
+  path.join(__dirname, "..", "templates", "Dashboard", "imprint-dashboard.html"),
   "utf8"
 );
 const QRCode = require("qrcode");

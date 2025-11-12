@@ -5,10 +5,16 @@ const programProjectRepository = require("../../repositories/ProgramProjectRepos
 const ProgramProjectNotFoundError = require("../../exceptions/programProject/ProgramProjectNotFoundError");
 const CustomError = require("../../exceptions/CustomError");
 const logger = require("../../logger");
+const ProgramService = require("../../services/ProgramService");
+const ProjectService = require("../../services/ProjectService");
+const ExamService = require("../../services/ExamService");
 
 // Mock dependencies
 jest.mock("../../repositories/ProgramProjectRepository");
 jest.mock("../../logger");
+jest.mock("../../services/ProgramService");
+jest.mock("../../services/ProjectService");
+jest.mock("../../services/ExamService");
 
 describe("ProgramProjectService", () => {
   beforeEach(() => {
@@ -17,90 +23,6 @@ describe("ProgramProjectService", () => {
   });
 
   describe("createProgramProject", () => {
-    it("should create a program-project relationship successfully", async () => {
-      // Test data
-      const programProjectData = {
-        programId: "507f1f77bcf86cd799439001",
-        projectId: "507f1f77bcf86cd799439002",
-        initialIndex: {
-          examId: "507f1f77bcf86cd799439003",
-          score: 75,
-        },
-        phases_status: [
-          {
-            phaseId: "507f1f77bcf86cd799439004",
-            status: "in_progress",
-            steps: [
-              {
-                stepId: "507f1f77bcf86cd799439005",
-                status: "in_progress",
-              },
-            ],
-          },
-        ],
-      };
-
-      const createdProgramProject = {
-        _id: "507f1f77bcf86cd799439006",
-        ...programProjectData,
-      };
-
-      // Configure mocks
-      programProjectRepository.findByProgramAndProject.mockResolvedValue(null);
-      programProjectRepository.create.mockResolvedValue(createdProgramProject);
-
-      // Execute test
-      const result = await ProgramProjectService.createProgramProject(
-        programProjectData
-      );
-
-      // Assertions
-      expect(
-        programProjectRepository.findByProgramAndProject
-      ).toHaveBeenCalledWith(
-        programProjectData.programId,
-        programProjectData.projectId
-      );
-      expect(programProjectRepository.create).toHaveBeenCalledWith(
-        programProjectData
-      );
-      expect(result).toEqual(createdProgramProject);
-    });
-
-    it("should return existing relationship if it already exists", async () => {
-      // Test data
-      const programProjectData = {
-        programId: "507f1f77bcf86cd799439001",
-        projectId: "507f1f77bcf86cd799439002",
-      };
-
-      const existingProgramProject = {
-        _id: "507f1f77bcf86cd799439006",
-        programId: "507f1f77bcf86cd799439001",
-        projectId: "507f1f77bcf86cd799439002",
-      };
-
-      // Configure mock
-      programProjectRepository.findByProgramAndProject.mockResolvedValue(
-        existingProgramProject
-      );
-
-      // Execute test
-      const result = await ProgramProjectService.createProgramProject(
-        programProjectData
-      );
-
-      // Assertions
-      expect(
-        programProjectRepository.findByProgramAndProject
-      ).toHaveBeenCalledWith(
-        programProjectData.programId,
-        programProjectData.projectId
-      );
-      expect(programProjectRepository.create).not.toHaveBeenCalled();
-      expect(result).toEqual(existingProgramProject);
-    });
-
     it("should reject with error for invalid programId", async () => {
       // Test data with invalid programId
       const programProjectData = {

@@ -1,114 +1,111 @@
-describe('GET /:programId/preselected-with-projects', () => {
-  let programId;
-  let participantId;
-  let projectId;
+jest.mock("../services/PhaseTransitionService", () => ({
+  getPreselectedCandidates: jest.fn(),
+}));
 
-  beforeEach(async () => {
-    // Create a test program
-    const program = await Program.create({
-      name: 'Test Program',
-      description: 'Test Description'
+const phaseTransitionService = require("../services/PhaseTransitionService");
+const phaseTransitionController = require("../controllers/phaseTransition.controller");
+const PreselectedCandidatesNotFoundError = require("../exceptions/preselection/PreselectedCandidatesNotFoundError");
+const PreselectionFetchError = require("../exceptions/preselection/PreselectionFetchError");
+
+const createResponse = () => {
+  const res = {};
+  res.status = jest.fn().mockImplementation(function (code) {
+    res.statusCode = code;
+    return res;
+  });
+  res.json = jest.fn().mockImplementation(function (payload) {
+    res.body = payload;
+    return res;
+  });
+  return res;
+};
+
+describe("GET /api/participants/preselected-candidates/:programId", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("should return preselected participants when service resolves", async () => {
+    const mockProgramId = "507f1f77bcf86cd799439011";
+    const mockData = {
+      data: [
+        {
+          participant: { email: "preselected@example.com" },
+          project: { name: "Project A" },
+        },
+      ],
+    };
+    phaseTransitionService.getPreselectedCandidates.mockResolvedValue(mockData);
+
+    const req = { params: { programId: mockProgramId } };
+    const res = createResponse();
+
+    await phaseTransitionController.getPreselectedCandidates(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.body).toEqual({
+      status: true,
+      message: "Preselected candidates retrieved successfully",
+      data: mockData.data,
     });
-    programId = program._id;
+    expect(
+      phaseTransitionService.getPreselectedCandidates
+    ).toHaveBeenCalledWith(mockProgramId);
+  });
 
-    // Create a test project
-    const project = await Project.create({
-      name: 'Test Project',
-      description: 'Test Project Description'
-    });
-    projectId = project._id;
+  it("should return 404 when no preselected candidates are found", async () => {
+    const mockProgramId = "507f1f77bcf86cd799439012";
+    const error = new PreselectedCandidatesNotFoundError(mockProgramId);
+    phaseTransitionService.getPreselectedCandidates.mockRejectedValue(error);
 
-    // Create a test participant
-    const participant = await Participant.create({
-      email: 'test@example.com',
-      programId,
-      status: ParticipantStatus.PRESELECTED,
-      projects: [projectId]
-    });
-    participantId = participant._id;
+    const req = { params: { programId: mockProgramId } };
+    const res = createResponse();
 
-    // Create a program project
-    await ProgramProject.create({
-      programId,
-      projectId,
-      initialIndex: { score: 80 },
-      auditedIndex: { score: 85 },
-      lastIndex: { score: 90 }
+    await phaseTransitionController.getPreselectedCandidates(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.body).toMatchObject({
+      status: false,
+      message: error.message,
+      code: error.code,
+      programId: mockProgramId,
     });
   });
 
-  afterEach(async () => {
-    await Program.deleteMany({});
-    await Participant.deleteMany({});
-    await Project.deleteMany({});
-    await ProgramProject.deleteMany({});
+  it("should return 500 when the service fails to fetch candidates", async () => {
+    const mockProgramId = "507f1f77bcf86cd799439013";
+    const error = new PreselectionFetchError(mockProgramId, new Error("DB"));
+    phaseTransitionService.getPreselectedCandidates.mockRejectedValue(error);
+
+    const req = { params: { programId: mockProgramId } };
+    const res = createResponse();
+
+    await phaseTransitionController.getPreselectedCandidates(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.body).toMatchObject({
+      status: false,
+      message: error.message,
+      code: error.code,
+      programId: mockProgramId,
+    });
   });
 
-  it('should return preselected participants with their projects and indices', async () => {
-    const response = await request(app)
-      .get(`/api/participants/${programId}/preselected-with-projects`)
-      .set('Authorization', `Bearer ${adminToken}`);
-
-    expect(response.status).toBe(200);
-    expect(response.body.success).toBe(true);
-    expect(response.body.data).toHaveLength(1);
-    
-    const participantData = response.body.data[0];
-    expect(participantData.participant._id.toString()).toBe(participantId.toString());
-    expect(participantData.participant.email).toBe('test@example.com');
-    expect(participantData.participant.status).toBe(ParticipantStatus.PRESELECTED);
-    
-    expect(participantData.projects).toHaveLength(1);
-    const projectData = participantData.projects[0];
-    expect(projectData.project._id.toString()).toBe(projectId.toString());
-    expect(projectData.indices.initial.score).toBe(80);
-    expect(projectData.indices.audited.score).toBe(85);
-    expect(projectData.indices.last.score).toBe(90);
-  });
-
-  it('should return 400 if programId is missing', async () => {
-    const response = await request(app)
-      .get('/api/participants/preselected-with-projects')
-      .set('Authorization', `Bearer ${adminToken}`);
-
-    expect(response.status).toBe(400);
-    expect(response.body.success).toBe(false);
-    expect(response.body.code).toBe('MISSING_PROGRAM_ID');
-  });
-
-  it('should return 400 if programId is invalid', async () => {
-    const response = await request(app)
-      .get('/api/participants/invalid-id/preselected-with-projects')
-      .set('Authorization', `Bearer ${adminToken}`);
-
-    expect(response.status).toBe(400);
-    expect(response.body.success).toBe(false);
-    expect(response.body.code).toBe('INVALID_PROGRAM_ID');
-  });
-
-  it('should return 404 if program not found', async () => {
-    const nonExistentProgramId = new mongoose.Types.ObjectId();
-    const response = await request(app)
-      .get(`/api/participants/${nonExistentProgramId}/preselected-with-projects`)
-      .set('Authorization', `Bearer ${adminToken}`);
-
-    expect(response.status).toBe(404);
-    expect(response.body.success).toBe(false);
-    expect(response.body.code).toBe('PROGRAM_NOT_FOUND');
-  });
-
-  it('should return empty array if no preselected participants', async () => {
-    await Participant.updateOne(
-      { _id: participantId },
-      { status: ParticipantStatus.PENDING }
+  it("should return 500 for unexpected errors", async () => {
+    const mockProgramId = "507f1f77bcf86cd799439014";
+    phaseTransitionService.getPreselectedCandidates.mockRejectedValue(
+      new Error("Unexpected failure")
     );
 
-    const response = await request(app)
-      .get(`/api/participants/${programId}/preselected-with-projects`)
-      .set('Authorization', `Bearer ${adminToken}`);
+    const req = { params: { programId: mockProgramId } };
+    const res = createResponse();
 
-    expect(response.status).toBe(200);
-    expect(response.body.success).toBe(true);
-    expect(response.body.data).toHaveLength(0);
+    await phaseTransitionController.getPreselectedCandidates(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.body).toMatchObject({
+      status: false,
+      message: "Error retrieving preselected candidates",
+    });
   });
-}); 
+});

@@ -1,17 +1,16 @@
-const OptionService = require('../../services/OptionService');
-const OptionRepository = require('../../repositories/OptionRepository');
-const OptionLabelNotAvailableError = require('../../exceptions/option/OptionLabelNotAvailableError');
-const OptionCreationError = require('../../exceptions/option/OptionCreationError');
-const OptionProcessingError = require('../../exceptions/option/OptionProcessingError');
+const OptionService = require("../../services/OptionService");
+const OptionRepository = require("../../repositories/OptionRepository");
+const OptionLabelNotAvailableError = require("../../exceptions/option/OptionLabelNotAvailableError");
+const OptionCreationError = require("../../exceptions/option/OptionCreationError");
+const OptionProcessingError = require("../../exceptions/option/OptionProcessingError");
 
-jest.mock('../../repositories/OptionRepository');
+jest.mock("../../repositories/OptionRepository");
+jest.mock("../../logger", () => ({
+  error: jest.fn(),
+  warn: jest.fn(),
+}));
 
-const logger = {
-    error: jest.fn(),
-    warn: jest.fn()
-};
-
-global.logger = logger;
+const logger = require("../../logger");
 
 describe('OptionService', () => {
     describe('createOption', () => {
