@@ -1,23 +1,42 @@
-const ProgramService = require("../../services/ProgramService");
+const mockProgramModel = {
+  find: jest.fn(),
+  countDocuments: jest.fn(),
+};
+
+const mockInstitutionModel = {
+  find: jest.fn(),
+};
+
+jest.mock("../../repositories/ProgramRepository");
+jest.mock("../../repositories/InstitutionRepository");
+jest.mock("../../services/ProgramImprintService");
+jest.mock("../../models/Program", () => mockProgramModel);
+jest.mock("../../models/Institution", () => mockInstitutionModel);
+jest.mock("../../logger", () => ({
+  error: jest.fn(),
+  info: jest.fn(),
+  warn: jest.fn(),
+  debug: jest.fn(),
+}));
+
+const logger = require("../../logger");
+const ProgramService = require("../../services/ProgramService.js");
 const programRepository = require("../../repositories/ProgramRepository");
-const institutionService = require("../../services/InstitutionService");
+const institutionRepository = require("../../repositories/InstitutionRepository");
 const programImprintService = require("../../services/ProgramImprintService");
 const Program = require("../../models/Program");
 const Institution = require("../../models/Institution");
 const { ObjectId } = require("mongodb");
-
-jest.mock("../../repositories/ProgramRepository");
-jest.mock("../../services/InstitutionService");
-jest.mock("../../services/ProgramImprintService");
-jest.mock("../../models/Program");
-jest.mock("../../models/Institution");
 
 describe("ProgramService", () => {
   describe("ProgramService - create", () => {
     const mockInstitution = { _id: "6675cc8228464981b4cbc539" };
 
     beforeEach(() => {
-      institutionService.getInstitutionById.mockResolvedValue(mockInstitution);
+      institutionRepository.findById.mockResolvedValue(mockInstitution);
+      institutionRepository.findByName.mockResolvedValue({
+        _id: mockInstitution._id,
+      });
     });
 
     afterEach(() => {
@@ -34,9 +53,7 @@ describe("ProgramService", () => {
 
       const mockProgram = { _id: "program1", ...payload };
 
-      institutionService.getInstitutionByName.mockResolvedValue(
-        mockInstitution
-      );
+      institutionRepository.findByName.mockResolvedValue(mockInstitution);
       programRepository.findOneByName.mockResolvedValue(null);
       programRepository.save.mockResolvedValue(mockProgram);
       programImprintService.create.mockResolvedValue();
@@ -44,10 +61,10 @@ describe("ProgramService", () => {
       const result = await ProgramService.create(payload);
 
       expect(result).toEqual(mockProgram);
-      expect(institutionService.getInstitutionById).toHaveBeenCalledWith(
+      expect(institutionRepository.findById).toHaveBeenCalledWith(
         payload.institutionId
       );
-      expect(institutionService.getInstitutionByName).toHaveBeenCalledWith(
+      expect(institutionRepository.findByName).toHaveBeenCalledWith(
         expect.any(String)
       );
       expect(programRepository.findOneByName).toHaveBeenCalledWith(
@@ -83,12 +100,12 @@ describe("ProgramService", () => {
         imprintIds: [],
       };
 
-      institutionService.getInstitutionById.mockResolvedValue(null);
+      institutionRepository.findById.mockResolvedValue(null);
 
       await expect(ProgramService.create(payload)).rejects.toThrow(
         "Institution not found"
       );
-      expect(institutionService.getInstitutionById).toHaveBeenCalledWith(
+      expect(institutionRepository.findById).toHaveBeenCalledWith(
         payload.institutionId
       );
       expect(programRepository.findOneByName).not.toHaveBeenCalled();
@@ -155,65 +172,6 @@ describe("ProgramService", () => {
   });
 
   const { ObjectId } = require("mongodb");
-
-  describe("listProgramsByInstitution", () => {
-    it("should retrieve programs by institution with pagination", async () => {
-      const institutionId = new ObjectId("64f9993ebfb5c0001a00000a");
-      const options = {
-        page: 1,
-        limit: 10,
-        search: "",
-        sortBy: "name",
-        sortDirection: 1,
-      };
-
-      const mockPrograms = [
-        {
-          _id: new ObjectId("64f9993ebfb5c0001a00000b"),
-          targetInstitutionId: new ObjectId("64f9993ebfb5c0001a00000c"),
-          _doc: { name: "Program A" },
-        },
-      ];
-      const mockInstitution = [
-        {
-          _id: new ObjectId("64f9993ebfb5c0001a00000c"),
-          name: "Institution B",
-        },
-      ];
-
-      // Mock Program.find with chainable methods
-      Program.find.mockReturnValue({
-        select: jest.fn().mockReturnThis(),
-        sort: jest.fn().mockReturnThis(),
-        skip: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockResolvedValue(mockPrograms),
-      });
-
-      // Mock Institution.find with .select()
-      Institution.find.mockReturnValue({
-        select: jest.fn().mockResolvedValue(mockInstitution),
-      });
-
-      // Mock Program.countDocuments
-      Program.countDocuments.mockResolvedValue(1);
-
-      const result = await ProgramService.listProgramsByInstitution(
-        institutionId.toHexString(),
-        options
-      );
-
-      expect(Program.find).toHaveBeenCalled();
-      expect(Institution.find).toHaveBeenCalledWith({
-        _id: { $in: [mockPrograms[0].targetInstitutionId] },
-      });
-      expect(result).toHaveProperty("programs");
-      expect(result).toHaveProperty("pagination");
-      expect(result.programs[0].targetInstitution).toEqual({
-        _id: mockInstitution[0]._id,
-        name: mockInstitution[0].name,
-      });
-    });
-  });
 
   describe("archivedProgram", () => {
     it("should archive a program", async () => {

@@ -2,6 +2,7 @@ const ResourceService = require('../../../services/ResourceService');
 const ResourceRepository = require('../../../repositories/ResourceRepository');
 const InvalidIdError = require('../../../exceptions/InvalidIdError');
 const GeneralInternalServerError = require('../../../exceptions/GeneralInternalServerError');
+const Program = require('../../../__mocks__/models/Program.js');
 
 // Mock du repository
 jest.mock('../../../repositories/ResourceRepository');
@@ -9,9 +10,16 @@ jest.mock('../../../logger');
 
 describe('ResourceService', () => {
   const mockProgramId = '648f123456789abcdef12345';
+  const mockProgram = {
+    _id: mockProgramId,
+    aim: 'Support',
+    amount: 50000
+  };
   
   beforeEach(() => {
     jest.clearAllMocks();
+    Program.findById.mockReset();
+    Program.findById.mockResolvedValue(mockProgram);
   });
 
   describe('getProgramResourceRatios', () => {

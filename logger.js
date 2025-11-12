@@ -28,6 +28,8 @@ const logFormat = printf(({ level, message, timestamp }) => {
 
 // Configure transports for each log level
 const logger = createLogger({
+  // Allow overriding the logger level via env (useful for tests); default to debug to capture all levels
+  level: process.env.LOG_LEVEL || 'debug',
   format: combine(
     timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
     logFormat

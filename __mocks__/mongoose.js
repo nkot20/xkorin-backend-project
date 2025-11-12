@@ -66,6 +66,7 @@ mockObjectId.isValid = jest.fn().mockReturnValue(true);
 const mockSchemaType = {
   ObjectId: mockObjectId,
 };
+const mockIsValidObjectId = jest.fn().mockReturnValue(true);
 
 function Schema(definition = {}, options = {}) {
   const schema = {
@@ -118,18 +119,75 @@ Schema.Types = mockSchemaType;
 
 const modelMocks = {};
 
-const createModel = (name, schema) => {
-  const Model = jest.fn().mockImplementation((doc = {}) => ({
-    ...doc,
-    save: jest.fn().mockResolvedValue(doc),
-    toObject: jest.fn().mockReturnValue(doc),
-  }));
+const mockConnection = {
+  readyState: 0,
+  close: jest.fn().mockImplementation(async () => {
+    mockConnection.readyState = 0;
+  }),
+};
+
+const connect = jest.fn().mockImplementation(async () => {
+  mockConnection.readyState = 1;
+  return { connection: mockConnection };
+});
+
+const disconnect = jest.fn().mockImplementation(async () => {
+  mockConnection.readyState = 0;
+});
+
+const matchesQuery = (doc, query = {}) => {
+  return Object.entries(query).every(([key, value]) => {
+    if (value && typeof value === "object") {
+      if (value.$in && Array.isArray(value.$in)) {
+        return value.$in.some((val) =>
+          doc[key]?.toString ? doc[key].toString() === val.toString() : doc[key] === val
+        );
+      }
+    }
+    if (doc[key] && typeof doc[key].toString === "function") {
+      return doc[key].toString() === (value && value.toString ? value.toString() : value);
+    }
+    return doc[key] === value;
+  });
+};
+
+const createModel = (name, schema, discriminatorValue = null) => {
+  const Model = jest.fn().mockImplementation(function (doc = {}) {
+    console.log("MOCK MODEL INSTANTIATE", name);
+    Object.assign(this, doc);
+
+    if (discriminatorValue && !this.answerType) {
+      this.answerType = discriminatorValue;
+    }
+
+    this.save = jest.fn().mockImplementation(async () => {
+      Model.__documents.push(this);
+      return this;
+    });
+
+    this.toObject = jest.fn().mockReturnValue({ ...this });
+  });
 
   Model.modelName = name;
   Model.schema = schema || {};
-  Model.find = jest.fn().mockImplementation(() => createChainableQuery([]));
-  Model.findOne = jest.fn().mockImplementation(() => createChainableQuery(null));
-  Model.findById = jest.fn().mockImplementation(() => createChainableQuery(null));
+  Model.__documents = [];
+  Model.find = jest.fn().mockImplementation((query = {}) => {
+    const result = Model.__documents.filter((doc) => matchesQuery(doc, query));
+    return createChainableQuery(result);
+  });
+  Model.findOne = jest.fn().mockImplementation((query = {}) => {
+    const result = Model.__documents.find((doc) => matchesQuery(doc, query)) || null;
+    return createChainableQuery(result);
+  });
+  Model.findById = jest.fn().mockImplementation((id) => {
+    const result =
+      Model.__documents.find(
+        (doc) =>
+          (doc._id && doc._id.toString()) ===
+          (id && id.toString ? id.toString() : id)
+      ) || null;
+    return createChainableQuery(result);
+  });
   Model.findByIdAndUpdate = jest
     .fn()
     .mockImplementation(() => createChainableQuery(null));
@@ -139,20 +197,48 @@ const createModel = (name, schema) => {
   Model.findByIdAndDelete = jest
     .fn()
     .mockImplementation(() => createChainableQuery(null));
-  Model.countDocuments = jest.fn().mockResolvedValue(0);
-  Model.create = jest.fn().mockResolvedValue(null);
-  Model.insertMany = jest.fn();
+  Model.countDocuments = jest.fn().mockImplementation(async (query = {}) => {
+    return Model.__documents.filter((doc) => matchesQuery(doc, query)).length;
+  });
+  Model.create = jest.fn().mockImplementation(async (doc = {}) => {
+    const document = { ...doc };
+    Model.__documents.push(document);
+    return document;
+  });
+  Model.insertMany = jest.fn().mockImplementation(async (docs = []) => {
+    Model.__documents.push(...docs);
+    return docs;
+  });
   Model.updateOne = jest.fn();
   Model.updateMany = jest.fn();
   Model.deleteOne = jest.fn();
-  Model.deleteMany = jest.fn();
+  Model.deleteMany = jest.fn().mockImplementation(async (query = {}) => {
+    if (Object.keys(query).length === 0) {
+      Model.__documents = [];
+    } else {
+      Model.__documents = Model.__documents.filter(
+        (doc) => !matchesQuery(doc, query)
+      );
+    }
+  });
   Model.distinct = jest.fn().mockResolvedValue([]);
   Model.aggregate = jest.fn().mockImplementation(() => createAggregateChain());
   Model.aggregatePaginate = jest
     .fn()
     .mockResolvedValue({ docs: [], totalDocs: 0 });
   Model.populate = jest.fn();
-  Model.discriminator = jest.fn().mockReturnValue(Model);
+  Model.discriminator = jest
+    .fn()
+    .mockImplementation((discName, discSchema) => {
+      if (!modelMocks[discName]) {
+        modelMocks[discName] = createModel(
+          discName,
+          discSchema,
+          discName
+        );
+      }
+      return modelMocks[discName];
+    });
 
   if (schema && schema.statics) {
     Object.assign(Model, schema.statics);
@@ -175,4 +261,8 @@ module.exports = {
     }
     return modelMocks[name];
   }),
+  connect,
+  disconnect,
+  connection: mockConnection,
+  isValidObjectId: mockIsValidObjectId,
 };

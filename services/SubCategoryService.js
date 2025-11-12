@@ -91,6 +91,13 @@ class SubCategoryService {
 
   async getAllSubCategoriesByLanguageAndCategory(isoCode, idCategory) {
     try {
+      // Find the language by ISO code
+      const language = await SubCategoryRepository.findLanguageByIsoCode(isoCode);
+      if (!language) {
+        throw new Error(`Language with ISO code '${isoCode}' not found`);
+      }
+
+      // Find subcategories by category ID
       const subCategories =
         await SubCategoryRepository.findSubCategoriesByCategoryId(idCategory);
 
@@ -98,15 +105,21 @@ class SubCategoryService {
         throw new SubcategoryNotFoundError();
       }
 
-      const results = subCategories.map((subCategory) => {
-        const doc = subCategory.toObject ? subCategory.toObject() : subCategory;
-        const { fr, en, ...rest } = doc;
+      // Map through subcategories and find their translations
+      const results = await Promise.all(
+        subCategories.map(async (subCategory) => {
+          // Try to find translation for this subcategory and language
+          const translation = await SubCategoryRepository.findSubCategoryTranslation(
+            subCategory._id,
+            language._id
+          );
 
-        return {
-          _id: subCategory._id,
-          label: isoCode === "fr" ? fr : en,
-        };
-      });
+          return {
+            _id: subCategory._id,
+            label: translation ? translation.label : subCategory.label,
+          };
+        })
+      );
 
       return results;
     } catch (error) {
@@ -117,7 +130,7 @@ class SubCategoryService {
       if (error instanceof SubcategoryNotFoundError) {
         throw error;
       }
-      throw new GeneralInternalServerError();
+      throw error; // Propagate original error for database errors
     }
   }
 }

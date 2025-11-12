@@ -5,6 +5,7 @@ const logger = require('../../logger');
 const crypto = require('crypto');
 const PasswordResetUserNotFoundError = require('../../exceptions/PasswordResetUserNotFoundError');
 const GeneralInternalServerError = require('../../exceptions/GeneralInternalServerError');
+const AuthMissingFieldError = require('../../exceptions/AuthMissingFieldError');
 
 jest.mock('../../repositories/UserRepository');
 jest.mock('../../services/emailService', () => ({
@@ -15,19 +16,35 @@ jest.mock('../../logger', () => ({
   warn: jest.fn(),
   error: jest.fn(),
 }));
-jest.mock('crypto', () => ({
-  randomUUID: jest.fn(),
-}));
+jest.mock('crypto', () => {
+  const actualCrypto = jest.requireActual('crypto');
+  return {
+    ...actualCrypto,
+    randomBytes: jest.fn(),
+  };
+});
 describe('AuthService - requestPasswordReset', () => {
     beforeEach(() => {
       process.env.FORGOT_PASSWORD_LINK = 'http://example.com/reset-forgot';
-      crypto.randomUUID.mockReturnValue('mock-token'); // Mock constant
+      const mockBuffer = {
+        toString: jest.fn().mockReturnValue('mock-token'),
+      };
+      crypto.randomBytes.mockReturnValue(mockBuffer);
     });
   
     afterEach(() => {
       jest.clearAllMocks();
     });
   
+    it('should throw an error if email format is invalid', async () => {
+      const invalidEmail = 'invalid-email';
+
+      await expect(AuthService.requestPasswordReset(invalidEmail)).rejects.toThrow(
+        AuthMissingFieldError
+      );
+      expect(UserRepository.getUserByEmail).not.toHaveBeenCalled();
+    });
+
     it('should throw an error if user is not found', async () => {
       UserRepository.getUserByEmail.mockResolvedValue(null);
 
@@ -51,6 +68,8 @@ describe('AuthService - requestPasswordReset', () => {
       
         expect(UserRepository.getUserByEmail).toHaveBeenCalledWith(mockUser.email.toLowerCase());
         expect(mockUser.save).toHaveBeenCalled();
+        expect(mockUser.resetPasswordToken).toBe('mock-token');
+        expect(typeof mockUser.resetPasswordExpires).toBe('number');
         
         expect(emailService.sendMailForgotPassword).toHaveBeenCalledWith(
             expect.objectContaining({

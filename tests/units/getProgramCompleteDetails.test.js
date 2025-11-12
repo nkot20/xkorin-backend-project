@@ -1,7 +1,7 @@
-const ProgramService = require("../../services/ProgramService");
-
-// Mock the entire ProgramService module
+// Mock the entire ProgramService module FIRST before importing
 jest.mock("../../services/ProgramService");
+
+const ProgramService = require("../../services/ProgramService");
 
 describe("ProgramService - getProgramCompleteDetails", () => {
   beforeEach(() => {

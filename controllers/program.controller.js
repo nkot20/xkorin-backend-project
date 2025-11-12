@@ -6,13 +6,11 @@ const OpenProgramsFetchFailedError = require("../exceptions/programs/OpenProgram
 const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const InvalidProgramIdFormatError = require("../exceptions/InvalidProgramIdFormatError");
-const CriteriaEligibility = require("../models/CriteriaEligibility");
-const StandardField = require("../models/StandardField");
-const Option = require("../models/Option");
-const User = require("../models/User");
-const Usager = require("../models/Usager");
-const PhaseProgram = require("../models/PhaseProgram");
-const Program = require("../models/Program");
+const CriteriaEligibility = require("../models/CriteriaEligibility.js");
+const User = require("../models/User.js");
+const Usager = require("../models/Usager.js");
+const PhaseProgram = require("../models/PhaseProgram.js");
+const Program = require("../models/Program.js");
 const ProgramProjectStepService = require("../services/ProgramProjectStepService");
 const mongoose = require("mongoose");
 const { FIELD_CONDITIONS, requiresCriteria } = require("../utils/criteriaValidation");
@@ -509,10 +507,26 @@ class ProgramController {
       }
 
       // Get active eligibility criteria for this program
-      const eligibilityCriteria = await CriteriaEligibility.find({
+      let criteriaQuery = CriteriaEligibility.find({
         programId,
         isActive: true,
-      }).lean();
+      });
+
+      if (criteriaQuery && typeof criteriaQuery.populate === "function") {
+        criteriaQuery = criteriaQuery.populate("standardFieldId");
+      }
+      if (criteriaQuery && typeof criteriaQuery.populate === "function") {
+        criteriaQuery = criteriaQuery.populate("optionId");
+      }
+
+      let eligibilityCriteria;
+      if (criteriaQuery && typeof criteriaQuery.lean === "function") {
+        eligibilityCriteria = await criteriaQuery.lean();
+      } else if (criteriaQuery && typeof criteriaQuery.exec === "function") {
+        eligibilityCriteria = await criteriaQuery.exec();
+      } else {
+        eligibilityCriteria = await criteriaQuery;
+      }
 
       if (!eligibilityCriteria || eligibilityCriteria.length === 0) {
         return res.status(200).json({
@@ -528,99 +542,93 @@ class ProgramController {
         });
       }
 
-      // Fetch referenced standard fields and options in bulk
-      const standardFieldIds = [
-        ...new Set(
-          eligibilityCriteria
-            .map((criterion) =>
-              criterion.standardFieldId
-                ? criterion.standardFieldId.toString()
-                : null
-            )
-            .filter(Boolean)
-        ),
-      ];
+      const { userId } = req.query || {};
+      let userProfile = null;
+      let userAdditionalData = null;
 
-      const optionIds = [
-        ...new Set(
-          eligibilityCriteria
-            .map((criterion) =>
-              criterion.optionId ? criterion.optionId.toString() : null
-            )
-            .filter(Boolean)
-        ),
-      ];
+      if (userId) {
+        const [userDoc, usagerDoc] = await Promise.all([
+          User.findById(userId),
+          Usager.findOne({ user_id: userId }),
+        ]);
 
-      const [standardFields, options] = await Promise.all([
-        standardFieldIds.length
-          ? StandardField.find({ _id: { $in: standardFieldIds } }).lean()
-          : [],
-        optionIds.length ? Option.find({ _id: { $in: optionIds } }).lean() : [],
-      ]);
-
-      const standardFieldMap = new Map(
-        standardFields.map((field) => [field._id.toString(), field])
-      );
-      const optionMap = new Map(
-        options.map((option) => [option._id.toString(), option])
-      );
+        userProfile = userDoc
+          ? typeof userDoc.toObject === "function"
+            ? userDoc.toObject()
+            : userDoc
+          : null;
+        userAdditionalData = usagerDoc
+          ? typeof usagerDoc.toObject === "function"
+            ? usagerDoc.toObject()
+            : usagerDoc
+          : null;
+      }
 
       const formattedCriteria = eligibilityCriteria.map((criterion) => {
-        const field = criterion.standardFieldId
-          ? standardFieldMap.get(criterion.standardFieldId.toString())
-          : null;
-        const option = criterion.optionId
-          ? optionMap.get(criterion.optionId.toString())
-          : null;
+        const field =
+          criterion.standardFieldId &&
+          typeof criterion.standardFieldId === "object"
+            ? criterion.standardFieldId
+            : null;
 
-        const fieldLabel = field?.name || criterion.name || null;
+        const fieldName = field?.name || criterion.name || null;
         const fieldDescription =
           criterion.description || field?.description || null;
         const fieldType = field?.type || null;
 
-        // Get available conditions for this field type
-        const availableConditions = fieldType ? FIELD_CONDITIONS[fieldType] || [] : [];
-        const fieldRequiresCriteria = fieldType ? requiresCriteria(fieldType) : false;
+        const availableConditions = fieldType
+          ? FIELD_CONDITIONS[fieldType] || []
+          : [];
+        const fieldRequiresCriteria = fieldType
+          ? requiresCriteria(fieldType)
+          : false;
 
-        // Build the response object
         const responseObject = {
           id: criterion._id,
           programId: criterion.programId,
           entity: criterion.entity || "applicant",
           isActive: criterion.isActive,
-          field: {
-            id: criterion.standardFieldId || null,
-            key: field?.key || null,
-            name: fieldLabel,
-            label: field?.label || fieldLabel,
-            type: fieldType,
-            dataType: field?.dataType || null,
-            description: fieldDescription,
-            // Add field type metadata
-            availableConditions: availableConditions,
-            requiresCriteria: fieldRequiresCriteria,
-          },
-          option: option
-            ? {
-                id: option._id,
-                value: option.value,
-                label: option.fr || option.en,
-                isImportant: option.isItImportant,
-              }
-            : null,
-          createdAt: criterion.createdAt,
-          updatedAt: criterion.updatedAt,
-        };
-
-        // Only include validationRules for fields that require criteria
-        // Exclude TEXT, EMAIL, PHONE, URL types
-        if (fieldRequiresCriteria) {
-          responseObject.validationRules = (criterion.validationRules || []).map((rule) => ({
+          fieldId: field?._id || criterion.standardFieldId || null,
+          fieldName,
+          fieldType,
+          description: fieldDescription,
+          availableConditions,
+          requiresCriteria: fieldRequiresCriteria,
+          validationRules: (criterion.validationRules || []).map((rule) => ({
             type: rule.type,
             value: rule.value ?? null,
             values: rule.values || [],
             errorMessage: rule.errorMessage || null,
-          }));
+          })),
+          options: Array.isArray(field?.options)
+            ? field.options.map((option) =>
+                typeof option === "string"
+                  ? { value: option, label: option }
+                  : option
+              )
+            : [],
+          userValue: null,
+          isPreFilled: false,
+        };
+
+        if (fieldName) {
+          const profileValue =
+            userProfile && Object.prototype.hasOwnProperty.call(userProfile, fieldName)
+              ? userProfile[fieldName]
+              : undefined;
+          const usagerValue =
+            userAdditionalData &&
+            Object.prototype.hasOwnProperty.call(userAdditionalData, fieldName)
+              ? userAdditionalData[fieldName]
+              : undefined;
+
+          const resolvedValue =
+            profileValue !== undefined ? profileValue : usagerValue;
+
+          if (resolvedValue !== undefined) {
+            responseObject.userValue = resolvedValue;
+            responseObject.isPreFilled = true;
+          }
         }
 
         return responseObject;

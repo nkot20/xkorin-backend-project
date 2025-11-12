@@ -1,7 +1,8 @@
 const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const logger = require("../logger");
-const ParticipantService = require("../services/ParticipantServiceNew");
+const ParticipantService = require("../services/ParticipantService");
+const ParticipantServiceNew = require("../services/ParticipantServiceNew");
 const ProgramService = require("../services/ProgramService");
 const { ParticipantStatus } = require("../utils/enum");
 const {
@@ -237,7 +238,7 @@ class ParticipantController {
       };
 
       const result =
-        await ParticipantService.getParticipantsByProgramCurrentStep(filters);
+        await ParticipantServiceNew.getParticipantsByProgramCurrentStep(filters);
 
       return res.status(200).json({
         success: true,
@@ -1330,4 +1331,7 @@ class ParticipantController {
   }
 }
 
-module.exports = new ParticipantController();
+const participantController = new ParticipantController();
+participantController.__logger = logger; // exposed for unit tests
+
+module.exports = participantController;
