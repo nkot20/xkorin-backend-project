@@ -116,8 +116,15 @@ deploy:
   script:
     - |
       echo "Preparing deployment..."
-      sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" bash -s <<'REMOTE'
+      # On passe DEPLOY_PATH comme argument ("$DEPLOY_PATH") au script distant
+      sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "$DEPLOY_PATH" <<'REMOTE'
       set -euo pipefail
+
+      # Récupération de l'argument 1 = DEPLOY_PATH venant de GitLab CI
+      DEPLOY_PATH="${1:-}"
+      if [ -z "$DEPLOY_PATH" ]; then
+        echo "Erreur: DEPLOY_PATH est vide (variable CI manquante)"; exit 2
+      fi
 
       echo "=== Pré-check serveur ==="
       systemd-detect-virt || true
@@ -127,8 +134,6 @@ deploy:
 
       echo "=== Auto-fix Docker (LXC/overlayfs & DNS) ==="
       sudo mkdir -p /etc/docker
-
-      # si overlayfs indispo (ou LXC strict), forcer VFS ; sinon overlay2
       if ! grep -q "^nodev[[:space:]]\+overlay$" /proc/filesystems || [ "$(systemd-detect-virt || true)" = "lxc" ]; then
         echo "=> overlayfs indisponible : driver VFS"
         sudo sh -c 'printf %s "
