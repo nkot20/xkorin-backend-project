@@ -118,23 +118,61 @@ deploy:
       echo "Preparing deployment..."
       sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" '
         set -euo pipefail
-        echo "=== PATH (non-interactif) ==="
-        echo "$PATH"
-        echo "=== Binaires utilisés ==="
-        command -v docker || true
-        command -v docker-compose || true
-        docker version || true
-        docker compose version || true
-        docker-compose version || true
 
-        echo "Stopping and updating backend service"
+        echo "=== Pré-check serveur ==="
+        systemd-detect-virt || true
+        grep overlay /proc/filesystems || true
+        command -v docker || true
+        docker version || true
+
+        echo "=== Auto-fix Docker (LXC/overlayfs & DNS) ==="
+        sudo mkdir -p /etc/docker
+        # Sauvegarde si besoin
+        if [ -f /etc/docker/daemon.json ]; then
+          sudo cp -a /etc/docker/daemon.json /etc/docker/daemon.json.bak || true
+        fi
+
+        # Construire un daemon.json minimal et idempotent
+        # - si overlayfs indispo, forcer VFS
+        # - toujours forcer DNS publics (évite 127.0.0.1:53 refusé)
+        if ! grep -q "^nodev[[:space:]]\+overlay$" /proc/filesystems || [ "$(systemd-detect-virt || true)" = "lxc" ]; then
+          echo "=> overlayfs indisponible (ou LXC strict) : on passe en VFS"
+          sudo tee /etc/docker/daemon.json >/dev/null <<EOF
+        {
+        "storage-driver": "vfs",
+        "dns": ["1.1.1.1", "8.8.8.8"]
+        }
+        EOF
+        else
+          echo "=> overlayfs dispo : on garde overlay2, mais on corrige le DNS"
+          sudo tee /etc/docker/daemon.json >/dev/null <<EOF
+        {
+        "storage-driver": "overlay2",
+        "dns": ["1.1.1.1", "8.8.8.8"]
+        }
+        EOF
+        fi
+
+        echo "=== Restart Docker ==="
+        sudo systemctl restart docker
+        sleep 2
+        docker info | egrep -i "Storage Driver|Server Version|containerd-snapshotter" || true
+
+        echo "=== Déploiement ==="
         cd "'"$DEPLOY_PATH"'"
 
-        # Utilise le plugin v2
-        docker compose down
-        docker compose pull app
-        docker compose up -d
+        # Utilise le plugin v2 s il existe, sinon fallback compose en conteneur
+        if docker compose version >/dev/null 2>&1; then
+          docker compose down || true
+          docker compose pull app
+          docker compose up -d
+        else
+          echo "docker compose (plugin v2) absent — fallback via image docker/compose"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":"$PWD" -w "$PWD" docker/compose:2.30.3 down || true
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":"$PWD" -w "$PWD" docker/compose:2.30.3 pull app
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":"$PWD" -w "$PWD" docker/compose:2.30.3 up -d
+        fi
 
-        echo "Cleaning up Docker artifacts"
+        echo "=== Nettoyage ==="
         docker system prune -af --volumes || true
       '
