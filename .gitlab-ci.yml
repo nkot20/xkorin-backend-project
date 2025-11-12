@@ -114,15 +114,27 @@ deploy:
   before_script:
     - apk add --no-cache sshpass openssh
   script:
-    - echo "Preparing deployment..."
-    - sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p $DEPLOY_PORT $DEPLOY_USER@$DEPLOY_HOST "
-        echo 'Stopping and updating backend service';
-        cd \"$DEPLOY_PATH\";
-        docker-compose down;
-        docker-compose pull app;
-        docker-compose up -d;
-        echo 'Cleaning up Docker artifacts';
-        docker system prune -a --volumes -f;
-        docker container prune -f;
-        docker volume prune -f;
-      "
+    - |
+      echo "Preparing deployment..."
+      sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" '
+        set -euo pipefail
+        echo "=== PATH (non-interactif) ==="
+        echo "$PATH"
+        echo "=== Binaires utilisés ==="
+        command -v docker || true
+        command -v docker-compose || true
+        docker version || true
+        docker compose version || true
+        docker-compose version || true
+
+        echo "Stopping and updating backend service"
+        cd "'"$DEPLOY_PATH"'"
+
+        # Utilise le plugin v2
+        docker compose down
+        docker compose pull app
+        docker compose up -d
+
+        echo "Cleaning up Docker artifacts"
+        docker system prune -af --volumes || true
+      '
