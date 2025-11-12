@@ -13,7 +13,10 @@ const PhaseProgram = require("../models/PhaseProgram.js");
 const Program = require("../models/Program.js");
 const ProgramProjectStepService = require("../services/ProgramProjectStepService");
 const mongoose = require("mongoose");
-const { FIELD_CONDITIONS, requiresCriteria } = require("../utils/criteriaValidation");
+const {
+  FIELD_CONDITIONS,
+  requiresCriteria,
+} = require("../utils/criteriaValidation");
 const handleErrorResponse = (res, error, lang = "fr") => {
   const statusCode = error.statusCode || 500;
   const message =
@@ -613,7 +616,8 @@ class ProgramController {
 
         if (fieldName) {
           const profileValue =
-            userProfile && Object.prototype.hasOwnProperty.call(userProfile, fieldName)
+            userProfile &&
+            Object.prototype.hasOwnProperty.call(userProfile, fieldName)
               ? userProfile[fieldName]
               : undefined;
           const usagerValue =
@@ -950,7 +954,7 @@ class ProgramController {
   async getCandidatureDetail(req, res) {
     try {
       const { programProjectId } = req.params;
-      const lang = req.lang || "fr"; // Get language from request (fr or en), fallback to fr
+      const lang = req.lang || "en"; // Get language from request (fr or en), fallback to fr
 
       // Get basic candidature details
       const candidatureDetail = await ProgramService.getCandidatureDetail(

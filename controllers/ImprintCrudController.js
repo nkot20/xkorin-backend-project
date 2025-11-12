@@ -62,7 +62,7 @@ class ImprintCrudController {
       const result = await imprintCrudService.getAllImprints(options);
 
       // Transform imprints to show only the requested language
-      const lang = req.lang || "fr";
+      const lang = req.lang || "en";
       const transformed = this.transformImprintsToLanguage(result, lang);
 
       // Extract the array of imprints to return the same structure as getListImprint (/list2)
@@ -86,7 +86,7 @@ class ImprintCrudController {
       const imprint = await imprintCrudService.getImprintById(id);
 
       // Transform imprint to show only the requested language
-      const lang = req.lang || "fr";
+      const lang = req.lang || "en";
       const transformedImprint = this.transformSingleImprint(imprint, lang);
 
       res.status(200).json({
@@ -195,10 +195,18 @@ class ImprintCrudController {
       name: imprint.name?.[lang] || imprint.name?.fr || imprint.name,
       number: imprint.number,
       color: imprint.color,
-      objective: imprint.objective?.[lang] || imprint.objective?.fr || imprint.objective,
-      description: imprint.description?.[lang] || imprint.description?.fr || imprint.description,
-      indicators: imprint.indicators?.[lang] || imprint.indicators?.fr || imprint.indicators,
-      utility: imprint.utility?.[lang] || imprint.utility?.fr || imprint.utility,
+      objective:
+        imprint.objective?.[lang] || imprint.objective?.fr || imprint.objective,
+      description:
+        imprint.description?.[lang] ||
+        imprint.description?.fr ||
+        imprint.description,
+      indicators:
+        imprint.indicators?.[lang] ||
+        imprint.indicators?.fr ||
+        imprint.indicators,
+      utility:
+        imprint.utility?.[lang] || imprint.utility?.fr || imprint.utility,
       isAddedForAnInstitution: imprint.isAddedForAnInstitution,
       institutionId: imprint.institutionId,
       createdAt: imprint.createdAt,
@@ -219,13 +227,17 @@ class ImprintCrudController {
     if (result.imprints && Array.isArray(result.imprints)) {
       return {
         ...result,
-        imprints: result.imprints.map((imprint) => this.transformSingleImprint(imprint, lang)),
+        imprints: result.imprints.map((imprint) =>
+          this.transformSingleImprint(imprint, lang)
+        ),
       };
     }
 
     // Handle direct array results
     if (Array.isArray(result)) {
-      return result.map((imprint) => this.transformSingleImprint(imprint, lang));
+      return result.map((imprint) =>
+        this.transformSingleImprint(imprint, lang)
+      );
     }
 
     return result;

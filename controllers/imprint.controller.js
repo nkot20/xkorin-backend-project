@@ -376,7 +376,7 @@ class ImprintController {
    * @param {Response} res - Express response
    */
   async generateImprintCertificate(req, res) {
-    const isoCode = req.lang || "fr";
+    const isoCode = req.lang || "en";
     try {
       const { examId, imprintId } = req.params;
 
@@ -424,7 +424,8 @@ class ImprintController {
     const relativePath = filePath.replace(/^\.\//, "");
 
     // Use API_URL from environment if available, otherwise fallback to request host
-    const baseUrl = process.env.API_URL || `${req.protocol}://${req.get("host")}`;
+    const baseUrl =
+      process.env.API_URL || `${req.protocol}://${req.get("host")}`;
 
     return `${baseUrl}/${relativePath}`;
   }
@@ -440,7 +441,8 @@ class ImprintController {
     const relativePath = filePath.replace(/^\.\//, "");
 
     // Use API_URL from environment if available, otherwise fallback to request host
-    const baseUrl = process.env.API_URL || `${req.protocol}://${req.get("host")}`;
+    const baseUrl =
+      process.env.API_URL || `${req.protocol}://${req.get("host")}`;
 
     return `${baseUrl}/${relativePath}`;
   }
@@ -552,7 +554,7 @@ class ImprintController {
    * @param {Response} res - Express response
    */
   async generateImprintCertificateFromProgram(req, res) {
-    const isoCode = req.lang || "fr";
+    const isoCode = req.lang || "en";
     try {
       const { examId, imprintId } = req.params;
 
@@ -596,7 +598,7 @@ class ImprintController {
    * @param {Response} res - Express response
    */
   async generateIndexCertificateFromProgram(req, res) {
-    const isoCode = req.lang || "fr";
+    const isoCode = req.lang || "en";
     try {
       const { examId } = req.params;
       const { programId } = req.body; // programId optional from the body
@@ -686,7 +688,7 @@ class ImprintController {
    * @param {Response} res - Express response
    */
   async calculateProgramPopulationIndexForSingleImprint(req, res) {
-    const isoCode = req.lang || "fr";
+    const isoCode = req.lang || "en";
     try {
       const { examId, imprintId, programId } = req.params;
 
@@ -731,7 +733,7 @@ class ImprintController {
    * @param {Response} res - Express response
    */
   async generateImprintIndexCertificate(req, res) {
-    const isoCode = req.lang || "fr";
+    const isoCode = req.lang || "en";
     try {
       const { examId, imprintId } = req.params;
 
@@ -781,7 +783,7 @@ class ImprintController {
    * @param {Response} res - Express response
    */
   async generateIndexCertificateFromExam(req, res) {
-    const isoCode = req.lang || "fr";
+    const isoCode = req.lang || "en";
     try {
       const { examId } = req.params;
 

@@ -109,7 +109,7 @@ class ActivitySectorController {
   async getAllActivitySectors(req, res) {
     try {
       let sectors = await activitySectorService.getAllActivitySectors();
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       // Apply labels in requested language
       const localizedSectors = applyLanguageLabels(sectors, isoCode);
@@ -122,7 +122,7 @@ class ActivitySectorController {
     } catch (error) {
       logger.error("Error in getAllActivitySectors controller:", error.message);
 
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       if (error instanceof CustomError) {
         return res.status(error.status).json({
@@ -162,7 +162,7 @@ class ActivitySectorController {
       }
 
       const sector = await activitySectorService.getActivitySectorById(id);
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       // Apply labels in requested language
       const localizedSector = applyLanguageLabels(sector, isoCode);
@@ -177,7 +177,7 @@ class ActivitySectorController {
         `Error in getActivitySectorById controller: ${error.message}`
       );
 
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       if (error instanceof CustomError) {
         return res.status(error.status).json({
@@ -224,7 +224,8 @@ class ActivitySectorController {
         });
       }
 
-      const activitySectors = await activitySectorService.getActivitySectorsByProgram(programId);
+      const activitySectors =
+        await activitySectorService.getActivitySectorsByProgram(programId);
 
       return res.status(200).json({
         success: true,
@@ -236,7 +237,7 @@ class ActivitySectorController {
         `Error in getActivitySectorsByProgram controller: ${error.message}`
       );
 
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
 
       if (error instanceof CustomError) {
         return res.status(error.status).json({

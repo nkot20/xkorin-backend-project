@@ -94,14 +94,22 @@ class ImprintRepository {
         throw new Error("Exam or corporateProjectId not found");
       }
 
-      const corporateProject = await CorporateProject.findById(exam.corporateProjectId);
-      if (!corporateProject || !corporateProject.userOrganisationId || corporateProject.userOrganisationId.length === 0) {
+      const corporateProject = await CorporateProject.findById(
+        exam.corporateProjectId
+      );
+      if (
+        !corporateProject ||
+        !corporateProject.userOrganisationId ||
+        corporateProject.userOrganisationId.length === 0
+      ) {
         throw new Error("CorporateProject or userOrganisationId not found");
       }
 
       // Take the first userOrganisationId
       const userOrgId = corporateProject.userOrganisationId[0];
-      const userOrganisation = await UserOrganisation.findById(userOrgId).populate('user_id');
+      const userOrganisation = await UserOrganisation.findById(
+        userOrgId
+      ).populate("user_id");
 
       if (!userOrganisation) {
         throw new Error("UserOrganisation not found");
@@ -109,7 +117,7 @@ class ImprintRepository {
 
       return {
         userOrganisation,
-        user: userOrganisation.user_id
+        user: userOrganisation.user_id,
       };
     } catch (error) {
       logger.error("Error in getUserFromExam:", error);
@@ -126,7 +134,12 @@ class ImprintRepository {
     // Handle nested multilingual fields (e.g., objective: {fr: "...", en: "..."})
     const transformedRest = {};
     for (const [key, value] of Object.entries(rest)) {
-      if (value && typeof value === 'object' && !Array.isArray(value) && (value.fr || value.en)) {
+      if (
+        value &&
+        typeof value === "object" &&
+        !Array.isArray(value) &&
+        (value.fr || value.en)
+      ) {
         // Transform nested multilingual field to selected language
         transformedRest[key] = value[isoCode] || value.fr || value.en;
       } else {
@@ -158,7 +171,8 @@ class ImprintRepository {
       const WELLBEING_IMPRINT_ID = "68f63fe41ed06f37fa6247f3";
 
       // Only use profilId filter if this is the wellbeing imprint
-      const shouldFilterByProfil = imprintId === WELLBEING_IMPRINT_ID && profilId;
+      const shouldFilterByProfil =
+        imprintId === WELLBEING_IMPRINT_ID && profilId;
 
       // 2. Retrieve root variables (those without a parent)
       const variables = await Variable.find({
@@ -231,10 +245,14 @@ class ImprintRepository {
                 );
 
                 // Collect all questions from leaves
-                allQuestions = updatedLeaves.flatMap((leafObj) => leafObj.questions);
+                allQuestions = updatedLeaves.flatMap(
+                  (leafObj) => leafObj.questions
+                );
               } else {
                 // This child is itself a leaf, so questions are directly on it
-                allQuestions = await getTranslatedQuestionForVariable(child._id);
+                allQuestions = await getTranslatedQuestionForVariable(
+                  child._id
+                );
               }
 
               // Do not return `leaves` or `lastChildren` ⇒ remove them
@@ -1074,182 +1092,232 @@ class ImprintRepository {
   }
 
   // Specific category determination for global index using explicit ranges
-   determineGlobalIndexCategory(score, lang = "en") {
+  determineGlobalIndexCategory(score, lang = "en") {
     const ranges = [
       {
-        min: 5641, max: 6080, name: "O-∞",
+        min: 5641,
+        max: 6080,
+        name: "O-∞",
         description: {
           fr: "Niveau d'exemplarité totale. Alliance éthique entre bailleurs et bénéficiaires. L'impact est collectif, mesuré et partagé.",
-          en: "Level of Total Exemplarity. Ethical alliance between funders and beneficiaries. The impact is collective, measured, and shared."
-        }
+          en: "Level of Total Exemplarity. Ethical alliance between funders and beneficiaries. The impact is collective, measured, and shared.",
+        },
       },
       {
-        min: 5201, max: 5640, name: "O-E",
+        min: 5201,
+        max: 5640,
+        name: "O-E",
         description: {
           fr: "Modèle de confiance intégrée. Xkorin devient catalyseur d'écosystèmes.",
-          en: "Integrated Confidence Model. Xkorin becomes an ecosystem catalyst."
-        }
+          en: "Integrated Confidence Model. Xkorin becomes an ecosystem catalyst.",
+        },
       },
       {
-        min: 4801, max: 5200, name: "O-S",
+        min: 4801,
+        max: 5200,
+        name: "O-S",
         description: {
           fr: "Leadership inclusif et responsabilité sociale. Les impacts positifs sont démontrés.",
-          en: "Inclusive Leadership and Social Responsibility. Positive impacts are demonstrated."
-        }
+          en: "Inclusive Leadership and Social Responsibility. Positive impacts are demonstrated.",
+        },
       },
       {
-        min: 4501, max: 4800, name: "O-AAA+",
+        min: 4501,
+        max: 4800,
+        name: "O-AAA+",
         description: {
           fr: "Performance durable. Les résultats sont audités, vérifiables et socialement partagés.",
-          en: "Sustainable Performance. Results are audited, verifiable, and socially shared."
-        }
+          en: "Sustainable Performance. Results are audited, verifiable, and socially shared.",
+        },
       },
       {
-        min: 4201, max: 4500, name: "O-AAA",
+        min: 4201,
+        max: 4500,
+        name: "O-AAA",
         description: {
           fr: "Confiance optimale. Gouvernance digitale, conformité totale, communication proactive.",
-          en: "Optimal Confidence. Digital governance, full compliance, proactive communication."
-        }
+          en: "Optimal Confidence. Digital governance, full compliance, proactive communication.",
+        },
       },
       {
-        min: 3901, max: 4200, name: "O-AAA-",
+        min: 3901,
+        max: 4200,
+        name: "O-AAA-",
         description: {
           fr: "Excellence technique et éthique. L'organisation inspire confiance à long terme.",
-          en: "Technical and Ethical Excellence. The organization inspires long-term confidence."
-        }
+          en: "Technical and Ethical Excellence. The organization inspires long-term confidence.",
+        },
       },
       {
-        min: 3601, max: 3900, name: "O-AA+",
+        min: 3601,
+        max: 3900,
+        name: "O-AA+",
         description: {
           fr: "Sécurité des flux et transparence des opérations. Xkorin devient un label de référence.",
-          en: "Flow Security and Operational Transparency. Xkorin becomes a benchmark label."
-        }
+          en: "Flow Security and Operational Transparency. Xkorin becomes a benchmark label.",
+        },
       },
       {
-        min: 3301, max: 3600, name: "O-AA",
+        min: 3301,
+        max: 3600,
+        name: "O-AA",
         description: {
           fr: "Confiance forte. Les porteurs de projets sont considérés comme partenaires durables.",
-          en: "Strong Confidence. Project leaders are considered sustainable partners."
-        }
+          en: "Strong Confidence. Project leaders are considered sustainable partners.",
+        },
       },
       {
-        min: 3001, max: 3300, name: "O-AA-",
+        min: 3001,
+        max: 3300,
+        name: "O-AA-",
         description: {
           fr: "Alignement stratégique avec les ODD et normes internationales.",
-          en: "Strategic Alignment with SDGs and international standards."
-        }
+          en: "Strategic Alignment with SDGs and international standards.",
+        },
       },
       {
-        min: 2801, max: 3000, name: "O-A+",
+        min: 2801,
+        max: 3000,
+        name: "O-A+",
         description: {
           fr: "Maturité confirmée. Impacts mesurables, coordination inter-acteurs fluide.",
-          en: "Confirmed Maturity. Measurable impacts, fluid inter-stakeholder coordination."
-        }
+          en: "Confirmed Maturity. Measurable impacts, fluid inter-stakeholder coordination.",
+        },
       },
       {
-        min: 2601, max: 2800, name: "O-A",
+        min: 2601,
+        max: 2800,
+        name: "O-A",
         description: {
           fr: "Niveau de fiabilité reconnu. Le bailleur perçoit une gestion saine et responsable.",
-          en: "Recognized Reliability Level. The funder perceives sound and responsible management."
-        }
+          en: "Recognized Reliability Level. The funder perceives sound and responsible management.",
+        },
       },
       {
-        min: 2401, max: 2600, name: "O-A-",
+        min: 2401,
+        max: 2600,
+        name: "O-A-",
         description: {
           fr: "Solide intégration des processus. Indicateurs stables, reporting régulier.",
-          en: "Solid Process Integration. Stable indicators, regular reporting."
-        }
+          en: "Solid Process Integration. Stable indicators, regular reporting.",
+        },
       },
       {
-        min: 2201, max: 2400, name: "O-BBB+",
+        min: 2201,
+        max: 2400,
+        name: "O-BBB+",
         description: {
           fr: "Gouvernance participative. Traçabilité financière et sociale crédible.",
-          en: "Participatory Governance. Credible financial and social traceability."
-        }
+          en: "Participatory Governance. Credible financial and social traceability.",
+        },
       },
       {
-        min: 2001, max: 2200, name: "O-BBB",
+        min: 2001,
+        max: 2200,
+        name: "O-BBB",
         description: {
           fr: "Risque maîtrisé. La confiance s'installe, les partenaires commencent à déléguer.",
-          en: "Risk Controlled. Confidence sets in, partners begin to delegate."
-        }
+          en: "Risk Controlled. Confidence sets in, partners begin to delegate.",
+        },
       },
       {
-        min: 1801, max: 2000, name: "O-BBB-",
+        min: 1801,
+        max: 2000,
+        name: "O-BBB-",
         description: {
           fr: "Niveau de confiance intermédiaire. Capacité de gestion démontrée, suivi-évaluation en place.",
-          en: "Intermediate Confidence Level. Demonstrated management capacity, monitoring-evaluation in place."
-        }
+          en: "Intermediate Confidence Level. Demonstrated management capacity, monitoring-evaluation in place.",
+        },
       },
       {
-        min: 1621, max: 1800, name: "O-BB+",
+        min: 1621,
+        max: 1800,
+        name: "O-BB+",
         description: {
           fr: "Cohérence interne atteinte. Communication transparente mais impact modéré.",
-          en: "Internal Consistency Achieved. Transparent communication but moderate impact."
-        }
+          en: "Internal Consistency Achieved. Transparent communication but moderate impact.",
+        },
       },
       {
-        min: 1441, max: 1620, name: "O-BB",
+        min: 1441,
+        max: 1620,
+        name: "O-BB",
         description: {
           fr: "Maturité opérationnelle croissante, mais encore dépendante de soutiens externes.",
-          en: "Increasing Operational Maturity, but still dependent on external support."
-        }
+          en: "Increasing Operational Maturity, but still dependent on external support.",
+        },
       },
       {
-        min: 1261, max: 1440, name: "O-BB-",
+        min: 1261,
+        max: 1440,
+        name: "O-BB-",
         description: {
           fr: "Efforts de structuration visibles. Début de conformité documentaire et comptable.",
-          en: "Visible Structuring Efforts. Beginning of documentary and accounting compliance."
-        }
+          en: "Visible Structuring Efforts. Beginning of documentary and accounting compliance.",
+        },
       },
       {
-        min: 1081, max: 1260, name: "O-B+",
+        min: 1081,
+        max: 1260,
+        name: "O-B+",
         description: {
           fr: "Données partiellement fiables. La confiance externe se reconstruit lentement.",
-          en: "Partially Reliable Data. External confidence is slowly being rebuilt."
-        }
+          en: "Partially Reliable Data. External confidence is slowly being rebuilt.",
+        },
       },
       {
-        min: 901, max: 1080, name: "O-B",
+        min: 901,
+        max: 1080,
+        name: "O-B",
         description: {
           fr: "Stabilisation des données. Le projet montre des signes de gouvernance émergente.",
-          en: "Data Stabilization. The project shows signs of emerging governance."
-        }
+          en: "Data Stabilization. The project shows signs of emerging governance.",
+        },
       },
       {
-        min: 721, max: 900, name: "O-B-",
+        min: 721,
+        max: 900,
+        name: "O-B-",
         description: {
           fr: "Risque en amélioration. Les acteurs reconnaissent les failles et amorcent un redressement.",
-          en: "Risk Improving. Stakeholders acknowledge flaws and initiate a recovery."
-        }
+          en: "Risk Improving. Stakeholders acknowledge flaws and initiate a recovery.",
+        },
       },
       {
-        min: 601, max: 720, name: "O-C",
+        min: 601,
+        max: 720,
+        name: "O-C",
         description: {
           fr: "Phase de reconstruction. Les premiers indicateurs apparaissent, mais la confiance reste instable.",
-          en: "Reconstruction Phase. First indicators emerge, but confidence remains unstable."
-        }
+          en: "Reconstruction Phase. First indicators emerge, but confidence remains unstable.",
+        },
       },
       {
-        min: 481, max: 600, name: "O-CC",
+        min: 481,
+        max: 600,
+        name: "O-CC",
         description: {
           fr: "Risque social et financier majeur. Les processus de base sont inexistants ou non fiables.",
-          en: "Major Social and Financial Risk. Basic processes are non-existent or unreliable."
-        }
+          en: "Major Social and Financial Risk. Basic processes are non-existent or unreliable.",
+        },
       },
       {
-        min: 241, max: 480, name: "O-CD",
+        min: 241,
+        max: 480,
+        name: "O-CD",
         description: {
           fr: "Défaillance critique. Absence de gouvernance, rupture de transparence, désorganisation structurelle.",
-          en: "Critical Failure. Absence of governance, breakdown of transparency, structural disorganization."
-        }
+          en: "Critical Failure. Absence of governance, breakdown of transparency, structural disorganization.",
+        },
       },
       {
-        min: 0, max: 240, name: "O-D",
+        min: 0,
+        max: 240,
+        name: "O-D",
         description: {
           fr: "Défaut total. Données incohérentes, opacité totale, absence de traçabilité. Le projet ou l'organisation présente un risque systémique élevé.",
-          en: "Total Default. Inconsistent data, total opacity, absence of traceability. The project or organization presents a high systemic risk."
-        }
+          en: "Total Default. Inconsistent data, total opacity, absence of traceability. The project or organization presents a high systemic risk.",
+        },
       },
     ];
 
@@ -1530,7 +1598,7 @@ class ImprintRepository {
       // Find all UserOrganisations for this company
       const userOrganisations = await UserOrganisation.find({
         organisation_id: company._id,
-      }).populate('user_id');
+      }).populate("user_id");
 
       // Get all userOrganisation IDs
       const userOrgIds = userOrganisations.map((uo) => uo._id);
@@ -1551,8 +1619,13 @@ class ImprintRepository {
       // Group exams by userOrganisationId (taking the first one from each corporateProject)
       const latestExams = {};
       for (const exam of exams) {
-        const corporateProject = await CorporateProject.findById(exam.corporateProjectId);
-        if (corporateProject && corporateProject.userOrganisationId.length > 0) {
+        const corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        );
+        if (
+          corporateProject &&
+          corporateProject.userOrganisationId.length > 0
+        ) {
           const userOrgId = corporateProject.userOrganisationId[0].toString();
           if (
             !latestExams[userOrgId] ||
@@ -1631,7 +1704,9 @@ class ImprintRepository {
       // For each exam, we get the imprint data
       for (const e of exams) {
         try {
-          const exam = await Exam.findById(e._id).populate("corporateProjectId");
+          const exam = await Exam.findById(e._id).populate(
+            "corporateProjectId"
+          );
           if (exam && exam.corporateProjectId) {
             const confidenceIndex = await this.getConfidenceIndex(exam._id);
             if (confidenceIndex) {
@@ -1848,7 +1923,8 @@ class ImprintRepository {
       const WELLBEING_IMPRINT_ID = "68f63fe41ed06f37fa6247f3";
 
       // Only use profilId filter if this is the wellbeing imprint
-      const shouldFilterByProfil = imprintId === WELLBEING_IMPRINT_ID && profilId;
+      const shouldFilterByProfil =
+        imprintId === WELLBEING_IMPRINT_ID && profilId;
 
       // 2. Get root variables (those without a parent)
       const variables = await Variable.find({
@@ -1983,13 +2059,17 @@ class ImprintRepository {
                 );
 
                 // Collect all questions from leaves
-                allQuestions = updatedLeaves.flatMap((leafObj) => leafObj.questions);
+                allQuestions = updatedLeaves.flatMap(
+                  (leafObj) => leafObj.questions
+                );
 
                 // The child is finished if ALL its leaves are finished
                 finished = updatedLeaves.every((leaf) => leaf.finished);
               } else {
                 // This child is itself a leaf, so questions are directly on it
-                allQuestions = await getTranslatedQuestionForVariable(child._id);
+                allQuestions = await getTranslatedQuestionForVariable(
+                  child._id
+                );
                 finished = await isVariableEvaluated(child._id);
               }
 
@@ -2401,9 +2481,17 @@ class ImprintRepository {
         }
 
         // Get the CorporateProject to find the projectId
-        const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
-        if (!corporateProject || !corporateProject.projectId || corporateProject.projectId.length === 0) {
-          logger.warn(`No projectId found in corporateProject ${exam.corporateProjectId}`);
+        const corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        ).lean();
+        if (
+          !corporateProject ||
+          !corporateProject.projectId ||
+          corporateProject.projectId.length === 0
+        ) {
+          logger.warn(
+            `No projectId found in corporateProject ${exam.corporateProjectId}`
+          );
           throw new NoDataAvailableError();
         }
 
@@ -2572,9 +2660,17 @@ class ImprintRepository {
 
       if (exam && exam.corporateProjectId) {
         // Get the CorporateProject to find the projectId
-        const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
-        if (!corporateProject || !corporateProject.projectId || corporateProject.projectId.length === 0) {
-          logger.warn(`No projectId found in corporateProject ${exam.corporateProjectId}`);
+        const corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        ).lean();
+        if (
+          !corporateProject ||
+          !corporateProject.projectId ||
+          corporateProject.projectId.length === 0
+        ) {
+          logger.warn(
+            `No projectId found in corporateProject ${exam.corporateProjectId}`
+          );
           return resultData; // Return results even if we can't update programProject
         }
 
@@ -2672,7 +2768,8 @@ class ImprintRepository {
                 examWithUser.corporateProjectId.userOrganisationId &&
                 examWithUser.corporateProjectId.userOrganisationId.length > 0
               ) {
-                const userOrg = examWithUser.corporateProjectId.userOrganisationId[0];
+                const userOrg =
+                  examWithUser.corporateProjectId.userOrganisationId[0];
                 const user = userOrg.user_id;
                 logger.info(`User found: ${user ? user.email : "no email"}`);
 
@@ -2732,7 +2829,8 @@ class ImprintRepository {
               } else {
                 logger.warn(
                   `Exam user data incomplete: examWithUser=${!!examWithUser}, corporateProjectId=${!!examWithUser?.corporateProjectId}, userOrganisationId length=${
-                    examWithUser?.corporateProjectId?.userOrganisationId?.length || 0
+                    examWithUser?.corporateProjectId?.userOrganisationId
+                      ?.length || 0
                   }`
                 );
               }
@@ -2816,9 +2914,17 @@ class ImprintRepository {
         }
 
         // Get the CorporateProject to find the projectId
-        const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
-        if (!corporateProject || !corporateProject.projectId || corporateProject.projectId.length === 0) {
-          logger.warn(`No projectId found in corporateProject ${exam.corporateProjectId}`);
+        const corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        ).lean();
+        if (
+          !corporateProject ||
+          !corporateProject.projectId ||
+          corporateProject.projectId.length === 0
+        ) {
+          logger.warn(
+            `No projectId found in corporateProject ${exam.corporateProjectId}`
+          );
           throw new NoDataAvailableError();
         }
 
@@ -3010,9 +3116,17 @@ class ImprintRepository {
         }
 
         // Get the CorporateProject to find the projectId
-        const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
-        if (!corporateProject || !corporateProject.projectId || corporateProject.projectId.length === 0) {
-          logger.warn(`No projectId found in corporateProject ${exam.corporateProjectId}`);
+        const corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        ).lean();
+        if (
+          !corporateProject ||
+          !corporateProject.projectId ||
+          corporateProject.projectId.length === 0
+        ) {
+          logger.warn(
+            `No projectId found in corporateProject ${exam.corporateProjectId}`
+          );
           throw new NoDataAvailableError();
         }
 
@@ -3361,7 +3475,9 @@ class ImprintRepository {
       // Bootstrap fallback: if no completed exams, use the current exam
       let isBootstrap = false;
       if (allExams.length === 0) {
-        logger.warn(`No completed exams found, using current exam as bootstrap`);
+        logger.warn(
+          `No completed exams found, using current exam as bootstrap`
+        );
         const currentExam = await Exam.findById(examId).lean();
         if (!currentExam) {
           logger.error(`Current exam ${examId} not found`);
@@ -3496,20 +3612,23 @@ class ImprintRepository {
       // For the global index, use specific category determination with thresholds multiplied by 5
       const globalCategory = this.determineGlobalIndexCategory(globalIndex);
 
-      // 10. Update the score field in the Exam document
+      // 10. Update the score and status fields in the Exam document
       try {
-        // Use findByIdAndUpdate to update the exam score
+        // Use findByIdAndUpdate to update the exam score and mark as completed
         await Exam.findByIdAndUpdate(
           examId,
-          { score: globalIndex },
+          {
+            score: globalIndex,
+            status: "completed",
+          },
           { new: true }
         );
         logger.info(
-          `Updated score for exam ${examId} with value ${globalIndex}`
+          `Updated exam ${examId}: score=${globalIndex}, status=completed`
         );
       } catch (updateError) {
-        logger.warn(`Error updating exam score: ${updateError.message}`);
-        // We continue even if the score update fails
+        logger.warn(`Error updating exam: ${updateError.message}`);
+        // We continue even if the update fails
       }
 
       return {
@@ -3551,7 +3670,9 @@ class ImprintRepository {
       // Bootstrap fallback: if no completed exams, use the current exam
       let isBootstrap = false;
       if (allExams.length === 0) {
-        logger.warn(`No completed exams found, using current exam as bootstrap`);
+        logger.warn(
+          `No completed exams found, using current exam as bootstrap`
+        );
         const currentExam = await Exam.findById(examId).lean();
         if (!currentExam) {
           logger.error(`Current exam ${examId} not found`);
@@ -3735,9 +3856,9 @@ class ImprintRepository {
             ? corporateProject.userOrganisationId[0]
             : corporateProject.userOrganisationId;
 
-          userOrganisation = await UserOrganisation.findById(userOrgId).populate(
-            "user_id"
-          );
+          userOrganisation = await UserOrganisation.findById(
+            userOrgId
+          ).populate("user_id");
 
           if (userOrganisation && userOrganisation.user_id) {
             user = userOrganisation.user_id;
@@ -3921,10 +4042,14 @@ class ImprintRepository {
 
       // Extract the imprint name based on the language (isoCode)
       let imprintName = imprint.name;
-      if (typeof imprintName === 'object' && imprintName !== null) {
-        imprintName = imprintName[isoCode] || imprintName.en || imprintName.fr || 'Training Imprint';
+      if (typeof imprintName === "object" && imprintName !== null) {
+        imprintName =
+          imprintName[isoCode] ||
+          imprintName.en ||
+          imprintName.fr ||
+          "Training Imprint";
       }
-      console.log("description",imprint.description.en)
+      console.log("description", imprint.description.en);
       // Prepare data for the template by combining template data with specific certificate data
       const certificateData = {
         ...templateData,
@@ -3943,16 +4068,19 @@ class ImprintRepository {
         imprintType: imprint.type,
         awardedTo: "AWARDED TO",
         verificationTitle: "To verify the authenticity of this certificate",
-        additionalInfo:"Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform.",
-        evaluationText: "Given the assessment of" ,
+        additionalInfo:
+          "Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform.",
+        evaluationText: "Given the assessment of",
         category: category.toUpperCase(), // EXPLORER, BRONZE, SILVER, etc.
         score: score.toFixed(0),
         evaluationDate: Helper.formatDate(currentDate),
         // Decision date only for programs
         decisionText: programId ? "Given the decision of" : null,
-        decisionDate: programId ? Helper.formatDate(
-          new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
-        ) : null, // 2 days after evaluation
+        decisionDate: programId
+          ? Helper.formatDate(
+              new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
+            )
+          : null, // 2 days after evaluation
         expirationDate: Helper.formatDate(expirationDate),
         verificationCode: verificationCode,
       };
@@ -4404,12 +4532,13 @@ class ImprintRepository {
         // show or hide the auditor section
         showAuditor: hasAudits,
         // additional program information (multilingual)
-        additionalInfo:"Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform.",
+        additionalInfo:
+          "Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform.",
         description: program.description || "",
         objectives: program.generalObjectives || "",
         // translation for evaluation and decision section
-        evaluationText: "Given the assessment of" ,
-        decisionText: "Given the decision of" ,
+        evaluationText: "Given the assessment of",
+        decisionText: "Given the decision of",
       };
 
       // create directory for certificates if it doesn't exist
@@ -4654,7 +4783,11 @@ class ImprintRepository {
 
       // Default values if we don't find the data
       const projectName = project ? project.title : `Project ${examId}`;
-      const programName = program ? program.name : (isoCode === "en" ? "Default Program" : "Programme par défaut");
+      const programName = program
+        ? program.name
+        : isoCode === "en"
+        ? "Default Program"
+        : "Programme par défaut";
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}`
@@ -4678,7 +4811,10 @@ class ImprintRepository {
       );
 
       // Determine the category based on the global score
-      const category = this.determineGlobalIndexCategory(indexData.globalIndex, isoCode);
+      const category = this.determineGlobalIndexCategory(
+        indexData.globalIndex,
+        isoCode
+      );
 
       // Function to convert the new O-rating category to a CSS class
       const getCategoryClass = (category) => {
@@ -4854,8 +4990,12 @@ class ImprintRepository {
         (imprint) => {
           // Extract the name based on the language (isoCode)
           let imprintName = imprint.imprintName || imprint.name;
-          if (typeof imprintName === 'object' && imprintName !== null) {
-            imprintName = imprintName[isoCode] || imprintName.en || imprintName.fr || 'Unknown';
+          if (typeof imprintName === "object" && imprintName !== null) {
+            imprintName =
+              imprintName[isoCode] ||
+              imprintName.en ||
+              imprintName.fr ||
+              "Unknown";
           }
 
           return {
@@ -5242,8 +5382,16 @@ class ImprintRepository {
       }
 
       // Default values if we don't find the data
-      const projectName = project ? project.title : (isoCode === "en" ? `Project ${examId}` : `Projet ${examId}`);
-      const programName = program ? program.name : (isoCode === "en" ? "Individual Assessment" : "Évaluation individuelle");
+      const projectName = project
+        ? project.title
+        : isoCode === "en"
+        ? `Project ${examId}`
+        : `Projet ${examId}`;
+      const programName = program
+        ? program.name
+        : isoCode === "en"
+        ? "Individual Assessment"
+        : "Évaluation individuelle";
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}, Imprint: ${imprint.name}`
@@ -5424,8 +5572,9 @@ class ImprintRepository {
       // Convert the imprint score to percentage
       // Extract the name based on the language (isoCode)
       let imprintName = imprint.name;
-      if (typeof imprintName === 'object' && imprintName !== null) {
-        imprintName = imprintName[isoCode] || imprintName.en || imprintName.fr || 'Unknown';
+      if (typeof imprintName === "object" && imprintName !== null) {
+        imprintName =
+          imprintName[isoCode] || imprintName.en || imprintName.fr || "Unknown";
       }
 
       const imprintScoresWithPercentages = [
@@ -5556,7 +5705,7 @@ class ImprintRepository {
         confidenceLevelLabel: lang.confidence_level,
         givenEvaluation: lang.given_evaluation,
         givenDecision: lang.given_decision,
-        evaluationText: "Given the assessment of" ,
+        evaluationText: "Given the assessment of",
         companyProjectLabel: lang.program_project,
         // Imprint scores (formatted in percentage)
         imprintScores: imprintScoresWithPercentages,
@@ -5810,8 +5959,16 @@ class ImprintRepository {
       }
 
       // Default values if we don't find the data
-      const projectName = project ? project.title : (isoCode === "en" ? `Assessment ${examId}` : `Évaluation ${examId}`);
-      const programName = program ? program.name : (isoCode === "en" ? "Global Assessment" : "Évaluation globale");
+      const projectName = project
+        ? project.title
+        : isoCode === "en"
+        ? `Assessment ${examId}`
+        : `Évaluation ${examId}`;
+      const programName = program
+        ? program.name
+        : isoCode === "en"
+        ? "Global Assessment"
+        : "Évaluation globale";
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}`
@@ -5831,7 +5988,10 @@ class ImprintRepository {
       const indexData = await this.calculateGlobalPopulationIndex(examId);
 
       // Determine the category based on the global score
-      const category = this.determineGlobalIndexCategory(indexData.globalIndex, isoCode);
+      const category = this.determineGlobalIndexCategory(
+        indexData.globalIndex,
+        isoCode
+      );
 
       // Function to convert the new O-rating category to a CSS class
       const getCategoryClass = (category) => {
@@ -5975,8 +6135,12 @@ class ImprintRepository {
         (imprint) => {
           // Extract the name based on the language (isoCode)
           let imprintName = imprint.imprintName || imprint.name;
-          if (typeof imprintName === 'object' && imprintName !== null) {
-            imprintName = imprintName[isoCode] || imprintName.en || imprintName.fr || 'Unknown';
+          if (typeof imprintName === "object" && imprintName !== null) {
+            imprintName =
+              imprintName[isoCode] ||
+              imprintName.en ||
+              imprintName.fr ||
+              "Unknown";
           }
 
           return {

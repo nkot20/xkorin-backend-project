@@ -39,7 +39,7 @@ class AnswersController {
   async DebugExamCompletion(req, res) {
     try {
       const { examId } = req.params;
-      const isoCode = req.lang || "fr";
+      const isoCode = req.lang || "en";
       const response = await AnswerService.debugExamCompletion(examId, isoCode);
       res.status(200).json(response);
     } catch (error) {
