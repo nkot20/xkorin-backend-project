@@ -12,8 +12,6 @@ const PropositionTranslation = require("../models/PropositionTranslation");
 const Answer = require("../models/Answer");
 const Exam = require("../models/Exam");
 const Person = require("../models/Person");
-// Removing circular dependency
-// const examService = require("../services/ExamService");
 const companyService = require("../services/CompanyService");
 const subcategoryImprintRepository = require("../repositories/SubCategoryImprintRepository");
 const { ObjectId } = require("mongodb");
