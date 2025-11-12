@@ -4,7 +4,13 @@ const phaseTransitionService = require("../services/PhaseTransitionService");
 
 /**
  * Cron job to automatically process phase transitions
- * Runs daily at 02:00 AM
+ *
+ * NOTE: This job now serves as a FALLBACK mechanism.
+ * Primary updates are handled by the autoUpdateProgramStatuses middleware
+ * which updates programs in real-time when they are accessed.
+ *
+ * This job runs once daily at 02:00 AM to catch any programs that weren't
+ * accessed through the API (edge cases, archived programs, etc.)
  */
 class PhaseTransitionJob {
   constructor() {
@@ -12,7 +18,8 @@ class PhaseTransitionJob {
   }
 
   /**
-   * Start the cron job
+   * Start the cron job (FALLBACK mode)
+   * Runs daily at 2:00 AM as a safety net
    */
   start() {
     // Runs daily at 2:00 AM
@@ -29,7 +36,12 @@ class PhaseTransitionJob {
     );
 
     this.job.start();
-    logger.info("Phase transition cron job started - runs daily at 2:00 AM");
+    logger.info(
+      "Phase transition cron job started (FALLBACK mode) - runs daily at 2:00 AM"
+    );
+    logger.info(
+      "Primary updates are handled by autoUpdateProgramStatuses middleware"
+    );
   }
 
   /**
@@ -43,7 +55,8 @@ class PhaseTransitionJob {
   }
 
   /**
-   * Execute phase transitions manually
+   * Execute phase transitions manually (FALLBACK mode)
+   * Uses the new bulk fix method for better performance
    */
   async runPhaseTransitions() {
     if (this.isRunning) {
@@ -57,31 +70,51 @@ class PhaseTransitionJob {
     const startTime = new Date();
 
     try {
-      logger.info("Starting automated phase transition job");
+      logger.info("Starting automated phase transition job (FALLBACK mode)");
+      logger.info(
+        "This job catches programs that weren't updated by middleware"
+      );
 
-      const results =
-        await phaseTransitionService.processAllAutomaticTransitions();
-
-      const successCount = results.filter((r) => r.success).length;
-      const totalCount = results.length;
+      // Use the new bulk fix method instead of individual processing
+      const result =
+        await phaseTransitionService.fixAllProgramsInconsistencies();
 
       const duration = new Date() - startTime;
 
-      logger.info(`Phase transition job completed in ${duration}ms`, {
-        totalPrograms: totalCount,
-        successfulTransitions: successCount,
-        failedTransitions: totalCount - successCount,
-        duration: `${duration}ms`,
-      });
+      if (result.success) {
+        const {
+          totalProgramsScanned,
+          successfullyProcessed,
+          failed,
+          programsWithInconsistencies,
+          totalFixesApplied,
+        } = result.data.summary;
 
-      // Send notification in case of multiple failures
-      if (totalCount - successCount > 3) {
-        logger.error(
-          `Multiple phase transition failures detected: ${
-            totalCount - successCount
-          } out of ${totalCount} programs failed`
-        );
-        // Here we could add email notification to administrators
+        logger.info(`Phase transition job completed in ${duration}ms`, {
+          totalProgramsScanned,
+          successfullyProcessed,
+          failed,
+          programsWithInconsistencies,
+          totalFixesApplied,
+          duration: `${duration}ms`,
+        });
+
+        // Send notification in case of multiple failures
+        if (failed > 3) {
+          logger.error(
+            `Multiple phase transition failures detected: ${failed} out of ${totalProgramsScanned} programs failed`
+          );
+          // Here we could add email notification to administrators
+        }
+
+        // Log if no fixes were needed (programs are up to date via middleware)
+        if (totalFixesApplied === 0) {
+          logger.info(
+            "All programs already up to date (middleware is working correctly)"
+          );
+        }
+      } else {
+        logger.error(`Phase transition job failed: ${result.message}`);
       }
     } catch (error) {
       logger.error(`Critical error in phase transition job: ${error.message}`, {

@@ -1428,7 +1428,10 @@ class ProgramSetupController {
         // Process logo upload
         if (req.files.logoProgram && req.files.logoProgram.length > 0) {
           const logoFile = req.files.logoProgram[0];
-          logoProgram = `/${logoFile.path.replace(/\\/g, "/")}`;
+          logoProgram = `${process.env.API_URL}/${logoFile.path.replace(
+            /\\/g,
+            "/"
+          )}`;
           logger.info(`Logo uploaded: ${logoProgram}`);
         }
 
@@ -1438,8 +1441,12 @@ class ProgramSetupController {
           req.files.coordinatorSignature.length > 0
         ) {
           const signatureFile = req.files.coordinatorSignature[0];
-          coordinatorSignature = `/${signatureFile.path.replace(/\\/g, "/")}`;
-          logger.info(`Coordinator signature uploaded: ${coordinatorSignature}`);
+          coordinatorSignature = `${
+            process.env.API_URL
+          }/${signatureFile.path.replace(/\\/g, "/")}`;
+          logger.info(
+            `Coordinator signature uploaded: ${coordinatorSignature}`
+          );
         }
       }
 
@@ -1984,7 +1991,6 @@ class ProgramSetupController {
    */
   async getAllFieldTypesAndConditions(req, res) {
     try {
-  
       // Get all field types from StandardField model
       const StandardField = require("../models/StandardField");
       const fieldTypesFromSchema = StandardField.schema.path("type").enumValues;
@@ -1994,7 +2000,7 @@ class ProgramSetupController {
 
       // Build response with only the field types that exist in the schema
       const filteredConditions = {};
-      fieldTypesFromSchema.forEach(fieldType => {
+      fieldTypesFromSchema.forEach((fieldType) => {
         filteredConditions[fieldType] = conditionsByType[fieldType] || [];
       });
 

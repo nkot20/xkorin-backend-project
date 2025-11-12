@@ -140,12 +140,17 @@ const matchesQuery = (doc, query = {}) => {
     if (value && typeof value === "object") {
       if (value.$in && Array.isArray(value.$in)) {
         return value.$in.some((val) =>
-          doc[key]?.toString ? doc[key].toString() === val.toString() : doc[key] === val
+          doc[key]?.toString
+            ? doc[key].toString() === val.toString()
+            : doc[key] === val
         );
       }
     }
     if (doc[key] && typeof doc[key].toString === "function") {
-      return doc[key].toString() === (value && value.toString ? value.toString() : value);
+      return (
+        doc[key].toString() ===
+        (value && value.toString ? value.toString() : value)
+      );
     }
     return doc[key] === value;
   });
@@ -153,7 +158,6 @@ const matchesQuery = (doc, query = {}) => {
 
 const createModel = (name, schema, discriminatorValue = null) => {
   const Model = jest.fn().mockImplementation(function (doc = {}) {
-    console.log("MOCK MODEL INSTANTIATE", name);
     Object.assign(this, doc);
 
     if (discriminatorValue && !this.answerType) {
@@ -176,7 +180,8 @@ const createModel = (name, schema, discriminatorValue = null) => {
     return createChainableQuery(result);
   });
   Model.findOne = jest.fn().mockImplementation((query = {}) => {
-    const result = Model.__documents.find((doc) => matchesQuery(doc, query)) || null;
+    const result =
+      Model.__documents.find((doc) => matchesQuery(doc, query)) || null;
     return createChainableQuery(result);
   });
   Model.findById = jest.fn().mockImplementation((id) => {
@@ -227,18 +232,12 @@ const createModel = (name, schema, discriminatorValue = null) => {
     .fn()
     .mockResolvedValue({ docs: [], totalDocs: 0 });
   Model.populate = jest.fn();
-  Model.discriminator = jest
-    .fn()
-    .mockImplementation((discName, discSchema) => {
-      if (!modelMocks[discName]) {
-        modelMocks[discName] = createModel(
-          discName,
-          discSchema,
-          discName
-        );
-      }
-      return modelMocks[discName];
-    });
+  Model.discriminator = jest.fn().mockImplementation((discName, discSchema) => {
+    if (!modelMocks[discName]) {
+      modelMocks[discName] = createModel(discName, discSchema, discName);
+    }
+    return modelMocks[discName];
+  });
 
   if (schema && schema.statics) {
     Object.assign(Model, schema.statics);
