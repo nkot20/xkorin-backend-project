@@ -3890,8 +3890,22 @@ class ImprintRepository {
       // utility to load an image from a file
       const loadImageFromFile = (path) => {
         try {
-          if (fs.existsSync(path)) {
-            return fs.readFileSync(path, "base64");
+          // Normalize path to absolute if it's relative
+          let absolutePath = path;
+          if (!path.startsWith("/") && !path.includes(":\\")) {
+            // Remove leading ./ if present
+            const cleanPath = path.replace(/^\.\//, "");
+            absolutePath = `${process.cwd()}/${cleanPath}`;
+          }
+
+          logger.info(`Attempting to load image from: ${absolutePath}`);
+
+          if (fs.existsSync(absolutePath)) {
+            const imageData = fs.readFileSync(absolutePath, "base64");
+            logger.info(`Successfully loaded image from: ${absolutePath}`);
+            return imageData;
+          } else {
+            logger.warn(`Image file not found: ${absolutePath}`);
           }
         } catch (error) {
           logger.error(
@@ -4033,10 +4047,9 @@ class ImprintRepository {
 
       // Convert date objects to formatted strings
       const currentDate = new Date();
-      const expirationDate = Helper.addYearsToDate(
-        currentDate,
-        templateData.certificationPeriod || 12
-      );
+      // Set expiration date to 3 months after evaluation date
+      const expirationDate = new Date(currentDate);
+      expirationDate.setMonth(expirationDate.getMonth() + 3);
 
       // Extract the imprint name based on the language (isoCode)
       let imprintName = imprint.name;
@@ -4047,11 +4060,28 @@ class ImprintRepository {
           imprintName.fr ||
           "Training Imprint";
       }
-      console.log("description", imprint.description.en);
+
+      // Ensure xkorinLogo is loaded with ultimate fallback
+      let finalXkorinLogo = xkorinLogo || templateData.xkorinLogo;
+      if (!finalXkorinLogo) {
+        logger.warn("xkorinLogo not found, attempting final fallback");
+        const fallbackPath = `${process.cwd()}/public/logos/xkorin.png`;
+        try {
+          if (fs.existsSync(fallbackPath)) {
+            finalXkorinLogo = fs.readFileSync(fallbackPath, "base64");
+            logger.info("xkorinLogo loaded successfully from fallback path");
+          } else {
+            logger.error(`Fallback xkorin logo not found at: ${fallbackPath}`);
+          }
+        } catch (error) {
+          logger.error(`Failed to load fallback xkorin logo: ${error.message}`);
+        }
+      }
+
       // Prepare data for the template by combining template data with specific certificate data
       const certificateData = {
         ...templateData,
-        xkorinLogo: xkorinLogo || templateData.xkorinLogo,
+        xkorinLogo: finalXkorinLogo,
         mainLogo: templateData.mainLogo || "",
         partnerLogo: partnerLogo || templateData.partnerLogo,
         bandImage: bandImage || templateData.bandImage,
@@ -4383,6 +4413,23 @@ class ImprintRepository {
 
       // Load default images
       let xkorinLogo = loadImageFromFile("./public/logos/xkorin.png") || "";
+
+      // Ultimate fallback for xkorinLogo
+      if (!xkorinLogo) {
+        logger.warn("xkorinLogo not found, attempting final fallback");
+        const fallbackPath = `${process.cwd()}/public/logos/xkorin.png`;
+        try {
+          if (fs.existsSync(fallbackPath)) {
+            xkorinLogo = fs.readFileSync(fallbackPath, "base64");
+            logger.info("xkorinLogo loaded successfully from fallback path");
+          } else {
+            logger.error(`Fallback xkorin logo not found at: ${fallbackPath}`);
+          }
+        } catch (error) {
+          logger.error(`Failed to load fallback xkorin logo: ${error.message}`);
+        }
+      }
+
       let partnerLogo =
         loadImageFromFile("./public/logos/main_humanbet.png") || "";
       let bandImage = loadImageFromFile("./public/templates/bande.png") || "";
@@ -4850,8 +4897,22 @@ class ImprintRepository {
       // Utility function to load an image from a file
       const loadImageFromFile = (path) => {
         try {
-          if (fs.existsSync(path)) {
-            return fs.readFileSync(path, "base64");
+          // Normalize path to absolute if it's relative
+          let absolutePath = path;
+          if (!path.startsWith("/") && !path.includes(":\\")) {
+            // Remove leading ./ if present
+            const cleanPath = path.replace(/^\.\//, "");
+            absolutePath = `${process.cwd()}/${cleanPath}`;
+          }
+
+          logger.info(`Attempting to load image from: ${absolutePath}`);
+
+          if (fs.existsSync(absolutePath)) {
+            const imageData = fs.readFileSync(absolutePath, "base64");
+            logger.info(`Successfully loaded image from: ${absolutePath}`);
+            return imageData;
+          } else {
+            logger.warn(`Image file not found: ${absolutePath}`);
           }
         } catch (error) {
           logger.error(`Error loading image ${path}: ${error.message}`);
@@ -4861,6 +4922,23 @@ class ImprintRepository {
 
       // Load default images
       let xkorinLogo = loadImageFromFile("./public/logos/xkorin.png") || "";
+
+      // Ultimate fallback for xkorinLogo
+      if (!xkorinLogo) {
+        logger.warn("xkorinLogo not found, attempting final fallback");
+        const fallbackPath = `${process.cwd()}/public/logos/xkorin.png`;
+        try {
+          if (fs.existsSync(fallbackPath)) {
+            xkorinLogo = fs.readFileSync(fallbackPath, "base64");
+            logger.info("xkorinLogo loaded successfully from fallback path");
+          } else {
+            logger.error(`Fallback xkorin logo not found at: ${fallbackPath}`);
+          }
+        } catch (error) {
+          logger.error(`Failed to load fallback xkorin logo: ${error.message}`);
+        }
+      }
+
       let partnerLogo = "";
       let bandImage = loadImageFromFile("./public/templates/bande.png") || "";
       let patternHumanBet = loadImageFromFile(
@@ -5465,8 +5543,22 @@ class ImprintRepository {
       // Utility function to load an image from a file
       const loadImageFromFile = (path) => {
         try {
-          if (fs.existsSync(path)) {
-            return fs.readFileSync(path, "base64");
+          // Normalize path to absolute if it's relative
+          let absolutePath = path;
+          if (!path.startsWith("/") && !path.includes(":\\")) {
+            // Remove leading ./ if present
+            const cleanPath = path.replace(/^\.\//, "");
+            absolutePath = `${process.cwd()}/${cleanPath}`;
+          }
+
+          logger.info(`Attempting to load image from: ${absolutePath}`);
+
+          if (fs.existsSync(absolutePath)) {
+            const imageData = fs.readFileSync(absolutePath, "base64");
+            logger.info(`Successfully loaded image from: ${absolutePath}`);
+            return imageData;
+          } else {
+            logger.warn(`Image file not found: ${absolutePath}`);
           }
         } catch (error) {
           logger.error(`Error loading image ${path}: ${error.message}`);
@@ -5476,6 +5568,23 @@ class ImprintRepository {
 
       // Load default images
       let xkorinLogo = loadImageFromFile("./public/logos/xkorin.png") || "";
+
+      // Ultimate fallback for xkorinLogo
+      if (!xkorinLogo) {
+        logger.warn("xkorinLogo not found, attempting final fallback");
+        const fallbackPath = `${process.cwd()}/public/logos/xkorin.png`;
+        try {
+          if (fs.existsSync(fallbackPath)) {
+            xkorinLogo = fs.readFileSync(fallbackPath, "base64");
+            logger.info("xkorinLogo loaded successfully from fallback path");
+          } else {
+            logger.error(`Fallback xkorin logo not found at: ${fallbackPath}`);
+          }
+        } catch (error) {
+          logger.error(`Failed to load fallback xkorin logo: ${error.message}`);
+        }
+      }
+
       let partnerLogo = "";
       let bandImage = loadImageFromFile("./public/templates/bande.png") || "";
       let patternHumanBet = loadImageFromFile(
@@ -5696,7 +5805,7 @@ class ImprintRepository {
         companyProject: `${programName} / ${projectName}`,
         // Translations
         awardedTo: lang.awarded_to,
-        validity: lang.validity,
+        validity: "VALID UNTIL",
         verificationTitle: lang.verification_title,
         confidenceTitle: lang.confidence_title,
         imprintsSummary: lang.imprints_summary,
@@ -6027,8 +6136,22 @@ class ImprintRepository {
       // Utility function to load an image from a file
       const loadImageFromFile = (path) => {
         try {
-          if (fs.existsSync(path)) {
-            return fs.readFileSync(path, "base64");
+          // Normalize path to absolute if it's relative
+          let absolutePath = path;
+          if (!path.startsWith("/") && !path.includes(":\\")) {
+            // Remove leading ./ if present
+            const cleanPath = path.replace(/^\.\//, "");
+            absolutePath = `${process.cwd()}/${cleanPath}`;
+          }
+
+          logger.info(`Attempting to load image from: ${absolutePath}`);
+
+          if (fs.existsSync(absolutePath)) {
+            const imageData = fs.readFileSync(absolutePath, "base64");
+            logger.info(`Successfully loaded image from: ${absolutePath}`);
+            return imageData;
+          } else {
+            logger.warn(`Image file not found: ${absolutePath}`);
           }
         } catch (error) {
           logger.error(`Error loading image ${path}: ${error.message}`);
@@ -6037,7 +6160,24 @@ class ImprintRepository {
       };
 
       // Load default images
-      let xkorinLogo = loadImageFromFile("./public/logos/xkorin.png") || "";
+      let xkorinLogo = loadImageFromFile("./public/logos/xkorin.png");
+
+      // Ultimate fallback for xkorinLogo
+      if (!xkorinLogo) {
+        logger.warn("xkorinLogo not found, attempting final fallback");
+        const fallbackPath = `${process.cwd()}/public/logos/xkorin.png`;
+        try {
+          if (fs.existsSync(fallbackPath)) {
+            xkorinLogo = fs.readFileSync(fallbackPath, "base64");
+            logger.info("xkorinLogo loaded successfully from fallback path");
+          } else {
+            logger.error(`Fallback xkorin logo not found at: ${fallbackPath}`);
+          }
+        } catch (error) {
+          logger.error(`Failed to load fallback xkorin logo: ${error.message}`);
+        }
+      }
+
       let partnerLogo = "";
       let bandImage = loadImageFromFile("./public/templates/bande.png") || "";
       let patternHumanBet = loadImageFromFile(
@@ -6265,7 +6405,7 @@ class ImprintRepository {
         companyProject: `${programName} / ${projectName}`,
         // Translations
         awardedTo: lang.awarded_to,
-        validity: lang.validity,
+        validity: "VALID UNTIL",
         verificationTitle: lang.verification_title,
         confidenceTitle: lang.confidence_title,
         imprintsSummary: lang.imprints_summary,
@@ -6326,7 +6466,7 @@ class ImprintRepository {
       if (certificateData.xkorinLogo) {
         modifiedTemplate = replaceImageInTemplate(
           modifiedTemplate,
-          'src="/xkorin.PNG"',
+          'src="/xkorin.png"',
           certificateData.xkorinLogo
         );
       }
@@ -6368,7 +6508,7 @@ class ImprintRepository {
       if (certificateData.xkorinLogo) {
         modifiedTemplate = replaceImageInTemplate(
           modifiedTemplate,
-          'src="/logo192.png"',
+          'src="/xkorin.png.png"',
           certificateData.xkorinLogo
         );
       }
