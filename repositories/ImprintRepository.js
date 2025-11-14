@@ -4060,7 +4060,6 @@ class ImprintRepository {
           imprintName.fr ||
           "Training Imprint";
       }
-      console.log("description", imprint.description.en);
 
       // Ensure xkorinLogo is loaded with ultimate fallback
       let finalXkorinLogo = xkorinLogo || templateData.xkorinLogo;
