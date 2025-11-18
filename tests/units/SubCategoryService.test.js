@@ -57,29 +57,82 @@ describe('SubCategoryService', () => {
     });
 
     describe('getAllSubCategoriesWithTranslations', () => {
-        it('should return all subcategories with translations', async () => {
-            const subCategories = [{ _id: 'subCategory123', label: 'Label' }];
-            const translations = [
-                { subcategoryId: 'subCategory123', label: 'English Label' },
-                { subcategoryId: 'subCategory123', label: 'French Label' }
-            ];
+        it('should return all subcategories with translations in English', async () => {
+            const subCategories = [{
+                _id: 'subCategory123',
+                fr: 'Label Français',
+                en: 'English Label',
+                categoryId: 'category123',
+                profilId: 'profil123',
+                toObject: function() {
+                    const { toObject, ...rest } = this;
+                    return rest;
+                }
+            }];
+            const mockCategory = { _id: 'category123', type: 'company' };
 
             SubCategoryRepository.findAllSubCategories.mockResolvedValue(subCategories);
-            SubCategoryRepository.findSubCategoryTranslations.mockResolvedValue(translations);
+            SubCategoryRepository.findCategoryById.mockResolvedValue(mockCategory);
 
-            const result = await SubCategoryService.getAllSubCategoriesWithTranslations();
+            const result = await SubCategoryService.getAllSubCategoriesWithTranslations('en');
 
             expect(SubCategoryRepository.findAllSubCategories).toHaveBeenCalled();
-            expect(SubCategoryRepository.findSubCategoryTranslations).toHaveBeenCalledWith('subCategory123');
+            expect(SubCategoryRepository.findCategoryById).toHaveBeenCalledWith('category123');
             expect(result).toEqual([
-                { subCategory: subCategories[0], translation: 'English Label / French Label' }
+                {
+                    subcategory: {
+                        _id: 'subCategory123',
+                        fr: 'Label Français',
+                        en: 'English Label',
+                        categoryId: 'category123',
+                        profilId: 'profil123',
+                        role: [3, 4]
+                    },
+                    translation: 'English Label'
+                }
+            ]);
+        });
+
+        it('should return all subcategories with translations in French', async () => {
+            const subCategories = [{
+                _id: 'subCategory123',
+                fr: 'Label Français',
+                en: 'English Label',
+                categoryId: 'category123',
+                profilId: 'profil123',
+                toObject: function() {
+                    const { toObject, ...rest } = this;
+                    return rest;
+                }
+            }];
+            const mockCategory = { _id: 'category123', type: 'institution' };
+
+            SubCategoryRepository.findAllSubCategories.mockResolvedValue(subCategories);
+            SubCategoryRepository.findCategoryById.mockResolvedValue(mockCategory);
+
+            const result = await SubCategoryService.getAllSubCategoriesWithTranslations('fr');
+
+            expect(SubCategoryRepository.findAllSubCategories).toHaveBeenCalled();
+            expect(SubCategoryRepository.findCategoryById).toHaveBeenCalledWith('category123');
+            expect(result).toEqual([
+                {
+                    subcategory: {
+                        _id: 'subCategory123',
+                        fr: 'Label Français',
+                        en: 'English Label',
+                        categoryId: 'category123',
+                        profilId: 'profil123',
+                        role: [5]
+                    },
+                    translation: 'Label Français'
+                }
             ]);
         });
 
         it('should throw error if an error occurs while retrieving subcategories', async () => {
             SubCategoryRepository.findAllSubCategories.mockRejectedValue(new Error('Database error'));
 
-            await expect(SubCategoryService.getAllSubCategoriesWithTranslations())
+            await expect(SubCategoryService.getAllSubCategoriesWithTranslations('en'))
                 .rejects
                 .toThrow('Database error');
         });
@@ -90,7 +143,68 @@ describe('SubCategoryService', () => {
             const isoCode = 'en';
             const idCategory = 'category123';
             const language = { _id: 'language123', isoCode: 'en' };
-            const subCategories = [{ _id: 'subCategory123', label: 'Default Label' }];
+            const subCategories = [{
+                _id: 'subCategory123',
+                label: 'Default Label',
+                profilId: 'profil123'
+            }];
+            const translation = { label: 'Translated Label' };
+            const mockProfil = { _id: 'profil123', fr: 'Profil FR', en: 'Profile EN' };
+
+            SubCategoryRepository.findLanguageByIsoCode.mockResolvedValue(language);
+            SubCategoryRepository.findSubCategoriesByCategoryId.mockResolvedValue(subCategories);
+            SubCategoryRepository.findSubCategoryTranslation.mockResolvedValue(translation);
+            SubCategoryRepository.findProfilById.mockResolvedValue(mockProfil);
+
+            const result = await SubCategoryService.getAllSubCategoriesByLanguageAndCategory(isoCode, idCategory);
+
+            expect(SubCategoryRepository.findLanguageByIsoCode).toHaveBeenCalledWith('en');
+            expect(SubCategoryRepository.findSubCategoriesByCategoryId).toHaveBeenCalledWith(idCategory);
+            expect(SubCategoryRepository.findSubCategoryTranslation).toHaveBeenCalledWith('subCategory123', 'language123');
+            expect(SubCategoryRepository.findProfilById).toHaveBeenCalledWith('profil123');
+            expect(result).toEqual([{
+                _id: 'subCategory123',
+                label: 'Translated Label',
+                profil: mockProfil,
+                profilId: 'profil123'
+            }]);
+        });
+
+        it('should return default label if no translation is found', async () => {
+            const isoCode = 'en';
+            const idCategory = 'category123';
+            const language = { _id: 'language123', isoCode: 'en' };
+            const subCategories = [{
+                _id: 'subCategory123',
+                label: 'Default Label',
+                profilId: 'profil123'
+            }];
+            const mockProfil = { _id: 'profil123', fr: 'Profil FR', en: 'Profile EN' };
+
+            SubCategoryRepository.findLanguageByIsoCode.mockResolvedValue(language);
+            SubCategoryRepository.findSubCategoriesByCategoryId.mockResolvedValue(subCategories);
+            SubCategoryRepository.findSubCategoryTranslation.mockResolvedValue(null);
+            SubCategoryRepository.findProfilById.mockResolvedValue(mockProfil);
+
+            const result = await SubCategoryService.getAllSubCategoriesByLanguageAndCategory(isoCode, idCategory);
+
+            expect(result).toEqual([{
+                _id: 'subCategory123',
+                label: 'Default Label',
+                profil: mockProfil,
+                profilId: 'profil123'
+            }]);
+        });
+
+        it('should return null profil if no profilId exists', async () => {
+            const isoCode = 'en';
+            const idCategory = 'category123';
+            const language = { _id: 'language123', isoCode: 'en' };
+            const subCategories = [{
+                _id: 'subCategory123',
+                label: 'Default Label',
+                profilId: null
+            }];
             const translation = { label: 'Translated Label' };
 
             SubCategoryRepository.findLanguageByIsoCode.mockResolvedValue(language);
@@ -99,25 +213,13 @@ describe('SubCategoryService', () => {
 
             const result = await SubCategoryService.getAllSubCategoriesByLanguageAndCategory(isoCode, idCategory);
 
-            expect(SubCategoryRepository.findLanguageByIsoCode).toHaveBeenCalledWith('en');
-            expect(SubCategoryRepository.findSubCategoriesByCategoryId).toHaveBeenCalledWith(idCategory);
-            expect(SubCategoryRepository.findSubCategoryTranslation).toHaveBeenCalledWith('subCategory123', 'language123');
-            expect(result).toEqual([{ _id: 'subCategory123', label: 'Translated Label' }]);
-        });
-
-        it('should return default label if no translation is found', async () => {
-            const isoCode = 'en';
-            const idCategory = 'category123';
-            const language = { _id: 'language123', isoCode: 'en' };
-            const subCategories = [{ _id: 'subCategory123', label: 'Default Label' }];
-
-            SubCategoryRepository.findLanguageByIsoCode.mockResolvedValue(language);
-            SubCategoryRepository.findSubCategoriesByCategoryId.mockResolvedValue(subCategories);
-            SubCategoryRepository.findSubCategoryTranslation.mockResolvedValue(null);
-
-            const result = await SubCategoryService.getAllSubCategoriesByLanguageAndCategory(isoCode, idCategory);
-
-            expect(result).toEqual([{ _id: 'subCategory123', label: 'Default Label' }]);
+            expect(SubCategoryRepository.findProfilById).not.toHaveBeenCalled();
+            expect(result).toEqual([{
+                _id: 'subCategory123',
+                label: 'Translated Label',
+                profil: null,
+                profilId: null
+            }]);
         });
 
         it('should throw error if an error occurs while retrieving subcategories by language and category', async () => {
