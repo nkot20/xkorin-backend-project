@@ -50,11 +50,11 @@ class SubCategoryService {
       const response = [];
 
       for (const subCategory of subCategories) {
-        // Récupérer la traduction selon la langue demandée
-        // Utiliser les champs fr/en du modèle SubCategory
+        // Get translation based on requested language 
+        // Use the fr/en fields from SubCategory model
         const translationText = lang === 'fr' ? subCategory.fr : subCategory.en;
 
-        // Récupérer la catégorie pour déterminer le rôle
+        // Get role based on category type
         let role = [];
         if (subCategory.categoryId) {
           const category = await SubCategoryRepository.findCategoryById(subCategory.categoryId);
@@ -67,7 +67,7 @@ class SubCategoryService {
           }
         }
 
-        // Préparer l'objet subcategory avec profilId et role
+        // Prepare subcategory object with profilId and role
         const subcategoryObj = subCategory.toObject ? subCategory.toObject() : subCategory;
         const subcategoryWithExtras = {
           ...subcategoryObj,
@@ -137,7 +137,7 @@ class SubCategoryService {
             language._id
           );
 
-          // Récupérer le profil si profilId existe
+          // Get profil if profilId exists
           let profil = null;
           if (subCategory.profilId) {
             profil = await SubCategoryRepository.findProfilById(subCategory.profilId);
