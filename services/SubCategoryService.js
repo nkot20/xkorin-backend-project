@@ -44,18 +44,41 @@ class SubCategoryService {
     }
   }
 
-  async getAllSubCategoriesWithTranslations() {
+  async getAllSubCategoriesWithTranslations(lang = 'en') {
     try {
       const subCategories = await SubCategoryRepository.findAllSubCategories();
       const response = [];
 
       for (const subCategory of subCategories) {
-        const translations =
-          await SubCategoryRepository.findSubCategoryTranslations(
-            subCategory._id
-          );
-        const translationText = translations.map((t) => t.label).join(" / ");
-        response.push({ subCategory, translation: translationText });
+        // Get translation based on requested language 
+        // Use the fr/en fields from SubCategory model
+        const translationText = lang === 'fr' ? subCategory.fr : subCategory.en;
+
+        // Get role based on category type
+        let role = [];
+        if (subCategory.categoryId) {
+          const category = await SubCategoryRepository.findCategoryById(subCategory.categoryId);
+          if (category) {
+            if (category.type === 'company') {
+              role = [3, 4];
+            } else if (category.type === 'institution') {
+              role = [5];
+            }
+          }
+        }
+
+        // Prepare subcategory object with profilId and role
+        const subcategoryObj = subCategory.toObject ? subCategory.toObject() : subCategory;
+        const subcategoryWithExtras = {
+          ...subcategoryObj,
+          profilId: subCategory.profilId,
+          role: role
+        };
+
+        response.push({
+          subcategory: subcategoryWithExtras,
+          translation: translationText
+        });
       }
 
       return response;
@@ -114,9 +137,17 @@ class SubCategoryService {
             language._id
           );
 
+          // Get profil if profilId exists
+          let profil = null;
+          if (subCategory.profilId) {
+            profil = await SubCategoryRepository.findProfilById(subCategory.profilId);
+          }
+
           return {
             _id: subCategory._id,
             label: translation ? translation.label : subCategory.label,
+            profil: profil,
+            profilId: subCategory.profilId
           };
         })
       );

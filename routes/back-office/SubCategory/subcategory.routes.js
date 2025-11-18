@@ -29,8 +29,8 @@ router.post(
 router.get(
     '/',
     asyncHandler(async (req, res) => {
-        const response = await subCategoryService.getAllSubCategoriesWithTranslations();
-        res.status(200).json(response);
+        const response = await subCategoryService.getAllSubCategoriesWithTranslations(req.lang);
+        res.status(200).send(response);
     })
 );
 
