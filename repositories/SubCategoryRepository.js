@@ -2,6 +2,8 @@
 const SubCategory = require('../models/SubCategory');
 const SubCategoryTranslation = require('../models/SubCategoryTranslation');
 const Language = require('../models/Language');
+const Profil = require('../models/Profil');
+const Category = require('../models/Category');
 const logger = require('../logger');
 const GeneralInternalServerError = require('../exceptions/GeneralInternalServerError');
 
@@ -66,6 +68,24 @@ class SubCategoryRepository {
         } catch (error) {
             logger.error("Error finding subcategory translation: ", error);
             throw error;
+        }
+    }
+
+    async findProfilById(profilId) {
+        try {
+            return await Profil.findById(profilId);
+        } catch (error) {
+            logger.error("Error finding profil: ", error);
+            throw new GeneralInternalServerError();
+        }
+    }
+
+    async findCategoryById(categoryId) {
+        try {
+            return await Category.findById(categoryId);
+        } catch (error) {
+            logger.error("Error finding category: ", error);
+            throw new GeneralInternalServerError();
         }
     }
 }

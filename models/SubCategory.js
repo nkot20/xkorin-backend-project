@@ -13,6 +13,7 @@ const SubCategorySchema = new mongoose.Schema(
       type: String,
     },
     categoryId: { type: mongoose.Schema.Types.ObjectId, ref: "categories" },
+    profilId: { type: mongoose.Schema.Types.ObjectId, ref: "profil" },
   },
   { timestamps: true }
 );
