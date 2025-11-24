@@ -491,9 +491,7 @@ class PhaseTransitionService {
       if (program.status !== "In progress") {
         program.status = "In progress";
         await program.save();
-        logger.info(
-          `Program ${programId} status updated to IN_PROGRESS`
-        );
+        logger.info(`Program ${programId} status updated to IN_PROGRESS`);
       }
 
       // 7. Find all ProgramProjects for this program
@@ -1205,6 +1203,463 @@ class PhaseTransitionService {
       }
 
       throw new PreselectionFetchError(programId, error);
+    }
+  }
+
+  /**
+   * Fix inconsistent step statuses based on program status and dates
+   * This ensures that step statuses align with program status and current date
+   *
+   * Rules:
+   * - If program is "Open" and within candidature period → candidature step should be "pending_action"
+   * - If program is "In progress" and candidature end date passed → candidature step should be "completed"
+   * - All past steps should be marked as "completed"
+   * - Current step (based on date) should be "pending_action"
+   *
+   * @param {String} programId - Program ID
+   * @returns {Promise<Object>} Fix result
+   */
+  async fixStepStatusInconsistencies(programId) {
+    try {
+      logger.info(
+        `Fixing step status inconsistencies for program ${programId}`
+      );
+
+      // 1. Get program
+      const Program = require("../models/Program");
+      const program = await Program.findById(programId);
+
+      if (!program) {
+        return { success: false, message: "Program not found" };
+      }
+
+      // 2. Get all program steps
+      const programSteps = await ProgramStep.find({ programId })
+        .populate("step")
+        .sort({ startDate: 1 });
+
+      if (!programSteps || programSteps.length === 0) {
+        return {
+          success: false,
+          message: "No program steps found",
+        };
+      }
+
+      const now = new Date();
+      const fixes = [];
+
+      // 3. Analyze and fix each step
+      for (const programStep of programSteps) {
+        const stepStartDate = new Date(programStep.startDate);
+        const stepEndDate = new Date(programStep.endDate);
+        const currentStatus = programStep.statut;
+        let expectedStatus = currentStatus;
+        let reason = "";
+
+        // Determine expected status based on dates and program status
+        if (now < stepStartDate) {
+          // Step hasn't started yet
+          expectedStatus = "pending";
+          reason = "Step start date is in the future";
+        } else if (now >= stepStartDate && now <= stepEndDate) {
+          // Step is currently active
+          if (program.status === "Open" || program.status === "In progress") {
+            expectedStatus = "pending_action";
+            reason =
+              "Step is within active period and program is open/in progress";
+          }
+        } else if (now > stepEndDate) {
+          // Step has ended
+          if (
+            program.status === "In progress" ||
+            program.status === "Closed" ||
+            program.status === "Finished"
+          ) {
+            expectedStatus = "completed";
+            reason =
+              "Step end date has passed and program is in progress/closed/finished";
+          }
+        }
+
+        // Fix if status doesn't match expected
+        if (currentStatus !== expectedStatus) {
+          // Use findByIdAndUpdate to ensure the update is persisted
+          await ProgramStep.findByIdAndUpdate(
+            programStep._id,
+            { statut: expectedStatus }, // ✅ Use 'statut' (French field name)
+            { new: true }
+          );
+
+          fixes.push({
+            stepId: programStep._id,
+            stepName: programStep.step?.name || "Unknown",
+            previousStatus: currentStatus,
+            newStatus: expectedStatus,
+            reason,
+            startDate: stepStartDate,
+            endDate: stepEndDate,
+          });
+
+          logger.info(
+            `Fixed step ${programStep.step?.name}: ${currentStatus} → ${expectedStatus}`
+          );
+        }
+      }
+
+      // 4. Special handling: Update program status if needed
+      // If all candidature steps are completed and program is still "Open", transition to "In progress"
+      const candidatureSteps = programSteps.filter((ps) =>
+        ps.step?.name?.match(/candidature|application/i)
+      );
+
+      if (
+        program.status === "Open" &&
+        candidatureSteps.length > 0 &&
+        candidatureSteps.every((cs) => new Date(cs.endDate) < now)
+      ) {
+        // Use findByIdAndUpdate to ensure the update is persisted
+        await Program.findByIdAndUpdate(
+          programId,
+          { status: "In progress" },
+          { new: true }
+        );
+
+        fixes.push({
+          type: "program_status",
+          previousStatus: "Open",
+          newStatus: "In progress",
+          reason: "All candidature steps have ended",
+        });
+
+        logger.info(`Updated program status: Open → In progress`);
+      }
+
+      return {
+        success: true,
+        message: `Fixed ${fixes.length} status inconsistencies`,
+        data: {
+          programId,
+          programStatus: program.status,
+          totalSteps: programSteps.length,
+          fixesApplied: fixes.length,
+          fixes,
+        },
+      };
+    } catch (error) {
+      logger.error(
+        `Error fixing step status inconsistencies: ${error.message}`
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Fix step status inconsistencies for ALL active programs
+   * This will scan all programs with status "Open" or "In progress" and fix any inconsistencies
+   * @returns {Promise<Object>} Bulk fix result with summary
+   */
+  async fixAllProgramsInconsistencies() {
+    try {
+      logger.info("Starting bulk fix for all programs with inconsistencies");
+
+      const Program = require("../models/Program");
+      const { ProgramStatus } = require("../utils/enum");
+
+      // 1. Get all active programs (Open or In progress)
+      const programs = await Program.find({
+        status: { $in: [ProgramStatus.OPEN, "In progress"] },
+        archived: { $ne: true },
+      }).select("_id name status");
+
+      if (!programs || programs.length === 0) {
+        return {
+          success: false,
+          message: "No active programs found",
+        };
+      }
+
+      logger.info(`Found ${programs.length} active programs to check`);
+
+      // 2. Process each program
+      const results = await Promise.allSettled(
+        programs.map(async (program) => {
+          try {
+            const fixResult = await this.fixStepStatusInconsistencies(
+              program._id.toString()
+            );
+
+            return {
+              programId: program._id,
+              programName: program.name,
+              programStatus: program.status,
+              success: fixResult.success,
+              fixesApplied: fixResult.data?.fixesApplied || 0,
+              fixes: fixResult.data?.fixes || [],
+              message: fixResult.message,
+            };
+          } catch (error) {
+            logger.error(
+              `Error fixing program ${program._id}: ${error.message}`
+            );
+            return {
+              programId: program._id,
+              programName: program.name,
+              success: false,
+              error: error.message,
+            };
+          }
+        })
+      );
+
+      // 3. Compile statistics
+      const allResults = results.map((r) =>
+        r.status === "fulfilled" ? r.value : r.reason
+      );
+
+      const successfulPrograms = allResults.filter((r) => r.success === true);
+      const failedPrograms = allResults.filter((r) => r.success === false);
+      const programsWithFixes = successfulPrograms.filter(
+        (r) => r.fixesApplied > 0
+      );
+      const totalFixesApplied = successfulPrograms.reduce(
+        (sum, r) => sum + (r.fixesApplied || 0),
+        0
+      );
+
+      logger.info(
+        `Bulk fix completed: ${successfulPrograms.length}/${programs.length} programs processed, ${totalFixesApplied} total fixes applied`
+      );
+
+      return {
+        success: true,
+        message: `Fixed inconsistencies in ${programsWithFixes.length} programs out of ${programs.length} active programs`,
+        data: {
+          summary: {
+            totalProgramsScanned: programs.length,
+            successfullyProcessed: successfulPrograms.length,
+            failed: failedPrograms.length,
+            programsWithInconsistencies: programsWithFixes.length,
+            programsAlreadyConsistent:
+              successfulPrograms.length - programsWithFixes.length,
+            totalFixesApplied,
+          },
+          programsWithFixes: programsWithFixes.map((p) => ({
+            programId: p.programId,
+            programName: p.programName,
+            programStatus: p.programStatus,
+            fixesApplied: p.fixesApplied,
+          })),
+          failedPrograms: failedPrograms.map((p) => ({
+            programId: p.programId,
+            programName: p.programName,
+            error: p.error || "Unknown error",
+          })),
+          detailedResults: allResults,
+        },
+      };
+    } catch (error) {
+      logger.error(`Error in bulk fix for all programs: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Check step status inconsistencies for ALL active programs
+   * This will scan all programs and report inconsistencies without fixing them
+   * @returns {Promise<Object>} Bulk check result with summary
+   */
+  async checkAllProgramsConsistency() {
+    try {
+      logger.info("Starting bulk consistency check for all programs");
+
+      const Program = require("../models/Program");
+      const { ProgramStatus } = require("../utils/enum");
+
+      // 1. Get all active programs
+      const programs = await Program.find({
+        status: { $in: [ProgramStatus.OPEN, "In progress"] },
+        archived: { $ne: true },
+      }).select("_id name status");
+
+      if (!programs || programs.length === 0) {
+        return {
+          success: false,
+          message: "No active programs found",
+        };
+      }
+
+      logger.info(`Found ${programs.length} active programs to check`);
+
+      // 2. Check each program
+      const results = await Promise.allSettled(
+        programs.map(async (program) => {
+          try {
+            const checkResult = await this.checkStepStatusConsistency(
+              program._id.toString()
+            );
+
+            return {
+              programId: program._id,
+              programName: program.name,
+              programStatus: program.status,
+              success: checkResult.success,
+              inconsistenciesFound: checkResult.data?.inconsistenciesFound || 0,
+              requiresFix: checkResult.data?.requiresFix || false,
+              inconsistencies: checkResult.data?.inconsistencies || [],
+            };
+          } catch (error) {
+            logger.error(
+              `Error checking program ${program._id}: ${error.message}`
+            );
+            return {
+              programId: program._id,
+              programName: program.name,
+              success: false,
+              error: error.message,
+            };
+          }
+        })
+      );
+
+      // 3. Compile statistics
+      const allResults = results.map((r) =>
+        r.status === "fulfilled" ? r.value : r.reason
+      );
+
+      const successfulChecks = allResults.filter((r) => r.success === true);
+      const programsWithInconsistencies = successfulChecks.filter(
+        (r) => r.requiresFix === true
+      );
+      const totalInconsistencies = successfulChecks.reduce(
+        (sum, r) => sum + (r.inconsistenciesFound || 0),
+        0
+      );
+
+      logger.info(
+        `Bulk check completed: ${successfulChecks.length}/${programs.length} programs checked, ${totalInconsistencies} total inconsistencies found`
+      );
+
+      return {
+        success: true,
+        message: `Found inconsistencies in ${programsWithInconsistencies.length} programs out of ${programs.length} active programs`,
+        data: {
+          summary: {
+            totalProgramsChecked: programs.length,
+            programsWithInconsistencies: programsWithInconsistencies.length,
+            programsConsistent:
+              successfulChecks.length - programsWithInconsistencies.length,
+            totalInconsistenciesFound: totalInconsistencies,
+            requiresAction: programsWithInconsistencies.length > 0,
+          },
+          programsWithIssues: programsWithInconsistencies.map((p) => ({
+            programId: p.programId,
+            programName: p.programName,
+            programStatus: p.programStatus,
+            inconsistenciesFound: p.inconsistenciesFound,
+            inconsistencies: p.inconsistencies,
+          })),
+          consistentPrograms: successfulChecks
+            .filter((r) => r.requiresFix === false)
+            .map((p) => ({
+              programId: p.programId,
+              programName: p.programName,
+              programStatus: p.programStatus,
+            })),
+          detailedResults: allResults,
+        },
+      };
+    } catch (error) {
+      logger.error(`Error in bulk consistency check: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Check and report step status inconsistencies without fixing them
+   * Useful for auditing before making changes
+   * @param {String} programId - Program ID
+   * @returns {Promise<Object>} Inconsistency report
+   */
+  async checkStepStatusConsistency(programId) {
+    try {
+      logger.info(`Checking step status consistency for program ${programId}`);
+
+      const Program = require("../models/Program");
+      const program = await Program.findById(programId);
+
+      if (!program) {
+        return { success: false, message: "Program not found" };
+      }
+
+      const programSteps = await ProgramStep.find({ programId })
+        .populate("step")
+        .sort({ startDate: 1 });
+
+      if (!programSteps || programSteps.length === 0) {
+        return {
+          success: false,
+          message: "No program steps found",
+        };
+      }
+
+      const now = new Date();
+      const inconsistencies = [];
+
+      for (const programStep of programSteps) {
+        const stepStartDate = new Date(programStep.startDate);
+        const stepEndDate = new Date(programStep.endDate);
+        const currentStatus = programStep.statut;
+
+        // Check for inconsistencies
+        if (
+          now > stepEndDate &&
+          (program.status === "In progress" ||
+            program.status === "Closed" ||
+            program.status === "Finished") &&
+          currentStatus !== "completed"
+        ) {
+          inconsistencies.push({
+            stepId: programStep._id,
+            stepName: programStep.step?.name || "Unknown",
+            currentStatus,
+            expectedStatus: "completed",
+            issue: "Step end date has passed but status is not completed",
+            endDate: stepEndDate,
+          });
+        }
+
+        if (
+          now >= stepStartDate &&
+          now <= stepEndDate &&
+          program.status === "Open" &&
+          currentStatus === "pending"
+        ) {
+          inconsistencies.push({
+            stepId: programStep._id,
+            stepName: programStep.step?.name || "Unknown",
+            currentStatus,
+            expectedStatus: "pending_action",
+            issue: "Step is within active period but status is still pending",
+            startDate: stepStartDate,
+            endDate: stepEndDate,
+          });
+        }
+      }
+
+      return {
+        success: true,
+        data: {
+          programId,
+          programStatus: program.status,
+          totalSteps: programSteps.length,
+          inconsistenciesFound: inconsistencies.length,
+          inconsistencies,
+          requiresFix: inconsistencies.length > 0,
+        },
+      };
+    } catch (error) {
+      logger.error(`Error checking step status consistency: ${error.message}`);
+      throw error;
     }
   }
 }

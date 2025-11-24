@@ -35,6 +35,23 @@ class AnswersController {
       return res.status(500).json({ message: "An unexpected error occurred." });
     }
   }
+
+  async DebugExamCompletion(req, res) {
+    try {
+      const { examId } = req.params;
+      const isoCode = req.lang || "en";
+      const response = await AnswerService.debugExamCompletion(examId, isoCode);
+      res.status(200).json(response);
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(),
+        });
+      }
+      return res.status(500).json({ message: "An unexpected error occurred." });
+    }
+  }
 }
 
 module.exports = new AnswersController();

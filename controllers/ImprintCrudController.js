@@ -61,14 +61,15 @@ class ImprintCrudController {
 
       const result = await imprintCrudService.getAllImprints(options);
 
-      res.status(200).json({
-        success: true,
-        message:
-          req.lang === "fr"
-            ? "Imprints récupérés avec succès"
-            : "Imprints retrieved successfully",
-        data: result,
-      });
+      // Transform imprints to show only the requested language
+      const lang = req.lang || "en";
+      const transformed = this.transformImprintsToLanguage(result, lang);
+
+      // Extract the array of imprints to return the same structure as getListImprint (/list2)
+      // Should return [{ name: {...}, ... }] not { imprints: [...] }
+      const imprints = transformed.imprints || transformed;
+
+      return res.status(200).json(imprints);
     } catch (error) {
       handleErrorResponse(res, error, req.lang);
     }
@@ -84,14 +85,18 @@ class ImprintCrudController {
       const { id } = req.params;
       const imprint = await imprintCrudService.getImprintById(id);
 
+      // Transform imprint to show only the requested language
+      const lang = req.lang || "en";
+      const transformedImprint = this.transformSingleImprint(imprint, lang);
+
       res.status(200).json({
         success: true,
         message:
-          req.lang === "fr"
-            ? "Imprint récupéré avec succès"
+          lang === "fr"
+            ? "Empreinte récupérée avec succès"
             : "Imprint retrieved successfully",
         data: {
-          imprint,
+          imprint: transformedImprint,
         },
       });
     } catch (error) {
@@ -173,6 +178,69 @@ class ImprintCrudController {
     } catch (error) {
       handleErrorResponse(res, error, req.lang);
     }
+  }
+
+  /**
+   * Transform a single imprint to show only the requested language
+   * @param {Object} imprint - Imprint object with multilingual fields
+   * @param {string} lang - Language code (fr/en)
+   * @returns {Object} Transformed imprint
+   */
+  transformSingleImprint(imprint, lang) {
+    if (!imprint) return imprint;
+
+    const transformed = {
+      _id: imprint._id,
+      slug: imprint.slug,
+      name: imprint.name?.[lang] || imprint.name?.fr || imprint.name,
+      number: imprint.number,
+      color: imprint.color,
+      objective:
+        imprint.objective?.[lang] || imprint.objective?.fr || imprint.objective,
+      description:
+        imprint.description?.[lang] ||
+        imprint.description?.fr ||
+        imprint.description,
+      indicators:
+        imprint.indicators?.[lang] ||
+        imprint.indicators?.fr ||
+        imprint.indicators,
+      utility:
+        imprint.utility?.[lang] || imprint.utility?.fr || imprint.utility,
+      isAddedForAnInstitution: imprint.isAddedForAnInstitution,
+      institutionId: imprint.institutionId,
+      createdAt: imprint.createdAt,
+      updatedAt: imprint.updatedAt,
+    };
+
+    return transformed;
+  }
+
+  /**
+   * Transform imprints data to show only the requested language
+   * @param {Object} result - Result from service (with pagination or direct array)
+   * @param {string} lang - Language code (fr/en)
+   * @returns {Object} Transformed result
+   */
+  transformImprintsToLanguage(result, lang) {
+    // Handle paginated results
+    if (result.imprints && Array.isArray(result.imprints)) {
+      return {
+        ...result,
+        imprints: result.imprints.map((imprint) =>
+          this.transformSingleImprint(imprint, lang)
+        ),
+      };
+    }
+
+    // Handle direct array results
+    if (Array.isArray(result)) {
+      return result.map((imprint) =>
+        this.transformSingleImprint(imprint, lang)
+      );
+    }
+
+    return result;
   }
 }
 

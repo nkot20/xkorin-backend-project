@@ -1,12 +1,12 @@
-const ResourceController = require('../../controllers/resource.controller');
-const ResourceService = require('../../services/ResourceService');
-const CustomError = require('../../exceptions/CustomError');
-const GeneralInternalServerError = require('../../exceptions/GeneralInternalServerError');
-const InvalidIdError = require('../../exceptions/InvalidIdError');
+const ResourceController = require('../../../controllers/resource.controller');
+const ResourceService = require('../../../services/ResourceService');
+const CustomError = require('../../../exceptions/CustomError');
+const GeneralInternalServerError = require('../../../exceptions/GeneralInternalServerError');
+const InvalidIdError = require('../../../exceptions/InvalidIdError');
 
 // Mock des services
-jest.mock('../../services/ResourceService');
-jest.mock('../../logger');
+jest.mock('../../../services/ResourceService');
+jest.mock('../../../logger');
 
 describe('ResourceController', () => {
   let req, res, next;

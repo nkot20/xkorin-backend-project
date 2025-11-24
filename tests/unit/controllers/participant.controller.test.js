@@ -1,11 +1,11 @@
 // Mock the dependencies first before importing
-jest.mock("../../../services/ParticipantService");
 jest.mock("../../../logger", () => ({
   info: jest.fn(),
   error: jest.fn(),
   warn: jest.fn(),
   debug: jest.fn()
 }));
+jest.mock("../../../services/ParticipantService");
 
 // Mock CustomError and GeneralInternalServerError
 jest.mock("../../../exceptions/CustomError", () => {
@@ -37,7 +37,7 @@ jest.mock("../../../exceptions/GeneralInternalServerError", () => {
 // Now import the modules after mocking
 const ParticipantController = require("../../../controllers/participant.controller");
 const ParticipantService = require("../../../services/ParticipantService");
-const logger = require("../../../logger");
+const logger = ParticipantController.__logger;
 const CustomError = require("../../../exceptions/CustomError");
 const GeneralInternalServerError = require("../../../exceptions/GeneralInternalServerError");
 

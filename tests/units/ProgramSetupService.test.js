@@ -1,7 +1,84 @@
 const mongoose = require("mongoose");
 
+// Mock mongoose with Schema support
+jest.mock("mongoose", () => {
+  const actualMongoose = jest.requireActual("mongoose");
+
+  // Mock Schema function that can be called with or without 'new'
+  function MockSchema() {
+    const virtualObj = {
+      get: function () {
+        return this;
+      },
+      set: function () {
+        return this;
+      },
+    };
+
+    const schemaObj = {
+      obj: {},
+      methods: {},
+      statics: {},
+      virtuals: {},
+      paths: {},
+      options: {},
+      index: function () {
+        return this;
+      },
+      pre: function () {
+        return this;
+      },
+      post: function () {
+        return this;
+      },
+      virtual: function () {
+        return virtualObj;
+      },
+      method: function () {
+        return this;
+      },
+      static: function () {
+        return this;
+      },
+      plugin: function () {
+        return this;
+      },
+      set: function () {
+        return this;
+      },
+      add: function () {
+        return this;
+      },
+      path: function () {
+        return this;
+      },
+    };
+    return schemaObj;
+  }
+
+  // Add Types to Schema constructor
+  MockSchema.Types = {
+    ObjectId: String, // Use String as a simple placeholder
+    String: String,
+    Number: Number,
+    Boolean: Boolean,
+    Date: Date,
+    Array: Array,
+    Mixed: Object,
+  };
+
+  return {
+    ...actualMongoose,
+    startSession: jest.fn(),
+    Types: {
+      ObjectId: jest.fn((id) => id),
+    },
+    Schema: MockSchema,
+    model: jest.fn(() => jest.fn()),
+  };
+});
+
 // Mocks
-jest.mock("mongoose");
 jest.mock("../../logger");
 jest.mock("../../models/Program");
 jest.mock("../../models/CriteriaEligibility");
@@ -11,6 +88,13 @@ jest.mock("../../models/Step");
 jest.mock("../../models/PhaseProgram");
 jest.mock("../../models/Exam");
 jest.mock("../../models/Project");
+jest.mock("../../models/User");
+jest.mock("../../models/UserOrganisation");
+jest.mock("../../models/Prog_Int_Actors");
+jest.mock("../../models/Option");
+jest.mock("../../models/Currency");
+jest.mock("../../models/ProgramLocation");
+jest.mock("../../models/Participant");
 jest.mock("../../repositories/ProgramRepository");
 jest.mock("../../services/PhaseService");
 jest.mock("../../repositories/StandardFieldRepository");
@@ -424,3 +508,10 @@ describe("ProgramSetupService - setupCompleteProgram", () => {
     expect(mockSession.endSession).toHaveBeenCalledTimes(1);
   });
 });
+
+/**
+ * Note: Tests for createCompleteProgram have been moved to a separate file:
+ * tests/units/ProgramSetupService.createCompleteProgram.test.js
+ *
+ * This was done to better handle the complex mocking requirements of that method.
+ */

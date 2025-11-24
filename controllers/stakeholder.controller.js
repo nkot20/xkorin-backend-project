@@ -18,7 +18,7 @@ class StakeholderController {
     try {
       const { programId } = req.params;
       const currentUserId = req.user?._id || req.user?.id;
-      const language = req.lang || "fr";
+      const language = req.lang || "en";
 
       const stakeholderData = {
         ...req.body,

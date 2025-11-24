@@ -6,9 +6,14 @@ const programService = require("../../../services/ProgramService");
 const logger = require("../../../logger");
 const validateSchema = require("../../../middlewares/validationSchema");
 const ProgramController = require("../../../controllers/program.controller");
+const PhaseTransitionController = require("../../../controllers/phase-transition.controller");
 const { uploadProgramImages } = require("../../../middlewares/upload");
 const candidaterController = require("../../../controllers/candidater.controller.js");
 const mongoose = require("mongoose");
+const {
+  autoUpdateProgramStatuses,
+  autoUpdateAllPrograms,
+} = require("../../../middlewares/autoUpdateProgramStatuses");
 
 // Note: logoProgram and coordinatorSignature are handled by multer and not by Joi
 // By default, all fields not specified in the schema are allowed (but ignored by Joi)
@@ -97,7 +102,12 @@ router.get(
  * @desc Get all open programs with specific information
  * @access Public
  */
-router.get("/open-programs", asyncHandler(ProgramController.getOpenPrograms));
+// Auto-update program statuses when fetching open programs
+router.get(
+  "/open-programs",
+  autoUpdateAllPrograms(),
+  asyncHandler(ProgramController.getOpenPrograms)
+);
 
 /**
  * @swagger
@@ -144,7 +154,105 @@ router.get("/open-programs", asyncHandler(ProgramController.getOpenPrograms));
  *       500:
  *         description: Erreur serveur interne
  */
-router.get("/details/:id", asyncHandler(ProgramController.getProgramDetails));
+// Auto-update program status when fetching details (BLOCKING mode for fresh data)
+router.get(
+  "/details/:id",
+  autoUpdateProgramStatuses({ blocking: true }),
+  asyncHandler(ProgramController.getProgramDetails)
+);
+
+/**
+ * @route GET /phase-transitions/check-all-consistency
+ * @desc Check step status consistency for ALL active programs (bulk diagnose)
+ * @access Admin
+ */
+router.get(
+  "/phase-transitions/check-all-consistency",
+  PhaseTransitionController.checkAllProgramsConsistency
+);
+
+/**
+ * @route POST /phase-transitions/fix-all-inconsistencies
+ * @desc Fix step status inconsistencies for ALL active programs (bulk fix)
+ * @access Admin
+ */
+router.post(
+  "/phase-transitions/fix-all-inconsistencies",
+  PhaseTransitionController.fixAllProgramsInconsistencies
+);
+
+/**
+ * @route GET /:programId/phase-transitions/check-consistency
+ * @desc Check step status consistency for a program (diagnose issues)
+ * @access Admin
+ * @param {string} programId - The ID of the program
+ */
+router.get(
+  "/:programId/phase-transitions/check-consistency",
+  PhaseTransitionController.checkStepStatusConsistency
+);
+
+/**
+ * @route POST /:programId/phase-transitions/fix-inconsistencies
+ * @desc Fix step status inconsistencies for a program
+ * @access Admin
+ * @param {string} programId - The ID of the program
+ */
+router.post(
+  "/:programId/phase-transitions/fix-inconsistencies",
+  PhaseTransitionController.fixStepStatusInconsistencies
+);
+
+/**
+ * @route POST /:programId/phase-transitions/trigger-automatic
+ * @desc Trigger automatic phase/step transitions for a specific program
+ * @access Admin
+ * @param {string} programId - The ID of the program
+ */
+router.post(
+  "/:programId/phase-transitions/trigger-automatic",
+  PhaseTransitionController.triggerAutomaticTransitions
+);
+
+/**
+ * @route POST /phase-transitions/trigger-all-automatic
+ * @desc Trigger automatic transitions for all active programs
+ * @access Admin
+ */
+router.post(
+  "/phase-transitions/trigger-all-automatic",
+  PhaseTransitionController.triggerAllAutomaticTransitions
+);
+
+/**
+ * @route POST /:programId/projects/:projectId/phase-transitions/to-preselection
+ * @desc Transition a project to preselection phase
+ * @access Admin
+ */
+router.post(
+  "/:programId/projects/:projectId/phase-transitions/to-preselection",
+  PhaseTransitionController.transitionToPreselectionPhase
+);
+
+/**
+ * @route POST /:programId/projects/:projectId/phase-transitions/to-selection
+ * @desc Transition a project to selection step
+ * @access Admin
+ */
+router.post(
+  "/:programId/projects/:projectId/phase-transitions/to-selection",
+  PhaseTransitionController.transitionToSelectionStep
+);
+
+/**
+ * @route GET /:programId/phase-transitions/preselected-candidates
+ * @desc Get preselected candidates for a program
+ * @access Admin
+ */
+router.get(
+  "/:programId/phase-transitions/preselected-candidates",
+  PhaseTransitionController.getPreselectedCandidates
+);
 
 /**
  * @route GET /:institutionId
@@ -183,7 +291,12 @@ router.patch("/archived/:id", asyncHandler(ProgramController.archive));
  * @desc Get all programs
  * @access Public
  */
-router.get("/", asyncHandler(ProgramController.getAll));
+// Auto-update all active programs when fetching list
+router.get(
+  "/",
+  autoUpdateAllPrograms(),
+  asyncHandler(ProgramController.getAll)
+);
 
 //newwww
 router.get(
@@ -470,6 +583,7 @@ router.get(
  */
 router.get(
   "/user-organisation/:userOrganisationId/programs",
+  autoUpdateAllPrograms(),
   asyncHandler(ProgramController.listProgramsByUserOrganisation)
 );
 

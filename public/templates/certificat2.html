@@ -434,14 +434,18 @@
 
       .certificate-details {
         text-align: center;
-        margin: 25px 0;
+        margin: 15px 0;
         line-height: 1.6;
         color: #555;
         padding: 0 15px;
       }
 
       .certificate-details p {
-        margin: 8px 0;
+        margin: 5px 0;
+      }
+
+      .certificate-details p:only-child {
+        margin: 0;
       }
 
       .awarded-to {
@@ -901,9 +905,11 @@
             <p>
               <strong>{{evaluationText}} {{evaluationDate}}</strong>
             </p>
+            {{#decisionDate}}
             <p>
               <strong>{{decisionText}} {{decisionDate}}</strong>
             </p>
+            {{/decisionDate}}
           </div>
 
           <div class="imprint">
@@ -940,23 +946,22 @@
           <div class="additional-info">{{additionalInfo}}</div>
 
           <div class="footer">
-            <div class="technical-reference">
-              <img
-                src="data:image/png;base64,{{{mainLogo}}}"
-                alt="humanbet"
-                style="width: 25%; height: 25%"
-              />
-              <p>{{technicalReferentTitle}}</p>
-              <p class="ref-name">{{technicalReferentName}}</p>
+            <div class="signature-section">
               <div class="signature">
+                {{#coordinatorSignature}}
                 <img
-                  src="data:image/png;base64,{{{technicalReferentSignature}}}"
+                  src="data:image/png;base64,{{{coordinatorSignature}}}"
                   alt="signature"
-                  width="150px"
-                  height="90px"
+                  width="100px"
+                  height="100px"
                 />
+                {{/coordinatorSignature}}
+                {{^coordinatorSignature}}
+                <div style="width: 100px; height: 100px;"></div>
+                {{/coordinatorSignature}}
               </div>
-              <div class="verification-code">{{verificationCode}}</div>
+              <div class="signer-title">{{coordinatorTitle}}</div>
+              <div class="signer-name">{{coordinatorName}}</div>
             </div>
 
             {{#showAuditor}}
@@ -970,17 +975,20 @@
             <div style="flex: 1"></div>
             {{/showAuditor}}
 
-            <div class="signature-section">
+            <div class="technical-reference">
+              <!-- <img
+                src="data:image/png;base64,{{{mainLogo}}}"
+                alt="humanbet"
+                style="width: 25%; height: 25%"
+              /> -->
+              <p>{{technicalReferentTitle}}</p>
+              <!-- Space for manual name entry -->
+              <div style="height: 22px; min-width: 150px;"></div>
+              <!-- Space for manual signature -->
               <div class="signature">
-                <img
-                  src="data:image/png;base64,{{{coordinatorSignature}}}"
-                  alt="signature"
-                  width="100px"
-                  height="100px"
-                />
+                <div style="width: 150px; height: 90px;"></div>
               </div>
-              <div class="signer-title">{{coordinatorTitle}}</div>
-              <div class="signer-name">{{coordinatorName}}</div>
+              <div class="verification-code">{{verificationCode}}</div>
             </div>
           </div>
         </div>

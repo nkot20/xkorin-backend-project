@@ -4,6 +4,14 @@ const programStatusService = require("../services/ProgramStatusService");
 
 /**
  * Job cron to automatically update the status of programs
+ *
+ * NOTE: This job now serves as a FALLBACK mechanism.
+ * Primary updates are handled by the autoUpdateProgramStatuses middleware
+ * which updates programs in real-time when they are accessed.
+ *
+ * This job runs once daily at 01:00 AM to catch any programs that weren't
+ * accessed through the API (edge cases, archived programs, etc.)
+ *
  * Runs daily at 01:00 AM
  */
 class ProgramStatusJob {
@@ -83,8 +91,15 @@ class ProgramStatusJob {
         programsOpened: openedCount,
         programsFinished: finishedCount,
         duration: `${duration}ms`,
-        note: "Opened programs also had their first phase and candidature step activated",
+        note: "This is a FALLBACK check - most updates are handled by middleware",
       });
+
+      // Log if no updates were needed (middleware is doing its job)
+      if (totalCount === 0) {
+        logger.info(
+          "✅ All programs already up to date (middleware is working correctly)"
+        );
+      }
 
       // Send a notification in case of multiple failures
       if (totalCount - successCount > 2) {

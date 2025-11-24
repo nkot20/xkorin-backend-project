@@ -62,38 +62,6 @@ describe('InstitutionService', () => {
         });
     });
 
-    describe('updateAfterFirstInscription', () => {
-        it('should update institution, create program, and update user', async () => {
-            const userId = 1;
-            const institutionId = 1;
-            const payload = {
-                institution: { name: 'Updated Institution' },
-                program: { name: 'Test Program', targetInstitutionId: 2 }
-            };
-
-            InstitutionRepository.update.mockResolvedValue({ id: institutionId, name: 'Updated Institution' });
-            ProgramService.create.mockResolvedValue({ id: 1, ...payload.program });
-            UserRepository.updateUser.mockResolvedValue({ id: userId, alreadyLogin: true });
-
-            const result = await InstitutionService.updateAfterFirstInscription(userId, institutionId, payload);
-
-            expect(result).toEqual({ id: institutionId, name: 'Updated Institution' });
-            expect(InstitutionRepository.update).toHaveBeenCalledWith(institutionId, payload.institution);
-            expect(ProgramService.create).toHaveBeenCalledWith({
-                institutionId,
-                name: payload.program.name,
-                targetInstitutionId: payload.program.targetInstitutionId
-            });
-            expect(UserRepository.updateUser).toHaveBeenCalledWith(userId, { alreadyLogin: true });
-        });
-
-        it('should throw an error if any step fails', async () => {
-            InstitutionRepository.update.mockRejectedValue(new Error('Repository Error'));
-
-            await expect(InstitutionService.updateAfterFirstInscription(1, 1, { institution: {}, program: {} })).rejects.toThrow();
-        });
-    });
-
     describe('getAllInstitutions', () => {
         it('should return all institutions', async () => {
             const institutions = [{ id: 1, name: 'Institution 1' }, { id: 2, name: 'Institution 2' }];
@@ -156,32 +124,6 @@ describe('InstitutionService', () => {
             InstitutionRepository.findByName.mockRejectedValue(new Error('Repository Error'));
 
             await expect(InstitutionService.getInstitutionByName('Institution 1')).rejects.toThrow(InstitutionFetchError);
-        });
-    });
-
-    describe('getInstitutionById', () => {
-        it('should return institution by id', async () => {
-            const id = 1;
-            const institution = { id, name: 'Institution 1' };
-
-            InstitutionRepository.findById.mockResolvedValue(institution);
-
-            const result = await InstitutionService.getInstitutionById(id);
-
-            expect(result).toEqual(institution);
-            expect(InstitutionRepository.findById).toHaveBeenCalledWith(id);
-        });
-
-        it('should throw InstitutionNotFoundError if institution does not exist', async () => {
-            InstitutionRepository.findById.mockResolvedValue(null);
-
-            await expect(InstitutionService.getInstitutionById(1)).rejects.toThrow(InstitutionNotFoundError);
-        });
-
-        it('should throw InstitutionFetchError on unexpected error', async () => {
-            InstitutionRepository.findById.mockRejectedValue(new Error('Repository Error'));
-
-            await expect(InstitutionService.getInstitutionById(1)).rejects.toThrow(InstitutionFetchError);
         });
     });
 

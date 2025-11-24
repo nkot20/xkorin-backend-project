@@ -648,7 +648,7 @@ const swaggerDefinition = {
             type: "object",
             properties: {
               name: { type: "string" },
-              title: { type: "string", default: "Référent technique" },
+              title: { type: "string", default: "Technical referent" },
               signature: { type: "string", description: "Path to signature image" }
             }
           },
@@ -656,7 +656,7 @@ const swaggerDefinition = {
             type: "object",
             properties: {
               name: { type: "string" },
-              title: { type: "string", default: "Coordinateur Général" },
+              title: { type: "string", default: "General Coordinator" },
               signature: { type: "string", description: "Path to signature image" }
             }
           },

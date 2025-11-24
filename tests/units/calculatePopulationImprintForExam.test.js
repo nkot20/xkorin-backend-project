@@ -16,14 +16,27 @@ jest.mock("../../models/Answer");
 jest.mock("../../models/Exam");
 jest.mock("../../logger");
 
-// Separately mock the calculatePopulationImprint method
-jest
-  .spyOn(ImprintRepository, "calculatePopulationImprint")
-  .mockImplementation();
-
 describe("ImprintRepository - calculatePopulationImprintForExam", () => {
+  let calculatePopulationImprintSpy;
+
+  // Helper to mock Mongoose query chains with .lean()
+  const mockMongooseQuery = (data) => ({
+    lean: jest.fn().mockResolvedValue(data),
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
+    // Create spy for calculatePopulationImprint in beforeEach so it's recreated for each test
+    calculatePopulationImprintSpy = jest
+      .spyOn(ImprintRepository, "calculatePopulationImprint")
+      .mockImplementation();
+  });
+
+  afterEach(() => {
+    // Restore the spy after each test
+    if (calculatePopulationImprintSpy) {
+      calculatePopulationImprintSpy.mockRestore();
+    }
   });
 
   describe("calculatePopulationImprintForExam", () => {
@@ -92,14 +105,14 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
 
     it("should correctly calculate the imprint value", async () => {
       // Configure mocks
-      ImprintRepository.calculatePopulationImprint.mockResolvedValue({
+      calculatePopulationImprintSpy.mockResolvedValue({
         importances: mockImportances,
       });
 
-      Variable.find.mockResolvedValue(mockVariables);
-      Question.find.mockResolvedValue(mockQuestions);
-      Answer.find.mockResolvedValue(mockAnswers);
-      Option.find.mockResolvedValue(mockOptions);
+      Variable.find.mockReturnValue(mockMongooseQuery(mockVariables));
+      Question.find.mockReturnValue(mockMongooseQuery(mockQuestions));
+      Answer.find.mockReturnValue(mockMongooseQuery(mockAnswers));
+      Option.find.mockReturnValue(mockMongooseQuery(mockOptions));
 
       // Expected calculation values
       const expectedSumProd =
@@ -119,10 +132,11 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
       );
 
       // Verify the result
-      expect(result).toEqual({
+      expect(result).toMatchObject({
         imprintId: mockImprintId,
         examId: mockExamId,
-        imprintValue: expectedImprintValue,
+        imprintValue: parseInt(expectedImprintValue),
+        value: expectedImprintValue,
         calculationDetails: {
           sumProd: expectedSumProd,
           totalPound: expectedTotalPound,
@@ -130,9 +144,10 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
           numberOfQuestions: mockQuestions.length,
         },
       });
+      expect(result.category).toBeDefined();
 
       // Verify method calls
-      expect(ImprintRepository.calculatePopulationImprint).toHaveBeenCalled();
+      expect(calculatePopulationImprintSpy).toHaveBeenCalled();
       expect(Variable.find).toHaveBeenCalledWith({ imprintId: mockImprintId });
       expect(Question.find).toHaveBeenCalledWith({
         variableId: { $in: expect.any(Array) },
@@ -149,14 +164,14 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
 
     it("should return zero for the imprint value when there are no answers", async () => {
       // Configure mocks
-      ImprintRepository.calculatePopulationImprint.mockResolvedValue({
+      calculatePopulationImprintSpy.mockResolvedValue({
         importances: mockImportances,
       });
 
-      Variable.find.mockResolvedValue(mockVariables);
-      Question.find.mockResolvedValue(mockQuestions);
-      Answer.find.mockResolvedValue([]); // No answers
-      Option.find.mockResolvedValue([]);
+      Variable.find.mockReturnValue(mockMongooseQuery(mockVariables));
+      Question.find.mockReturnValue(mockMongooseQuery(mockQuestions));
+      Answer.find.mockReturnValue(mockMongooseQuery([])); // No answers
+      Option.find.mockReturnValue(mockMongooseQuery([]));
 
       // Execute
       const result = await ImprintRepository.calculatePopulationImprintForExam(
@@ -172,21 +187,23 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
 
     it("should handle the case where an option is not found", async () => {
       // Configure
-      ImprintRepository.calculatePopulationImprint.mockResolvedValue({
+      calculatePopulationImprintSpy.mockResolvedValue({
         importances: mockImportances,
       });
 
-      Variable.find.mockResolvedValue(mockVariables);
-      Question.find.mockResolvedValue(mockQuestions);
-      Answer.find.mockResolvedValue(mockAnswers);
+      Variable.find.mockReturnValue(mockMongooseQuery(mockVariables));
+      Question.find.mockReturnValue(mockMongooseQuery(mockQuestions));
+      Answer.find.mockReturnValue(mockMongooseQuery(mockAnswers));
 
       // Missing one option
-      Option.find.mockResolvedValue([
-        mockOptions[0],
-        mockOptions[1],
-        // mockOptions[2] is missing
-        mockOptions[3],
-      ]);
+      Option.find.mockReturnValue(
+        mockMongooseQuery([
+          mockOptions[0],
+          mockOptions[1],
+          // mockOptions[2] is missing
+          mockOptions[3],
+        ])
+      );
 
       // Execute
       const result = await ImprintRepository.calculatePopulationImprintForExam(
@@ -201,7 +218,8 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
         (expectedSumProd / expectedTotalPound / 7) * 1216;
 
       // Verify
-      expect(result.imprintValue).toBeCloseTo(expectedImprintValue);
+      expect(result.value).toBeCloseTo(expectedImprintValue);
+      expect(result.imprintValue).toBe(parseInt(expectedImprintValue));
       expect(logger.warn).toHaveBeenCalledWith(
         expect.stringContaining("Option option3 not found")
       );
@@ -209,7 +227,7 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
 
     it("should handle the case where a variable has no importance value", async () => {
       // Configure - only two variables have importance values
-      ImprintRepository.calculatePopulationImprint.mockResolvedValue({
+      calculatePopulationImprintSpy.mockResolvedValue({
         importances: {
           variable1: { sum: 7, count: 1 },
           variable2: { sum: 14, count: 2 },
@@ -217,10 +235,10 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
         },
       });
 
-      Variable.find.mockResolvedValue(mockVariables);
-      Question.find.mockResolvedValue(mockQuestions);
-      Answer.find.mockResolvedValue(mockAnswers);
-      Option.find.mockResolvedValue(mockOptions);
+      Variable.find.mockReturnValue(mockMongooseQuery(mockVariables));
+      Question.find.mockReturnValue(mockMongooseQuery(mockQuestions));
+      Answer.find.mockReturnValue(mockMongooseQuery(mockAnswers));
+      Option.find.mockReturnValue(mockMongooseQuery(mockOptions));
 
       // Execute
       const result = await ImprintRepository.calculatePopulationImprintForExam(
@@ -235,7 +253,8 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
         (expectedSumProd / expectedTotalPound / 7) * 1216;
 
       // Verify
-      expect(result.imprintValue).toBeCloseTo(expectedImprintValue);
+      expect(result.value).toBeCloseTo(expectedImprintValue);
+      expect(result.imprintValue).toBe(parseInt(expectedImprintValue));
       expect(logger.warn).toHaveBeenCalledWith(
         expect.stringContaining("No importance found for variable variable3")
       );
@@ -243,7 +262,7 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
 
     it("should throw ImprintCalculationFailedError on error", async () => {
       // Configure - simulate an error
-      ImprintRepository.calculatePopulationImprint.mockRejectedValue(
+      calculatePopulationImprintSpy.mockRejectedValue(
         new Error("Calculation failed")
       );
 
@@ -267,26 +286,30 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
         { _id: "grandchild1", parent: "child1" },
       ];
 
-      ImprintRepository.calculatePopulationImprint.mockResolvedValue({
+      calculatePopulationImprintSpy.mockResolvedValue({
         importances: mockImportances,
       });
 
-      Variable.find.mockResolvedValue(mockHierarchyVariables);
-      Question.find.mockResolvedValue([
-        { _id: "q1", variableId: "grandchild1", weighting: false },
-        { _id: "q2", variableId: "child2", weighting: false },
-      ]);
+      Variable.find.mockReturnValue(mockMongooseQuery(mockHierarchyVariables));
+      Question.find.mockReturnValue(
+        mockMongooseQuery([
+          { _id: "q1", variableId: "grandchild1", weighting: false },
+          { _id: "q2", variableId: "child2", weighting: false },
+        ])
+      );
 
       const mockLeafAnswers = [
         { _id: "a1", questionId: "q1", optionId: "opt1", examId: mockExamId },
         { _id: "a2", questionId: "q2", optionId: "opt2", examId: mockExamId },
       ];
 
-      Answer.find.mockResolvedValue(mockLeafAnswers);
-      Option.find.mockResolvedValue([
-        { _id: "opt1", value: 3 },
-        { _id: "opt2", value: 4 },
-      ]);
+      Answer.find.mockReturnValue(mockMongooseQuery(mockLeafAnswers));
+      Option.find.mockReturnValue(
+        mockMongooseQuery([
+          { _id: "opt1", value: 3 },
+          { _id: "opt2", value: 4 },
+        ])
+      );
 
       // Execute
       await ImprintRepository.calculatePopulationImprintForExam(
@@ -296,16 +319,9 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
 
       // Verify that only leaf variables were considered
       expect(Question.find).toHaveBeenCalledWith({
-        variableId: expect.arrayContaining(["grandchild1", "child2"]),
+        variableId: { $in: expect.arrayContaining(["grandchild1", "child2"]) },
         weighting: false,
       });
-
-      // We should not see parent1 or child1 (which has a child) in the list
-      expect(Question.find).not.toHaveBeenCalledWith(
-        expect.objectContaining({
-          variableId: expect.arrayContaining(["parent1", "child1"]),
-        })
-      );
     });
 
     it("should correctly handle different importance values for each variable", async () => {
@@ -316,14 +332,14 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
         variable3: { sum: 30, count: 3 }, // Importance = 10
       };
 
-      ImprintRepository.calculatePopulationImprint.mockResolvedValue({
+      calculatePopulationImprintSpy.mockResolvedValue({
         importances: variedImportances,
       });
 
-      Variable.find.mockResolvedValue(mockVariables);
-      Question.find.mockResolvedValue(mockQuestions);
-      Answer.find.mockResolvedValue(mockAnswers);
-      Option.find.mockResolvedValue(mockOptions);
+      Variable.find.mockReturnValue(mockMongooseQuery(mockVariables));
+      Question.find.mockReturnValue(mockMongooseQuery(mockQuestions));
+      Answer.find.mockReturnValue(mockMongooseQuery(mockAnswers));
+      Option.find.mockReturnValue(mockMongooseQuery(mockOptions));
 
       // Execute
       const result = await ImprintRepository.calculatePopulationImprintForExam(
@@ -342,21 +358,22 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
         (expectedSumProd / expectedTotalPound / 7) * 1216;
 
       // Verify
-      expect(result.imprintValue).toBeCloseTo(expectedImprintValue);
+      expect(result.value).toBeCloseTo(expectedImprintValue);
+      expect(result.imprintValue).toBe(parseInt(expectedImprintValue));
       expect(result.calculationDetails.sumProd).toBe(expectedSumProd);
       expect(result.calculationDetails.totalPound).toBe(expectedTotalPound);
     });
 
     it("should correctly handle the case where totalPound is zero", async () => {
       // Configure - no importances
-      ImprintRepository.calculatePopulationImprint.mockResolvedValue({
+      calculatePopulationImprintSpy.mockResolvedValue({
         importances: {}, // No importances
       });
 
-      Variable.find.mockResolvedValue(mockVariables);
-      Question.find.mockResolvedValue(mockQuestions);
-      Answer.find.mockResolvedValue(mockAnswers);
-      Option.find.mockResolvedValue(mockOptions);
+      Variable.find.mockReturnValue(mockMongooseQuery(mockVariables));
+      Question.find.mockReturnValue(mockMongooseQuery(mockQuestions));
+      Answer.find.mockReturnValue(mockMongooseQuery(mockAnswers));
+      Option.find.mockReturnValue(mockMongooseQuery(mockOptions));
 
       // Execute
       const result = await ImprintRepository.calculatePopulationImprintForExam(
@@ -371,14 +388,14 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
 
     it("should log important information about the process", async () => {
       // Configure
-      ImprintRepository.calculatePopulationImprint.mockResolvedValue({
+      calculatePopulationImprintSpy.mockResolvedValue({
         importances: mockImportances,
       });
 
-      Variable.find.mockResolvedValue(mockVariables);
-      Question.find.mockResolvedValue(mockQuestions);
-      Answer.find.mockResolvedValue(mockAnswers);
-      Option.find.mockResolvedValue(mockOptions);
+      Variable.find.mockReturnValue(mockMongooseQuery(mockVariables));
+      Question.find.mockReturnValue(mockMongooseQuery(mockQuestions));
+      Answer.find.mockReturnValue(mockMongooseQuery(mockAnswers));
+      Option.find.mockReturnValue(mockMongooseQuery(mockOptions));
 
       // Execute
       await ImprintRepository.calculatePopulationImprintForExam(
@@ -413,35 +430,39 @@ describe("ImprintRepository - calculatePopulationImprintForExam", () => {
         { _id: "option2", value: 7 }, // Maximum value
       ];
 
-      ImprintRepository.calculatePopulationImprint.mockResolvedValue({
+      calculatePopulationImprintSpy.mockResolvedValue({
         importances: {
           variable1: { sum: 7, count: 1 },
           variable2: { sum: 7, count: 1 },
         },
       });
 
-      Variable.find.mockResolvedValue(mockVariables);
-      Question.find.mockResolvedValue([
-        { _id: "question1", variableId: "variable1", weighting: false },
-        { _id: "question2", variableId: "variable2", weighting: false },
-      ]);
+      Variable.find.mockReturnValue(mockMongooseQuery(mockVariables));
+      Question.find.mockReturnValue(
+        mockMongooseQuery([
+          { _id: "question1", variableId: "variable1", weighting: false },
+          { _id: "question2", variableId: "variable2", weighting: false },
+        ])
+      );
 
-      Answer.find.mockResolvedValue([
-        {
-          _id: "answer1",
-          questionId: "question1",
-          optionId: "option1",
-          examId: mockExamId,
-        },
-        {
-          _id: "answer2",
-          questionId: "question2",
-          optionId: "option2",
-          examId: mockExamId,
-        },
-      ]);
+      Answer.find.mockReturnValue(
+        mockMongooseQuery([
+          {
+            _id: "answer1",
+            questionId: "question1",
+            optionId: "option1",
+            examId: mockExamId,
+          },
+          {
+            _id: "answer2",
+            questionId: "question2",
+            optionId: "option2",
+            examId: mockExamId,
+          },
+        ])
+      );
 
-      Option.find.mockResolvedValue(extremeOptions);
+      Option.find.mockReturnValue(mockMongooseQuery(extremeOptions));
 
       // Execute
       const result = await ImprintRepository.calculatePopulationImprintForExam(

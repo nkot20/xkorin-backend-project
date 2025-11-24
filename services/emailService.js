@@ -5,42 +5,42 @@ const path = require("path");
 const logger = require("../logger");
 
 const sourceConnexion = fs.readFileSync(
-  "templates/connexion_respo-template.hbs",
+  path.join(__dirname, "..", "templates", "connexion_respo-template.hbs"),
   "utf8"
 );
 const templateConnexion = Handlebars.compile(sourceConnexion);
 
 const sourceReset = fs.readFileSync(
-  "templates/reset_password-template.hbs",
+  path.join(__dirname, "..", "templates", "reset_password-template.hbs"),
   "utf8"
 );
 const templateReset = Handlebars.compile(sourceReset);
 
 const sourceValidate = fs.readFileSync(
-  "templates/valid_email-template.hbs",
+  path.join(__dirname, "..", "templates", "valid_email-template.hbs"),
   "utf8"
 );
 const templateValidate = Handlebars.compile(sourceValidate);
 
 const sourceNotification = fs.readFileSync(
-  "templates/notification-template.hbs",
+  path.join(__dirname, "..", "templates", "notification-template.hbs"),
   "utf8"
 );
 const templateNotification = Handlebars.compile(sourceNotification);
 const sourceForgot = fs.readFileSync(
-  "templates/Forgot_password-template.hbs",
+  path.join(__dirname, "..", "templates", "Forgot_password-template.hbs"),
   "utf8"
 );
 const templateForgot = Handlebars.compile(sourceForgot);
 
 const sourceInvitation = fs.readFileSync(
-  "templates/invitation-template.hbs",
+  path.join(__dirname, "..", "templates", "invitation-template.hbs"),
   "utf8"
 );
 const templateInvitation = Handlebars.compile(sourceInvitation);
 
 const sourceApplicationConfirmation = fs.readFileSync(
-  "templates/application-confirmation-template.hbs",
+  path.join(__dirname, "..", "templates", "application-confirmation-template.hbs"),
   "utf8"
 );
 const templateApplicationConfirmation = Handlebars.compile(
@@ -48,7 +48,7 @@ const templateApplicationConfirmation = Handlebars.compile(
 );
 
 const sourceDeadlineNotification = fs.readFileSync(
-  "templates/deadline-notification-template.hbs",
+  path.join(__dirname, "..", "templates", "deadline-notification-template.hbs"),
   "utf8"
 );
 const templateDeadlineNotification = Handlebars.compile(
@@ -56,27 +56,27 @@ const templateDeadlineNotification = Handlebars.compile(
 );
 
 const sourceApproval = fs.readFileSync(
-  "templates/approval-template.hbs",
+  path.join(__dirname, "..", "templates", "approval-template.hbs"),
   "utf8"
 );
 const templateApproval = Handlebars.compile(sourceApproval);
 
 const sourceRejection = fs.readFileSync(
-  "templates/rejection-template.hbs",
+  path.join(__dirname, "..", "templates", "rejection-template.hbs"),
   "utf8"
 );
 const templateRejection = Handlebars.compile(sourceRejection);
 
 // Load jury invitation template
 const sourceJuryInvitation = fs.readFileSync(
-  "templates/jury-invitation-template.hbs",
+  path.join(__dirname, "..", "templates", "jury-invitation-template.hbs"),
   "utf8"
 );
 const templateJuryInvitation = Handlebars.compile(sourceJuryInvitation);
 
 // Load preselection template
 const sourcePreselection = fs.readFileSync(
-  "templates/preselection-template.hbs",
+  path.join(__dirname, "..", "templates", "preselection-template.hbs"),
   "utf8"
 );
 const templatePreselection = Handlebars.compile(sourcePreselection);
@@ -104,7 +104,7 @@ class EmailService {
     return [
       {
         filename: "logo-xkorin.jpg",
-        path: "https://xkorin.com/assets/images/logo/logo-bg-white.jpg",
+        path: path.join(__dirname, "../public/logos/logo-xkorin.jpg"),
         cid: "logo-xkorin", // Content ID for referencing in HTML
       },
     ];
@@ -243,13 +243,7 @@ class EmailService {
       to: data.email,
       subject: "Confirm your e-mail address, Xkorin",
       html: emailContent,
-      attachments: [
-        {
-          filename: "logo-xkorin.jpg",
-          path: "https://xkorin.com/assets/images/logo/logo-bg-white.jpg",
-          cid: "logo-xkorin", // Content ID for referencing in HTML
-        },
-      ],
+      attachments: this.getLogoAttachment(),
     };
 
     this.transporter.sendMail(mailOptions, (error, info) => {

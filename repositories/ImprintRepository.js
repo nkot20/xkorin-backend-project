@@ -1,5 +1,6 @@
 require("dotenv").config();
 const mongoose = require("mongoose");
+const path = require("path");
 const Imprint = require("../models/Imprint");
 const Variable = require("../models/Variable");
 const Question = require("../models/Question");
@@ -11,8 +12,6 @@ const PropositionTranslation = require("../models/PropositionTranslation");
 const Answer = require("../models/Answer");
 const Exam = require("../models/Exam");
 const Person = require("../models/Person");
-// Removing circular dependency
-// const examService = require("../services/ExamService");
 const companyService = require("../services/CompanyService");
 const subcategoryImprintRepository = require("../repositories/SubCategoryImprintRepository");
 const { ObjectId } = require("mongodb");
@@ -93,14 +92,22 @@ class ImprintRepository {
         throw new Error("Exam or corporateProjectId not found");
       }
 
-      const corporateProject = await CorporateProject.findById(exam.corporateProjectId);
-      if (!corporateProject || !corporateProject.userOrganisationId || corporateProject.userOrganisationId.length === 0) {
+      const corporateProject = await CorporateProject.findById(
+        exam.corporateProjectId
+      );
+      if (
+        !corporateProject ||
+        !corporateProject.userOrganisationId ||
+        corporateProject.userOrganisationId.length === 0
+      ) {
         throw new Error("CorporateProject or userOrganisationId not found");
       }
 
       // Take the first userOrganisationId
       const userOrgId = corporateProject.userOrganisationId[0];
-      const userOrganisation = await UserOrganisation.findById(userOrgId).populate('user_id');
+      const userOrganisation = await UserOrganisation.findById(
+        userOrgId
+      ).populate("user_id");
 
       if (!userOrganisation) {
         throw new Error("UserOrganisation not found");
@@ -108,7 +115,7 @@ class ImprintRepository {
 
       return {
         userOrganisation,
-        user: userOrganisation.user_id
+        user: userOrganisation.user_id,
       };
     } catch (error) {
       logger.error("Error in getUserFromExam:", error);
@@ -121,8 +128,25 @@ class ImprintRepository {
 
     const { fr, en, ...rest } = obj; // Exclure fr et en
     const label = isoCode === "fr" ? fr : en;
+
+    // Handle nested multilingual fields (e.g., objective: {fr: "...", en: "..."})
+    const transformedRest = {};
+    for (const [key, value] of Object.entries(rest)) {
+      if (
+        value &&
+        typeof value === "object" &&
+        !Array.isArray(value) &&
+        (value.fr || value.en)
+      ) {
+        // Transform nested multilingual field to selected language
+        transformedRest[key] = value[isoCode] || value.fr || value.en;
+      } else {
+        transformedRest[key] = value;
+      }
+    }
+
     return {
-      ...rest,
+      ...transformedRest,
       label: label || obj.name || "", // Fallback sur `name` si `fr`/`en` est absent
     };
   }
@@ -145,7 +169,8 @@ class ImprintRepository {
       const WELLBEING_IMPRINT_ID = "68f63fe41ed06f37fa6247f3";
 
       // Only use profilId filter if this is the wellbeing imprint
-      const shouldFilterByProfil = imprintId === WELLBEING_IMPRINT_ID && profilId;
+      const shouldFilterByProfil =
+        imprintId === WELLBEING_IMPRINT_ID && profilId;
 
       // 2. Retrieve root variables (those without a parent)
       const variables = await Variable.find({
@@ -199,28 +224,34 @@ class ImprintRepository {
             variableObj.children.map(async (child) => {
               const translatedChild = this.selectLabel(child, isoCode);
 
-              // `child.leaves` contains all the leaves
-              // Retrieve their questions:
-              const updatedLeaves = await Promise.all(
-                (child.leaves || []).map(async (leaf) => {
-                  const translatedLeaf = this.selectLabel(leaf, isoCode);
-                  const questions = await getTranslatedQuestionForVariable(
-                    leaf._id
-                  );
-                  return { ...translatedLeaf, questions };
-                })
-              );
+              // Check if this child has leaf variables
+              const hasLeaves = child.leaves && child.leaves.length > 0;
 
-              // Also retrieve possible questions on `child` itself
-              const childQuestions = await getTranslatedQuestionForVariable(
-                child._id
-              );
+              let allQuestions = [];
 
-              // Merge questions (child + leaves)
-              const allQuestions = [
-                ...childQuestions,
-                ...updatedLeaves.flatMap((leafObj) => leafObj.questions),
-              ];
+              if (hasLeaves) {
+                // This child has leaves, so questions are on the leaves only
+                // Retrieve questions for all leaf nodes
+                const updatedLeaves = await Promise.all(
+                  child.leaves.map(async (leaf) => {
+                    const translatedLeaf = this.selectLabel(leaf, isoCode);
+                    const questions = await getTranslatedQuestionForVariable(
+                      leaf._id
+                    );
+                    return { ...translatedLeaf, questions };
+                  })
+                );
+
+                // Collect all questions from leaves
+                allQuestions = updatedLeaves.flatMap(
+                  (leafObj) => leafObj.questions
+                );
+              } else {
+                // This child is itself a leaf, so questions are directly on it
+                allQuestions = await getTranslatedQuestionForVariable(
+                  child._id
+                );
+              }
 
               // Do not return `leaves` or `lastChildren` ⇒ remove them
               return {
@@ -286,10 +317,12 @@ class ImprintRepository {
       const responsePromises = orphanVariables.map(async (variable) => {
         const transformedVariable = this.selectLabel(variable, isoCode);
 
-        // **Here**, we DO NOT return `lastChildren`,
-        // we return `leaves` or another suitable structure
+        // Fetch the leaf children for this variable
+        const leaves = await findLastChildrenWithoutChildren(variable._id);
+
         return {
           ...transformedVariable,
+          leaves, // Add the leaves so they can be used to fetch questions
         };
       });
 
@@ -1057,40 +1090,243 @@ class ImprintRepository {
   }
 
   // Specific category determination for global index using explicit ranges
-  determineGlobalIndexCategory(score) {
+  determineGlobalIndexCategory(score, lang = "en") {
     const ranges = [
-      { min: 5815.001, max: 6080, name: "O-AAA" },
-      { min: 5551.001, max: 5815, name: "O-AA+" },
-      { min: 5286.001, max: 5551, name: "O-AA" },
-      { min: 5022.001, max: 5286, name: "O-AA-" },
-      { min: 4758.001, max: 5022, name: "O-A+" },
-      { min: 4758, max: 4758, name: "O-A" },
-      { min: 4493, max: 4493, name: "O-A-" },
-      { min: 4229, max: 4229, name: "O-BBB+" },
-      { min: 3965, max: 3965, name: "O-BBB" },
-      { min: 3700, max: 3700, name: "O-BBB-" },
-      { min: 3172.001, max: 3436, name: "O-BB+" },
-      { min: 2907.001, max: 3172, name: "O-BB" },
-      { min: 2643.001, max: 2907, name: "O-BB-" },
-      { min: 2379.001, max: 2643, name: "O-B+" },
-      { min: 2114.001, max: 2379, name: "O-B" },
-      { min: 1850.001, max: 2114, name: "O-B-" },
-      { min: 1586.001, max: 1850, name: "O-CCC+" },
-      { min: 1321.001, max: 1586, name: "O-CCC" },
-      { min: 1057.001, max: 1321, name: "O-CC" },
-      { min: 793.001, max: 1057, name: "O-C" },
-      { min: 528.001, max: 793, name: "O-DDD" },
-      { min: 264.001, max: 528, name: "O-DD" },
-      { min: 0, max: 264, name: "O-D" },
+      {
+        min: 5641,
+        max: 6080,
+        name: "O-∞",
+        description: {
+          fr: "Niveau d'exemplarité totale. Alliance éthique entre bailleurs et bénéficiaires. L'impact est collectif, mesuré et partagé.",
+          en: "Level of Total Exemplarity. Ethical alliance between funders and beneficiaries. The impact is collective, measured, and shared.",
+        },
+      },
+      {
+        min: 5201,
+        max: 5640,
+        name: "O-E",
+        description: {
+          fr: "Modèle de confiance intégrée. Xkorin devient catalyseur d'écosystèmes.",
+          en: "Integrated Confidence Model. Xkorin becomes an ecosystem catalyst.",
+        },
+      },
+      {
+        min: 4801,
+        max: 5200,
+        name: "O-S",
+        description: {
+          fr: "Leadership inclusif et responsabilité sociale. Les impacts positifs sont démontrés.",
+          en: "Inclusive Leadership and Social Responsibility. Positive impacts are demonstrated.",
+        },
+      },
+      {
+        min: 4501,
+        max: 4800,
+        name: "O-AAA+",
+        description: {
+          fr: "Performance durable. Les résultats sont audités, vérifiables et socialement partagés.",
+          en: "Sustainable Performance. Results are audited, verifiable, and socially shared.",
+        },
+      },
+      {
+        min: 4201,
+        max: 4500,
+        name: "O-AAA",
+        description: {
+          fr: "Confiance optimale. Gouvernance digitale, conformité totale, communication proactive.",
+          en: "Optimal Confidence. Digital governance, full compliance, proactive communication.",
+        },
+      },
+      {
+        min: 3901,
+        max: 4200,
+        name: "O-AAA-",
+        description: {
+          fr: "Excellence technique et éthique. L'organisation inspire confiance à long terme.",
+          en: "Technical and Ethical Excellence. The organization inspires long-term confidence.",
+        },
+      },
+      {
+        min: 3601,
+        max: 3900,
+        name: "O-AA+",
+        description: {
+          fr: "Sécurité des flux et transparence des opérations. Xkorin devient un label de référence.",
+          en: "Flow Security and Operational Transparency. Xkorin becomes a benchmark label.",
+        },
+      },
+      {
+        min: 3301,
+        max: 3600,
+        name: "O-AA",
+        description: {
+          fr: "Confiance forte. Les porteurs de projets sont considérés comme partenaires durables.",
+          en: "Strong Confidence. Project leaders are considered sustainable partners.",
+        },
+      },
+      {
+        min: 3001,
+        max: 3300,
+        name: "O-AA-",
+        description: {
+          fr: "Alignement stratégique avec les ODD et normes internationales.",
+          en: "Strategic Alignment with SDGs and international standards.",
+        },
+      },
+      {
+        min: 2801,
+        max: 3000,
+        name: "O-A+",
+        description: {
+          fr: "Maturité confirmée. Impacts mesurables, coordination inter-acteurs fluide.",
+          en: "Confirmed Maturity. Measurable impacts, fluid inter-stakeholder coordination.",
+        },
+      },
+      {
+        min: 2601,
+        max: 2800,
+        name: "O-A",
+        description: {
+          fr: "Niveau de fiabilité reconnu. Le bailleur perçoit une gestion saine et responsable.",
+          en: "Recognized Reliability Level. The funder perceives sound and responsible management.",
+        },
+      },
+      {
+        min: 2401,
+        max: 2600,
+        name: "O-A-",
+        description: {
+          fr: "Solide intégration des processus. Indicateurs stables, reporting régulier.",
+          en: "Solid Process Integration. Stable indicators, regular reporting.",
+        },
+      },
+      {
+        min: 2201,
+        max: 2400,
+        name: "O-BBB+",
+        description: {
+          fr: "Gouvernance participative. Traçabilité financière et sociale crédible.",
+          en: "Participatory Governance. Credible financial and social traceability.",
+        },
+      },
+      {
+        min: 2001,
+        max: 2200,
+        name: "O-BBB",
+        description: {
+          fr: "Risque maîtrisé. La confiance s'installe, les partenaires commencent à déléguer.",
+          en: "Risk Controlled. Confidence sets in, partners begin to delegate.",
+        },
+      },
+      {
+        min: 1801,
+        max: 2000,
+        name: "O-BBB-",
+        description: {
+          fr: "Niveau de confiance intermédiaire. Capacité de gestion démontrée, suivi-évaluation en place.",
+          en: "Intermediate Confidence Level. Demonstrated management capacity, monitoring-evaluation in place.",
+        },
+      },
+      {
+        min: 1621,
+        max: 1800,
+        name: "O-BB+",
+        description: {
+          fr: "Cohérence interne atteinte. Communication transparente mais impact modéré.",
+          en: "Internal Consistency Achieved. Transparent communication but moderate impact.",
+        },
+      },
+      {
+        min: 1441,
+        max: 1620,
+        name: "O-BB",
+        description: {
+          fr: "Maturité opérationnelle croissante, mais encore dépendante de soutiens externes.",
+          en: "Increasing Operational Maturity, but still dependent on external support.",
+        },
+      },
+      {
+        min: 1261,
+        max: 1440,
+        name: "O-BB-",
+        description: {
+          fr: "Efforts de structuration visibles. Début de conformité documentaire et comptable.",
+          en: "Visible Structuring Efforts. Beginning of documentary and accounting compliance.",
+        },
+      },
+      {
+        min: 1081,
+        max: 1260,
+        name: "O-B+",
+        description: {
+          fr: "Données partiellement fiables. La confiance externe se reconstruit lentement.",
+          en: "Partially Reliable Data. External confidence is slowly being rebuilt.",
+        },
+      },
+      {
+        min: 901,
+        max: 1080,
+        name: "O-B",
+        description: {
+          fr: "Stabilisation des données. Le projet montre des signes de gouvernance émergente.",
+          en: "Data Stabilization. The project shows signs of emerging governance.",
+        },
+      },
+      {
+        min: 721,
+        max: 900,
+        name: "O-B-",
+        description: {
+          fr: "Risque en amélioration. Les acteurs reconnaissent les failles et amorcent un redressement.",
+          en: "Risk Improving. Stakeholders acknowledge flaws and initiate a recovery.",
+        },
+      },
+      {
+        min: 601,
+        max: 720,
+        name: "O-C",
+        description: {
+          fr: "Phase de reconstruction. Les premiers indicateurs apparaissent, mais la confiance reste instable.",
+          en: "Reconstruction Phase. First indicators emerge, but confidence remains unstable.",
+        },
+      },
+      {
+        min: 481,
+        max: 600,
+        name: "O-CC",
+        description: {
+          fr: "Risque social et financier majeur. Les processus de base sont inexistants ou non fiables.",
+          en: "Major Social and Financial Risk. Basic processes are non-existent or unreliable.",
+        },
+      },
+      {
+        min: 241,
+        max: 480,
+        name: "O-CD",
+        description: {
+          fr: "Défaillance critique. Absence de gouvernance, rupture de transparence, désorganisation structurelle.",
+          en: "Critical Failure. Absence of governance, breakdown of transparency, structural disorganization.",
+        },
+      },
+      {
+        min: 0,
+        max: 240,
+        name: "O-D",
+        description: {
+          fr: "Défaut total. Données incohérentes, opacité totale, absence de traçabilité. Le projet ou l'organisation présente un risque systémique élevé.",
+          en: "Total Default. Inconsistent data, total opacity, absence of traceability. The project or organization presents a high systemic risk.",
+        },
+      },
     ];
 
     for (const r of ranges) {
       if (score >= r.min && score <= r.max) {
-        return r.name || "";
+        const description = r.description[lang] || r.description.fr || "";
+        return { name: r.name || "", description };
       }
     }
 
-    return "";
+    return { name: "", description: "" };
   }
 
   /**
@@ -1360,7 +1596,7 @@ class ImprintRepository {
       // Find all UserOrganisations for this company
       const userOrganisations = await UserOrganisation.find({
         organisation_id: company._id,
-      }).populate('user_id');
+      }).populate("user_id");
 
       // Get all userOrganisation IDs
       const userOrgIds = userOrganisations.map((uo) => uo._id);
@@ -1381,8 +1617,13 @@ class ImprintRepository {
       // Group exams by userOrganisationId (taking the first one from each corporateProject)
       const latestExams = {};
       for (const exam of exams) {
-        const corporateProject = await CorporateProject.findById(exam.corporateProjectId);
-        if (corporateProject && corporateProject.userOrganisationId.length > 0) {
+        const corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        );
+        if (
+          corporateProject &&
+          corporateProject.userOrganisationId.length > 0
+        ) {
           const userOrgId = corporateProject.userOrganisationId[0].toString();
           if (
             !latestExams[userOrgId] ||
@@ -1461,7 +1702,9 @@ class ImprintRepository {
       // For each exam, we get the imprint data
       for (const e of exams) {
         try {
-          const exam = await Exam.findById(e._id).populate("corporateProjectId");
+          const exam = await Exam.findById(e._id).populate(
+            "corporateProjectId"
+          );
           if (exam && exam.corporateProjectId) {
             const confidenceIndex = await this.getConfidenceIndex(exam._id);
             if (confidenceIndex) {
@@ -1674,6 +1917,13 @@ class ImprintRepository {
         throw new ImprintNotFoundError(isoCode);
       }
 
+      // Define the wellbeing imprint ID
+      const WELLBEING_IMPRINT_ID = "68f63fe41ed06f37fa6247f3";
+
+      // Only use profilId filter if this is the wellbeing imprint
+      const shouldFilterByProfil =
+        imprintId === WELLBEING_IMPRINT_ID && profilId;
+
       // 2. Get root variables (those without a parent)
       const variables = await Variable.find({
         imprintId: imprint._id,
@@ -1694,8 +1944,14 @@ class ImprintRepository {
           return false;
         }
 
+        // Build the filter conditionally based on profilId
+        const questionFilter = { variableId };
+        if (shouldFilterByProfil) {
+          questionFilter.profilId = profilId;
+        }
+
         // Get all questions for this variable
-        const questions = await Question.find({ variableId, profilId }).lean();
+        const questions = await Question.find(questionFilter).lean();
 
         // If there are no questions, consider the variable as evaluated
         if (!questions || questions.length === 0) {
@@ -1722,7 +1978,13 @@ class ImprintRepository {
 
       // 4. Function to get translated questions for a variable
       const getTranslatedQuestionForVariable = async (variableId) => {
-        const questions = await Question.find({ variableId, profilId }).lean();
+        // Build the filter conditionally based on profilId
+        const questionFilter = { variableId };
+        if (shouldFilterByProfil) {
+          questionFilter.profilId = profilId;
+        }
+
+        const questions = await Question.find(questionFilter).lean();
 
         // For each question, check if it's been answered
         const questionsWithAnswerStatus = await Promise.all(
@@ -1770,41 +2032,44 @@ class ImprintRepository {
             variableObj.children.map(async (child) => {
               const translatedChild = this.selectLabel(child, isoCode);
 
-              // Check if this variable is a leaf (has no children)
-              const hasChildren = await Variable.exists({ parent: child._id });
+              // Check if this child has leaf variables
+              const hasLeaves = child.leaves && child.leaves.length > 0;
 
-              // If it's a leaf, check if it has been evaluated
+              let allQuestions = [];
               let finished = false;
-              if (!hasChildren) {
+
+              if (hasLeaves) {
+                // This child has leaves, so questions are on the leaves
+                // Process all leaf nodes
+                const updatedLeaves = await Promise.all(
+                  child.leaves.map(async (leaf) => {
+                    const translatedLeaf = this.selectLabel(leaf, isoCode);
+                    const leafFinished = await isVariableEvaluated(leaf._id);
+                    const questions = await getTranslatedQuestionForVariable(
+                      leaf._id
+                    );
+                    return {
+                      ...translatedLeaf,
+                      questions,
+                      finished: !!leafFinished,
+                    };
+                  })
+                );
+
+                // Collect all questions from leaves
+                allQuestions = updatedLeaves.flatMap(
+                  (leafObj) => leafObj.questions
+                );
+
+                // The child is finished if ALL its leaves are finished
+                finished = updatedLeaves.every((leaf) => leaf.finished);
+              } else {
+                // This child is itself a leaf, so questions are directly on it
+                allQuestions = await getTranslatedQuestionForVariable(
+                  child._id
+                );
                 finished = await isVariableEvaluated(child._id);
               }
-
-              // Get questions for this variable
-              const childQuestions = await getTranslatedQuestionForVariable(
-                child._id
-              );
-
-              // Process any leaf nodes of this variable
-              const updatedLeaves = await Promise.all(
-                (child.leaves || []).map(async (leaf) => {
-                  const translatedLeaf = this.selectLabel(leaf, isoCode);
-                  const leafFinished = await isVariableEvaluated(leaf._id);
-                  const questions = await getTranslatedQuestionForVariable(
-                    leaf._id
-                  );
-                  return {
-                    ...translatedLeaf,
-                    questions,
-                    finished: !!leafFinished,
-                  };
-                })
-              );
-
-              // Merge questions (child + leaves)
-              const allQuestions = [
-                ...childQuestions,
-                ...updatedLeaves.flatMap((leafObj) => leafObj.questions),
-              ];
 
               // Don't return `leaves` or `lastChildren` => remove them
               return {
@@ -2214,9 +2479,17 @@ class ImprintRepository {
         }
 
         // Get the CorporateProject to find the projectId
-        const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
-        if (!corporateProject || !corporateProject.projectId || corporateProject.projectId.length === 0) {
-          logger.warn(`No projectId found in corporateProject ${exam.corporateProjectId}`);
+        const corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        ).lean();
+        if (
+          !corporateProject ||
+          !corporateProject.projectId ||
+          corporateProject.projectId.length === 0
+        ) {
+          logger.warn(
+            `No projectId found in corporateProject ${exam.corporateProjectId}`
+          );
           throw new NoDataAvailableError();
         }
 
@@ -2385,9 +2658,17 @@ class ImprintRepository {
 
       if (exam && exam.corporateProjectId) {
         // Get the CorporateProject to find the projectId
-        const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
-        if (!corporateProject || !corporateProject.projectId || corporateProject.projectId.length === 0) {
-          logger.warn(`No projectId found in corporateProject ${exam.corporateProjectId}`);
+        const corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        ).lean();
+        if (
+          !corporateProject ||
+          !corporateProject.projectId ||
+          corporateProject.projectId.length === 0
+        ) {
+          logger.warn(
+            `No projectId found in corporateProject ${exam.corporateProjectId}`
+          );
           return resultData; // Return results even if we can't update programProject
         }
 
@@ -2485,7 +2766,8 @@ class ImprintRepository {
                 examWithUser.corporateProjectId.userOrganisationId &&
                 examWithUser.corporateProjectId.userOrganisationId.length > 0
               ) {
-                const userOrg = examWithUser.corporateProjectId.userOrganisationId[0];
+                const userOrg =
+                  examWithUser.corporateProjectId.userOrganisationId[0];
                 const user = userOrg.user_id;
                 logger.info(`User found: ${user ? user.email : "no email"}`);
 
@@ -2545,7 +2827,8 @@ class ImprintRepository {
               } else {
                 logger.warn(
                   `Exam user data incomplete: examWithUser=${!!examWithUser}, corporateProjectId=${!!examWithUser?.corporateProjectId}, userOrganisationId length=${
-                    examWithUser?.corporateProjectId?.userOrganisationId?.length || 0
+                    examWithUser?.corporateProjectId?.userOrganisationId
+                      ?.length || 0
                   }`
                 );
               }
@@ -2629,9 +2912,17 @@ class ImprintRepository {
         }
 
         // Get the CorporateProject to find the projectId
-        const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
-        if (!corporateProject || !corporateProject.projectId || corporateProject.projectId.length === 0) {
-          logger.warn(`No projectId found in corporateProject ${exam.corporateProjectId}`);
+        const corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        ).lean();
+        if (
+          !corporateProject ||
+          !corporateProject.projectId ||
+          corporateProject.projectId.length === 0
+        ) {
+          logger.warn(
+            `No projectId found in corporateProject ${exam.corporateProjectId}`
+          );
           throw new NoDataAvailableError();
         }
 
@@ -2823,9 +3114,17 @@ class ImprintRepository {
         }
 
         // Get the CorporateProject to find the projectId
-        const corporateProject = await CorporateProject.findById(exam.corporateProjectId).lean();
-        if (!corporateProject || !corporateProject.projectId || corporateProject.projectId.length === 0) {
-          logger.warn(`No projectId found in corporateProject ${exam.corporateProjectId}`);
+        const corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        ).lean();
+        if (
+          !corporateProject ||
+          !corporateProject.projectId ||
+          corporateProject.projectId.length === 0
+        ) {
+          logger.warn(
+            `No projectId found in corporateProject ${exam.corporateProjectId}`
+          );
           throw new NoDataAvailableError();
         }
 
@@ -3174,7 +3473,9 @@ class ImprintRepository {
       // Bootstrap fallback: if no completed exams, use the current exam
       let isBootstrap = false;
       if (allExams.length === 0) {
-        logger.warn(`No completed exams found, using current exam as bootstrap`);
+        logger.warn(
+          `No completed exams found, using current exam as bootstrap`
+        );
         const currentExam = await Exam.findById(examId).lean();
         if (!currentExam) {
           logger.error(`Current exam ${examId} not found`);
@@ -3309,20 +3610,205 @@ class ImprintRepository {
       // For the global index, use specific category determination with thresholds multiplied by 5
       const globalCategory = this.determineGlobalIndexCategory(globalIndex);
 
-      // 10. Update the score field in the Exam document
+      // 10. Update the score and status fields in the Exam document
       try {
-        // Use findByIdAndUpdate to update the exam score
+        // Use findByIdAndUpdate to update the exam score and mark as completed
         await Exam.findByIdAndUpdate(
           examId,
-          { score: globalIndex },
+          {
+            score: globalIndex,
+            status: "completed",
+          },
           { new: true }
         );
         logger.info(
-          `Updated score for exam ${examId} with value ${globalIndex}`
+          `Updated exam ${examId}: score=${globalIndex}, status=completed`
         );
       } catch (updateError) {
-        logger.warn(`Error updating exam score: ${updateError.message}`);
-        // We continue even if the score update fails
+        logger.warn(`Error updating exam: ${updateError.message}`);
+        // We continue even if the update fails
+      }
+
+      return {
+        examId,
+        imprintIndexes: indexResults,
+        globalIndex: parseInt(globalIndex),
+        value: globalIndex, // Explicit value field to match controller expectations
+        category: globalCategory,
+      };
+    } catch (error) {
+      logger.error(`Error calculating global population index: ${error}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new ImprintCalculationFailedError();
+    }
+  }
+  async calculateGlobalPopulationIndex_NOTOCOMPLETED(examId) {
+    try {
+      logger.info(`Calculating global population index for exam ${examId}`);
+
+      // 1. Get all exams
+      let allExams = await Exam.find({
+        status: "completed",
+      }).lean();
+
+      // Bootstrap fallback: if no completed exams, use the current exam
+      let isBootstrap = false;
+      if (allExams.length === 0) {
+        logger.warn(
+          `No completed exams found, using current exam as bootstrap`
+        );
+        const currentExam = await Exam.findById(examId).lean();
+        if (!currentExam) {
+          logger.error(`Current exam ${examId} not found`);
+          throw new NoDataAvailableError();
+        }
+        allExams = [currentExam];
+        isBootstrap = true;
+      }
+
+      const allExamIds = allExams.map((exam) => exam._id);
+
+      logger.info(
+        `Using ${allExams.length} exam(s) for global population calculation ${
+          isBootstrap ? "(bootstrap mode)" : ""
+        }`
+      );
+
+      // 2. Get the weighting questions
+      const weightingQuestions = await Question.find({
+        weighting: true,
+      }).lean();
+
+      const questionIds = weightingQuestions.map((q) => q._id);
+
+      // 3. Get the answers for these exams and these questions
+      const answers = await Answer.find({
+        examId: { $in: allExamIds },
+        questionId: { $in: questionIds },
+      }).lean();
+
+      // 4. Get the important options
+      const optionIds = answers.map((answer) => answer.optionId);
+      let importantOptions = await Option.find({
+        _id: { $in: optionIds },
+        isItImportant: true,
+      }).lean();
+
+      // Fallback: if no important options, use all options
+      if (importantOptions.length === 0) {
+        logger.warn(
+          `No important options found, using all options as fallback`
+        );
+        importantOptions = await Option.find({
+          _id: { $in: optionIds },
+        }).lean();
+      }
+
+      const importantOptionIds = new Set(
+        importantOptions.map((option) => option._id.toString())
+      );
+
+      logger.info(
+        `Found ${importantOptions.length} option(s) to use for global importance calculation`
+      );
+
+      // 5. Filter the important answers
+      const importantAnswers = answers.filter(
+        (answer) =>
+          answer.optionId && importantOptionIds.has(answer.optionId.toString())
+      );
+
+      logger.info(
+        `Filtered to ${importantAnswers.length} answer(s) with selected options`
+      );
+
+      // 6. Create the mappings for quick access
+      const optionMap = new Map(
+        importantOptions.map((option) => [option._id.toString(), option])
+      );
+
+      const questionVariableMap = new Map(
+        weightingQuestions.map((question) => [
+          question._id.toString(),
+          question.variableId.toString(),
+        ])
+      );
+
+      // 7. Build the population-specific importance dictionary
+      const populationImportances = {};
+
+      for (const answer of importantAnswers) {
+        const questionId = answer.questionId.toString();
+        const variableId = questionVariableMap.get(questionId);
+
+        if (!variableId) continue;
+
+        const optionId = answer.optionId.toString();
+        const option = optionMap.get(optionId);
+
+        if (!option) continue;
+
+        const importanceValue = option.value;
+
+        if (populationImportances[variableId]) {
+          populationImportances[variableId].sum += importanceValue;
+          populationImportances[variableId].count += 1;
+        } else {
+          populationImportances[variableId] = {
+            sum: importanceValue,
+            count: 1,
+          };
+        }
+      }
+
+      // 8. Calculate the index for each imprint
+      const imprints = await this.getAllImprints();
+
+      const indexResults = await Promise.all(
+        imprints.map(async (imprint) => {
+          // Calculate the imprint index using the population importance
+          const result = await this.calculateCustomImprintValue(
+            imprint._id,
+            examId,
+            populationImportances
+          );
+
+          return {
+            imprintId: imprint._id,
+            imprintName: imprint.name,
+            indexValue: result.imprintValue,
+            category: result.category,
+          };
+        })
+      );
+
+      // 9. Calculate the global index
+      const globalIndex = indexResults.reduce(
+        (sum, result) => sum + result.indexValue,
+        0
+      );
+
+      // For the global index, use specific category determination with thresholds multiplied by 5
+      const globalCategory = this.determineGlobalIndexCategory(globalIndex);
+
+      // 10. Update the score and status fields in the Exam document
+      try {
+        // Use findByIdAndUpdate to update the exam score and mark as completed
+        await Exam.findByIdAndUpdate(
+          examId,
+          {
+            score: globalIndex,
+          },
+          { new: true }
+        );
+        logger.info(
+          `Updated exam ${examId}: score=${globalIndex}, status=completed`
+        );
+      } catch (updateError) {
+        logger.warn(`Error updating exam: ${updateError.message}`);
+        // We continue even if the update fails
       }
 
       return {
@@ -3364,7 +3850,9 @@ class ImprintRepository {
       // Bootstrap fallback: if no completed exams, use the current exam
       let isBootstrap = false;
       if (allExams.length === 0) {
-        logger.warn(`No completed exams found, using current exam as bootstrap`);
+        logger.warn(
+          `No completed exams found, using current exam as bootstrap`
+        );
         const currentExam = await Exam.findById(examId).lean();
         if (!currentExam) {
           logger.error(`Current exam ${examId} not found`);
@@ -3548,9 +4036,9 @@ class ImprintRepository {
             ? corporateProject.userOrganisationId[0]
             : corporateProject.userOrganisationId;
 
-          userOrganisation = await UserOrganisation.findById(userOrgId).populate(
-            "user_id"
-          );
+          userOrganisation = await UserOrganisation.findById(
+            userOrgId
+          ).populate("user_id");
 
           if (userOrganisation && userOrganisation.user_id) {
             user = userOrganisation.user_id;
@@ -3584,8 +4072,22 @@ class ImprintRepository {
       // utility to load an image from a file
       const loadImageFromFile = (path) => {
         try {
-          if (fs.existsSync(path)) {
-            return fs.readFileSync(path, "base64");
+          // Normalize path to absolute if it's relative
+          let absolutePath = path;
+          if (!path.startsWith("/") && !path.includes(":\\")) {
+            // Remove leading ./ if present
+            const cleanPath = path.replace(/^\.\//, "");
+            absolutePath = `${process.cwd()}/${cleanPath}`;
+          }
+
+          logger.info(`Attempting to load image from: ${absolutePath}`);
+
+          if (fs.existsSync(absolutePath)) {
+            const imageData = fs.readFileSync(absolutePath, "base64");
+            logger.info(`Successfully loaded image from: ${absolutePath}`);
+            return imageData;
+          } else {
+            logger.warn(`Image file not found: ${absolutePath}`);
           }
         } catch (error) {
           logger.error(
@@ -3678,12 +4180,12 @@ class ImprintRepository {
           loadImageWithFallbacks(
             originalTemplate.technicalReferent?.signature,
             "signature technique",
-            "./public/logos/signaturemondo.PNG"
+            null
           ),
           loadImageWithFallbacks(
             originalTemplate.coordinator?.signature,
             "signature coordinateur",
-            "./public/logos/signatureCoordonateur.png"
+            null
           ),
         ]);
       } else {
@@ -3691,12 +4193,9 @@ class ImprintRepository {
         xkorinLogo = loadImageFromFile("./public/logos/xkorin.png");
         partnerLogo = loadImageFromFile("./public/logos/main_humanbet.png");
         bandImage = loadImageFromFile("./public/templates/bande.png");
-        technicalReferentSignature = loadImageFromFile(
-          "./public/logos/signaturemondo.PNG"
-        );
-        coordinatorSignature = loadImageFromFile(
-          "./public/logos/signatureCoordonateur.png"
-        );
+        // Keep signatures empty so users can sign manually
+        technicalReferentSignature = "";
+        coordinatorSignature = "";
       }
 
       // load additional images needed
@@ -3730,15 +4229,41 @@ class ImprintRepository {
 
       // Convert date objects to formatted strings
       const currentDate = new Date();
-      const expirationDate = Helper.addYearsToDate(
-        currentDate,
-        templateData.certificationPeriod || 12
-      );
+      // Set expiration date to 3 months after evaluation date
+      const expirationDate = new Date(currentDate);
+      expirationDate.setMonth(expirationDate.getMonth() + 3);
+
+      // Extract the imprint name based on the language (isoCode)
+      let imprintName = imprint.name;
+      if (typeof imprintName === "object" && imprintName !== null) {
+        imprintName =
+          imprintName[isoCode] ||
+          imprintName.en ||
+          imprintName.fr ||
+          "Training Imprint";
+      }
+
+      // Ensure xkorinLogo is loaded with ultimate fallback
+      let finalXkorinLogo = xkorinLogo || templateData.xkorinLogo;
+      if (!finalXkorinLogo) {
+        logger.warn("xkorinLogo not found, attempting final fallback");
+        const fallbackPath = `${process.cwd()}/public/logos/xkorin.png`;
+        try {
+          if (fs.existsSync(fallbackPath)) {
+            finalXkorinLogo = fs.readFileSync(fallbackPath, "base64");
+            logger.info("xkorinLogo loaded successfully from fallback path");
+          } else {
+            logger.error(`Fallback xkorin logo not found at: ${fallbackPath}`);
+          }
+        } catch (error) {
+          logger.error(`Failed to load fallback xkorin logo: ${error.message}`);
+        }
+      }
 
       // Prepare data for the template by combining template data with specific certificate data
       const certificateData = {
         ...templateData,
-        xkorinLogo: xkorinLogo || templateData.xkorinLogo,
+        xkorinLogo: finalXkorinLogo,
         mainLogo: templateData.mainLogo || "",
         partnerLogo: partnerLogo || templateData.partnerLogo,
         bandImage: bandImage || templateData.bandImage,
@@ -3749,14 +4274,23 @@ class ImprintRepository {
         bandeImage: bandImage || "",
         patternHumanBet: patternHumanBetBase64,
         recipientName: user?.name || "Name not available",
-        imprintName: imprint.name || "Training Imprint",
-        imprintType: imprint.type || "",
+        description: imprint.description.en,
+        imprintType: imprint.type,
+        awardedTo: "AWARDED TO",
+        verificationTitle: "To verify the authenticity of this certificate",
+        additionalInfo:
+          "Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform.",
+        evaluationText: "Given the assessment of",
         category: category.toUpperCase(), // EXPLORER, BRONZE, SILVER, etc.
         score: score.toFixed(0),
         evaluationDate: Helper.formatDate(currentDate),
-        decisionDate: Helper.formatDate(
-          new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
-        ), // 2 days after evaluation
+        // Decision date only for programs
+        decisionText: programId ? "Given the decision of" : null,
+        decisionDate: programId
+          ? Helper.formatDate(
+              new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
+            )
+          : null, // 2 days after evaluation
         expirationDate: Helper.formatDate(expirationDate),
         verificationCode: verificationCode,
       };
@@ -4061,6 +4595,23 @@ class ImprintRepository {
 
       // Load default images
       let xkorinLogo = loadImageFromFile("./public/logos/xkorin.png") || "";
+
+      // Ultimate fallback for xkorinLogo
+      if (!xkorinLogo) {
+        logger.warn("xkorinLogo not found, attempting final fallback");
+        const fallbackPath = `${process.cwd()}/public/logos/xkorin.png`;
+        try {
+          if (fs.existsSync(fallbackPath)) {
+            xkorinLogo = fs.readFileSync(fallbackPath, "base64");
+            logger.info("xkorinLogo loaded successfully from fallback path");
+          } else {
+            logger.error(`Fallback xkorin logo not found at: ${fallbackPath}`);
+          }
+        } catch (error) {
+          logger.error(`Failed to load fallback xkorin logo: ${error.message}`);
+        }
+      }
+
       let partnerLogo =
         loadImageFromFile("./public/logos/main_humanbet.png") || "";
       let bandImage = loadImageFromFile("./public/templates/bande.png") || "";
@@ -4198,7 +4749,7 @@ class ImprintRepository {
         programName: program.name,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: "Dr Mathias MONDO", // Default value
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "",
         technicalReferentTitle: lang.technical_referent_title,
         // translations
         awardedTo: lang.awarded_to,
@@ -4209,18 +4760,12 @@ class ImprintRepository {
         showAuditor: hasAudits,
         // additional program information (multilingual)
         additionalInfo:
-          (program.additionalInfo && program.additionalInfo[isoCode]) ||
-          (program.additionalInfo && program.additionalInfo.fr) ||
-          (isoCode === "en"
-            ? "Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform."
-            : "Des informations complémentaires concernant son champ d'applications, sont disponibles sur demande, conformément aux dispositions en vigueur sur la plateforme Xkorin"),
+          "Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform.",
         description: program.description || "",
         objectives: program.generalObjectives || "",
         // translation for evaluation and decision section
-        evaluationText:
-          isoCode === "en" ? "Given the assessment of" : "Vu l'évaluation du",
-        decisionText:
-          isoCode === "en" ? "Given the decision of" : "Vu la décision du",
+        evaluationText: "Given the assessment of",
+        decisionText: "Given the decision of",
       };
 
       // create directory for certificates if it doesn't exist
@@ -4465,7 +5010,11 @@ class ImprintRepository {
 
       // Default values if we don't find the data
       const projectName = project ? project.title : `Project ${examId}`;
-      const programName = program ? program.name : "Programme par défaut";
+      const programName = program
+        ? program.name
+        : isoCode === "en"
+        ? "Default Program"
+        : "Programme par défaut";
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}`
@@ -4489,13 +5038,21 @@ class ImprintRepository {
       );
 
       // Determine the category based on the global score
-      const category = this.determineGlobalIndexCategory(indexData.globalIndex);
+      const category = this.determineGlobalIndexCategory(
+        indexData.globalIndex,
+        isoCode
+      );
 
       // Function to convert the new O-rating category to a CSS class
       const getCategoryClass = (category) => {
         const key = (category || "").toUpperCase();
         const map = {
+          "O-∞": "o-infinity",
+          "O-E": "o-e",
+          "O-S": "o-s",
+          "O-AAA+": "o-aaa-plus",
           "O-AAA": "o-aaa",
+          "O-AAA-": "o-aaa-minus",
           "O-AA+": "o-aa-plus",
           "O-AA": "o-aa",
           "O-AA-": "o-aa-minus",
@@ -4511,12 +5068,9 @@ class ImprintRepository {
           "O-B+": "o-b-plus",
           "O-B": "o-b",
           "O-B-": "o-b-minus",
-          "O-CCC+": "o-ccc-plus",
-          "O-CCC": "o-ccc",
-          "O-CC": "o-cc",
           "O-C": "o-c",
-          "O-DDD": "o-ddd",
-          "O-DD": "o-dd",
+          "O-CC": "o-cc",
+          "O-CD": "o-cd",
           "O-D": "o-d",
         };
         return map[key] || "o-unknown";
@@ -4525,8 +5079,22 @@ class ImprintRepository {
       // Utility function to load an image from a file
       const loadImageFromFile = (path) => {
         try {
-          if (fs.existsSync(path)) {
-            return fs.readFileSync(path, "base64");
+          // Normalize path to absolute if it's relative
+          let absolutePath = path;
+          if (!path.startsWith("/") && !path.includes(":\\")) {
+            // Remove leading ./ if present
+            const cleanPath = path.replace(/^\.\//, "");
+            absolutePath = `${process.cwd()}/${cleanPath}`;
+          }
+
+          logger.info(`Attempting to load image from: ${absolutePath}`);
+
+          if (fs.existsSync(absolutePath)) {
+            const imageData = fs.readFileSync(absolutePath, "base64");
+            logger.info(`Successfully loaded image from: ${absolutePath}`);
+            return imageData;
+          } else {
+            logger.warn(`Image file not found: ${absolutePath}`);
           }
         } catch (error) {
           logger.error(`Error loading image ${path}: ${error.message}`);
@@ -4536,6 +5104,23 @@ class ImprintRepository {
 
       // Load default images
       let xkorinLogo = loadImageFromFile("./public/logos/xkorin.png") || "";
+
+      // Ultimate fallback for xkorinLogo
+      if (!xkorinLogo) {
+        logger.warn("xkorinLogo not found, attempting final fallback");
+        const fallbackPath = `${process.cwd()}/public/logos/xkorin.png`;
+        try {
+          if (fs.existsSync(fallbackPath)) {
+            xkorinLogo = fs.readFileSync(fallbackPath, "base64");
+            logger.info("xkorinLogo loaded successfully from fallback path");
+          } else {
+            logger.error(`Fallback xkorin logo not found at: ${fallbackPath}`);
+          }
+        } catch (error) {
+          logger.error(`Failed to load fallback xkorin logo: ${error.message}`);
+        }
+      }
+
       let partnerLogo = "";
       let bandImage = loadImageFromFile("./public/templates/bande.png") || "";
       let patternHumanBet = loadImageFromFile(
@@ -4574,7 +5159,7 @@ class ImprintRepository {
       }
 
       // Get coordinator from ProgIntActors for generateIndexCertificateFromProgram
-      let coordinatorName = "Jean Philippe Bossou";
+      let coordinatorName = "";
       if (program) {
         const coordinator = await ProgIntActors.findOne({
           ProgramId: program._id,
@@ -4660,13 +5245,25 @@ class ImprintRepository {
 
       // Convert only the imprint scores to percentages
       const imprintScoresWithPercentages = (indexData.imprintIndexes || []).map(
-        (imprint) => ({
-          name: imprint.imprintName || imprint.name,
-          score: imprint.indexValue || imprint.score || 0,
-          percentage: Math.round(
-            ((imprint.indexValue || imprint.score || 0) / MAX_SCORE) * 100
-          ),
-        })
+        (imprint) => {
+          // Extract the name based on the language (isoCode)
+          let imprintName = imprint.imprintName || imprint.name;
+          if (typeof imprintName === "object" && imprintName !== null) {
+            imprintName =
+              imprintName[isoCode] ||
+              imprintName.en ||
+              imprintName.fr ||
+              "Unknown";
+          }
+
+          return {
+            name: imprintName,
+            score: imprint.indexValue || imprint.score || 0,
+            percentage: Math.round(
+              ((imprint.indexValue || imprint.score || 0) / MAX_SCORE) * 100
+            ),
+          };
+        }
       );
 
       // Create the data for the QR code
@@ -4712,7 +5309,7 @@ class ImprintRepository {
           awarded_to: "EST DÉCERNÉ À",
           validity: "VALIDITÉ",
           verification_title: "Pour vérifier l'authenticité de ce score",
-          technical_referent_title: "Référent Technique",
+          technical_referent_title: "Technical referent",
           coordinator_title: "Directeur des Opérations",
           confidence_title: "VOTRE INDICE INCLUSIF DE CONFIANCE",
           imprints_summary: "RÉCAPITULATIFS DE VOS EMPREINTES",
@@ -4761,10 +5358,11 @@ class ImprintRepository {
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
         recipientName: user?.name || "Name not available",
-        category: category.toUpperCase(),
-        categoryClass: getCategoryClass(category), // CSS class for the color
-        globalIndex: indexData.globalIndex.toFixed(0),
-        confidenceScore: indexData.globalIndex.toFixed(0), // Absolute score, not in percentage
+        category: category.name.toUpperCase(),
+        categoryDescription: category.description,
+        categoryClass: getCategoryClass(category.name), // CSS class for the color
+        globalIndex: `${indexData.globalIndex.toFixed(0)} /6080`,
+        confidenceScore: `${indexData.globalIndex.toFixed(0)} /6080`, // Absolute score, not in percentage
         evaluationDate: Helper.formatDate(currentDate),
         decisionDate: Helper.formatDate(
           new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
@@ -4776,7 +5374,7 @@ class ImprintRepository {
         programName: programName,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: "Dr Mathias Mondo",
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "",
         technicalReferentTitle: lang.technical_referent_title,
         // Program/project information instead of company/project
         companyProject: `${programName} / ${projectName}`,
@@ -5042,8 +5640,16 @@ class ImprintRepository {
       }
 
       // Default values if we don't find the data
-      const projectName = project ? project.title : `Projet ${examId}`;
-      const programName = program ? program.name : "Évaluation individuelle";
+      const projectName = project
+        ? project.title
+        : isoCode === "en"
+        ? `Project ${examId}`
+        : `Projet ${examId}`;
+      const programName = program
+        ? program.name
+        : isoCode === "en"
+        ? "Individual Assessment"
+        : "Évaluation individuelle";
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}, Imprint: ${imprint.name}`
@@ -5119,8 +5725,22 @@ class ImprintRepository {
       // Utility function to load an image from a file
       const loadImageFromFile = (path) => {
         try {
-          if (fs.existsSync(path)) {
-            return fs.readFileSync(path, "base64");
+          // Normalize path to absolute if it's relative
+          let absolutePath = path;
+          if (!path.startsWith("/") && !path.includes(":\\")) {
+            // Remove leading ./ if present
+            const cleanPath = path.replace(/^\.\//, "");
+            absolutePath = `${process.cwd()}/${cleanPath}`;
+          }
+
+          logger.info(`Attempting to load image from: ${absolutePath}`);
+
+          if (fs.existsSync(absolutePath)) {
+            const imageData = fs.readFileSync(absolutePath, "base64");
+            logger.info(`Successfully loaded image from: ${absolutePath}`);
+            return imageData;
+          } else {
+            logger.warn(`Image file not found: ${absolutePath}`);
           }
         } catch (error) {
           logger.error(`Error loading image ${path}: ${error.message}`);
@@ -5130,6 +5750,23 @@ class ImprintRepository {
 
       // Load default images
       let xkorinLogo = loadImageFromFile("./public/logos/xkorin.png") || "";
+
+      // Ultimate fallback for xkorinLogo
+      if (!xkorinLogo) {
+        logger.warn("xkorinLogo not found, attempting final fallback");
+        const fallbackPath = `${process.cwd()}/public/logos/xkorin.png`;
+        try {
+          if (fs.existsSync(fallbackPath)) {
+            xkorinLogo = fs.readFileSync(fallbackPath, "base64");
+            logger.info("xkorinLogo loaded successfully from fallback path");
+          } else {
+            logger.error(`Fallback xkorin logo not found at: ${fallbackPath}`);
+          }
+        } catch (error) {
+          logger.error(`Failed to load fallback xkorin logo: ${error.message}`);
+        }
+      }
+
       let partnerLogo = "";
       let bandImage = loadImageFromFile("./public/templates/bande.png") || "";
       let patternHumanBet = loadImageFromFile(
@@ -5222,9 +5859,16 @@ class ImprintRepository {
       const MAX_SCORE = 76; // Maximum score for a single imprint
 
       // Convert the imprint score to percentage
+      // Extract the name based on the language (isoCode)
+      let imprintName = imprint.name;
+      if (typeof imprintName === "object" && imprintName !== null) {
+        imprintName =
+          imprintName[isoCode] || imprintName.en || imprintName.fr || "Unknown";
+      }
+
       const imprintScoresWithPercentages = [
         {
-          name: imprint.name,
+          name: imprintName,
           score: imprintScore,
           percentage: Math.round((imprintScore / MAX_SCORE) * 100),
         },
@@ -5272,7 +5916,7 @@ class ImprintRepository {
           awarded_to: "EST DÉCERNÉ À",
           validity: "VALIDITÉ",
           verification_title: "Pour vérifier l'authenticité de ce score",
-          technical_referent_title: "Référent Technique",
+          technical_referent_title: "Technical referent",
           coordinator_title: "Directeur des Opérations",
           confidence_title: "VOTRE INDICE D'EMPREINTE",
           imprints_summary: "DÉTAIL DE VOTRE EMPREINTE",
@@ -5321,8 +5965,9 @@ class ImprintRepository {
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
         recipientName: user?.name || "Name not available",
-        category: category.toUpperCase(),
-        categoryClass: getCategoryClass(category), // CSS class for the color
+        category: category.name.toUpperCase(),
+        categoryDescription: category.description,
+        categoryClass: getCategoryClass(category.name), // CSS class for the color
         globalIndex: imprintScore.toFixed(0),
         confidenceScore: imprintScore.toFixed(0),
         evaluationDate: Helper.formatDate(currentDate),
@@ -5336,19 +5981,20 @@ class ImprintRepository {
         programName: programName,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: "Dr Mathias Mondo",
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "",
         technicalReferentTitle: lang.technical_referent_title,
         // Program/project information
         companyProject: `${programName} / ${projectName}`,
         // Translations
         awardedTo: lang.awarded_to,
-        validity: lang.validity,
+        validity: "VALID UNTIL",
         verificationTitle: lang.verification_title,
         confidenceTitle: lang.confidence_title,
         imprintsSummary: lang.imprints_summary,
         confidenceLevelLabel: lang.confidence_level,
         givenEvaluation: lang.given_evaluation,
         givenDecision: lang.given_decision,
+        evaluationText: "Given the assessment of",
         companyProjectLabel: lang.program_project,
         // Imprint scores (formatted in percentage)
         imprintScores: imprintScoresWithPercentages,
@@ -5602,8 +6248,16 @@ class ImprintRepository {
       }
 
       // Default values if we don't find the data
-      const projectName = project ? project.title : `Évaluation ${examId}`;
-      const programName = program ? program.name : "Évaluation globale";
+      const projectName = project
+        ? project.title
+        : isoCode === "en"
+        ? `Assessment ${examId}`
+        : `Évaluation ${examId}`;
+      const programName = program
+        ? program.name
+        : isoCode === "en"
+        ? "Global Assessment"
+        : "Évaluation globale";
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}`
@@ -5623,13 +6277,21 @@ class ImprintRepository {
       const indexData = await this.calculateGlobalPopulationIndex(examId);
 
       // Determine the category based on the global score
-      const category = this.determineGlobalIndexCategory(indexData.globalIndex);
+      const category = this.determineGlobalIndexCategory(
+        indexData.globalIndex,
+        isoCode
+      );
 
       // Function to convert the new O-rating category to a CSS class
       const getCategoryClass = (category) => {
         const key = (category || "").toUpperCase();
         const map = {
+          "O-∞": "o-infinity",
+          "O-E": "o-e",
+          "O-S": "o-s",
+          "O-AAA+": "o-aaa-plus",
           "O-AAA": "o-aaa",
+          "O-AAA-": "o-aaa-minus",
           "O-AA+": "o-aa-plus",
           "O-AA": "o-aa",
           "O-AA-": "o-aa-minus",
@@ -5645,12 +6307,9 @@ class ImprintRepository {
           "O-B+": "o-b-plus",
           "O-B": "o-b",
           "O-B-": "o-b-minus",
-          "O-CCC+": "o-ccc-plus",
-          "O-CCC": "o-ccc",
-          "O-CC": "o-cc",
           "O-C": "o-c",
-          "O-DDD": "o-ddd",
-          "O-DD": "o-dd",
+          "O-CC": "o-cc",
+          "O-CD": "o-cd",
           "O-D": "o-d",
         };
         return map[key] || "o-unknown";
@@ -5659,8 +6318,22 @@ class ImprintRepository {
       // Utility function to load an image from a file
       const loadImageFromFile = (path) => {
         try {
-          if (fs.existsSync(path)) {
-            return fs.readFileSync(path, "base64");
+          // Normalize path to absolute if it's relative
+          let absolutePath = path;
+          if (!path.startsWith("/") && !path.includes(":\\")) {
+            // Remove leading ./ if present
+            const cleanPath = path.replace(/^\.\//, "");
+            absolutePath = `${process.cwd()}/${cleanPath}`;
+          }
+
+          logger.info(`Attempting to load image from: ${absolutePath}`);
+
+          if (fs.existsSync(absolutePath)) {
+            const imageData = fs.readFileSync(absolutePath, "base64");
+            logger.info(`Successfully loaded image from: ${absolutePath}`);
+            return imageData;
+          } else {
+            logger.warn(`Image file not found: ${absolutePath}`);
           }
         } catch (error) {
           logger.error(`Error loading image ${path}: ${error.message}`);
@@ -5669,7 +6342,24 @@ class ImprintRepository {
       };
 
       // Load default images
-      let xkorinLogo = loadImageFromFile("./public/logos/xkorin.png") || "";
+      let xkorinLogo = loadImageFromFile("./public/logos/xkorin.png");
+
+      // Ultimate fallback for xkorinLogo
+      if (!xkorinLogo) {
+        logger.warn("xkorinLogo not found, attempting final fallback");
+        const fallbackPath = `${process.cwd()}/public/logos/xkorin.png`;
+        try {
+          if (fs.existsSync(fallbackPath)) {
+            xkorinLogo = fs.readFileSync(fallbackPath, "base64");
+            logger.info("xkorinLogo loaded successfully from fallback path");
+          } else {
+            logger.error(`Fallback xkorin logo not found at: ${fallbackPath}`);
+          }
+        } catch (error) {
+          logger.error(`Failed to load fallback xkorin logo: ${error.message}`);
+        }
+      }
+
       let partnerLogo = "";
       let bandImage = loadImageFromFile("./public/templates/bande.png") || "";
       let patternHumanBet = loadImageFromFile(
@@ -5686,9 +6376,8 @@ class ImprintRepository {
       let mainLogo =
         loadImageFromFile("./public/logos/main_humanbet.png") || "";
 
-      // Technical referent signature (signaturemondo.PNG)
-      let technicalReferentSignature =
-        loadImageFromFile("./public/logos/signaturemondo.PNG") || "";
+      // Keep signatures empty for manual signing
+      let technicalReferentSignature = "";
       let coordinatorSignature = "";
 
       // If the program has a logo, use it as the main logo
@@ -5708,7 +6397,7 @@ class ImprintRepository {
       }
 
       // Get coordinator from ProgIntActors for generateIndexCertificateFromExam
-      let coordinatorName = "Jean Philippe Bossou";
+      let coordinatorName = "";
       if (program) {
         const coordinator = await ProgIntActors.findOne({
           ProgramId: program._id,
@@ -5724,23 +6413,8 @@ class ImprintRepository {
             coordinatorName = coordinatorUser.name;
           }
         }
-
-        // Use the coordinator's signature if available
-        if (
-          coordinator &&
-          coordinator.coordinatorSignature &&
-          fs.existsSync(coordinator.coordinatorSignature)
-        ) {
-          coordinatorSignature =
-            loadImageFromFile(coordinator.coordinatorSignature) || "";
-        } else {
-          coordinatorSignature =
-            loadImageFromFile("./public/logos/signatureCoordonateur.png") || "";
-        }
-      } else {
-        coordinatorSignature =
-          loadImageFromFile("./public/logos/signatureCoordonateur.png") || "";
       }
+      // Signatures are kept empty for manual signing
 
       // Load the background pattern
       let patternHumanBetBase64 = "";
@@ -5778,13 +6452,25 @@ class ImprintRepository {
 
       // Convert only the imprint scores to percentages
       const imprintScoresWithPercentages = (indexData.imprintIndexes || []).map(
-        (imprint) => ({
-          name: imprint.imprintName || imprint.name,
-          score: imprint.indexValue || imprint.score || 0,
-          percentage: Math.round(
-            ((imprint.indexValue || imprint.score || 0) / MAX_SCORE) * 100
-          ),
-        })
+        (imprint) => {
+          // Extract the name based on the language (isoCode)
+          let imprintName = imprint.imprintName || imprint.name;
+          if (typeof imprintName === "object" && imprintName !== null) {
+            imprintName =
+              imprintName[isoCode] ||
+              imprintName.en ||
+              imprintName.fr ||
+              "Unknown";
+          }
+
+          return {
+            name: imprintName,
+            score: imprint.indexValue || imprint.score || 0,
+            percentage: Math.round(
+              ((imprint.indexValue || imprint.score || 0) / MAX_SCORE) * 100
+            ),
+          };
+        }
       );
 
       // Create the data for the QR code
@@ -5830,7 +6516,7 @@ class ImprintRepository {
           awarded_to: "EST DÉCERNÉ À",
           validity: "VALIDITÉ",
           verification_title: "Pour vérifier l'authenticité de ce score",
-          technical_referent_title: "Référent Technique",
+          technical_referent_title: "Technical referent",
           coordinator_title: "Directeur des Opérations",
           confidence_title: "VOTRE INDICE INCLUSIF DE CONFIANCE",
           imprints_summary: "RÉCAPITULATIFS DE VOS EMPREINTES",
@@ -5879,10 +6565,11 @@ class ImprintRepository {
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
         recipientName: user?.name || "Name not available",
-        category: category.toUpperCase(),
-        categoryClass: getCategoryClass(category), // CSS class for the color
-        globalIndex: indexData.globalIndex.toFixed(0),
-        confidenceScore: indexData.globalIndex.toFixed(0), // Absolute score, not in percentage
+        category: category.name.toUpperCase(),
+        categoryDescription: category.description,
+        categoryClass: getCategoryClass(category.name), // CSS class for the color
+        globalIndex: `${indexData.globalIndex.toFixed(0)} /6080`,
+        confidenceScore: `${indexData.globalIndex.toFixed(0)} /6080`, // Absolute score, not in percentage
         evaluationDate: Helper.formatDate(currentDate),
         decisionDate: Helper.formatDate(
           new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
@@ -5894,13 +6581,13 @@ class ImprintRepository {
         programName: programName,
         coordinatorName: coordinatorName,
         coordinatorTitle: lang.coordinator_title,
-        technicalReferentName: "Dr Mathias Mondo",
+        technicalReferentName: process.env.TECHNICAL_REFERENT_NAME || "",
         technicalReferentTitle: lang.technical_referent_title,
         // Program/project information instead of company/project
         companyProject: `${programName} / ${projectName}`,
         // Translations
         awardedTo: lang.awarded_to,
-        validity: lang.validity,
+        validity: "VALID UNTIL",
         verificationTitle: lang.verification_title,
         confidenceTitle: lang.confidence_title,
         imprintsSummary: lang.imprints_summary,
@@ -5961,7 +6648,7 @@ class ImprintRepository {
       if (certificateData.xkorinLogo) {
         modifiedTemplate = replaceImageInTemplate(
           modifiedTemplate,
-          'src="/xkorin.PNG"',
+          'src="/xkorin.png"',
           certificateData.xkorinLogo
         );
       }
@@ -6003,7 +6690,7 @@ class ImprintRepository {
       if (certificateData.xkorinLogo) {
         modifiedTemplate = replaceImageInTemplate(
           modifiedTemplate,
-          'src="/logo192.png"',
+          'src="/xkorin.png.png"',
           certificateData.xkorinLogo
         );
       }

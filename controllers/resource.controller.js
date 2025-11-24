@@ -3,6 +3,19 @@ const logger = require("../logger");
 const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 
+const DEFAULT_LANG = "fr";
+const INTERNAL_ERROR_MESSAGES = {
+  en: "Internal server error",
+  fr: "Erreur interne du serveur",
+};
+
+const getRequestLanguage = (req) => req?.lang || DEFAULT_LANG;
+const getInternalServerErrorPayload = (lang = DEFAULT_LANG) => ({
+  code: "INTERNAL_SERVER_ERROR",
+  message:
+    INTERNAL_ERROR_MESSAGES[lang] || INTERNAL_ERROR_MESSAGES[DEFAULT_LANG],
+});
+
 /**
  * Controller for resource-related operations
  */
@@ -142,6 +155,7 @@ class ResourceController {
   async getProgramResourceRatios(req, res) {
     try {
       const { programId } = req.params;
+      const lang = getRequestLanguage(req);
 
       logger.info(`Retrieving resource ratios for program: ${programId}`);
 
@@ -155,20 +169,24 @@ class ResourceController {
         message: "Resource ratios retrieved successfully",
       });
     } catch (error) {
+      const lang = getRequestLanguage(req);
       logger.error(`Error in getProgramResourceRatios: ${error.stack}`);
 
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "en"),
+          message:
+            typeof error.getMessage === "function"
+              ? error.getMessage(lang)
+              : error.message,
         });
       } else {
-        const internalError = new GeneralInternalServerError();
-        return res.status(internalError.status).json({
+        const internalError = getInternalServerErrorPayload(lang);
+        return res.status(500).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "en"),
+          message: internalError.message,
         });
       }
     }
@@ -443,6 +461,7 @@ class ResourceController {
   async getResourceRatiosEvolution(req, res) {
     try {
       const { programId } = req.params;
+      const lang = getRequestLanguage(req);
 
       logger.info(
         `Retrieving resource ratios evolution for program: ${programId}`
@@ -458,20 +477,24 @@ class ResourceController {
         message: "Resource ratios evolution retrieved successfully",
       });
     } catch (error) {
+      const lang = getRequestLanguage(req);
       logger.error(`Error in getResourceRatiosEvolution: ${error.stack}`);
 
       if (error instanceof CustomError) {
         return res.status(error.status).json({
           success: false,
           code: error.code,
-          message: error.getMessage(req.lang || "en"),
+          message:
+            typeof error.getMessage === "function"
+              ? error.getMessage(lang)
+              : error.message,
         });
       } else {
-        const internalError = new GeneralInternalServerError();
-        return res.status(internalError.status).json({
+        const internalError = getInternalServerErrorPayload(lang);
+        return res.status(500).json({
           success: false,
           code: internalError.code,
-          message: internalError.getMessage(req.lang || "en"),
+          message: internalError.message,
         });
       }
     }

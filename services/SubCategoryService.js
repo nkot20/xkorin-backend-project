@@ -44,18 +44,41 @@ class SubCategoryService {
     }
   }
 
-  async getAllSubCategoriesWithTranslations() {
+  async getAllSubCategoriesWithTranslations(lang = 'en') {
     try {
       const subCategories = await SubCategoryRepository.findAllSubCategories();
       const response = [];
 
       for (const subCategory of subCategories) {
-        const translations =
-          await SubCategoryRepository.findSubCategoryTranslations(
-            subCategory._id
-          );
-        const translationText = translations.map((t) => t.label).join(" / ");
-        response.push({ subCategory, translation: translationText });
+        // Get translation based on requested language 
+        // Use the fr/en fields from SubCategory model
+        const translationText = lang === 'fr' ? subCategory.fr : subCategory.en;
+
+        // Get role based on category type
+        let role = [];
+        if (subCategory.categoryId) {
+          const category = await SubCategoryRepository.findCategoryById(subCategory.categoryId);
+          if (category) {
+            if (category.type === 'company') {
+              role = [3, 4];
+            } else if (category.type === 'institution') {
+              role = [5];
+            }
+          }
+        }
+
+        // Prepare subcategory object with profilId and role
+        const subcategoryObj = subCategory.toObject ? subCategory.toObject() : subCategory;
+        const subcategoryWithExtras = {
+          ...subcategoryObj,
+          profilId: subCategory.profilId,
+          role: role
+        };
+
+        response.push({
+          subcategory: subcategoryWithExtras,
+          translation: translationText
+        });
       }
 
       return response;
@@ -91,6 +114,13 @@ class SubCategoryService {
 
   async getAllSubCategoriesByLanguageAndCategory(isoCode, idCategory) {
     try {
+      // Find the language by ISO code
+      const language = await SubCategoryRepository.findLanguageByIsoCode(isoCode);
+      if (!language) {
+        throw new Error(`Language with ISO code '${isoCode}' not found`);
+      }
+
+      // Find subcategories by category ID
       const subCategories =
         await SubCategoryRepository.findSubCategoriesByCategoryId(idCategory);
 
@@ -98,15 +128,29 @@ class SubCategoryService {
         throw new SubcategoryNotFoundError();
       }
 
-      const results = subCategories.map((subCategory) => {
-        const doc = subCategory.toObject ? subCategory.toObject() : subCategory;
-        const { fr, en, ...rest } = doc;
+      // Map through subcategories and find their translations
+      const results = await Promise.all(
+        subCategories.map(async (subCategory) => {
+          // Try to find translation for this subcategory and language
+          const translation = await SubCategoryRepository.findSubCategoryTranslation(
+            subCategory._id,
+            language._id
+          );
 
-        return {
-          _id: subCategory._id,
-          label: isoCode === "fr" ? fr : en,
-        };
-      });
+          // Get profil if profilId exists
+          let profil = null;
+          if (subCategory.profilId) {
+            profil = await SubCategoryRepository.findProfilById(subCategory.profilId);
+          }
+
+          return {
+            _id: subCategory._id,
+            label: translation ? translation.label : subCategory.label,
+            profil: profil,
+            profilId: subCategory.profilId
+          };
+        })
+      );
 
       return results;
     } catch (error) {
@@ -117,7 +161,7 @@ class SubCategoryService {
       if (error instanceof SubcategoryNotFoundError) {
         throw error;
       }
-      throw new GeneralInternalServerError();
+      throw error; // Propagate original error for database errors
     }
   }
 }

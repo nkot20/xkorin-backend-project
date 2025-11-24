@@ -1,7 +1,7 @@
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>Registration Confirmation | Confirmation d'inscription</title>
+    <title>Registration Confirmation</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; } body { font-family:
@@ -16,30 +16,28 @@
       right: 0; height: 2px; background: #188b39; } .logo { max-width: 180px;
       height: auto; margin: 0 auto; display: block !important; border: 0;
       outline: none; background-color: transparent; } .content { padding: 40px
-      30px; } .language-section { padding-bottom: 30px; margin-bottom: 30px;
-      border-bottom: 1px solid #e2e8f0; } .language-section:last-child {
-      padding-bottom: 0; margin-bottom: 0; border-bottom: none; } h1 { color:
-      #1b1b98; font-size: 24px; font-weight: 600; margin-bottom: 20px; } p {
-      color: #4a5568; font-size: 16px; margin-bottom: 20px; } .btn { display:
-      inline-block; padding: 14px 28px; background-color: #188b39; color: white
-      !important; text-decoration: none; border-radius: 8px; font-weight: 500;
-      text-align: center; transition: all 0.2s ease; margin: 20px 0; border:
-      none; } .btn:hover { background-color: #146b2e; transform:
-      translateY(-1px); box-shadow: 0 4px 12px rgba(24, 139, 57, 0.15); }
-      .highlight { background-color: #dcfce7; padding: 2px 6px; border-radius:
-      4px; font-weight: 600; color: #1b1b98; } .signature { font-style: italic;
-      color: #4a5568; margin-top: 30px; } .footer { background-color: #f8fafc;
-      padding: 20px; text-align: center; font-size: 14px; color: #4a5568;
-      border-top: 1px solid #e2e8f0; position: relative; } .footer::before {
-      content: ''; position: absolute; top: 0; left: 20%; right: 20%; height:
-      2px; background-color: #188b39; } .success-indicator { display:
-      inline-block; width: 8px; height: 8px; background-color: #188b39;
-      border-radius: 50%; margin-right: 8px; vertical-align: middle; } @media
-      only screen and (max-width: 600px) { body { padding: 10px; } .content {
-      padding: 30px 20px; } .btn { display: block; width: 100%; } h1 {
-      font-size: 22px; } } /* Optimisation pour clients email */ img { border:
-      0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic;
-      }
+      30px; } h1 { color: #1b1b98; font-size: 24px; font-weight: 600;
+      margin-bottom: 20px; } p { color: #4a5568; font-size: 16px;
+      margin-bottom: 20px; } .btn { display: inline-block; padding: 14px 28px;
+      background-color: #188b39; color: white !important; text-decoration: none;
+      border-radius: 8px; font-weight: 500; text-align: center; transition: all
+      0.2s ease; margin: 20px 0; border: none; } .btn:hover { background-color:
+      #146b2e; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(24, 139,
+      57, 0.15); } .highlight { background-color: #dcfce7; padding: 2px 6px;
+      border-radius: 4px; font-weight: 600; color: #1b1b98; } .profile-badge {
+      display: inline-block; background-color: #e0e7ff; color: #1b1b98;
+      padding: 8px 16px; border-radius: 20px; font-weight: 600; font-size: 14px;
+      margin: 15px 0; } .signature { font-style: italic; color: #4a5568;
+      margin-top: 30px; } .footer { background-color: #f8fafc; padding: 20px;
+      text-align: center; font-size: 14px; color: #4a5568; border-top: 1px solid
+      #e2e8f0; position: relative; } .footer::before { content: ''; position:
+      absolute; top: 0; left: 20%; right: 20%; height: 2px; background-color:
+      #188b39; } .success-indicator { display: inline-block; width: 8px;
+      height: 8px; background-color: #188b39; border-radius: 50%; margin-right:
+      8px; vertical-align: middle; } @media only screen and (max-width: 600px) {
+      body { padding: 10px; } .content { padding: 30px 20px; } .btn { display:
+      block; width: 100%; } h1 { font-size: 22px; } } /* Optimisation for clients email */ img { border: 0; outline: none; text-decoration: none;
+      -ms-interpolation-mode: bicubic; }
     </style>
   </head>
   <body>
@@ -57,34 +55,25 @@
       </div>
 
       <div class="content">
-        <!-- French Section -->
-        <div class="language-section">
-          <h1><span class="success-indicator"></span>Bonjour
-            <span class="highlight">{{name}}</span></h1>
-          <p>Vous venez de vous inscrire sur notre plateforme. Pour poursuivre
-            votre inscription, veuillez cliquer sur le lien ci-après afin de
-            valider votre email :</p>
-          <a href="{{validLink}}" class="btn">Valider mon compte</a>
-          <p>Ce lien expirera dans <span class="highlight">1 heure</span>.</p>
-          <p class="signature">Cordialement,<br />L'équipe de support</p>
-        </div>
+        <h1><span class="success-indicator"></span>Hello
+          <span class="highlight">{{name}}</span></h1>
 
-        <!-- English Section -->
-        <div class="language-section">
-          <h1><span class="success-indicator"></span>Hello
-            <span class="highlight">{{name}}</span></h1>
-          <p>You have just registered on our platform. To continue your
-            registration, please click on the link below to validate your email:</p>
-          <a href="{{validLink}}" class="btn">Validate my account</a>
-          <p>This link will expire in <span class="highlight">1 hour</span>.</p>
-          <p class="signature">Best regards,<br />The support team</p>
-        </div>
+        <p>You have registered as a <span class="profile-badge">{{userProfile}}</span></p>
+
+        <p>You have just registered on our platform. To continue your
+          registration, please click on the link below to validate your email:</p>
+
+        <a href="{{validLink}}" class="btn">Validate my account</a>
+
+        <p>This link will expire in <span class="highlight">1 hour</span>.</p>
+
+        <p class="signature">Best regards,<br />The support team</p>
       </div>
 
       <div class="footer">
         <p>&copy;
           {{currentYear}}
-          Xkorin. All rights reserved. | Tous droits réservés.</p>
+          Xkorin. All rights reserved.</p>
       </div>
     </div>
   </body>

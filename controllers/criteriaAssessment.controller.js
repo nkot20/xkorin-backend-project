@@ -21,7 +21,7 @@ class CriteriaAssessmentController {
     try {
       const { programId } = req.params;
       const userId = req.user?.id;
-      const lang = req.lang || "fr";
+      const lang = req.lang || "en";
 
       const result = await CriteriaAssessmentService.getCriteriaByProgram(
         programId,
@@ -63,7 +63,7 @@ class CriteriaAssessmentController {
     try {
       const { criteriaId } = req.params;
       const userId = req.user?.id;
-      const lang = req.lang || "fr";
+      const lang = req.lang || "en";
 
       const criteria = await CriteriaAssessmentService.getCriteriaById(
         criteriaId,
@@ -280,7 +280,7 @@ class CriteriaAssessmentController {
     try {
       const { programId } = req.params;
       const userId = req.user?.id;
-      const lang = req.lang || "fr";
+      const lang = req.lang || "en";
 
       const stats = await CriteriaAssessmentService.getCriteriaStats(
         programId,
