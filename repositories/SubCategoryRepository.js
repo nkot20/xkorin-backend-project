@@ -88,6 +88,15 @@ class SubCategoryRepository {
             throw new GeneralInternalServerError();
         }
     }
+
+    async findSubCategoriesByProfilId(profilId) {
+        try {
+            return await SubCategory.find({ profilId });
+        } catch (error) {
+            logger.error("Error finding subcategories by profil: ", error);
+            throw new GeneralInternalServerError();
+        }
+    }
 }
 
 module.exports = new SubCategoryRepository();

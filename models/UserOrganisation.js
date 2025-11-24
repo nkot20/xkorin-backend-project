@@ -10,6 +10,16 @@ const UserOrganisationSchema = new mongoose.Schema(
       required: true,
     },
     user_id: { type: Schema.Types.ObjectId, ref: "users", required: true },
+    profil_id: {
+      type: Schema.Types.ObjectId,
+      ref: "profil",
+      required: false,
+    },
+    subCategoryId: {
+      type: Schema.Types.ObjectId,
+      ref: "subcategory",
+      required: false,
+    },
     function: {
       type: String,
     },
