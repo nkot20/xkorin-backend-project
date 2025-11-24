@@ -87,6 +87,35 @@ build:
     expire_in: 6h
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+    
+# --------- 3) Tests unitaires (non bloquants) ----------
+test_unit:
+  stage: test
+  image: node:18
+  cache:
+    key: $CI_COMMIT_REF_SLUG
+    paths:
+      - node_modules/
+  script:
+    - echo "Running unit tests..."
+    - npm ci
+    - npm install jest supertest
+    - npx jest --testTimeout=5000
+  allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+# --------- 4) Tests Postman (non bloquants) ----------
+postman_tests:
+  stage: postman_tests
+  image: postman/newman:latest
+  script:
+    - echo "Running Postman tests..."
+    - newman run XKORIN.postman-collection.json --environment XKORIN.postman-environment.json
+  allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
 # --------- 5) Déploiement PROD ----------
 deploy:
   stage: deploy
