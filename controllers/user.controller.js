@@ -8,6 +8,7 @@ const UsagerCompanyRepository = require("../repositories/UsagerCompanyRepository
 const userCompanyRepository = require("../repositories/UsagerCompanyRepository");
 const UsagerRepository = require("../repositories/UsagerRepository");
 const UserRepository = require("../repositories/UserRepository");
+const SubCategoryRepository = require("../repositories/SubCategoryRepository");
 const userService = require("../services/UserService");
 const Company = require("../models/Company");
 const UserOrganisation = require("../models/UserOrganisation");
@@ -81,18 +82,26 @@ class UserController {
       const { userId } = req.params;
       const lang = req.lang || req.headers['accept-language']?.split(',')[0]?.split('-')[0] || 'en';
 
-      // Retrieve user by ID and populate profil_id
-      const Profil = require("../models/Profil");
+      // Retrieve user by ID
       const User = require("../models/User");
-      const user = await User.findById(userId).populate('profil_id', '_id fr en');
+      const user = await User.findById(userId);
 
       if (!user) {
         throw new UserNotFoundError();
       }
 
-      // Retrieve user-organization relationship via UserOrganisation
+      // Retrieve user-organization relationship via UserOrganisation and populate profil_id and subCategoryId
       const userOrganisation = await UserOrganisation.findOne({
         user_id: userId,
+      })
+      .populate('profil_id', '_id fr en')
+      .populate({
+        path: 'subCategoryId',
+        select: '_id fr en label categoryId profilId',
+        populate: {
+          path: 'profilId',
+          select: '_id fr en'
+        }
       });
 
       if (!userOrganisation) {
@@ -129,6 +138,15 @@ class UserController {
         });
       }
 
+      // Retrieve subcategory from UserOrganisation
+      let subCategory = null;
+      if (userOrganisation.subCategoryId) {
+        subCategory = userOrganisation.subCategoryId;
+        logger.info(`Found subcategory: ${JSON.stringify(subCategory)}`);
+      } else {
+        logger.info('No subcategory associated with this user-organization relationship');
+      }
+
       // Create combined data for compatibility with eligibility validation
       const combinedUserData = {
         ...user.toObject(),
@@ -159,6 +177,26 @@ class UserController {
       // Clean user data
       const cleanedUser = removeSensitiveFields(user.toObject());
 
+      // Remove profil_id from user since it's now in UserOrganisation
+      delete cleanedUser.profil_id;
+
+      // Transform profil from userOrganisation
+      const transformedProfil = userOrganisation.profil_id ? {
+        _id: userOrganisation.profil_id._id,
+        label: userOrganisation.profil_id[lang] || userOrganisation.profil_id.en || userOrganisation.profil_id.fr
+      } : null;
+
+      // Transform subcategory to show only the label in the requested language
+      const transformedSubCategory = subCategory ? {
+        _id: subCategory._id,
+        label: subCategory[lang] || subCategory.en || subCategory.fr || subCategory.label,
+        categoryId: subCategory.categoryId,
+        profil: subCategory.profilId ? {
+          _id: subCategory.profilId._id,
+          label: subCategory.profilId[lang] || subCategory.profilId.en || subCategory.profilId.fr
+        } : null
+      } : null;
+
       // Structure the response for better frontend usage
       const response = {
         // User information (cleaned)
@@ -188,6 +226,8 @@ class UserController {
         // User-Organization relationship
         userOrganisation: {
           _id: userOrganisation._id,
+          organisation_id: userOrganisation.organisation_id,
+          user_id: userOrganisation.user_id,
           function: userOrganisation.function,
           role: userOrganisation.role,
           status: userOrganisation.status,
@@ -195,17 +235,21 @@ class UserController {
           updated_date: userOrganisation.updated_date,
           createdAt: userOrganisation.createdAt,
           updatedAt: userOrganisation.updatedAt,
+          profil_id: userOrganisation.profil_id?._id || userOrganisation.profil_id,
+          subCategoryId: userOrganisation.subCategoryId?._id || userOrganisation.subCategoryId,
         },
 
-        // Profil information from User model
-        profil: user.profil_id && user.profil_id.length > 0 ? {
-          _id: user.profil_id[0]._id,
-          label: user.profil_id[0][lang] || user.profil_id[0].en || user.profil_id[0].fr
-        } : null,
+        // Profil information from UserOrganisation
+        profil: transformedProfil,
+
+        // SubCategory associated with user-organization
+        subCategory: transformedSubCategory,
 
         // Combined data for compatibility (without populated organisation_id to avoid duplication)
         combinedUserData: {
           ...cleanedUser,
+          profil: transformedProfil,
+          subCategory: transformedSubCategory,
           organization: {
             _id: organizationData._id,
             self_organization: organizationData.self_organization,
@@ -229,6 +273,8 @@ class UserController {
             function: userOrganisation.function,
             role: userOrganisation.role,
             status: userOrganisation.status,
+            profil_id: userOrganisation.profil_id?._id || userOrganisation.profil_id,
+            subCategoryId: userOrganisation.subCategoryId?._id || userOrganisation.subCategoryId,
           },
         },
       };
@@ -848,8 +894,7 @@ class UserController {
             "isNonProfit",
           ];
 
-      const userOrganisationFields = ["function", "role"];
-      const userFieldsExtra = ["profil_id"]; // profil_id is now in User model
+      const userOrganisationFields = ["function", "role", "profil_id", "subCategoryId"];
 
       const userUpdates = {};
       const orgUpdates = {};
@@ -857,7 +902,7 @@ class UserController {
 
       // Filter updates
       Object.keys(updates).forEach((key) => {
-        if (userFields.includes(key) || userFieldsExtra.includes(key)) {
+        if (userFields.includes(key)) {
           userUpdates[key] = updates[key];
         } else if (organizationFields.includes(key)) {
           orgUpdates[key] = updates[key];
@@ -946,19 +991,34 @@ class UserController {
       if (Object.keys(userOrgUpdates).length > 0) {
         try {
           // Validate profil_id if provided
-          if (userOrgUpdates.profil_id && Array.isArray(userOrgUpdates.profil_id)) {
+          if (userOrgUpdates.profil_id) {
             const Profil = require("../models/Profil");
-            const validProfils = await Profil.find({
-              _id: { $in: userOrgUpdates.profil_id },
-            }).select("_id");
+            const validProfil = await Profil.findById(userOrgUpdates.profil_id).select("_id");
 
-            if (validProfils.length !== userOrgUpdates.profil_id.length) {
-              logger.warn(
-                `Some profil_id are invalid for userId: ${userId}. Valid: ${validProfils.length}, Provided: ${userOrgUpdates.profil_id.length}`
-              );
+            if (!validProfil) {
+              logger.warn(`Invalid profil_id ${userOrgUpdates.profil_id} for userId: ${userId}`);
               return res.status(400).json({
-                message: "One or more profil_id are invalid.",
+                message: "The provided profil_id is invalid.",
               });
+            }
+          }
+
+          // Validate subCategoryId if provided
+          if (userOrgUpdates.subCategoryId) {
+            const SubCategory = require("../models/SubCategory");
+            const validSubCategory = await SubCategory.findById(userOrgUpdates.subCategoryId).select("_id profilId");
+
+            if (!validSubCategory) {
+              logger.warn(`Invalid subCategoryId ${userOrgUpdates.subCategoryId} for userId: ${userId}`);
+              return res.status(400).json({
+                message: "The provided subCategoryId is invalid.",
+              });
+            }
+
+            // Auto-sync profil_id with the subcategory's profilId if not explicitly provided
+            if (!userOrgUpdates.profil_id && validSubCategory.profilId) {
+              userOrgUpdates.profil_id = validSubCategory.profilId;
+              logger.info(`Auto-syncing profil_id to ${validSubCategory.profilId} from subCategoryId`);
             }
           }
 
@@ -1000,7 +1060,7 @@ class UserController {
       // Retrieve updated data
       const lang = req.lang || req.headers['accept-language']?.split(',')[0]?.split('-')[0] || 'en';
       const User = require("../models/User");
-      const updatedUser = await User.findById(userId).populate("profil_id", "_id fr en");
+      const updatedUser = await User.findById(userId);
 
       // First try to find the organization in the base Organization model
       let updatedOrganization = await Organization.findById(userOrganisation.organisation_id);
@@ -1012,9 +1072,19 @@ class UserController {
           : await Institution.findById(userOrganisation.organisation_id);
       }
 
+      // Populate profil_id and subCategoryId in UserOrganisation
       const updatedUserOrg = await UserOrganisation.findById(
         userOrganisation._id
-      );
+      )
+      .populate('profil_id', '_id fr en')
+      .populate({
+        path: 'subCategoryId',
+        select: '_id fr en label categoryId profilId',
+        populate: {
+          path: 'profilId',
+          select: '_id fr en'
+        }
+      });
 
       // Clean sensitive data
       const removeSensitiveFields = (userObj) => {
@@ -1032,6 +1102,42 @@ class UserController {
 
       const cleanedUser = removeSensitiveFields(updatedUser.toObject());
 
+      // Remove profil_id from user since it's now in UserOrganisation
+      delete cleanedUser.profil_id;
+
+      // Transform profil from userOrganisation
+      const transformedProfil = updatedUserOrg.profil_id ? {
+        _id: updatedUserOrg.profil_id._id,
+        label: updatedUserOrg.profil_id[lang] || updatedUserOrg.profil_id.en || updatedUserOrg.profil_id.fr
+      } : null;
+
+      // Transform subcategory
+      const transformedSubCategory = updatedUserOrg.subCategoryId ? {
+        _id: updatedUserOrg.subCategoryId._id,
+        label: updatedUserOrg.subCategoryId[lang] || updatedUserOrg.subCategoryId.en || updatedUserOrg.subCategoryId.fr || updatedUserOrg.subCategoryId.label,
+        categoryId: updatedUserOrg.subCategoryId.categoryId,
+        profil: updatedUserOrg.subCategoryId.profilId ? {
+          _id: updatedUserOrg.subCategoryId.profilId._id,
+          label: updatedUserOrg.subCategoryId.profilId[lang] || updatedUserOrg.subCategoryId.profilId.en || updatedUserOrg.subCategoryId.profilId.fr
+        } : null
+      } : null;
+
+      // Clean userOrganisation to only include IDs (not populated objects)
+      const cleanedUserOrg = {
+        _id: updatedUserOrg._id,
+        organisation_id: updatedUserOrg.organisation_id,
+        user_id: updatedUserOrg.user_id,
+        function: updatedUserOrg.function,
+        role: updatedUserOrg.role,
+        status: updatedUserOrg.status,
+        created_date: updatedUserOrg.created_date,
+        updated_date: updatedUserOrg.updated_date,
+        createdAt: updatedUserOrg.createdAt,
+        updatedAt: updatedUserOrg.updatedAt,
+        profil_id: updatedUserOrg.profil_id?._id || updatedUserOrg.profil_id,
+        subCategoryId: updatedUserOrg.subCategoryId?._id || updatedUserOrg.subCategoryId
+      };
+
       return res.status(200).json({
         message: isCompany
           ? "User and company updated successfully"
@@ -1039,11 +1145,9 @@ class UserController {
         data: {
           user: cleanedUser,
           organization: updatedOrganization,
-          userOrganisation: updatedUserOrg,
-          profil: updatedUser.profil_id && updatedUser.profil_id.length > 0 ? {
-            _id: updatedUser.profil_id[0]._id,
-            label: updatedUser.profil_id[0][lang] || updatedUser.profil_id[0].en || updatedUser.profil_id[0].fr
-          } : null,
+          userOrganisation: cleanedUserOrg,
+          profil: transformedProfil,
+          subCategory: transformedSubCategory,
         },
       });
     } catch (error) {
