@@ -567,10 +567,9 @@ class ImprintService {
    */
   async calculateGlobalPopulationIndex(examId, isoCode = "en") {
     try {
-      const result =
-        await ImprintRepository.calculateGlobalPopulationIndex_NOTOCOMPLETED(
-          examId
-        );
+      const result = await ImprintRepository.calculateGlobalPopulationIndex(
+        examId
+      );
 
       if (!result) {
         throw new ImprintCalculationFailedError(isoCode);
