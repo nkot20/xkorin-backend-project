@@ -567,9 +567,10 @@ class ImprintService {
    */
   async calculateGlobalPopulationIndex(examId, isoCode = "en") {
     try {
-      const result = await ImprintRepository.calculateGlobalPopulationIndex(
-        examId
-      );
+      const result =
+        await ImprintRepository.calculateGlobalPopulationIndex_NOTOCOMPLETED(
+          examId
+        );
 
       if (!result) {
         throw new ImprintCalculationFailedError(isoCode);
@@ -810,10 +811,7 @@ class ImprintService {
       if (error instanceof CustomError) {
         throw error;
       }
-      logger.error(
-        "Error calculating single imprint population index:",
-        error
-      );
+      logger.error("Error calculating single imprint population index:", error);
       throw new ImprintCalculationFailedError(isoCode);
     }
   }
