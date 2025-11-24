@@ -171,6 +171,31 @@ deploy:
         docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":"$PWD" -w "$PWD" docker/compose:2.30.3 up -d
       fi
 
+      # --- DEBUT DES MODIFICATIONS ---
+      echo "=== Configuration post-déploiement (.env) ==="
+      TARGET_CONTAINER="backendgit-app-1"
+
+      echo "Attente de l'initialisation du conteneur..."
+      sleep 10
+
+      # Vérification que le conteneur existe et tourne avant d'agir
+      if docker ps --format '{{.Names}}' | grep -q "^${TARGET_CONTAINER}$"; then
+          echo "Conteneur '$TARGET_CONTAINER' trouvé. Injection du .env..."
+          # Copie du fichier .env depuis l'hôte vers le conteneur
+          docker cp /root/.env "${TARGET_CONTAINER}:/app/.env"
+          
+          echo "Redémarrage du conteneur pour prise en compte..."
+          docker restart "${TARGET_CONTAINER}"
+          echo "Configuration terminée avec succès."
+      else
+          echo "ERREUR CRITIQUE : Le conteneur nommé '$TARGET_CONTAINER' n'a pas été trouvé après le déploiement."
+          echo "Liste des conteneurs actifs :"
+          docker ps --format "table {{.Names}}\t{{.Status}}"
+          # On fait échouer le pipeline car l'étape demandée n'a pas pu se faire
+          exit 1
+      fi
+      # --- FIN DES MODIFICATIONS ---
+
       echo "=== Nettoyage ==="
       docker system prune -af --volumes || true
       REMOTE
