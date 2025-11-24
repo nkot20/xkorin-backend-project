@@ -810,10 +810,7 @@ class ImprintService {
       if (error instanceof CustomError) {
         throw error;
       }
-      logger.error(
-        "Error calculating single imprint population index:",
-        error
-      );
+      logger.error("Error calculating single imprint population index:", error);
       throw new ImprintCalculationFailedError(isoCode);
     }
   }

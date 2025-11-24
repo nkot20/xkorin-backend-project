@@ -3644,6 +3644,188 @@ class ImprintRepository {
       throw new ImprintCalculationFailedError();
     }
   }
+  async calculateGlobalPopulationIndex_NOTOCOMPLETED(examId) {
+    try {
+      logger.info(`Calculating global population index for exam ${examId}`);
+
+      // 1. Get all exams
+      let allExams = await Exam.find({
+        status: "completed",
+      }).lean();
+
+      // Bootstrap fallback: if no completed exams, use the current exam
+      let isBootstrap = false;
+      if (allExams.length === 0) {
+        logger.warn(
+          `No completed exams found, using current exam as bootstrap`
+        );
+        const currentExam = await Exam.findById(examId).lean();
+        if (!currentExam) {
+          logger.error(`Current exam ${examId} not found`);
+          throw new NoDataAvailableError();
+        }
+        allExams = [currentExam];
+        isBootstrap = true;
+      }
+
+      const allExamIds = allExams.map((exam) => exam._id);
+
+      logger.info(
+        `Using ${allExams.length} exam(s) for global population calculation ${
+          isBootstrap ? "(bootstrap mode)" : ""
+        }`
+      );
+
+      // 2. Get the weighting questions
+      const weightingQuestions = await Question.find({
+        weighting: true,
+      }).lean();
+
+      const questionIds = weightingQuestions.map((q) => q._id);
+
+      // 3. Get the answers for these exams and these questions
+      const answers = await Answer.find({
+        examId: { $in: allExamIds },
+        questionId: { $in: questionIds },
+      }).lean();
+
+      // 4. Get the important options
+      const optionIds = answers.map((answer) => answer.optionId);
+      let importantOptions = await Option.find({
+        _id: { $in: optionIds },
+        isItImportant: true,
+      }).lean();
+
+      // Fallback: if no important options, use all options
+      if (importantOptions.length === 0) {
+        logger.warn(
+          `No important options found, using all options as fallback`
+        );
+        importantOptions = await Option.find({
+          _id: { $in: optionIds },
+        }).lean();
+      }
+
+      const importantOptionIds = new Set(
+        importantOptions.map((option) => option._id.toString())
+      );
+
+      logger.info(
+        `Found ${importantOptions.length} option(s) to use for global importance calculation`
+      );
+
+      // 5. Filter the important answers
+      const importantAnswers = answers.filter(
+        (answer) =>
+          answer.optionId && importantOptionIds.has(answer.optionId.toString())
+      );
+
+      logger.info(
+        `Filtered to ${importantAnswers.length} answer(s) with selected options`
+      );
+
+      // 6. Create the mappings for quick access
+      const optionMap = new Map(
+        importantOptions.map((option) => [option._id.toString(), option])
+      );
+
+      const questionVariableMap = new Map(
+        weightingQuestions.map((question) => [
+          question._id.toString(),
+          question.variableId.toString(),
+        ])
+      );
+
+      // 7. Build the population-specific importance dictionary
+      const populationImportances = {};
+
+      for (const answer of importantAnswers) {
+        const questionId = answer.questionId.toString();
+        const variableId = questionVariableMap.get(questionId);
+
+        if (!variableId) continue;
+
+        const optionId = answer.optionId.toString();
+        const option = optionMap.get(optionId);
+
+        if (!option) continue;
+
+        const importanceValue = option.value;
+
+        if (populationImportances[variableId]) {
+          populationImportances[variableId].sum += importanceValue;
+          populationImportances[variableId].count += 1;
+        } else {
+          populationImportances[variableId] = {
+            sum: importanceValue,
+            count: 1,
+          };
+        }
+      }
+
+      // 8. Calculate the index for each imprint
+      const imprints = await this.getAllImprints();
+
+      const indexResults = await Promise.all(
+        imprints.map(async (imprint) => {
+          // Calculate the imprint index using the population importance
+          const result = await this.calculateCustomImprintValue(
+            imprint._id,
+            examId,
+            populationImportances
+          );
+
+          return {
+            imprintId: imprint._id,
+            imprintName: imprint.name,
+            indexValue: result.imprintValue,
+            category: result.category,
+          };
+        })
+      );
+
+      // 9. Calculate the global index
+      const globalIndex = indexResults.reduce(
+        (sum, result) => sum + result.indexValue,
+        0
+      );
+
+      // For the global index, use specific category determination with thresholds multiplied by 5
+      const globalCategory = this.determineGlobalIndexCategory(globalIndex);
+
+      // 10. Update the score and status fields in the Exam document
+      try {
+        // Use findByIdAndUpdate to update the exam score and mark as completed
+        await Exam.findByIdAndUpdate(
+          examId,
+          {
+            score: globalIndex,
+          },
+          { new: true }
+        );
+        logger.info(
+          `Updated exam ${examId}: score=${globalIndex}, status=completed`
+        );
+      } catch (updateError) {
+        logger.warn(`Error updating exam: ${updateError.message}`);
+        // We continue even if the update fails
+      }
+
+      return {
+        examId,
+        imprintIndexes: indexResults,
+        globalIndex: parseInt(globalIndex),
+        value: globalIndex, // Explicit value field to match controller expectations
+        category: globalCategory,
+      };
+    } catch (error) {
+      logger.error(`Error calculating global population index: ${error}`);
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      throw new ImprintCalculationFailedError();
+    }
+  }
 
   /**
    * Calculate population index for a single imprint and exam
