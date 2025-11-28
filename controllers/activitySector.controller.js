@@ -114,6 +114,15 @@ class ActivitySectorController {
       // Apply labels in requested language
       const localizedSectors = applyLanguageLabels(sectors, isoCode);
 
+      // Sort alphabetically by title
+      localizedSectors.sort((a, b) => {
+        // Get the title from either format (new format with ACTIVITY_SECTOR or old format)
+        const titleA = a.ACTIVITY_SECTOR?.Title || a.Title || "";
+        const titleB = b.ACTIVITY_SECTOR?.Title || b.Title || "";
+
+        return titleA.localeCompare(titleB, isoCode, { sensitivity: 'base' });
+      });
+
       return res.status(200).json({
         success: true,
         message: "Activity sectors retrieved successfully",
