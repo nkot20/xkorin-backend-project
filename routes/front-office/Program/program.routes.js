@@ -98,9 +98,83 @@ router.get(
 );
 
 /**
- * @route GET /open-programs
- * @desc Get all open programs with specific information
- * @access Public
+ * @swagger
+ * /front-office/program/open-programs:
+ *   get:
+ *     summary: Get all open programs
+ *     description: Retrieves the list of all programs with "open" status and whose applications are currently open. Program statuses are automatically updated before retrieval. Returns an empty array if no programs are open.
+ *     tags: [Program (Front Office)]
+ *     responses:
+ *       200:
+ *         description: List of open programs retrieved successfully (may be empty)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   _id:
+ *                     type: string
+ *                     description: Program ID
+ *                   name:
+ *                     type: string
+ *                     description: Program name
+ *                   acronym:
+ *                     type: string
+ *                     description: Program acronym
+ *                   category:
+ *                     type: string
+ *                     description: Program category
+ *                   description:
+ *                     type: string
+ *                     description: Program description
+ *                   status:
+ *                     type: string
+ *                     description: Program status
+ *                   applicationStartDate:
+ *                     type: string
+ *                     format: date-time
+ *                     description: Application start date
+ *                   applicationEndDate:
+ *                     type: string
+ *                     format: date-time
+ *                     description: Application end date
+ *                   isApplicationOpen:
+ *                     type: boolean
+ *                     description: Indicates if applications are currently open
+ *                   logoProgram:
+ *                     type: string
+ *                     description: Program logo URL
+ *             examples:
+ *               withPrograms:
+ *                 summary: Programs found
+ *                 value:
+ *                   - _id: "507f1f77bcf86cd799439011"
+ *                     name: "Entrepreneurship Program"
+ *                     acronym: "PENTREPREN"
+ *                     status: "open"
+ *                     isApplicationOpen: true
+ *                     applicationEndDate: "2025-12-31T23:59:59.999Z"
+ *               empty:
+ *                 summary: No open programs
+ *                 value: []
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: false
+ *                 code:
+ *                   type: string
+ *                   example: "SERVER_INTERNAL_ERROR"
+ *                 message:
+ *                   type: string
+ *                   example: "Failed to get programs open"
  */
 // Auto-update program statuses when fetching open programs
 router.get(
