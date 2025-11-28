@@ -17,7 +17,6 @@ const GeneralInternalServerError = require("../exceptions/GeneralInternalServerE
 const ProgramAlreadyExistsError = require("../exceptions/programs/ProgramAlreadyExistsError");
 const { ProgramStatus } = require("../utils/enum");
 const UsagerRepository = require("../repositories/UsagerRepository");
-const NoOpenProgramsFoundError = require("../exceptions/programs/NoOpenProgramsFoundError");
 const OpenProgramsFetchFailedError = require("../exceptions/programs/OpenProgramsFetchFailedError");
 const CriteriaEligibility = require("../models/CriteriaEligibility");
 const CriteriaAssessment = require("../models/CriteriaAssessment");
@@ -923,7 +922,8 @@ class ProgramService {
       const programs = await programRepository.findByStatus(ProgramStatus.OPEN);
 
       if (!programs || programs.length === 0) {
-        throw new NoOpenProgramsFoundError();
+        logger.info('No programs with status "Open" found');
+        return [];
       }
 
       const formatLogoPath = (logoPath) => {
@@ -1032,7 +1032,7 @@ class ProgramService {
 
       if (openForApplicationPrograms.length === 0) {
         logger.info('No programs currently open for applications');
-        throw new NoOpenProgramsFoundError();
+        return [];
       }
 
       logger.info(
@@ -1042,9 +1042,6 @@ class ProgramService {
       return openForApplicationPrograms;
     } catch (error) {
       logger.error(`Error getting open programs: ${error.message}`);
-      if (error instanceof NoOpenProgramsFoundError) {
-        throw error;
-      }
       throw new OpenProgramsFetchFailedError();
     }
   }
