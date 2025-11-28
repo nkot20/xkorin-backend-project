@@ -1046,6 +1046,13 @@ class ProgramProjectService {
         });
       });
 
+      // Sort projects by date (most recent first)
+      projectsWithDetails.sort((a, b) => {
+        const dateA = new Date(a.date || 0);
+        const dateB = new Date(b.date || 0);
+        return dateB - dateA; // Descending order (most recent first)
+      });
+
       return projectsWithDetails;
     } catch (error) {
       logger.error(
