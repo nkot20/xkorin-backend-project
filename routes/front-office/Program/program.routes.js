@@ -101,12 +101,12 @@ router.get(
  * @swagger
  * /front-office/program/open-programs:
  *   get:
- *     summary: Obtenir tous les programmes ouverts
- *     description: Récupère la liste de tous les programmes ayant le statut "open" et dont les candidatures sont actuellement ouvertes. Les statuts des programmes sont automatiquement mis à jour avant la récupération. Retourne un tableau vide si aucun programme n'est ouvert.
+ *     summary: Get all open programs
+ *     description: Retrieves the list of all programs with "open" status and whose applications are currently open. Program statuses are automatically updated before retrieval. Returns an empty array if no programs are open.
  *     tags: [Program (Front Office)]
  *     responses:
  *       200:
- *         description: Liste des programmes ouverts récupérée avec succès (peut être vide)
+ *         description: List of open programs retrieved successfully (may be empty)
  *         content:
  *           application/json:
  *             schema:
@@ -116,51 +116,51 @@ router.get(
  *                 properties:
  *                   _id:
  *                     type: string
- *                     description: ID du programme
+ *                     description: Program ID
  *                   name:
  *                     type: string
- *                     description: Nom du programme
+ *                     description: Program name
  *                   acronym:
  *                     type: string
- *                     description: Acronyme du programme
+ *                     description: Program acronym
  *                   category:
  *                     type: string
- *                     description: Catégorie du programme
+ *                     description: Program category
  *                   description:
  *                     type: string
- *                     description: Description du programme
+ *                     description: Program description
  *                   status:
  *                     type: string
- *                     description: Statut du programme
+ *                     description: Program status
  *                   applicationStartDate:
  *                     type: string
  *                     format: date-time
- *                     description: Date de début des candidatures
+ *                     description: Application start date
  *                   applicationEndDate:
  *                     type: string
  *                     format: date-time
- *                     description: Date de fin des candidatures
+ *                     description: Application end date
  *                   isApplicationOpen:
  *                     type: boolean
- *                     description: Indique si les candidatures sont actuellement ouvertes
+ *                     description: Indicates if applications are currently open
  *                   logoProgram:
  *                     type: string
- *                     description: URL du logo du programme
+ *                     description: Program logo URL
  *             examples:
  *               withPrograms:
- *                 summary: Programmes trouvés
+ *                 summary: Programs found
  *                 value:
  *                   - _id: "507f1f77bcf86cd799439011"
- *                     name: "Programme d'entrepreneuriat"
+ *                     name: "Entrepreneurship Program"
  *                     acronym: "PENTREPREN"
  *                     status: "open"
  *                     isApplicationOpen: true
  *                     applicationEndDate: "2025-12-31T23:59:59.999Z"
  *               empty:
- *                 summary: Aucun programme ouvert
+ *                 summary: No open programs
  *                 value: []
  *       500:
- *         description: Erreur serveur interne
+ *         description: Internal server error
  *         content:
  *           application/json:
  *             schema:
