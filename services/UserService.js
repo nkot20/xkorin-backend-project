@@ -521,9 +521,9 @@ class UserService {
    */
   async getProfileCompletionStatus(userId, lang = "en") {
     try {
-      // Get user data and populate profil_id from User model
+      // Get user data
       const User = require("../models/User");
-      const user = await User.findById(userId).populate("profil_id", "_id fr en");
+      const user = await User.findById(userId);
       if (!user) {
         throw new UserNotFoundError();
       }
@@ -536,7 +536,14 @@ class UserService {
         user_id: userId,
         status: "active",
       })
-        .populate("organisation_id");
+        .populate("organisation_id")
+        .populate({
+          path: "subCategoryId",
+          populate: {
+            path: "profilId",
+            select: "_id fr en label"
+          }
+        });
 
       if (userOrganisation && userOrganisation.organisation_id) {
         // User has organization - check user type to determine calculation method
@@ -611,7 +618,7 @@ class UserService {
       foundingDate: organization.foundingDate,
       // UserOrganisation optional fields
       role: userOrganisation.role,
-      profil_id: user.profil_id && user.profil_id.length > 0 ? user.profil_id[0] : null,
+      profil_id: userOrganisation.subCategoryId && userOrganisation.subCategoryId.profilId ? userOrganisation.subCategoryId.profilId : null,
     };
 
     const requiredCount = Object.keys(requiredFields).length;
@@ -708,7 +715,7 @@ class UserService {
       foundingDate: organization.foundingDate,
       // UserOrganisation optional fields
       role: userOrganisation.role,
-      profil_id: user.profil_id && user.profil_id.length > 0 ? user.profil_id[0] : null,
+      profil_id: userOrganisation.subCategoryId && userOrganisation.subCategoryId.profilId ? userOrganisation.subCategoryId.profilId : null,
     };
 
     const requiredCount = Object.keys(requiredFields).length;

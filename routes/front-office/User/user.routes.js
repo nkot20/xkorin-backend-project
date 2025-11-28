@@ -142,11 +142,17 @@ const updateUserAndOrganizationSchema = Joi.object({
   // UserOrganisation fields
   function: Joi.string().max(100).optional(),
   roleUserOrg: Joi.string().max(100).optional(),
-  profil_id: Joi.array()
-    .items(Joi.string().regex(/^[0-9a-fA-F]{24}$/))
+  profil_id: Joi.string()
+    .regex(/^[0-9a-fA-F]{24}$/)
     .optional()
     .messages({
-      "string.pattern.base": "Each profil_id must be a valid MongoDB ObjectId",
+      "string.pattern.base": "profil_id must be a valid MongoDB ObjectId",
+    }),
+  subCategoryId: Joi.string()
+    .regex(/^[0-9a-fA-F]{24}$/)
+    .optional()
+    .messages({
+      "string.pattern.base": "subCategoryId must be a valid MongoDB ObjectId",
     }),
 }).min(1);
 
