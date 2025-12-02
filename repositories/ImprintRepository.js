@@ -1321,7 +1321,7 @@ class ImprintRepository {
 
     for (const r of ranges) {
       if (score >= r.min && score <= r.max) {
-        const description = r.description[lang] || r.description.fr || "";
+        const description = r.description[lang] || r.description.en || "";
         return { name: r.name || "", description };
       }
     }

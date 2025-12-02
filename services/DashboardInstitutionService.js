@@ -3,6 +3,7 @@ const Participant = require("../models/Participant");
 const Resources = require("../models/Resources");
 const Institution = require("../models/Institution");
 const Organization = require("../models/Organization");
+const { ProgIntActors } = require("../models/Prog_Int_Actors");
 const logger = require("../logger");
 const CustomError = require("../exceptions/CustomError");
 const InstitutionNotFoundError = require("../exceptions/imprints/InstitutionNotFoundError");
@@ -65,30 +66,79 @@ class DashboardInstitutionService {
   }
 
   /**
+   * Get empty dashboard statistics structure
+   * @returns {Object} Empty dashboard statistics
+   */
+  getEmptyDashboardStats() {
+    return {
+      programsOverview: {
+        total: 0,
+        byStatus: {
+          [ProgramStatus.NOT_OPEN]: 0,
+          [ProgramStatus.OPEN]: 0,
+          [ProgramStatus.IN_PROGRESS]: 0,
+          [ProgramStatus.CLOSED]: 0,
+          [ProgramStatus.FINISHED]: 0,
+        },
+      },
+      participantsOverview: {
+        total: 0,
+        byStatus: {
+          [ParticipantStatus.PENDING]: 0,
+          [ParticipantStatus.INVITED]: 0,
+          [ParticipantStatus.REGISTERED]: 0,
+          [ParticipantStatus.APPROVED]: 0,
+          [ParticipantStatus.PRESELECTED]: 0,
+          [ParticipantStatus.REJECTED]: 0,
+          [ParticipantStatus.COMPLETED]: 0,
+        },
+      },
+      financialIndicators: {
+        totalBudget: 0,
+        successRate: 0,
+      },
+      supportRequests: 0,
+    };
+  }
+
+  /**
    * Get dashboard statistics for an institution
-   * @param {string} institutionId - Institution ID
+   * @param {string} userOrganisationId - UserOrganisation ID
    * @returns {Promise<Object>} Dashboard statistics
    */
-  async getDashboardStats(institutionId) {
+  async getDashboardStats(userOrganisationId) {
     try {
-      logger.info(`Getting dashboard stats for institution: ${institutionId}`);
+      logger.info(`Getting dashboard stats for userOrganisation: ${userOrganisationId}`);
 
-      // Validate institutionId format
-      if (!institutionId || !this.isValidObjectId(institutionId)) {
-        logger.warn(`Invalid institution ID format: ${institutionId}`);
+      // Validate userOrganisationId format
+      if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
+        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
         throw new InvalidInstitutionIdError();
       }
 
-      // Check if institution exists
-      const institution = await this.getInstitutionEntity(institutionId);
-      if (!institution) {
-        logger.warn(`Institution not found with ID: ${institutionId}`);
-        throw new InstitutionNotFoundError();
+      // Get all programs for this userOrganisation through Prog_Int_Actors
+      const progIntActors = await ProgIntActors.find({
+        UserOrganisationId: userOrganisationId,
+        status: 'active'
+      }).lean();
+
+      if (!progIntActors || progIntActors.length === 0) {
+        logger.warn(`No programs found for userOrganisation: ${userOrganisationId}`);
+        // Return empty stats instead of throwing error
+        return this.getEmptyDashboardStats();
       }
 
-      // Get all programs for this institution
-      const allPrograms = await Program.find({ institutionId });
-      const programIds = allPrograms.map((p) => p._id);
+      // Extract unique program IDs from Prog_Int_Actors
+      const programIds = [...new Set(
+        progIntActors
+          .map(actor => actor.ProgramId)
+          .filter(id => id) // Remove null/undefined values
+      )];
+
+      // Get all programs using the extracted IDs
+      const allPrograms = await Program.find({
+        _id: { $in: programIds }
+      });
 
       // Count programs by status
       const programStats = {
@@ -184,9 +234,7 @@ class DashboardInstitutionService {
             },
             {
               $match: {
-                "program.institutionId": new mongoose.Types.ObjectId(
-                  institutionId
-                ),
+                "program._id": { $in: programIds.map(id => new mongoose.Types.ObjectId(id)) },
               },
             },
             {
@@ -231,7 +279,7 @@ class DashboardInstitutionService {
       };
 
       logger.info(
-        `Dashboard stats retrieved successfully for institution: ${institutionId}`
+        `Dashboard stats retrieved successfully for userOrganisation: ${userOrganisationId}`
       );
       return dashboardStats;
     } catch (error) {
@@ -1410,10 +1458,17 @@ class DashboardInstitutionService {
           ? Math.round(totalCompletionScore / programsWithSteps)
           : 0;
 
-      const totalParticipants =
-        programIds.length > 0
-          ? await Participant.countDocuments({ programId: { $in: programIds } })
-          : 0;
+      // Count unique participants by email to avoid duplicates across programs
+      let totalParticipants = 0;
+      if (programIds.length > 0) {
+        const participants = await Participant.find({
+          programId: { $in: programIds }
+        }).lean();
+
+        // Get unique participants by email
+        const uniqueEmails = new Set(participants.map(p => p.email));
+        totalParticipants = uniqueEmails.size;
+      }
 
       const totalPrograms = programs.length;
 
