@@ -313,15 +313,17 @@ class DashboardUsagerService {
       let totalEvaluations = 0;
 
       if (corporateProjectIds.length > 0) {
-        // Count CorporateProjects that have at least one exam
+        // Count CorporateProjects that have at least one exam (excluding "todo" status)
         const corporateProjectsWithExams = await Exam.distinct("corporateProjectId", {
           corporateProjectId: { $in: corporateProjectIds },
+          status: { $ne: "todo" },
         });
         evaluatedProjects = corporateProjectsWithExams.length;
 
-        // Count total evaluations (total exams for user's corporate projects)
+        // Count total evaluations (total exams for user's corporate projects, excluding "todo" status)
         totalEvaluations = await Exam.countDocuments({
           corporateProjectId: { $in: corporateProjectIds },
+          status: { $ne: "todo" },
         });
       }
 

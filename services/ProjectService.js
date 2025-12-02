@@ -1,6 +1,8 @@
 const projectRepository = require("../repositories/ProjectRepository");
 const usagerRepository = require("../repositories/UsagerRepository");
 const ProgramProject = require("../models/ProgramProject");
+const CorporateProject = require("../models/CorporateProject");
+const Exam = require("../models/Exam");
 const logger = require("../logger");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 const CustomError = require("../exceptions/CustomError");
@@ -304,6 +306,20 @@ class ProjectService {
       // Delete all ProgramProject relationships for this project
       const deletedProgramProjects = await ProgramProject.deleteMany({ projectId: id });
       logger.info(`Deleted ${deletedProgramProjects.deletedCount} ProgramProject relationships for project ${id}`);
+
+      // Get CorporateProject IDs before deletion to clean up associated Exams
+      const corporateProjects = await CorporateProject.find({ projectId: id }).lean();
+      const corporateProjectIds = corporateProjects.map(cp => cp._id);
+
+      // Delete all Exams associated with these CorporateProjects
+      if (corporateProjectIds.length > 0) {
+        const deletedExams = await Exam.deleteMany({ corporateProjectId: { $in: corporateProjectIds } });
+        logger.info(`Deleted ${deletedExams.deletedCount} Exams for project ${id}`);
+      }
+
+      // Delete all CorporateProject relationships for this project
+      const deletedCorporateProjects = await CorporateProject.deleteMany({ projectId: id });
+      logger.info(`Deleted ${deletedCorporateProjects.deletedCount} CorporateProject relationships for project ${id}`);
 
       const result = await projectRepository.delete(id);
       if (!result) {
