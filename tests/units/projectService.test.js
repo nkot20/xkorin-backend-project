@@ -2,6 +2,8 @@ const ProjectService = require("../../services/ProjectService.js");
 const projectRepository = require("../../repositories/ProjectRepository");
 const usagerRepository = require("../../repositories/UsagerRepository");
 const ProgramProject = require("../../models/ProgramProject");
+const CorporateProject = require("../../models/CorporateProject");
+const Exam = require("../../models/Exam");
 const ProjectNotFoundError = require("../../exceptions/project/ProjectNotFoundError");
 const ProjectCreationFailedError = require("../../exceptions/project/ProjectCreationFailedError");
 const ProjectUpdateFailedError = require("../../exceptions/project/ProjectUpdateFailedError");
@@ -13,6 +15,8 @@ const logger = require("../../logger");
 jest.mock("../../repositories/ProjectRepository");
 jest.mock("../../repositories/UsagerRepository");
 jest.mock("../../models/ProgramProject");
+jest.mock("../../models/CorporateProject");
+jest.mock("../../models/Exam");
 jest.mock("../../logger");
 
 describe("ProjectService", () => {
@@ -89,17 +93,25 @@ describe("ProjectService", () => {
   });
 
   describe("deleteProject", () => {
-    it("should delete a project and its ProgramProject relationships successfully", async () => {
+    it("should delete a project and its ProgramProject, CorporateProject and Exams successfully", async () => {
       // Test data
       const projectId = "507f1f77bcf86cd799439002";
       const existingProject = {
         _id: projectId,
         title: "Test Project",
       };
+      const corporateProjects = [
+        { _id: "cp1", projectId: projectId },
+        { _id: "cp2", projectId: projectId },
+        { _id: "cp3", projectId: projectId }
+      ];
 
       // Configure mocks
       projectRepository.findById.mockResolvedValue(existingProject);
       ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 2 });
+      CorporateProject.find.mockResolvedValue(corporateProjects);
+      Exam.deleteMany.mockResolvedValue({ deletedCount: 5 });
+      CorporateProject.deleteMany.mockResolvedValue({ deletedCount: 3 });
       projectRepository.delete.mockResolvedValue({ success: true });
 
       // Execute test
@@ -108,6 +120,11 @@ describe("ProjectService", () => {
       // Assertions
       expect(projectRepository.findById).toHaveBeenCalledWith(projectId);
       expect(ProgramProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
+      expect(CorporateProject.find).toHaveBeenCalledWith({ projectId: projectId });
+      expect(Exam.deleteMany).toHaveBeenCalledWith({
+        corporateProjectId: { $in: ["cp1", "cp2", "cp3"] }
+      });
+      expect(CorporateProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
       expect(projectRepository.delete).toHaveBeenCalledWith(projectId);
       expect(result).toEqual({
         success: true,
@@ -115,7 +132,7 @@ describe("ProjectService", () => {
       });
     });
 
-    it("should delete project successfully even when no ProgramProject relationships exist", async () => {
+    it("should delete project successfully even when no ProgramProject or CorporateProject relationships exist", async () => {
       // Test data
       const projectId = "507f1f77bcf86cd799439003";
       const existingProject = {
@@ -126,6 +143,8 @@ describe("ProjectService", () => {
       // Configure mocks
       projectRepository.findById.mockResolvedValue(existingProject);
       ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 0 });
+      CorporateProject.find.mockResolvedValue([]);
+      CorporateProject.deleteMany.mockResolvedValue({ deletedCount: 0 });
       projectRepository.delete.mockResolvedValue({ success: true });
 
       // Execute test
@@ -134,6 +153,9 @@ describe("ProjectService", () => {
       // Assertions
       expect(projectRepository.findById).toHaveBeenCalledWith(projectId);
       expect(ProgramProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
+      expect(CorporateProject.find).toHaveBeenCalledWith({ projectId: projectId });
+      expect(Exam.deleteMany).not.toHaveBeenCalled(); // No CorporateProjects, so no Exams to delete
+      expect(CorporateProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
       expect(projectRepository.delete).toHaveBeenCalledWith(projectId);
       expect(result).toEqual({
         success: true,
@@ -154,19 +176,26 @@ describe("ProjectService", () => {
     it("should throw ProjectDeleteFailedError when deletion fails", async () => {
       // Test data
       const projectId = "507f1f77bcf86cd799439002";
+      const corporateProjects = [{ _id: "cp1", projectId: projectId }];
 
       // Configure mocks
       projectRepository.findById.mockResolvedValue({ _id: projectId });
       ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 1 });
+      CorporateProject.find.mockResolvedValue(corporateProjects);
+      Exam.deleteMany.mockResolvedValue({ deletedCount: 2 });
+      CorporateProject.deleteMany.mockResolvedValue({ deletedCount: 2 });
       projectRepository.delete.mockResolvedValue(null);
 
       // Execute and assert
       await expect(ProjectService.deleteProject(projectId)).rejects.toThrow(
         ProjectDeleteFailedError
       );
-      
-      // Verify ProgramProject deletion was attempted
+
+      // Verify ProgramProject, Exam and CorporateProject deletion was attempted
       expect(ProgramProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
+      expect(CorporateProject.find).toHaveBeenCalledWith({ projectId: projectId });
+      expect(Exam.deleteMany).toHaveBeenCalledWith({ corporateProjectId: { $in: ["cp1"] } });
+      expect(CorporateProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
     });
 
     it("should handle ProgramProject deletion error and still throw ProjectDeleteFailedError", async () => {
@@ -176,20 +205,92 @@ describe("ProjectService", () => {
         _id: projectId,
         title: "Test Project",
       };
-      
+
       // Configure mocks - ProgramProject deletion fails
       projectRepository.findById.mockResolvedValue(existingProject);
       ProgramProject.deleteMany.mockRejectedValue(new Error("Database error"));
-      
+
       // Execute and assert
       await expect(ProjectService.deleteProject(projectId)).rejects.toThrow(
         ProjectDeleteFailedError
       );
-      
+
       // Verify ProgramProject deletion was attempted
       expect(ProgramProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
       // Project deletion should not be called due to error
       expect(projectRepository.delete).not.toHaveBeenCalled();
+    });
+
+    it("should handle CorporateProject deletion error and still throw ProjectDeleteFailedError", async () => {
+      // Test data
+      const projectId = "507f1f77bcf86cd799439005";
+      const existingProject = {
+        _id: projectId,
+        title: "Test Project with Corporate",
+      };
+
+      // Configure mocks - ProgramProject succeeds but CorporateProject deletion fails
+      projectRepository.findById.mockResolvedValue(existingProject);
+      ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 1 });
+      CorporateProject.deleteMany.mockRejectedValue(new Error("Database error during CorporateProject deletion"));
+
+      // Execute and assert
+      await expect(ProjectService.deleteProject(projectId)).rejects.toThrow(
+        ProjectDeleteFailedError
+      );
+
+      // Verify both deletion attempts were made
+      expect(ProgramProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
+      expect(CorporateProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
+      // Project deletion should not be called due to error
+      expect(projectRepository.delete).not.toHaveBeenCalled();
+    });
+
+    it("should delete project with only CorporateProject relationships (no ProgramProject)", async () => {
+      // Test data
+      const projectId = "507f1f77bcf86cd799439006";
+      const existingProject = {
+        _id: projectId,
+        title: "Corporate Only Project",
+      };
+      const corporateProjects = [
+        { _id: "cp1", projectId: projectId },
+        { _id: "cp2", projectId: projectId },
+        { _id: "cp3", projectId: projectId },
+        { _id: "cp4", projectId: projectId },
+        { _id: "cp5", projectId: projectId }
+      ];
+
+      // Configure mocks - No ProgramProject but has CorporateProject
+      projectRepository.findById.mockResolvedValue(existingProject);
+      ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 0 });
+      CorporateProject.find.mockResolvedValue(corporateProjects);
+      Exam.deleteMany.mockResolvedValue({ deletedCount: 8 });
+      CorporateProject.deleteMany.mockResolvedValue({ deletedCount: 5 });
+      projectRepository.delete.mockResolvedValue({ success: true });
+
+      // Execute test
+      const result = await ProjectService.deleteProject(projectId);
+
+      // Assertions
+      expect(projectRepository.findById).toHaveBeenCalledWith(projectId);
+      expect(ProgramProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
+      expect(CorporateProject.find).toHaveBeenCalledWith({ projectId: projectId });
+      expect(Exam.deleteMany).toHaveBeenCalledWith({
+        corporateProjectId: { $in: ["cp1", "cp2", "cp3", "cp4", "cp5"] }
+      });
+      expect(CorporateProject.deleteMany).toHaveBeenCalledWith({ projectId: projectId });
+      expect(projectRepository.delete).toHaveBeenCalledWith(projectId);
+      expect(result).toEqual({
+        success: true,
+        message: "Project deleted successfully",
+      });
+      expect(logger.info).toHaveBeenCalledWith(
+        expect.stringContaining("Deleted 8 Exams")
+      );
+      expect(logger.info).toHaveBeenCalledWith(
+        expect.stringContaining("Deleted 5 CorporateProject relationships")
+      );
     });
   });
 

@@ -16,15 +16,15 @@ class DashboardInstitutionController {
    */
   async getDashboardStats(req, res) {
     try {
-      const { institutionId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!institutionId) {
-        logger.error("Institution ID is required");
+      if (!userOrganisationId) {
+        logger.error("UserOrganisation ID is required");
         throw new InstitutionNotFoundError();
       }
 
       const dashboardStats =
-        await DashboardInstitutionService.getDashboardStats(institutionId);
+        await DashboardInstitutionService.getDashboardStats(userOrganisationId);
 
       return res.status(200).json({
         success: true,
