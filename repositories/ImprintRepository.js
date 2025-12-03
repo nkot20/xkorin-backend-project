@@ -4762,7 +4762,7 @@ class ImprintRepository {
         additionalInfo:
           "Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform.",
         description: program.description || "",
-        objectives: program.generalObjectives || "",
+        objectives: program.generalObjective || "",
         // translation for evaluation and decision section
         evaluationText: "Given the assessment of",
         decisionText: "Given the decision of",
