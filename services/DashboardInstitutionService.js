@@ -2243,12 +2243,15 @@ class DashboardInstitutionService {
         }
       }
 
+      // Calculate total count of all location entries for correct percentage calculation
+      const totalLocationCount = Object.values(locationData).reduce((sum, count) => sum + count, 0);
+
       const distribution = Object.entries(locationData)
         .map(([location, count]) => ({
           location,
           programCount: count,
           percentage:
-            totalProjects > 0 ? Math.round((count / totalProjects) * 100) : 0,
+            totalLocationCount > 0 ? Math.round((count / totalLocationCount) * 100) : 0,
         }))
         .sort((a, b) => b.programCount - a.programCount);
 
@@ -2899,10 +2902,10 @@ class DashboardInstitutionService {
   /**
    * Calculate resource requests analysis for institution or all Xkorin
    * @param {string|null} institutionId - Institution ID (null for all Xkorin)
-   * @param {boolean} isInstitution - Whether this is for a specific institution
+   * @param {boolean} _isInstitution - Whether this is for a specific institution (unused)
    * @returns {Promise<Object>} Resources analysis
    */
-  async calculateResourcesRequests(institutionId, isInstitution) {
+  async calculateResourcesRequests(institutionId, _isInstitution) {
     const Programs = await Program.find(institutionId ? { institutionId } : {});
     const programIds = Programs.map((p) => p._id);
 

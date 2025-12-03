@@ -1125,7 +1125,7 @@ class ProgramRepository {
           acronym: program.acronym || "",
           logoProgram: program.logoProgram || "",
           description: program.description || "",
-          generalObjectives: program.generalObjectives || "",
+          generalObjectives: program.generalObjective || "",
           specificObjectives: program.specificObjectives || "",
           institutionId: program.institutionId,
           institutionName: institution
