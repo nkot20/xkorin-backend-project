@@ -1472,7 +1472,7 @@ class ProgramService {
 
     // Find the current active step or the next pending step
     for (const programStep of sortedSteps) {
-      if (programStep.status === "active") {
+      if (programStep.status === "in progress") {
         currentStep = {
           _id: programStep._id,
           stepId: programStep.step?._id,
@@ -3215,6 +3215,13 @@ class ProgramService {
           };
         })
       );
+
+      // Sort candidatures by creation date (most recent first)
+      candidatures.sort((a, b) => {
+        const dateA = a.programProject?.createdAt ? new Date(a.programProject.createdAt) : new Date(0);
+        const dateB = b.programProject?.createdAt ? new Date(b.programProject.createdAt) : new Date(0);
+        return dateB - dateA;
+      });
 
       logger.info(
         `Returning ${candidatures.length} candidatures for user organisation: ${userOrganisationId}`

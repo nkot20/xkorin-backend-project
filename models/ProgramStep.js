@@ -17,7 +17,7 @@ const programStepSchema = new Schema(
     },
     statut: {
       type: String,
-      enum: ["pending", "active", "completed", "cancelled"],
+      enum: ["pending", "in progress", "completed", "cancelled"],
       default: "pending",
     },
     startDate: {

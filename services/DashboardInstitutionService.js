@@ -406,7 +406,7 @@ class DashboardInstitutionService {
 
       const currentStep = await ProgramStep.findOne({
         programId,
-        statut: "active",
+        statut: "in progress",
       }).populate("step");
 
       if (currentStep && currentStep.step) {
