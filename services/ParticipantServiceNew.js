@@ -92,16 +92,112 @@ class ParticipantServiceNew {
             ...(status && { status }),
           },
         },
-        // Lookup ProgramProject
+        // Lookup User by email
         {
           $lookup: {
-            from: "programprojects",
-            let: { participantEmail: "$email", participantTel: "$tel" },
+            from: "users",
+            localField: "email",
+            foreignField: "email",
+            as: "user",
+          },
+        },
+        {
+          $unwind: {
+            path: "$user",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Lookup UserOrganisation by user_id
+        {
+          $lookup: {
+            from: "userorganizations",
+            localField: "user._id",
+            foreignField: "user_id",
+            as: "userOrganisation",
+          },
+        },
+        {
+          $unwind: {
+            path: "$userOrganisation",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Lookup Organisation by organisation_id to get legalName
+        {
+          $lookup: {
+            from: "organizations",
+            localField: "userOrganisation.organisation_id",
+            foreignField: "_id",
+            as: "organisation",
+          },
+        },
+        {
+          $unwind: {
+            path: "$organisation",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Lookup CorporateProject by userOrganisationId
+        {
+          $lookup: {
+            from: "corporateprojects",
+            let: { userOrgId: "$userOrganisation._id" },
             pipeline: [
               {
                 $match: {
                   $expr: {
                     $and: [
+                      { $ne: ["$$userOrgId", null] },
+                      { $isArray: "$userOrganisationId" },
+                      { $in: ["$$userOrgId", { $ifNull: ["$userOrganisationId", []] }] },
+                      { $eq: ["$isOwner", true] },
+                    ],
+                  },
+                },
+              },
+            ],
+            as: "corporateProjects",
+          },
+        },
+        {
+          $unwind: {
+            path: "$corporateProjects",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Unwind projectId from CorporateProject (it's an array)
+        {
+          $unwind: {
+            path: "$corporateProjects.projectId",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Lookup Project details
+        {
+          $lookup: {
+            from: "projects",
+            localField: "corporateProjects.projectId",
+            foreignField: "_id",
+            as: "project",
+          },
+        },
+        {
+          $unwind: {
+            path: "$project",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Lookup ProgramProject by projectId and programId
+        {
+          $lookup: {
+            from: "programprojects",
+            let: { projectId: "$project._id" },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $and: [
+                      { $eq: ["$projectId", "$$projectId"] },
                       {
                         $eq: [
                           "$programId",
@@ -116,29 +212,16 @@ class ParticipantServiceNew {
             as: "programProjects",
           },
         },
-        // Unwind program projects
         {
           $unwind: {
             path: "$programProjects",
             preserveNullAndEmptyArrays: true,
           },
         },
-        // Lookup Project details
+        // Filter out participants whose projects are not in this program
         {
-          $lookup: {
-            from: "projects",
-            localField: "programProjects.projectId",
-            foreignField: "_id",
-            as: "project",
-          },
-        },
-        // Lookup User (Usager)
-        {
-          $lookup: {
-            from: "users",
-            localField: "programProjects.usagerId",
-            foreignField: "_id",
-            as: "user",
+          $match: {
+            "programProjects._id": { $exists: true },
           },
         },
         // Lookup ProgramProjectStep - Get the current step for this project
@@ -150,7 +233,13 @@ class ParticipantServiceNew {
               {
                 $match: {
                   $expr: {
-                    $eq: ["$programProjectId", "$$programProjectId"],
+                    $and: [
+                      { $eq: ["$programProjectId", "$$programProjectId"] },
+                      // Filter by currentStep if available
+                      ...(currentStep
+                        ? [{ $eq: ["$stepId", new mongoose.Types.ObjectId(currentStep._id)] }]
+                        : []),
+                    ],
                   },
                 },
               },
@@ -208,10 +297,30 @@ class ParticipantServiceNew {
         $project: {
           _id: 1,
           email: 1,
-          tel: 1,
+          // Use organisation phone as tel
+          tel: {
+            $cond: {
+              if: { $ne: ["$organisation.phone", null] },
+              then: "$organisation.phone",
+              else: "$tel",
+            },
+          },
           code: 1,
           promoterName: 1,
-          companyName: 1,
+          // Use organisation legalName as companyName
+          companyName: {
+            $cond: {
+              if: { $ne: ["$organisation.legalName", null] },
+              then: "$organisation.legalName",
+              else: {
+                $cond: {
+                  if: { $ne: ["$organisation.name", null] },
+                  then: "$organisation.name",
+                  else: "$companyName",
+                },
+              },
+            },
+          },
           status: 1,
           eligibilityPercentage: 1,
           registeredAt: 1,
@@ -224,12 +333,8 @@ class ParticipantServiceNew {
           readyForSelectionAt: 1,
           createdAt: 1,
           updatedAt: 1,
-          project: {
-            $arrayElemAt: ["$project", 0],
-          },
-          user: {
-            $arrayElemAt: ["$user", 0],
-          },
+          project: "$project",
+          user: "$user",
           programProject: "$programProjects",
           // Add current project step info
           currentProjectStep: {

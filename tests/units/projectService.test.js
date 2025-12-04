@@ -109,7 +109,12 @@ describe("ProjectService", () => {
       // Configure mocks
       projectRepository.findById.mockResolvedValue(existingProject);
       ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 2 });
-      CorporateProject.find.mockResolvedValue(corporateProjects);
+
+      // Mock the chain find().lean()
+      CorporateProject.find.mockImplementation(() => ({
+        lean: jest.fn().mockResolvedValue(corporateProjects)
+      }));
+
       Exam.deleteMany.mockResolvedValue({ deletedCount: 5 });
       CorporateProject.deleteMany.mockResolvedValue({ deletedCount: 3 });
       projectRepository.delete.mockResolvedValue({ success: true });
@@ -143,7 +148,12 @@ describe("ProjectService", () => {
       // Configure mocks
       projectRepository.findById.mockResolvedValue(existingProject);
       ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 0 });
-      CorporateProject.find.mockResolvedValue([]);
+
+      // Mock the chain find().lean()
+      CorporateProject.find.mockImplementation(() => ({
+        lean: jest.fn().mockResolvedValue([])
+      }));
+
       CorporateProject.deleteMany.mockResolvedValue({ deletedCount: 0 });
       projectRepository.delete.mockResolvedValue({ success: true });
 
@@ -181,7 +191,12 @@ describe("ProjectService", () => {
       // Configure mocks
       projectRepository.findById.mockResolvedValue({ _id: projectId });
       ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 1 });
-      CorporateProject.find.mockResolvedValue(corporateProjects);
+
+      // Mock the chain find().lean()
+      CorporateProject.find.mockImplementation(() => ({
+        lean: jest.fn().mockResolvedValue(corporateProjects)
+      }));
+
       Exam.deleteMany.mockResolvedValue({ deletedCount: 2 });
       CorporateProject.deleteMany.mockResolvedValue({ deletedCount: 2 });
       projectRepository.delete.mockResolvedValue(null);
@@ -232,6 +247,13 @@ describe("ProjectService", () => {
       // Configure mocks - ProgramProject succeeds but CorporateProject deletion fails
       projectRepository.findById.mockResolvedValue(existingProject);
       ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 1 });
+
+      // Mock the chain find().lean()
+      CorporateProject.find.mockImplementation(() => ({
+        lean: jest.fn().mockResolvedValue([{ _id: "cp1", projectId: projectId }])
+      }));
+
+      Exam.deleteMany.mockResolvedValue({ deletedCount: 1 });
       CorporateProject.deleteMany.mockRejectedValue(new Error("Database error during CorporateProject deletion"));
 
       // Execute and assert
@@ -264,7 +286,12 @@ describe("ProjectService", () => {
       // Configure mocks - No ProgramProject but has CorporateProject
       projectRepository.findById.mockResolvedValue(existingProject);
       ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 0 });
-      CorporateProject.find.mockResolvedValue(corporateProjects);
+
+      // Mock the chain find().lean()
+      CorporateProject.find.mockImplementation(() => ({
+        lean: jest.fn().mockResolvedValue(corporateProjects)
+      }));
+
       Exam.deleteMany.mockResolvedValue({ deletedCount: 8 });
       CorporateProject.deleteMany.mockResolvedValue({ deletedCount: 5 });
       projectRepository.delete.mockResolvedValue({ success: true });
