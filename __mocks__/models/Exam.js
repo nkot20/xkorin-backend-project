@@ -22,6 +22,7 @@ module.exports = {
   create: jest.fn(),
   updateOne: jest.fn(),
   deleteOne: jest.fn(),
+  deleteMany: jest.fn(),
   toObject: jest.fn().mockReturnValue({}),
   lean: jest.fn().mockReturnThis(),
   aggregate: jest.fn().mockReturnValue({
