@@ -1264,7 +1264,7 @@ class PhaseTransitionService {
         } else if (now >= stepStartDate && now <= stepEndDate) {
           // Step is currently active
           if (program.status === "Open" || program.status === "In progress") {
-            expectedStatus = "pending_action";
+            expectedStatus = "in progress";
             reason =
               "Step is within active period and program is open/in progress";
           }

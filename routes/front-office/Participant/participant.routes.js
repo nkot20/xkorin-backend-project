@@ -970,14 +970,13 @@ router.get(
   asyncHandler(ParticipantController.getSelectionRateComparison)
 );
 
-//TODO 
 /**
- * @route GET /participants/by-phase/:institutionId
- * @desc Get the number of participants by phase and status for an institution
+ * @route GET /participants/by-phase/:userOrganisationId
+ * @desc Get the number of participants by phase and status for a user organisation
  * @access Private
  */
 router.get(
-  "/participants/by-phase/:institutionId",
+  "/participants/by-phase/:userOrganisationId",
   asyncHandler(ParticipantController.getParticipantsByPhase)
 );
 
