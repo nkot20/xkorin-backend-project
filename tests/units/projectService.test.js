@@ -23,6 +23,20 @@ describe("ProjectService", () => {
   beforeEach(() => {
     // Reset all mocks before each test
     jest.clearAllMocks();
+
+    // Setup default mocks for Mongoose models that may not be auto-mocked correctly
+    if (!Exam.deleteMany) {
+      Exam.deleteMany = jest.fn();
+    }
+    if (!ProgramProject.deleteMany) {
+      ProgramProject.deleteMany = jest.fn();
+    }
+    if (!CorporateProject.deleteMany) {
+      CorporateProject.deleteMany = jest.fn();
+    }
+    if (!CorporateProject.find) {
+      CorporateProject.find = jest.fn();
+    }
   });
 
 
@@ -111,9 +125,8 @@ describe("ProjectService", () => {
       ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 2 });
 
       // Mock the chain find().lean()
-      CorporateProject.find.mockImplementation(() => ({
-        lean: jest.fn().mockResolvedValue(corporateProjects)
-      }));
+      const leanMock = jest.fn().mockResolvedValue(corporateProjects);
+      CorporateProject.find.mockReturnValue({ lean: leanMock });
 
       Exam.deleteMany.mockResolvedValue({ deletedCount: 5 });
       CorporateProject.deleteMany.mockResolvedValue({ deletedCount: 3 });
@@ -150,9 +163,8 @@ describe("ProjectService", () => {
       ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 0 });
 
       // Mock the chain find().lean()
-      CorporateProject.find.mockImplementation(() => ({
-        lean: jest.fn().mockResolvedValue([])
-      }));
+      const leanMock = jest.fn().mockResolvedValue([]);
+      CorporateProject.find.mockReturnValue({ lean: leanMock });
 
       CorporateProject.deleteMany.mockResolvedValue({ deletedCount: 0 });
       projectRepository.delete.mockResolvedValue({ success: true });
@@ -193,9 +205,8 @@ describe("ProjectService", () => {
       ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 1 });
 
       // Mock the chain find().lean()
-      CorporateProject.find.mockImplementation(() => ({
-        lean: jest.fn().mockResolvedValue(corporateProjects)
-      }));
+      const leanMock = jest.fn().mockResolvedValue(corporateProjects);
+      CorporateProject.find.mockReturnValue({ lean: leanMock });
 
       Exam.deleteMany.mockResolvedValue({ deletedCount: 2 });
       CorporateProject.deleteMany.mockResolvedValue({ deletedCount: 2 });
@@ -249,9 +260,8 @@ describe("ProjectService", () => {
       ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 1 });
 
       // Mock the chain find().lean()
-      CorporateProject.find.mockImplementation(() => ({
-        lean: jest.fn().mockResolvedValue([{ _id: "cp1", projectId: projectId }])
-      }));
+      const leanMock = jest.fn().mockResolvedValue([{ _id: "cp1", projectId: projectId }]);
+      CorporateProject.find.mockReturnValue({ lean: leanMock });
 
       Exam.deleteMany.mockResolvedValue({ deletedCount: 1 });
       CorporateProject.deleteMany.mockRejectedValue(new Error("Database error during CorporateProject deletion"));
@@ -288,9 +298,8 @@ describe("ProjectService", () => {
       ProgramProject.deleteMany.mockResolvedValue({ deletedCount: 0 });
 
       // Mock the chain find().lean()
-      CorporateProject.find.mockImplementation(() => ({
-        lean: jest.fn().mockResolvedValue(corporateProjects)
-      }));
+      const leanMock = jest.fn().mockResolvedValue(corporateProjects);
+      CorporateProject.find.mockReturnValue({ lean: leanMock });
 
       Exam.deleteMany.mockResolvedValue({ deletedCount: 8 });
       CorporateProject.deleteMany.mockResolvedValue({ deletedCount: 5 });
