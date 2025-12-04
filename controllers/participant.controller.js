@@ -989,38 +989,38 @@ class ParticipantController {
   }
 
   /**
-   * @route GET /participants/by-phase/:institutionId
-   * @desc Get the number of participants by phase and status for an institution
+   * @route GET /participants/by-phase/:userOrganisationId
+   * @desc Get the number of participants by phase and status for a user organisation
    * @access Private
    */
   async getParticipantsByPhase(req, res) {
     try {
-      const { institutionId } = req.params;
+      const { userOrganisationId } = req.params;
 
-      if (!institutionId) {
+      if (!userOrganisationId) {
         return res.status(400).json({
           success: false,
-          code: "MISSING_INSTITUTION_ID",
-          message: "Institution ID is required",
+          code: "MISSING_USER_ORGANISATION_ID",
+          message: "User Organisation ID is required",
         });
       }
 
       logger.info(
-        `Request to get participants by phase for institution: ${institutionId}`
+        `Request to get participants by phase for user organisation: ${userOrganisationId}`
       );
 
       const phaseData = await ParticipantService.getParticipantsByPhase(
-        institutionId
+        userOrganisationId
       );
 
       logger.info(
-        `Phase data successfully retrieved for institution: ${institutionId}`
+        `Phase data successfully retrieved for user organisation: ${userOrganisationId}`
       );
 
       return res.status(200).json({
         success: true,
         data: phaseData,
-        message: `Participants retrieved by phase for institution ID: ${institutionId}`,
+        message: `Participants retrieved by phase for user organisation ID: ${userOrganisationId}`,
       });
     } catch (error) {
       logger.error(`Error in getParticipantsByPhase: ${error.stack}`);
