@@ -278,7 +278,7 @@ async function calculateProjectEvaluation(
                 return {
                   imprintId: imprint._id,
                   imprintName: imprintName,
-                  indexValue: result || 0,
+                  indexValue: parseInt(result) || 0,
                   category: ImprintRepository.determineCategory(result || 0),
                 };
               } catch (err) {
