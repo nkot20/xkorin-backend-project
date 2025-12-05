@@ -98,6 +98,7 @@ const updateUserAndOrganizationSchema = Joi.object({
   gender: Joi.string().allow("", null).optional(),
 
   // Organization common fields
+  organizationEmail: Joi.string().email().optional(),
   legalName: Joi.string().min(2).max(200).optional(),
   commercialName: Joi.string().max(200).optional(),
   acronym: Joi.string().max(50).optional(),
@@ -1548,7 +1549,6 @@ router.put(
 router.put(
   "/update/organization/:userId",
   avatarUpload.single("avatar"),
-  validateSchema(updateUserAndOrganizationSchema),
   asyncHandler(userController.updateUserAndOrganization.bind(userController))
 );
 
