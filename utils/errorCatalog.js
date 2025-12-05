@@ -2297,6 +2297,79 @@ const ERROR_CATALOG = {
       fr: "Échec de la mise à jour de la soumission du formulaire de contact",
     },
   },
+
+  // User Organization Update Errors
+  USER_ORGANIZATION_NOT_FOUND: {
+    code: "USER_ORGANIZATION_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "User-organization relationship not found. The user must first be associated with an organization.",
+      fr: "Relation utilisateur-organisation introuvable. L'utilisateur doit d'abord être associé à une organisation.",
+    },
+  },
+
+  USER_ORGANIZATION_UNSUPPORTED_TYPE: {
+    code: "USER_ORGANIZATION_UNSUPPORTED_TYPE",
+    status: 400,
+    messages: {
+      en: "Unsupported user type. Only 'company' or 'institution' users are allowed for this route.",
+      fr: "Type d'utilisateur non pris en charge. Seuls les utilisateurs de type 'company' ou 'institution' sont autorisés pour cette route.",
+    },
+  },
+
+  USER_ORGANIZATION_USER_UPDATE_FAILED: {
+    code: "USER_ORGANIZATION_USER_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Error updating user.",
+      fr: "Erreur lors de la mise à jour de l'utilisateur.",
+    },
+  },
+
+  USER_ORGANIZATION_ORG_UPDATE_FAILED: {
+    code: "USER_ORGANIZATION_ORG_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Error updating organization.",
+      fr: "Erreur lors de la mise à jour de l'organisation.",
+    },
+  },
+
+  USER_ORGANIZATION_RELATION_UPDATE_FAILED: {
+    code: "USER_ORGANIZATION_RELATION_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Error updating user-organization relationship.",
+      fr: "Erreur lors de la mise à jour de la relation utilisateur-organisation.",
+    },
+  },
+
+  USER_ORGANIZATION_INVALID_PROFIL: {
+    code: "USER_ORGANIZATION_INVALID_PROFIL",
+    status: 400,
+    messages: {
+      en: "The provided profil_id is invalid.",
+      fr: "Le profil_id fourni est invalide.",
+    },
+  },
+
+  USER_ORGANIZATION_INVALID_SUBCATEGORY: {
+    code: "USER_ORGANIZATION_INVALID_SUBCATEGORY",
+    status: 400,
+    messages: {
+      en: "The provided subCategoryId is invalid.",
+      fr: "Le subCategoryId fourni est invalide.",
+    },
+  },
+
+  USER_ORGANIZATION_ORG_NOT_FOUND: {
+    code: "USER_ORGANIZATION_ORG_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Organization not found.",
+      fr: "Organisation introuvable.",
+    },
+  },
 };
 
 module.exports = { ERROR_CATALOG };
