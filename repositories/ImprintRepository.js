@@ -976,7 +976,7 @@ class ImprintRepository {
       }
 
       // 4. update the cache
-      await setCache(cacheKey, score);
+      await setCache(cacheKey, parseInt(score));
 
       return score;
     } catch (error) {
