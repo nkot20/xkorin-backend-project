@@ -2,6 +2,16 @@ const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
 const UserCompanyNotFoundError = require("../exceptions/UserCompanyNotFoundError");
 const UserNotFoundError = require("../exceptions/UserNotFoundError");
+const {
+  UserOrganizationNotFoundError,
+  UserOrganizationUnsupportedTypeError,
+  UserOrganizationUserUpdateFailedError,
+  UserOrganizationOrgUpdateFailedError,
+  UserOrganizationRelationUpdateFailedError,
+  UserOrganizationInvalidProfilError,
+  UserOrganizationInvalidSubCategoryError,
+  UserOrganizationOrgNotFoundError,
+} = require("../exceptions/userOrganization");
 const logger = require("../logger");
 const CompanyRepository = require("../repositories/CompanyRepository");
 const UsagerCompanyRepository = require("../repositories/UsagerCompanyRepository");
@@ -810,9 +820,7 @@ class UserController {
       // Retrieve user
       const user = await UserRepository.getUserById(userId);
       if (!user) {
-        return res.status(404).json({
-          message: "User not found.",
-        });
+        throw new UserNotFoundError();
       }
 
       // Retrieve user-organization relationship
@@ -823,10 +831,7 @@ class UserController {
 
       if (!userOrganisation) {
         logger.warn(`No UserOrganisation found for userId: ${userId}`);
-        return res.status(404).json({
-          message:
-            "User-organization relationship not found. The user must first be associated with an organization.",
-        });
+        throw new UserOrganizationNotFoundError();
       }
 
       // Separate update fields
@@ -846,10 +851,7 @@ class UserController {
       const isInstitution = user.type === "institution";
 
       if (!isCompany && !isInstitution) {
-        return res.status(400).json({
-          message:
-            "Unsupported user type. Only 'company' or 'institution' users are allowed for this route.",
-        });
+        throw new UserOrganizationUnsupportedTypeError();
       }
 
       const organizationFields = isCompany
@@ -902,7 +904,10 @@ class UserController {
 
       // Filter updates
       Object.keys(updates).forEach((key) => {
-        if (userFields.includes(key)) {
+        if (key === "organizationEmail") {
+          // Map organizationEmail to email for the organization
+          orgUpdates["email"] = updates[key];
+        } else if (userFields.includes(key)) {
           userUpdates[key] = updates[key];
         } else if (organizationFields.includes(key)) {
           orgUpdates[key] = updates[key];
@@ -933,17 +938,13 @@ class UserController {
 
           if (!updatedUser) {
             logger.error(`User ${userId} not found for update`);
-            return res.status(404).json({
-              message: "User not found.",
-            });
+            throw new UserNotFoundError();
           }
 
           logger.info(`User ${userId} updated successfully`);
         } catch (error) {
           logger.error("Error updating user:", error);
-          return res.status(500).json({
-            message: "Error updating user.",
-          });
+          throw new UserOrganizationUserUpdateFailedError();
         }
       }
 
@@ -976,14 +977,14 @@ class UserController {
 
           if (!orgUpdateResult) {
             logger.warn(`Organization ${userOrganisation.organisation_id} not found for update`);
+            throw new UserOrganizationOrgNotFoundError();
           }
         } catch (error) {
           logger.error("Error updating organization:", error);
-          return res.status(500).json({
-            message: isCompany
-              ? "Error updating company."
-              : "Error updating institution.",
-          });
+          if (error instanceof CustomError) {
+            throw error;
+          }
+          throw new UserOrganizationOrgUpdateFailedError();
         }
       }
 
@@ -997,9 +998,7 @@ class UserController {
 
             if (!validProfil) {
               logger.warn(`Invalid profil_id ${userOrgUpdates.profil_id} for userId: ${userId}`);
-              return res.status(400).json({
-                message: "The provided profil_id is invalid.",
-              });
+              throw new UserOrganizationInvalidProfilError();
             }
           }
 
@@ -1010,9 +1009,7 @@ class UserController {
 
             if (!validSubCategory) {
               logger.warn(`Invalid subCategoryId ${userOrgUpdates.subCategoryId} for userId: ${userId}`);
-              return res.status(400).json({
-                message: "The provided subCategoryId is invalid.",
-              });
+              throw new UserOrganizationInvalidSubCategoryError();
             }
 
             // Auto-sync profil_id with the subcategory's profilId if not explicitly provided
@@ -1029,9 +1026,10 @@ class UserController {
           );
         } catch (error) {
           logger.error("Error updating user-organization relationship:", error);
-          return res.status(500).json({
-            message: "Error updating user-organization relationship.",
-          });
+          if (error instanceof CustomError) {
+            throw error;
+          }
+          throw new UserOrganizationRelationUpdateFailedError();
         }
       }
 
