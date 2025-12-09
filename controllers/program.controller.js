@@ -966,7 +966,8 @@ class ProgramController {
         const enhancedPhases = await this.enhancePhasesWithProjectSteps(
           candidatureDetail.phases || [],
           programProjectId,
-          lang
+          lang,
+          candidatureDetail.programProject // Pass programProject for context
         );
 
         // Replace the phases in candidatureDetail with enhanced ones
@@ -1010,9 +1011,10 @@ class ProgramController {
    * @param {Array} phases - Existing phases array
    * @param {string} programProjectId - Program project ID
    * @param {string} lang - Language code (fr, en)
+   * @param {Object} programProject - ProgramProject data for context
    * @returns {Array} Enhanced phases with project step information
    */
-  async enhancePhasesWithProjectSteps(phases, programProjectId, lang) {
+  async enhancePhasesWithProjectSteps(phases, programProjectId, lang, programProject = null) {
     try {
       // Get all ProgramProjectStep data for this project
       const projectSteps = await ProgramProjectStepService.getProjectSteps(
@@ -1026,8 +1028,8 @@ class ProgramController {
       });
 
       // Enhance each phase and its steps
-      const enhancedPhases = phases.map((phase) => {
-        const enhancedSteps = phase.steps.map((step) => {
+      const enhancedPhases = await Promise.all(phases.map(async (phase) => {
+        const enhancedSteps = await Promise.all(phase.steps.map(async (step) => {
           // Get the corresponding ProgramProjectStep data
           const projectStep = projectStepMap.get(step.data?.stepId?.toString());
 
@@ -1037,10 +1039,11 @@ class ProgramController {
               ...step,
               userStatus: projectStep.status,
               userStatusStyle: projectStep.statusStyle,
-              actions: this.buildActionsFromProjectStep(
+              actions: await this.buildActionsFromProjectStep(
                 projectStep,
                 step,
-                lang
+                lang,
+                programProject
               ),
               metadata: projectStep.metadata || {},
               completedAt: projectStep.completedAt,
@@ -1051,7 +1054,7 @@ class ProgramController {
 
           // If no ProgramProjectStep found, keep original data
           return step;
-        });
+        }));
 
         // Update phase userStatus based on its steps
         const phaseUserStatus = this.calculatePhaseUserStatus(enhancedSteps);
@@ -1063,7 +1066,7 @@ class ProgramController {
           userStatusStyle: phaseUserStatusStyle,
           steps: enhancedSteps,
         };
-      });
+      }));
 
       return enhancedPhases;
     } catch (error) {
@@ -1081,13 +1084,98 @@ class ProgramController {
    * @param {string} lang - Language code (fr, en)
    * @returns {Array} Actions array
    */
-  buildActionsFromProjectStep(projectStep, originalStep, lang) {
+  async buildActionsFromProjectStep(projectStep, originalStep, lang, programProject = null) {
     // If projectStep has actions populated, use them
     if (projectStep.actions && projectStep.actions.length > 0) {
       return projectStep.actions;
     }
 
-    // Otherwise, build actions based on step name and status
+    // Get actions from Step.actionsByStatus based on userStatus
+    try {
+      const Step = require("../models/Step");
+      const Action = require("../models/Action");
+      const ProgramProject = require("../models/ProgramProject");
+
+      // Get ProgramProject if not provided
+      if (!programProject && projectStep.programProjectId) {
+        programProject = await ProgramProject.findById(projectStep.programProjectId).lean();
+      }
+
+      // Get the Step with actionsByStatus
+      const stepWithActions = await Step.findOne({ _id: projectStep.stepId }).lean();
+
+      if (stepWithActions && stepWithActions.actionsByStatus) {
+        // Convert Map to plain object if needed
+        const actionsByStatusObj = stepWithActions.actionsByStatus instanceof Map
+          ? Object.fromEntries(stepWithActions.actionsByStatus)
+          : stepWithActions.actionsByStatus;
+
+        // Get action IDs for this status
+        const actionIds = actionsByStatusObj[projectStep.status];
+
+        if (actionIds && actionIds.length > 0) {
+          // Fetch the actions
+          const actions = await Action.find({
+            _id: { $in: actionIds },
+          }).lean();
+
+          // Inject dynamic params
+          return actions.map((action) => {
+            const enrichedAction = { ...action };
+
+            // Inject dynamic params based on action type
+            if (action.type === "GOTO_EVALUATION_FORM") {
+              enrichedAction.params = {
+                ...action.params,
+                projectId: programProject?._id || projectStep.programProjectId,
+              };
+            }
+
+            if (action.type === "GOTO_EVALUATION_RESULTS") {
+              enrichedAction.params = {
+                ...action.params,
+                projectId: programProject?._id || projectStep.programProjectId,
+              };
+              // Replace {score} in actionState with actual score
+              if (programProject?.initialIndex && programProject.initialIndex.score) {
+                enrichedAction.actionState = enrichedAction.actionState.replace(
+                  "{score}",
+                  Math.round(programProject.initialIndex.score)
+                );
+              }
+            }
+
+            if (action.type === "GOTO_NEEDS_FORM") {
+              enrichedAction.params = {
+                ...action.params,
+                candidatureId: projectStep.programProjectId,
+                programId: programProject?.programId,
+              };
+            }
+
+            if (action.type === "GOTO_VIEW_NEEDS") {
+              enrichedAction.params = {
+                ...action.params,
+                programId: programProject?.programId,
+              };
+              // Replace {juryDate} in actionState if available
+              if (projectStep.metadata && projectStep.metadata.juryDate) {
+                enrichedAction.actionState = enrichedAction.actionState.replace(
+                  "{juryDate}",
+                  new Date(projectStep.metadata.juryDate).toLocaleDateString("fr-FR")
+                );
+              }
+            }
+
+            return enrichedAction;
+          });
+        }
+      }
+    } catch (error) {
+      logger.error(`Error fetching actions from Step.actionsByStatus: ${error.message}`);
+    }
+
+    // Fallback: build default actions based on step name and status
     return this.buildDefaultActionsForStep(projectStep, originalStep, lang);
   }
 

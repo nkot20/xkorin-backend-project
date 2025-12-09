@@ -822,6 +822,68 @@ class ImprintController {
       }
     }
   }
+
+  /**
+   * Calculate and save initial indices for a program candidature (Scenario B)
+   * This endpoint is called after a user completes their evaluation for a project
+   * within a program context. It calculates both:
+   * - Program-specific index (saved in ProgramProject.initialIndex)
+   * - Global population index (saved in Exam.score)
+   *
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async calculateInitialIndicesForProgram(req, res) {
+    const isoCode = req.lang || "en";
+    try {
+      const { examId, programProjectId } = req.params;
+      const { programId } = req.body;
+
+      if (!examId || !programProjectId || !programId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_PARAMETERS",
+          message:
+            isoCode === "fr"
+              ? "Les paramètres examId, programProjectId et programId sont requis"
+              : "Parameters examId, programProjectId and programId are required",
+        });
+      }
+
+      const result = await imprintService.calculateAndSaveInitialIndices(
+        examId,
+        programProjectId,
+        programId,
+        isoCode
+      );
+
+      return res.status(200).json({
+        success: true,
+        data: result,
+        message:
+          isoCode === "fr"
+            ? "Les indices ont été calculés et sauvegardés avec succès"
+            : "Indices calculated and saved successfully",
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        logger.error("Error calculating initial indices for program:", error);
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors du calcul des indices"
+              : "An error occurred while calculating indices"),
+        });
+      }
+    }
+  }
 }
 
 module.exports = new ImprintController();
