@@ -64,12 +64,24 @@ const StepSchema = new Schema(
         default: "#E5E7EB",
       },
     },
-    actions: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: "Action",
-      },
-    ],
+    // actions: [
+    //   {
+    //     type: Schema.Types.ObjectId,
+    //     ref: "Action",
+    //   },
+    // ],
+    actionsByStatus: {
+      type: Map,
+      of: [
+        {
+          type: Schema.Types.ObjectId,
+          ref: "Action",
+        },
+      ],
+      default: {},
+      description:
+        "Map of actions by userStatus (e.g., { 'pending_action': [actionId1, actionId2], 'completed': [actionId3] })",
+    },
     data: {
       type: Schema.Types.Mixed,
       required: false,

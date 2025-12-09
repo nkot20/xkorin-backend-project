@@ -694,4 +694,123 @@ router.get(
   asyncHandler(imprintController.generateIndexCertificateFromExam)
 );
 
+/**
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/calculate-initial-indices/{examId}/{programProjectId}:
+ *   post:
+ *     summary: Calculate and save initial indices for a program candidature (Scenario B)
+ *     description: |
+ *       This endpoint is called after a user completes their evaluation for a project
+ *       within a program context. It calculates both:
+ *       - Program-specific index (saved in ProgramProject.initialIndex) - based on program participants
+ *       - Global population index (saved in Exam.score) - based on all Xkorin population
+ *
+ *       Use cases:
+ *       - Scenario B: User applies to a program with a non-evaluated project, then completes evaluation
+ *       - Can also be used to recalculate indices if needed
+ *     tags: [Imprint Evaluation]
+ *     parameters:
+ *       - in: path
+ *         name: examId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the completed exam
+ *         example: "68dd1ed28cbdc2ba4bda3218"
+ *       - in: path
+ *         name: programProjectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the ProgramProject relationship
+ *         example: "675a1234dcba5678ef901234"
+ *       - in: header
+ *         name: Accept-Language
+ *         schema:
+ *           type: string
+ *           enum: [fr, en]
+ *           default: en
+ *         description: Language code for localized responses
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - programId
+ *             properties:
+ *               programId:
+ *                 type: string
+ *                 description: The unique identifier of the program
+ *                 example: "673b9876abcd1234ef567890"
+ *     responses:
+ *       200:
+ *         description: Indices calculated and saved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     examId:
+ *                       type: string
+ *                       description: ID of the exam
+ *                     programProjectId:
+ *                       type: string
+ *                       description: ID of the ProgramProject
+ *                     globalScore:
+ *                       type: number
+ *                       description: Global population score (saved in Exam.score)
+ *                       example: 825
+ *                     programScore:
+ *                       type: number
+ *                       description: Program-specific score (saved in ProgramProject.initialIndex.score)
+ *                       example: 845
+ *                     programProject:
+ *                       type: object
+ *                       description: Updated ProgramProject object
+ *                 message:
+ *                   type: string
+ *                   example: "Les indices ont été calculés et sauvegardés avec succès"
+ *       400:
+ *         description: Missing required parameters
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: false
+ *                 code:
+ *                   type: string
+ *                   example: "MISSING_PARAMETERS"
+ *                 message:
+ *                   type: string
+ *                   example: "Les paramètres examId, programProjectId et programId sont requis"
+ *       500:
+ *         description: Internal server error during calculation
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: false
+ *                 message:
+ *                   type: string
+ *                   example: "Une erreur est survenue lors du calcul des indices"
+ */
+router.post(
+  "/calculate-initial-indices/:examId/:programProjectId",
+  asyncHandler(imprintController.calculateInitialIndicesForProgram)
+);
+
 module.exports = router;
