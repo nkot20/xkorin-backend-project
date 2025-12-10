@@ -276,7 +276,7 @@ class CandidaterService {
               existingExam._id.toString(),
               programProject._id.toString(),
               programId,
-              "fr"
+              "en"
             );
 
             // Update the programProject reference with the updated version from the result
