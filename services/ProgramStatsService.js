@@ -78,22 +78,22 @@ class ProgramStatsService {
 
   async calculateProgramCompletionScore(programId) {
     try {
-      // Récupérer le programme pour obtenir les dates de début et fin
+      // Retrieve the program to get start and end dates
       const program = await programStatsRepository.findProgramById(programId);
 
       if (!program) {
         return 0;
       }
 
-      // Récupérer les ProgramSteps pour calculer la durée totale
+      // Retrieve ProgramSteps to calculate total duration
       const programSteps =
         await programStatsRepository.findProgramStepsWithPhases(programId);
 
       let startDate, endDate;
 
-      // Priorité aux dates des ProgramSteps si disponibles
+      // Priority to ProgramSteps dates if available
       if (programSteps.length > 0) {
-        // Trouver la date de début la plus ancienne et la date de fin la plus récente
+        // Find the earliest start date and latest end date
         const sortedByStart = [...programSteps].sort(
           (a, b) => new Date(a.startDate) - new Date(b.startDate)
         );
@@ -104,27 +104,27 @@ class ProgramStatsService {
         startDate = new Date(sortedByStart[0].startDate);
         endDate = new Date(sortedByEnd[0].endDate);
       } else if (program.startDate && program.endDate) {
-        // Utiliser les dates du programme si pas de ProgramSteps
+        // Use program dates if no ProgramSteps
         startDate = new Date(program.startDate);
         endDate = new Date(program.endDate);
       } else {
-        // Pas de dates disponibles
+        // No dates available
         return 0;
       }
 
       const currentDate = new Date();
 
-      // Si le programme n'a pas encore commencé
+      // If the program has not started yet
       if (currentDate < startDate) {
         return 0;
       }
 
-      // Si le programme est terminé
+      // If the program is finished
       if (currentDate >= endDate) {
         return 100;
       }
 
-      // Calculer le nombre total de jours du programme
+      // Calculate the total number of days of the program
       const totalDays = Math.ceil(
         (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)
       );
@@ -133,15 +133,15 @@ class ProgramStatsService {
         return 0;
       }
 
-      // Calculer le nombre de jours écoulés
+      // Calculate the number of elapsed days
       const elapsedDays = Math.ceil(
         (currentDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)
       );
 
-      // Calculer le pourcentage de complétion
+      // Calculate completion percentage
       const completionPercentage = (elapsedDays / totalDays) * 100;
 
-      // S'assurer que le pourcentage est entre 0 et 100
+      // Ensure percentage is between 0 and 100
       return Math.min(Math.max(completionPercentage, 0), 100);
     } catch (error) {
       logger.error("Error calculating program completion score:", error);
