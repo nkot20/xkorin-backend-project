@@ -814,6 +814,87 @@ class ImprintService {
       throw new ImprintCalculationFailedError(isoCode);
     }
   }
+
+  /**
+   * Calculate and save initial indices for a project in a program
+   * This handles both scenarios:
+   * A. Project already evaluated: uses existing exam score
+   * B. Project not evaluated: calculates scores after evaluation
+   *
+   * @param {String} examId - ID of the exam (evaluation)
+   * @param {String} programProjectId - ID of the ProgramProject to update
+   * @param {String} programId - ID of the program
+   * @param {String} isoCode - Language code for error messages
+   * @returns {Promise<Object>} Object containing both global and program indices
+   */
+  async calculateAndSaveInitialIndices(examId, programProjectId, programId, isoCode = "en") {
+    try {
+      const ProgramProject = require("../models/ProgramProject");
+      const Exam = require("../models/Exam");
+
+      logger.info(`Calculating initial indices for exam ${examId}, programProject ${programProjectId}, program ${programId}`);
+
+      // 1. Calculate program-specific index (for initial index)
+      const programIndexResult = await this.calculateProgramPopulationIndex(
+        examId,
+        programId,
+        isoCode,
+        false // Don't force save yet
+      );
+
+      // 2. Calculate global population index (for exam score)
+      const globalIndexResult = await this.calculateGlobalPopulationIndex(
+        examId,
+        isoCode
+      );
+
+      // Extract the main score from global index
+      const globalScore = globalIndexResult?.globalIndex || globalIndexResult?.score || 0;
+      const programScore = programIndexResult?.globalIndex || programIndexResult?.score || 0;
+
+      logger.info(`Calculated scores - Global: ${globalScore}, Program: ${programScore}`);
+
+      // 3. Update the Exam with global score
+      await Exam.findByIdAndUpdate(examId, {
+        score: globalScore,
+        status: "completed"
+      });
+
+      logger.info(`Updated exam ${examId} with global score: ${globalScore}`);
+
+      // 4. Update ProgramProject with initial index (program-specific score)
+      const programProject = await ProgramProject.findByIdAndUpdate(
+        programProjectId,
+        {
+          initialIndex: {
+            examId: examId,
+            score: programScore
+          }
+        },
+        { new: true }
+      );
+
+      logger.info(`Updated programProject ${programProjectId} with initial index: ${programScore}`);
+
+      return {
+        success: true,
+        examId,
+        programProjectId,
+        globalScore,
+        programScore,
+        programProject,
+        globalIndexResult,
+        programIndexResult
+      };
+
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error("Error calculating and saving initial indices:", error);
+      throw new ImprintCalculationFailedError(isoCode);
+    }
+  }
 }
 
 module.exports = new ImprintService();

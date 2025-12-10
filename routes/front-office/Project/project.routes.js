@@ -217,17 +217,7 @@ router.post(
   asyncHandler(ProjectController.createProjectWithUserOrganisation)
 );
 
-/**
- * @route POST /api/projects/legacy/:usagerId
- * @desc Create a new project (legacy route with usagerId)
- * @access Private
- * @deprecated Use /:userOrganisationId instead
- */
-router.post(
-  "/legacy/:usagerId",
-  validateSchema(projectCreateSchema),
-  asyncHandler(ProjectController.createProject)
-);
+
 
 /**
  * @route GET /api/projects

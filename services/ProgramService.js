@@ -1878,18 +1878,107 @@ class ProgramService {
 
       // Get ProgramProjectStep to get actions for current step
       const ProgramProjectStep = require("../models/ProgramProjectStep");
+      const Step = require("../models/Step");
+      const Action = require("../models/Action");
       let currentStepActions = [];
+      let userStatus = "locked";
 
       if (currentStep) {
         const programProjectStep = await ProgramProjectStep.findOne({
           programProjectId: programProject._id,
           stepId: currentStep._id,
-        })
-          .populate("actions")
-          .lean();
+        }).lean();
 
-        if (programProjectStep && programProjectStep.actions) {
-          currentStepActions = programProjectStep.actions;
+        if (programProjectStep) {
+          userStatus = programProjectStep.status;
+
+          // Get the Step with actionsByStatus (use findOne instead of findById to get proper data)
+          const stepWithActions = await Step.findOne({ _id: currentStep._id }).lean();
+
+          if (stepWithActions && stepWithActions.actionsByStatus) {
+            // Convert Map to plain object if needed
+            const actionsByStatusObj = stepWithActions.actionsByStatus instanceof Map
+              ? Object.fromEntries(stepWithActions.actionsByStatus)
+              : stepWithActions.actionsByStatus;
+
+            // Get action IDs for this status
+            const actionIds = actionsByStatusObj[userStatus];
+
+            logger.info(`Looking for actions with userStatus: ${userStatus}, found: ${actionIds ? actionIds.length : 0} action IDs`);
+
+            if (actionIds && actionIds.length > 0) {
+              // Fetch the actions
+              const actions = await Action.find({
+                _id: { $in: actionIds },
+              }).lean();
+
+              logger.info(`Fetched ${actions.length} actions from database`);
+
+              // Inject dynamic params
+              currentStepActions = actions.map((action) => {
+                const enrichedAction = { ...action };
+
+                // Inject dynamic params based on action type
+                if (action.type === "GOTO_EVALUATION_FORM") {
+                  enrichedAction.params = {
+                    ...action.params,
+                    projectId: programProject.projectId,
+                  };
+                }
+
+                if (action.type === "GOTO_EVALUATION_RESULTS") {
+                  enrichedAction.params = {
+                    ...action.params,
+                    projectId: programProject.projectId,
+                  };
+                  // Replace {score} in actionState with actual score
+                  if (
+                    programProject.initialIndex &&
+                    programProject.initialIndex.score
+                  ) {
+                    enrichedAction.actionState =
+                      enrichedAction.actionState.replace(
+                        "{score}",
+                        Math.round(programProject.initialIndex.score)
+                      );
+                  }
+                }
+
+                if (action.type === "GOTO_NEEDS_FORM") {
+                  enrichedAction.params = {
+                    ...action.params,
+                    candidatureId: programProject._id,
+                    programId: programProject.programId,
+                  };
+                }
+
+                if (action.type === "GOTO_VIEW_NEEDS") {
+                  enrichedAction.params = {
+                    ...action.params,
+                    programId: programProject.programId,
+                  };
+                  // Replace {juryDate} in actionState if available
+                  if (programProjectStep.metadata && programProjectStep.metadata.juryDate) {
+                    enrichedAction.actionState =
+                      enrichedAction.actionState.replace(
+                        "{juryDate}",
+                        new Date(
+                          programProjectStep.metadata.juryDate
+                        ).toLocaleDateString("fr-FR")
+                      );
+                  }
+                }
+
+                return enrichedAction;
+              });
+            } else {
+              logger.warn(`No actions found for userStatus: ${userStatus} in step ${currentStep.name}`);
+            }
+          } else {
+            logger.warn(`Step ${currentStep._id} has no actionsByStatus field`);
+          }
+        } else {
+          logger.warn(`No ProgramProjectStep found for programProject ${programProject._id} and step ${currentStep._id}`);
         }
       }
 

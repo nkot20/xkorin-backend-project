@@ -78,61 +78,71 @@ class ProgramStatsService {
 
   async calculateProgramCompletionScore(programId) {
     try {
+      // Retrieve the program to get start and end dates
+      const program = await programStatsRepository.findProgramById(programId);
+
+      if (!program) {
+        return 0;
+      }
+
+      // Retrieve ProgramSteps to calculate total duration
       const programSteps =
         await programStatsRepository.findProgramStepsWithPhases(programId);
 
-      if (programSteps.length === 0) {
+      let startDate, endDate;
+
+      // Priority to ProgramSteps dates if available
+      if (programSteps.length > 0) {
+        // Find the earliest start date and latest end date
+        const sortedByStart = [...programSteps].sort(
+          (a, b) => new Date(a.startDate) - new Date(b.startDate)
+        );
+        const sortedByEnd = [...programSteps].sort(
+          (a, b) => new Date(b.endDate) - new Date(a.endDate)
+        );
+
+        startDate = new Date(sortedByStart[0].startDate);
+        endDate = new Date(sortedByEnd[0].endDate);
+      } else if (program.startDate && program.endDate) {
+        // Use program dates if no ProgramSteps
+        startDate = new Date(program.startDate);
+        endDate = new Date(program.endDate);
+      } else {
+        // No dates available
         return 0;
       }
 
       const currentDate = new Date();
-      let currentPhase = null;
 
-      for (const programStep of programSteps) {
-        if (programStep.statut === "active") {
-          if (programStep.step && programStep.step.phaseId) {
-            currentPhase = programStep.step.phaseId;
-            break;
-          }
-        }
-      }
-
-      if (!currentPhase) {
-        const ongoingSteps = programSteps.filter(
-          (ps) => ps.startDate <= currentDate && ps.endDate >= currentDate
-        );
-
-        if (ongoingSteps.length > 0) {
-          currentPhase = ongoingSteps[0].step?.phaseId;
-        }
-      }
-
-      if (!currentPhase) {
-        const firstPhase = await programStatsRepository.findFirstPhase();
-        currentPhase = firstPhase;
-      }
-
-      if (!currentPhase) {
+      // If the program has not started yet
+      if (currentDate < startDate) {
         return 0;
       }
 
-      const currentPhaseSteps = programSteps.filter(
-        (ps) =>
-          ps.step &&
-          ps.step.phaseId &&
-          ps.step.phaseId._id.toString() === currentPhase._id.toString()
+      // If the program is finished
+      if (currentDate >= endDate) {
+        return 100;
+      }
+
+      // Calculate the total number of days of the program
+      const totalDays = Math.ceil(
+        (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)
       );
 
-      if (currentPhaseSteps.length === 0) {
+      if (totalDays <= 0) {
         return 0;
       }
 
-      const completedSteps = currentPhaseSteps.filter(
-        (ps) => ps.statut === "completed"
-      ).length;
-      const totalSteps = currentPhaseSteps.length;
+      // Calculate the number of elapsed days
+      const elapsedDays = Math.ceil(
+        (currentDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)
+      );
 
-      return (completedSteps / totalSteps) * 100;
+      // Calculate completion percentage
+      const completionPercentage = (elapsedDays / totalDays) * 100;
+
+      // Ensure percentage is between 0 and 100
+      return Math.min(Math.max(completionPercentage, 0), 100);
     } catch (error) {
       logger.error("Error calculating program completion score:", error);
       return 0;
@@ -496,9 +506,9 @@ class ProgramStatsService {
         topSector:
           distribution.length > 0
             ? {
-                title: distribution[0].sectorTitle,
-                percentage: distribution[0].percentage,
-              }
+              title: distribution[0].sectorTitle,
+              percentage: distribution[0].percentage,
+            }
             : null,
       };
 
@@ -1343,8 +1353,8 @@ class ProgramStatsService {
       const organizationCoverage =
         totalParticipants > 0
           ? Math.round(
-              (participantsWithOrganization / totalParticipants) * 100 * 10
-            ) / 10
+            (participantsWithOrganization / totalParticipants) * 100 * 10
+          ) / 10
           : 0;
 
       const result = {
@@ -1358,23 +1368,23 @@ class ProgramStatsService {
           topOrganization:
             organizationArray.length > 0
               ? {
-                  name: organizationArray[0].name,
-                  count: organizationArray[0].count,
-                  percentage:
-                    organizationArray[0].count > 0
-                      ? Math.round(
-                          (organizationArray[0].count / totalParticipants) *
-                            100 *
-                            10
-                        ) / 10
-                      : 0,
-                }
+                name: organizationArray[0].name,
+                count: organizationArray[0].count,
+                percentage:
+                  organizationArray[0].count > 0
+                    ? Math.round(
+                      (organizationArray[0].count / totalParticipants) *
+                      100 *
+                      10
+                    ) / 10
+                    : 0,
+              }
               : null,
           averageParticipantsPerOrganization:
             organizationArray.length > 0
               ? Math.round(
-                  (participantsWithOrganization / organizationArray.length) * 10
-                ) / 10
+                (participantsWithOrganization / organizationArray.length) * 10
+              ) / 10
               : 0,
         },
       };

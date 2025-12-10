@@ -1947,6 +1947,98 @@ class ParticipantService {
         participant.registeredAt = new Date();
       } else if (newStatus === ParticipantStatus.APPROVED) {
         participant.approvedAt = new Date();
+
+        // Update ProgramProjectStep for "Candidature" step to "completed"
+        try {
+          const ProgramProject = require("../models/ProgramProject");
+          const ProgramProjectStep = require("../models/ProgramProjectStep");
+          const Step = require("../models/Step");
+          const User = require("../models/User");
+          const UserOrganisation = require("../models/UserOrganisation");
+          const CorporateProject = require("../models/CorporateProject");
+
+          // Find the user's project via email
+          // Path: Participant.email → User → UserOrganisation → CorporateProject → projectId → ProgramProject
+
+          // 1. Find user by email
+          const user = await User.findOne({ email: participant.email });
+          if (!user) {
+            logger.warn(`No user found for participant email: ${participant.email}`);
+            return;
+          }
+
+          // 2. Find UserOrganisation for this user
+          const userOrganisation = await UserOrganisation.findOne({ user_id: user._id });
+          if (!userOrganisation) {
+            logger.warn(`No UserOrganisation found for user: ${user._id}`);
+            return;
+          }
+
+          // 3. Find CorporateProject via UserOrganisation
+          const corporateProject = await CorporateProject.findOne({
+            userOrganisationId: { $in: [userOrganisation._id] }
+          });
+          if (!corporateProject) {
+            logger.warn(`No CorporateProject found for UserOrganisation: ${userOrganisation._id}`);
+            return;
+          }
+
+          // 4. Get projectIds from CorporateProject
+          const projectIds = corporateProject.projectId || [];
+          if (projectIds.length === 0) {
+            logger.warn(`No projectIds found in CorporateProject: ${corporateProject._id}`);
+            return;
+          }
+
+          // 5. Find the ProgramProject for this participant's project and program
+          const programProject = await ProgramProject.findOne({
+            programId: participant.programId,
+            projectId: { $in: projectIds }
+          });
+
+          if (!programProject) {
+            logger.warn(`No ProgramProject found for programId: ${participant.programId}, projectIds: ${projectIds}`);
+            return;
+          }
+
+          // 6. Find the "Candidature" step
+          const candidatureStep = await Step.findOne({
+            name: { $regex: /^candidature$/i }
+          });
+
+          if (!candidatureStep) {
+            logger.warn(`Candidature step not found`);
+            return;
+          }
+
+          // 7. Update the ProgramProjectStep status to "completed"
+          const updated = await ProgramProjectStep.findOneAndUpdate(
+            {
+              programProjectId: programProject._id,
+              stepId: candidatureStep._id
+            },
+            {
+              status: "completed",
+              completedAt: new Date()
+            },
+            { new: true }
+          );
+
+          if (updated) {
+            logger.info(
+              `Updated ProgramProjectStep for Candidature to completed for participant ${participantId}`
+            );
+          } else {
+            logger.warn(
+              `ProgramProjectStep not found for programProject: ${programProject._id}, candidature step: ${candidatureStep._id}`
+            );
+          }
+        } catch (stepUpdateError) {
+          logger.error(
+            `Failed to update ProgramProjectStep on participant approval: ${stepUpdateError.message}`
+          );
+          // Don't throw - this is a secondary operation
+        }
       } else if (newStatus === ParticipantStatus.PRESELECTED) {
         participant.preselectedAt = new Date();
       } else if (newStatus === ParticipantStatus.COMPLETED) {
