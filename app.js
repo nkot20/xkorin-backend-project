@@ -156,8 +156,6 @@ app.use(
   })
 );
 
-app.use(passport.initialize());
-
 // Security headers middleware
 app.use((_, res, next) => {
   // Content Security Policy
