@@ -34,7 +34,7 @@ code_quality:
   rules:
     - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"'
 
-# Étape 1 bis : Rapport de vulnérabilités
+# Étape 1 bis : Rapport de vulnérabilités Sonar
 sonarqube_vulnerability_report:
   stage: code_quality
   image: curlimages/curl:latest
@@ -51,25 +51,26 @@ sonarqube_vulnerability_report:
     reports:
       sast: gl-sast-sonar-report.json
 
-# Étape 2 : Build Docker
+# Étape 2 : Build Docker (sur le runner CI)
 build:
   stage: build
-  image: docker:27           # aligne le client (API >= 1.44)
+  image: docker:27
   services:
-    - name: docker:27-dind   # aligne le daemon
+    - name: docker:27-dind
       alias: docker
   variables:
-    DOCKER_HOST: tcp://docker:2375   # parle au daemon DinD
-    DOCKER_TLS_CERTDIR: ""           # désactive TLS pour 2375 (classique en CI)
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
     DOCKER_DRIVER: overlay2
     DOCKER_BUILDKIT: "1"
   before_script:
     - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USER" --password-stdin
-    - echo "Cleaning Docker to free up space..."
+    - echo "Cleaning Docker to free up space on CI runner..."
+    # Ici on peut rester agressif : environnemment CI éphémère
     - docker system prune -af --volumes || true
     - docker container prune -f || true
     - docker volume prune -f || true
-    - docker version   # utile pour diagnostiquer rapidement
+    - docker version
     - docker info
   script:
     - echo "Building Docker image..."
@@ -104,7 +105,7 @@ postman_tests:
     - echo "Running Postman tests..."
     - newman run XKORIN.postman-collection.json --environment XKORIN.postman-environment.json
 
-# Étape 5 : Déploiement
+# Étape 5 : Déploiement sur le serveur
 deploy:
   stage: deploy
   image: alpine:latest
@@ -116,11 +117,10 @@ deploy:
   script:
     - |
       echo "Preparing deployment..."
-      # On passe DEPLOY_PATH comme argument ("$DEPLOY_PATH") au script distant
-      sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "$DEPLOY_PATH" <<'REMOTE'
+      sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "$DEPLOY_PATH" << 'REMOTE'
       set -euo pipefail
 
-      # Récupération de l'argument 1 = DEPLOY_PATH venant de GitLab CI
+      # 1. Récupération du chemin de déploiement
       DEPLOY_PATH="${1:-}"
       if [ -z "$DEPLOY_PATH" ]; then
         echo "Erreur: DEPLOY_PATH est vide (variable CI manquante)"; exit 2
@@ -132,7 +132,7 @@ deploy:
       command -v docker || true
       docker version || true
 
-      echo "=== Auto-fix Docker (LXC/overlayfs & DNS) ==="
+      echo "=== Auto-fix Docker (driver & DNS) ==="
       sudo mkdir -p /etc/docker
       if ! grep -q "^nodev[[:space:]]\+overlay$" /proc/filesystems || [ "$(systemd-detect-virt || true)" = "lxc" ]; then
         echo "=> overlayfs indisponible : driver VFS"
@@ -157,7 +157,7 @@ deploy:
       sleep 2
       docker info | egrep -i "Storage Driver|Server Version|containerd-snapshotter" || true
 
-      echo "=== Déploiement ==="
+      echo "=== Déploiement (docker compose) ==="
       cd "$DEPLOY_PATH"
 
       if docker compose version >/dev/null 2>&1; then
@@ -171,31 +171,44 @@ deploy:
         docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":"$PWD" -w "$PWD" docker/compose:2.30.3 up -d
       fi
 
-      # --- DEBUT DES MODIFICATIONS ---
       echo "=== Configuration post-déploiement (.env) ==="
-      TARGET_CONTAINER="backendgit-app-1"
+      # On récupère dynamiquement le nom du conteneur du service "app"
+      TARGET_CONTAINER="$(docker compose ps --format '{{.Name}}' app | head -n1 || true)"
+
+      if [ -z "$TARGET_CONTAINER" ]; then
+        echo "ERREUR : aucun conteneur pour le service 'app' trouvé via 'docker compose ps'"
+        docker compose ps || true
+        exit 1
+      fi
 
       echo "Attente de l'initialisation du conteneur..."
       sleep 10
 
-      # Vérification que le conteneur existe et tourne avant d'agir
       if docker ps --format '{{.Names}}' | grep -q "^${TARGET_CONTAINER}$"; then
-          echo "Conteneur '$TARGET_CONTAINER' trouvé. Injection du .env..."
-          # Copie du fichier .env depuis l'hôte vers le conteneur
+          echo "Conteneur '${TARGET_CONTAINER}' trouvé. Injection du .env..."
           docker cp /root/.env "${TARGET_CONTAINER}:/app/.env"
-          
+
           echo "Redémarrage du conteneur pour prise en compte..."
           docker restart "${TARGET_CONTAINER}"
           echo "Configuration terminée avec succès."
       else
-          echo "ERREUR CRITIQUE : Le conteneur nommé '$TARGET_CONTAINER' n'a pas été trouvé après le déploiement."
+          echo "ERREUR CRITIQUE : Le conteneur '${TARGET_CONTAINER}' n'est pas actif après le déploiement."
           echo "Liste des conteneurs actifs :"
           docker ps --format "table {{.Names}}\t{{.Status}}"
-          # On fait échouer le pipeline car l'étape demandée n'a pas pu se faire
+          # On échoue le pipeline car le backend n'est pas up
           exit 1
       fi
-      # --- FIN DES MODIFICATIONS ---
 
-      echo "=== Nettoyage ==="
-      docker system prune -af --volumes || true
+      echo "=== Nettoyage (safe) sur le serveur ==="
+      # Nettoyage léger : on garde conteneurs, réseaux et volumes
+      # 1. Supprimer uniquement les images non utilisées depuis > 7 jours
+      docker image prune -af --filter "until=168h" || true
+
+      # 2. Nettoyer le cache de build Docker
+      docker builder prune -af || true
+
+      # (Optionnel) Tu peux ajouter ceci plus tard si tu veux, une fois que tout est stable :
+      # docker container prune -f || true   # supprime les conteneurs arrêtés (à éviter tant que tu débugues)
+      # docker volume prune -f || true      # supprime les volumes non utilisés (à éviter si tu relies des volumes à des DB)
+
       REMOTE
