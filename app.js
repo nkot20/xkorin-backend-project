@@ -2,7 +2,6 @@ const createError = require("http-errors");
 const express = require("express");
 const path = require("path");
 const cookieParser = require("cookie-parser");
-const passport = require("passport");
 const expressWaf = require("express-waf");
 const statusMonitor = require("express-status-monitor");
 
