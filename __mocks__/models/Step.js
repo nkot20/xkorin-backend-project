@@ -4,6 +4,7 @@ module.exports = {
   findById: jest.fn(),
   populate: jest.fn().mockReturnThis(),
   select: jest.fn().mockReturnThis(),
+  sort: jest.fn().mockReturnThis(),
   exec: jest.fn(),
   create: jest.fn(),
   updateOne: jest.fn(),

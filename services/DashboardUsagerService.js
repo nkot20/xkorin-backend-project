@@ -1,6 +1,8 @@
 const Project = require("../models/Project");
 const Program = require("../models/Program");
 const ProgramProject = require("../models/ProgramProject");
+const ProgramProjectStep = require("../models/ProgramProjectStep");
+const Step = require("../models/Step");
 const Exam = require("../models/Exam");
 const Usager = require("../models/Usager");
 const User = require("../models/User");
@@ -301,11 +303,22 @@ class DashboardUsagerService {
         userOrganisationId: { $in: [userOrganisationId] }
       }).populate('projectId');
 
-      const userProjects = corporateProjects
-        .filter(cp => cp.projectId)
-        .map(cp => cp.projectId);
+      // Extract all project IDs from CorporateProject (projectId is an array)
+      const allProjectIds = [];
+      corporateProjects.forEach(cp => {
+        if (cp.projectId && Array.isArray(cp.projectId)) {
+          // Add all projects from this CorporateProject
+          cp.projectId.forEach(project => {
+            if (project && project._id) {
+              allProjectIds.push(project._id.toString());
+            }
+          });
+        }
+      });
 
-      const totalProjects = userProjects.length;
+      // Remove duplicates (a project could be in multiple CorporateProjects)
+      const uniqueProjectIds = [...new Set(allProjectIds)];
+      const totalProjects = uniqueProjectIds.length;
       const corporateProjectIds = corporateProjects.map((cp) => cp._id);
 
       // Get evaluated projects (projects with exams)
@@ -313,17 +326,30 @@ class DashboardUsagerService {
       let totalEvaluations = 0;
 
       if (corporateProjectIds.length > 0) {
-        // Count CorporateProjects that have at least one exam (excluding "todo" status)
-        const corporateProjectsWithExams = await Exam.distinct("corporateProjectId", {
+        // Get CorporateProjects that have at least one exam (excluding "todo" status)
+        const corporateProjectIdsWithExams = await Exam.distinct("corporateProjectId", {
           corporateProjectId: { $in: corporateProjectIds },
           status: { $ne: "todo" },
         });
-        evaluatedProjects = corporateProjectsWithExams.length;
 
-        // Count total evaluations (total exams for user's corporate projects, excluding "todo" status)
+        // Count the total number of Projects in these CorporateProjects
+        const corporateProjectsWithExams = corporateProjects.filter(cp =>
+          corporateProjectIdsWithExams.some(examCpId =>
+            examCpId.toString() === cp._id.toString()
+          )
+        );
+
+        // Count projects in these evaluated CorporateProjects
+        corporateProjectsWithExams.forEach(cp => {
+          if (cp.projectId && Array.isArray(cp.projectId)) {
+            evaluatedProjects += cp.projectId.length;
+          }
+        });
+
+        // Count total evaluations (total exams for user's corporate projects, excluding "completed" status)
         totalEvaluations = await Exam.countDocuments({
           corporateProjectId: { $in: corporateProjectIds },
-          status: { $ne: "todo" },
+          status: { $ne: "completed" },
         });
       }
 
@@ -802,7 +828,7 @@ class DashboardUsagerService {
           // Get current step for this project
           let currentStep = null;
           try {
-            const ProgramProjectStep = require("../models/ProgramProjectStep");
+            // ProgramProjectStep already imported at top of file
             const currentStepData = await ProgramProjectStep.findOne({
               programProjectId: app._id,
               status: { $in: ["pending_action", "pending_review"] }
@@ -917,8 +943,7 @@ class DashboardUsagerService {
       logger.info(`User has ${userProjectIds.length} projects: ${JSON.stringify(userProjectIds)}`);
 
       // Get all steps from all program project steps
-      const ProgramProjectStep = require("../models/ProgramProjectStep");
-      const Step = require("../models/Step");
+      // ProgramProjectStep and Step already imported at top of file
       
       const allSteps = await Step.find({})
         .populate("phaseId", "name number")
@@ -946,7 +971,7 @@ class DashboardUsagerService {
       });
 
       // Get all ProgramProject relationships
-      const ProgramProject = require("../models/ProgramProject");
+      // ProgramProject already imported at top of file
 
       // Get user's program projects
       const userProgramProjects =
@@ -998,17 +1023,35 @@ class DashboardUsagerService {
       for (const phase of sortedPhases) {
         const phaseId = phase._id.toString();
 
-        // Count unique user projects in this phase through their steps
+        // Count unique user projects CURRENTLY in this phase (not just having steps in this phase)
         const userProjectsInPhaseSet = new Set();
+
+        // Group user project steps by programProjectId to find the current step for each project
+        const userStepsByProgramProject = new Map();
         userProjectSteps.forEach((projectStep) => {
-          if (
-            projectStep.stepId &&
-            projectStep.stepId.phaseId &&
-            projectStep.stepId.phaseId.toString() === phaseId
-          ) {
-            // Find the corresponding program project to get the actual project ID
-            const programProject = userProgramProjects.find(pp => 
-              pp._id.toString() === projectStep.programProjectId.toString()
+          const ppId = projectStep.programProjectId.toString();
+          if (!userStepsByProgramProject.has(ppId)) {
+            userStepsByProgramProject.set(ppId, []);
+          }
+          userStepsByProgramProject.get(ppId).push(projectStep);
+        });
+
+        // For each program project, find the current step (active/in-progress)
+        userStepsByProgramProject.forEach((steps, programProjectId) => {
+          // Find the current step (status: pending_action, pending_review, or in_progress)
+          const currentStep = steps.find(s =>
+            s.status === 'pending_action' ||
+            s.status === 'pending_review' ||
+            s.status === 'in_progress'
+          );
+
+          // If current step belongs to this phase, count this project
+          if (currentStep &&
+              currentStep.stepId &&
+              currentStep.stepId.phaseId &&
+              currentStep.stepId.phaseId.toString() === phaseId) {
+            const programProject = userProgramProjects.find(pp =>
+              pp._id.toString() === programProjectId
             );
             if (programProject && programProject.projectId) {
               userProjectsInPhaseSet.add(programProject.projectId.toString());
@@ -1016,17 +1059,33 @@ class DashboardUsagerService {
           }
         });
 
-        // Count unique all projects in this phase through their steps
+        // Count unique all projects CURRENTLY in this phase
         const allProjectsInPhaseSet = new Set();
+
+        // Group all project steps by programProjectId
+        const allStepsByProgramProject = new Map();
         allProjectSteps.forEach((projectStep) => {
-          if (
-            projectStep.stepId &&
-            projectStep.stepId.phaseId &&
-            projectStep.stepId.phaseId.toString() === phaseId
-          ) {
-            // Find the corresponding program project to get the actual project ID
-            const programProject = allProgramProjects.find(pp => 
-              pp._id.toString() === projectStep.programProjectId.toString()
+          const ppId = projectStep.programProjectId.toString();
+          if (!allStepsByProgramProject.has(ppId)) {
+            allStepsByProgramProject.set(ppId, []);
+          }
+          allStepsByProgramProject.get(ppId).push(projectStep);
+        });
+
+        // For each program project, find the current step
+        allStepsByProgramProject.forEach((steps, programProjectId) => {
+          const currentStep = steps.find(s =>
+            s.status === 'pending_action' ||
+            s.status === 'pending_review' ||
+            s.status === 'in_progress'
+          );
+
+          if (currentStep &&
+              currentStep.stepId &&
+              currentStep.stepId.phaseId &&
+              currentStep.stepId.phaseId.toString() === phaseId) {
+            const programProject = allProgramProjects.find(pp =>
+              pp._id.toString() === programProjectId
             );
             if (programProject && programProject.projectId) {
               allProjectsInPhaseSet.add(programProject.projectId.toString());
@@ -1086,7 +1145,7 @@ class DashboardUsagerService {
       const userProjectIds = userProjects.map((p) => p._id);
 
       // Get user's program projects with full details
-      const ProgramProject = require("../models/ProgramProject");
+      // ProgramProject already imported at top of file
       const Program = require("../models/Program");
       const userProgramProjects =
         userProjectIds.length > 0
@@ -1102,8 +1161,7 @@ class DashboardUsagerService {
           : [];
 
       // Get user's program project steps
-      const ProgramProjectStep = require("../models/ProgramProjectStep");
-      const Step = require("../models/Step");
+      // ProgramProjectStep and Step already imported at top of file
       
       const userProgramProjectIds = userProgramProjects.map(pp => pp._id);
       const userProjectSteps = userProgramProjectIds.length > 0
