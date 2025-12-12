@@ -1026,7 +1026,7 @@ class ProgramStatsService {
             if (exam.score && typeof exam.score === "number") {
               programScores.push(exam.score);
             } else {
-              // Utiliser les imprintIds du programme si disponibles
+              // Use program imprintIds if available
               const imprintIds = program?.imprintIds || [];
 
               for (const imprintId of imprintIds) {
