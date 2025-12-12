@@ -821,9 +821,17 @@ class ProgramStatsService {
 
       const projectIds = programProjects.map((pp) => pp.projectId);
 
-      // 2. Récupérer tous les examens complétés pour ce programme
-      const completedExams = await Exam.find({
+      // 2. Utiliser CorporateProject pour obtenir les corporateProjectIds
+      const CorporateProject = require("../models/CorporateProject");
+      const corporateProjects = await CorporateProject.find({
         projectId: { $in: projectIds },
+      }).lean();
+
+      const corporateProjectIds = corporateProjects.map((cp) => cp._id);
+
+      // 3. Récupérer tous les examens complétés via corporateProjectId
+      const completedExams = await Exam.find({
+        corporateProjectId: { $in: corporateProjectIds },
         status: "completed",
       });
 
@@ -849,7 +857,7 @@ class ProgramStatsService {
         };
       }
 
-      // 3. Calculer le score total du programme à partir des ProgramProjects
+      // 4. Calculer le score total du programme à partir des ProgramProjects
       let totalProgramScore = 0;
       let validScoresCount = 0;
 
@@ -867,10 +875,10 @@ class ProgramStatsService {
       const averageProgramScore =
         validScoresCount > 0 ? totalProgramScore / validScoresCount : 0;
 
-      // 4. Calculer la moyenne globale de tous les programmes Xkorin
+      // 5. Calculer la moyenne globale de tous les programmes Xkorin
       const globalAverageScore = await this.calculateGlobalAverageScore();
 
-      // 5. Calculer les métriques
+      // 6. Calculer les métriques
       const maximum = 6080;
       const programPercentage = (averageProgramScore / maximum) * 100;
       const globalPercentage = (globalAverageScore / maximum) * 100;
@@ -990,15 +998,26 @@ class ProgramStatsService {
 
       // 1. Récupérer les scores du programme spécifique
       const programScores = [];
-      const programProjects = await ProgramProject.find({ programId }).populate(
-        "projectId"
-      );
+      const programProjects = await ProgramProject.find({ programId });
 
-      for (const programProject of programProjects) {
-        if (!programProject.projectId) continue;
+      if (programProjects.length === 0) {
+        logger.info("No program projects found");
+      }
 
+      const projectIds = programProjects.map((pp) => pp.projectId);
+
+      // 2. Utiliser CorporateProject pour obtenir les corporateProjectIds
+      const CorporateProject = require("../models/CorporateProject");
+      const corporateProjects = await CorporateProject.find({
+        projectId: { $in: projectIds },
+      }).lean();
+
+      const corporateProjectIds = corporateProjects.map((cp) => cp._id);
+
+      // 3. Récupérer tous les examens via corporateProjectId
+      if (corporateProjectIds.length > 0) {
         const exams = await Exam.find({
-          projectId: programProject.projectId._id,
+          corporateProjectId: { $in: corporateProjectIds },
           score: { $exists: true, $ne: null },
         });
 
@@ -1007,7 +1026,7 @@ class ProgramStatsService {
             if (exam.score && typeof exam.score === "number") {
               programScores.push(exam.score);
             } else {
-              // Utiliser les imprintIds du programme si disponibles
+              // Use program imprintIds if available
               const imprintIds = program?.imprintIds || [];
 
               for (const imprintId of imprintIds) {
@@ -1092,6 +1111,7 @@ class ProgramStatsService {
   async getXkorinAverageScoresOptimized() {
     try {
       // Use aggregation pipeline to get scores more efficiently
+      // Flow: Program → ProgramProject → CorporateProject → Exam
       const pipeline = [
         {
           $lookup: {
@@ -1106,9 +1126,20 @@ class ProgramStatsService {
         },
         {
           $lookup: {
-            from: "exams",
+            from: "corporateprojects",
             localField: "programProjects.projectId",
             foreignField: "projectId",
+            as: "corporateProjects",
+          },
+        },
+        {
+          $unwind: "$corporateProjects",
+        },
+        {
+          $lookup: {
+            from: "exams",
+            localField: "corporateProjects._id",
+            foreignField: "corporateProjectId",
             as: "exams",
           },
         },
@@ -1155,24 +1186,38 @@ class ProgramStatsService {
       if (programIds.length > 0) {
         const programProjects = await ProgramProject.find({
           programId: { $in: programIds },
-        })
-          .populate("projectId")
-          .limit(1000);
+        }).limit(1000);
 
-        for (const programProject of programProjects) {
-          if (!programProject.projectId) continue;
+        // Get all project IDs
+        const projectIds = programProjects
+          .map((pp) => pp.projectId)
+          .filter((id) => id);
 
-          const exams = await Exam.find({
-            projectId: programProject.projectId._id,
-            score: { $exists: true, $ne: null, $type: "number" },
-          }).limit(100);
+        if (projectIds.length > 0) {
+          // Use CorporateProject to get corporateProjectIds
+          const CorporateProject = require("../models/CorporateProject");
+          const corporateProjects = await CorporateProject.find({
+            projectId: { $in: projectIds },
+          })
+            .select("_id")
+            .limit(1000)
+            .lean();
 
-          scores.push(
-            ...exams.map((exam) => exam.score).filter((score) => score != null)
-          );
+          const corporateProjectIds = corporateProjects.map((cp) => cp._id);
 
-          // Break if we have enough scores for a representative sample
-          if (scores.length >= 1000) break;
+          if (corporateProjectIds.length > 0) {
+            // Get exams via corporateProjectId
+            const exams = await Exam.find({
+              corporateProjectId: { $in: corporateProjectIds },
+              score: { $exists: true, $ne: null, $type: "number" },
+            }).limit(1000);
+
+            scores.push(
+              ...exams
+                .map((exam) => exam.score)
+                .filter((score) => score != null)
+            );
+          }
         }
       }
 

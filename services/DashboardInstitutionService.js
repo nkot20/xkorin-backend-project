@@ -594,6 +594,13 @@ class DashboardInstitutionService {
         detailedPrograms.push(programDetails);
       }
 
+      // Sort programs by createdAt date (most recent first)
+      detailedPrograms.sort((a, b) => {
+        const dateA = new Date(a.createdAt);
+        const dateB = new Date(b.createdAt);
+        return dateB - dateA; // Descending order (newest first)
+      });
+
       logger.info(
         `Retrieved ${detailedPrograms.length} detailed programs for userOrganisation: ${userOrganisationId}`
       );
@@ -1430,7 +1437,7 @@ class DashboardInstitutionService {
         try {
           const programSteps = await ProgramStep.find({
             programId: program._id,
-            statut: { $in: ["active", "completed"] },
+            statut: { $in: ["pending", "in progress", "completed"] },
           }).populate("step");
 
           if (programSteps.length > 0) {
@@ -1573,7 +1580,7 @@ class DashboardInstitutionService {
             // Get program steps that belong to this phase
             const programSteps = await ProgramStep.find({
               programId: programId,
-              statut: { $in: ["active", "completed"] },
+              statut: { $in: ["in progress", "completed"] },
             }).populate({
               path: "step",
               populate: {
@@ -1775,61 +1782,100 @@ class DashboardInstitutionService {
       const programIds = programs.map((p) => p._id);
       const ProgramProject = require("../models/ProgramProject");
       const Exam = require("../models/Exam");
+      const CorporateProject = require("../models/CorporateProject");
       const ImprintRepository = require("../repositories/ImprintRepository");
 
+      // Find all ProgramProjects for these programs
       const programProjects = await ProgramProject.find({
         programId: { $in: programIds },
-      }).populate("projectId");
+      }).lean();
+
+      if (programProjects.length === 0) {
+        return {
+          averageScore: 0,
+          totalExams: 0,
+          totalPrograms: programs.length,
+          radarChart: { data: [], maxValue: 100 },
+          imprintDetails: [],
+          summary: {
+            totalScoresAnalyzed: 0,
+            scoreRange: { min: 0, max: 0 },
+          },
+        };
+      }
+
+      // Collect all projectIds from ProgramProjects
+      const projectIds = programProjects
+        .map((pp) => pp.projectId)
+        .filter((id) => id);
+
+      // Find CorporateProjects that contain these projectIds
+      const corporateProjects = await CorporateProject.find({
+        projectId: { $in: projectIds },
+      }).lean();
+
+      if (corporateProjects.length === 0) {
+        return {
+          averageScore: 0,
+          totalExams: 0,
+          totalPrograms: programs.length,
+          radarChart: { data: [], maxValue: 100 },
+          imprintDetails: [],
+          summary: {
+            totalScoresAnalyzed: 0,
+            scoreRange: { min: 0, max: 0 },
+          },
+        };
+      }
+
+      // Get all corporateProjectIds
+      const corporateProjectIds = corporateProjects.map((cp) => cp._id);
+
+      // Find all completed exams for these corporate projects
+      const exams = await Exam.find({
+        corporateProjectId: { $in: corporateProjectIds },
+        status: "completed",
+      });
 
       let allScores = [];
       let totalExams = 0;
       const imprintDetails = [];
 
-      for (const programProject of programProjects) {
-        if (programProject.projectId) {
-          const exams = await Exam.find({
-            projectId: programProject.projectId._id,
-            status: "completed",
-          });
+      // Process each exam to get imprint scores
+      for (const exam of exams) {
+        try {
+          const result = await ImprintRepository.getCciAndImprints(exam._id);
 
-          for (const exam of exams) {
-            try {
-              const result = await ImprintRepository.getCciAndImprints(
-                exam._id
+          if (result && result.imprints) {
+            totalExams++;
+
+            for (const [imprintId, imprintData] of Object.entries(
+              result.imprints
+            )) {
+              const score = imprintData.score || 0;
+              allScores.push(score);
+
+              const existingImprint = imprintDetails.find(
+                (i) => i.imprintId === imprintId
               );
-
-              if (result && result.imprints) {
-                totalExams++;
-
-                for (const [imprintId, imprintData] of Object.entries(
-                  result.imprints
-                )) {
-                  const score = imprintData.score || 0;
-                  allScores.push(score);
-
-                  const existingImprint = imprintDetails.find(
-                    (i) => i.imprintId === imprintId
-                  );
-                  if (existingImprint) {
-                    existingImprint.scores.push(score);
-                    existingImprint.totalScore += score;
-                  } else {
-                    imprintDetails.push({
-                      imprintId,
-                      imprintName:
-                        imprintData.category || `Imprint ${imprintId}`,
-                      scores: [score],
-                      totalScore: score,
-                    });
-                  }
-                }
+              if (existingImprint) {
+                existingImprint.scores.push(score);
+                existingImprint.totalScore += score;
+              } else {
+                imprintDetails.push({
+                  imprintId,
+                  imprintName:
+                    imprintData.category || `Imprint ${imprintId}`,
+                  scores: [score],
+                  totalScore: score,
+                });
               }
-            } catch (error) {
-              logger.warn(
-                `Error calculating imprint scores for exam ${exam._id}: ${error.message}`
-              );
             }
           }
+        } catch (error) {
+          logger.warn(
+            `Error calculating imprint scores for exam ${exam._id}: ${error.message}`
+          );
         }
       }
 
@@ -2023,37 +2069,71 @@ class DashboardInstitutionService {
 
       // Fallback: use latest exam.score per project when ProgramProject has no stored index
       if (missingProjectIds.length > 0) {
-        // Fetch all exams with a concrete score for the missing projects
-        const examsWithScore = await Exam.find({
+        const CorporateProject = require("../models/CorporateProject");
+
+        // Find CorporateProjects for the missing projectIds
+        const corporateProjects = await CorporateProject.find({
           projectId: { $in: missingProjectIds },
-          score: { $exists: true, $ne: null },
         })
-          .select("projectId score createdAt")
-          .sort({ createdAt: -1 })
+          .select("_id projectId")
           .lean();
 
-        // Pick latest exam per project
-        const latestByProject = new Map();
-        for (const ex of examsWithScore) {
-          const pid = ex.projectId?.toString?.() || String(ex.projectId);
-          if (!latestByProject.has(pid)) {
-            latestByProject.set(pid, ex);
+        // Create a map of projectId -> corporateProjectId
+        const projectToCorporateMap = new Map();
+        for (const cp of corporateProjects) {
+          // CorporateProject.projectId is an array
+          if (Array.isArray(cp.projectId)) {
+            for (const pid of cp.projectId) {
+              const pidStr = pid?.toString?.() || String(pid);
+              if (missingProjectIds.includes(pidStr)) {
+                projectToCorporateMap.set(pidStr, cp._id);
+              }
+            }
           }
         }
 
-        // Append these fallback indices
-        for (const [pid, ex] of latestByProject.entries()) {
-          const value = typeof ex.score === "number" ? ex.score : null;
-          if (value !== null) {
-            indices.push(value);
-            details.push({
-              programId: programProjects.find(
-                (p) => p.projectId?.toString?.() === pid
-              )?.programId,
-              projectId: pid,
-              score: value,
-              source: "exam.score",
-            });
+        // Get all corporateProjectIds for the missing projects
+        const corporateProjectIds = Array.from(projectToCorporateMap.values());
+
+        if (corporateProjectIds.length > 0) {
+          // Fetch all exams with a concrete score for these corporate projects
+          const examsWithScore = await Exam.find({
+            corporateProjectId: { $in: corporateProjectIds },
+            score: { $exists: true, $ne: null },
+          })
+            .select("corporateProjectId score createdAt")
+            .sort({ createdAt: -1 })
+            .lean();
+
+          // Pick latest exam per corporateProjectId
+          const latestByCorporateProject = new Map();
+          for (const ex of examsWithScore) {
+            const cpid =
+              ex.corporateProjectId?.toString?.() ||
+              String(ex.corporateProjectId);
+            if (!latestByCorporateProject.has(cpid)) {
+              latestByCorporateProject.set(cpid, ex);
+            }
+          }
+
+          // Append these fallback indices, mapping back to projectIds
+          for (const [pid, cpid] of projectToCorporateMap.entries()) {
+            const cpidStr = cpid?.toString?.() || String(cpid);
+            const ex = latestByCorporateProject.get(cpidStr);
+            if (ex) {
+              const value = typeof ex.score === "number" ? ex.score : null;
+              if (value !== null) {
+                indices.push(value);
+                details.push({
+                  programId: programProjects.find(
+                    (p) => p.projectId?.toString?.() === pid
+                  )?.programId,
+                  projectId: pid,
+                  score: value,
+                  source: "exam.score",
+                });
+              }
+            }
           }
         }
       }
@@ -2456,44 +2536,73 @@ class DashboardInstitutionService {
 
       const institutionScores = [];
       if (programIds.length > 0) {
+        const CorporateProject = require("../models/CorporateProject");
+
         const programProjects = await ProgramProject.find({
           programId: { $in: programIds },
-        }).populate("projectId");
+        }).lean();
 
-        for (const programProject of programProjects) {
-          if (!programProject.projectId) continue;
+        // Collect all projectIds from ProgramProjects
+        const projectIds = programProjects
+          .map((pp) => pp.projectId)
+          .filter((id) => id);
 
-          const exams = await Exam.find({
-            projectId: programProject.projectId._id,
-            score: { $exists: true, $ne: null },
-          });
+        if (projectIds.length > 0) {
+          // Find CorporateProjects that contain these projectIds
+          const corporateProjects = await CorporateProject.find({
+            projectId: { $in: projectIds },
+          }).lean();
 
-          for (const exam of exams) {
-            try {
-              if (exam.score && typeof exam.score === "number") {
-                institutionScores.push(exam.score);
-              } else {
-                const program = programs.find(
-                  (p) =>
-                    p._id.toString() === programProject.programId.toString()
-                );
-                const imprintIds = program?.imprintIds || [];
+          // Get all corporateProjectIds
+          const corporateProjectIds = corporateProjects.map((cp) => cp._id);
 
-                for (const imprintId of imprintIds) {
-                  const imprintScore =
-                    await ImprintRepository.calculatePopulationImprintForExam(
-                      imprintId,
-                      exam._id
+          if (corporateProjectIds.length > 0) {
+            // Find all exams for these corporate projects with scores
+            const exams = await Exam.find({
+              corporateProjectId: { $in: corporateProjectIds },
+              score: { $exists: true, $ne: null },
+            });
+
+            for (const exam of exams) {
+              try {
+                if (exam.score && typeof exam.score === "number") {
+                  institutionScores.push(exam.score);
+                } else {
+                  // Find the corresponding corporate project and program project
+                  const corporateProject = corporateProjects.find(
+                    (cp) => cp._id.toString() === exam.corporateProjectId.toString()
+                  );
+
+                  if (corporateProject && Array.isArray(corporateProject.projectId)) {
+                    const projectId = corporateProject.projectId[0];
+                    const programProject = programProjects.find(
+                      (pp) => pp.projectId.toString() === projectId.toString()
                     );
-                  if (imprintScore && imprintScore.imprintValue) {
-                    institutionScores.push(imprintScore.imprintValue);
+
+                    if (programProject) {
+                      const program = programs.find(
+                        (p) => p._id.toString() === programProject.programId.toString()
+                      );
+                      const imprintIds = program?.imprintIds || [];
+
+                      for (const imprintId of imprintIds) {
+                        const imprintScore =
+                          await ImprintRepository.calculatePopulationImprintForExam(
+                            imprintId,
+                            exam._id
+                          );
+                        if (imprintScore && imprintScore.imprintValue) {
+                          institutionScores.push(imprintScore.imprintValue);
+                        }
+                      }
+                    }
                   }
                 }
+              } catch (error) {
+                logger.warn(
+                  `Error processing exam ${exam._id}: ${error.message}`
+                );
               }
-            } catch (error) {
-              logger.warn(
-                `Error processing exam ${exam._id}: ${error.message}`
-              );
             }
           }
         }
@@ -2504,44 +2613,73 @@ class DashboardInstitutionService {
       const xkorinScores = [];
 
       if (allProgramIds.length > 0) {
+        const CorporateProject = require("../models/CorporateProject");
+
         const allProgramProjects = await ProgramProject.find({
           programId: { $in: allProgramIds },
-        }).populate("projectId");
+        }).lean();
 
-        for (const programProject of allProgramProjects) {
-          if (!programProject.projectId) continue;
+        // Collect all projectIds from all ProgramProjects
+        const allProjectIds = allProgramProjects
+          .map((pp) => pp.projectId)
+          .filter((id) => id);
 
-          const exams = await Exam.find({
-            projectId: programProject.projectId._id,
-            score: { $exists: true, $ne: null },
-          });
+        if (allProjectIds.length > 0) {
+          // Find CorporateProjects that contain these projectIds
+          const allCorporateProjects = await CorporateProject.find({
+            projectId: { $in: allProjectIds },
+          }).lean();
 
-          for (const exam of exams) {
-            try {
-              if (exam.score && typeof exam.score === "number") {
-                xkorinScores.push(exam.score);
-              } else {
-                const program = allPrograms.find(
-                  (p) =>
-                    p._id.toString() === programProject.programId.toString()
-                );
-                const imprintIds = program?.imprintIds || [];
+          // Get all corporateProjectIds
+          const allCorporateProjectIds = allCorporateProjects.map((cp) => cp._id);
 
-                for (const imprintId of imprintIds) {
-                  const imprintScore =
-                    await ImprintRepository.calculatePopulationImprintForExam(
-                      imprintId,
-                      exam._id
+          if (allCorporateProjectIds.length > 0) {
+            // Find all exams for these corporate projects with scores
+            const exams = await Exam.find({
+              corporateProjectId: { $in: allCorporateProjectIds },
+              score: { $exists: true, $ne: null },
+            });
+
+            for (const exam of exams) {
+              try {
+                if (exam.score && typeof exam.score === "number") {
+                  xkorinScores.push(exam.score);
+                } else {
+                  // Find the corresponding corporate project and program project
+                  const corporateProject = allCorporateProjects.find(
+                    (cp) => cp._id.toString() === exam.corporateProjectId.toString()
+                  );
+
+                  if (corporateProject && Array.isArray(corporateProject.projectId)) {
+                    const projectId = corporateProject.projectId[0];
+                    const programProject = allProgramProjects.find(
+                      (pp) => pp.projectId.toString() === projectId.toString()
                     );
-                  if (imprintScore && imprintScore.imprintValue) {
-                    xkorinScores.push(imprintScore.imprintValue);
+
+                    if (programProject) {
+                      const program = allPrograms.find(
+                        (p) => p._id.toString() === programProject.programId.toString()
+                      );
+                      const imprintIds = program?.imprintIds || [];
+
+                      for (const imprintId of imprintIds) {
+                        const imprintScore =
+                          await ImprintRepository.calculatePopulationImprintForExam(
+                            imprintId,
+                            exam._id
+                          );
+                        if (imprintScore && imprintScore.imprintValue) {
+                          xkorinScores.push(imprintScore.imprintValue);
+                        }
+                      }
+                    }
                   }
                 }
+              } catch (error) {
+                logger.warn(
+                  `Error processing exam ${exam._id}: ${error.message}`
+                );
               }
-            } catch (error) {
-              logger.warn(
-                `Error processing exam ${exam._id}: ${error.message}`
-              );
             }
           }
         }
