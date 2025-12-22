@@ -167,36 +167,36 @@ deploy:
         docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":"$PWD" -w "$PWD" docker/compose:2.30.3 up -d
       fi
 
-      # echo "=== Configuration post-déploiement (.env) ==="
-      # # On récupère dynamiquement le nom du conteneur du service "app"
-      # TARGET_CONTAINER="$(docker compose ps --format '{{.Name}}' app | head -n1 || true)"
+      echo "=== Configuration post-déploiement (.env) ==="
+      # On récupère dynamiquement le nom du conteneur du service "app"
+      TARGET_CONTAINER="$(docker compose ps --format '{{.Name}}' app | head -n1 || true)"
 
-      # if [ -z "$TARGET_CONTAINER" ]; then
-      #   echo "ERREUR : aucun conteneur pour le service 'app' trouvé via 'docker compose ps'"
-      #   docker compose ps || true
-      #   exit 1
-      # fi
+      if [ -z "$TARGET_CONTAINER" ]; then
+        echo "ERREUR : aucun conteneur pour le service 'app' trouvé via 'docker compose ps'"
+        docker compose ps || true
+        exit 1
+      fi
 
-      # echo "Attente de l'initialisation du conteneur..."
-      # sleep 10
+      echo "Attente de l'initialisation du conteneur..."
+      sleep 10
 
-      # if docker ps --format '{{.Names}}' | grep -q "^${TARGET_CONTAINER}$"; then
-      #     echo "Conteneur '${TARGET_CONTAINER}' trouvé. Injection du .env..."
-      #     docker cp /root/.env "${TARGET_CONTAINER}:/workspace/.env"
+      if docker ps --format '{{.Names}}' | grep -q "^${TARGET_CONTAINER}$"; then
+          echo "Conteneur '${TARGET_CONTAINER}' trouvé. Injection du .env..."
+          docker cp /root/.env "${TARGET_CONTAINER}:/workspace/.env"
           
-      #     echo "Vérification de la copie..."
-      #     docker exec "${TARGET_CONTAINER}" ls -la /workspace/.env
+          echo "Vérification de la copie..."
+          docker exec "${TARGET_CONTAINER}" ls -la /workspace/.env
           
-      #     echo "Redémarrage du conteneur pour prise en compte..."
-      #     docker restart "${TARGET_CONTAINER}"
-      #     echo "Configuration terminée avec succès."
-      # else
-      #     echo "ERREUR CRITIQUE : Le conteneur '${TARGET_CONTAINER}' n'est pas actif après le déploiement."
-      #     echo "Liste des conteneurs actifs :"
-      #     docker ps --format "table {{.Names}}\t{{.Status}}"
-      #     # On échoue le pipeline car le backend n'est pas up
-      #     exit 1
-      # fi
+          echo "Redémarrage du conteneur pour prise en compte..."
+          docker restart "${TARGET_CONTAINER}"
+          echo "Configuration terminée avec succès."
+      else
+          echo "ERREUR CRITIQUE : Le conteneur '${TARGET_CONTAINER}' n'est pas actif après le déploiement."
+          echo "Liste des conteneurs actifs :"
+          docker ps --format "table {{.Names}}\t{{.Status}}"
+          # On échoue le pipeline car le backend n'est pas up
+          exit 1
+      fi
 
       echo "=== Nettoyage (safe) sur le serveur ==="
       # Nettoyage léger : on garde conteneurs, réseaux et volumes
