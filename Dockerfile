@@ -1,19 +1,17 @@
-# Utilise Node 18 officiel
 FROM node:18
 
-# Dossier de travail à l’intérieur du conteneur
-WORKDIR /app
+WORKDIR /workspace
 
-# Copie les fichiers de dépendances
 COPY package*.json ./
 
-# Installe les dépendances (sans nodemon)
-RUN npm ci --omit=dev
+# Installer les outils Node.js globaux
+RUN npm install -g nodemon
 
-# Copie le reste du code
-COPY . .
+# Installer les dépendances de l'application
+RUN npm install --force
+RUN npm install bcryptjs
 
-# Installe les librairies nécessaires à Puppeteer
+# Install necessary dependencies for Puppeteer
 RUN apt-get update && apt-get install -y \
     libnss3 \
     libatk-bridge2.0-0 \
@@ -23,22 +21,16 @@ RUN apt-get update && apt-get install -y \
     libxdamage1 \
     libxi6 \
     libxtst6 \
+    libnss3 \
     libxrandr2 \
     libasound2 \
     libpangocairo-1.0-0 \
     libatk1.0-0 \
     libcups2 \
     libdrm2 \
-    libgbm1 \
-    libxkbcommon-x11-0 \
-    libpango-1.0-0 \
-    fonts-liberation \
-    libappindicator3-1 \
-    libxshmfence1 \
-    xdg-utils \
-    lsb-release \
-  && rm -rf /var/lib/apt/lists/*
+    libgbm1
+
+COPY . .
 
 EXPOSE 4005
-
-CMD ["node", "bin/www"]
+CMD ["nodemon", "bin/www"]
