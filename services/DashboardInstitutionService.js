@@ -108,36 +108,42 @@ class DashboardInstitutionService {
    */
   async getDashboardStats(userOrganisationId) {
     try {
-      logger.info(`Getting dashboard stats for userOrganisation: ${userOrganisationId}`);
+      logger.info(
+        `Getting dashboard stats for userOrganisation: ${userOrganisationId}`
+      );
 
       // Validate userOrganisationId format
       if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
-        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
+        logger.warn(
+          `Invalid userOrganisation ID format: ${userOrganisationId}`
+        );
         throw new InvalidInstitutionIdError();
       }
 
       // Get all programs for this userOrganisation through Prog_Int_Actors
       const progIntActors = await ProgIntActors.find({
         UserOrganisationId: userOrganisationId,
-        status: 'active'
+        status: "active",
       }).lean();
 
       if (!progIntActors || progIntActors.length === 0) {
-        logger.warn(`No programs found for userOrganisation: ${userOrganisationId}`);
+        logger.warn(
+          `No programs found for userOrganisation: ${userOrganisationId}`
+        );
         // Return empty stats instead of throwing error
         return this.getEmptyDashboardStats();
       }
 
       // Extract unique program IDs from Prog_Int_Actors
-      const programIds = [...new Set(
-        progIntActors
-          .map(actor => actor.ProgramId)
-          .filter(id => id) // Remove null/undefined values
-      )];
+      const programIds = [
+        ...new Set(
+          progIntActors.map((actor) => actor.ProgramId).filter((id) => id) // Remove null/undefined values
+        ),
+      ];
 
       // Get all programs using the extracted IDs
       const allPrograms = await Program.find({
-        _id: { $in: programIds }
+        _id: { $in: programIds },
       });
 
       // Count programs by status
@@ -234,7 +240,9 @@ class DashboardInstitutionService {
             },
             {
               $match: {
-                "program._id": { $in: programIds.map(id => new mongoose.Types.ObjectId(id)) },
+                "program._id": {
+                  $in: programIds.map((id) => new mongoose.Types.ObjectId(id)),
+                },
               },
             },
             {
@@ -470,28 +478,34 @@ class DashboardInstitutionService {
    */
   async getProgramsList(userOrganisationId) {
     try {
-      logger.info(`Getting programs list for userOrganisation: ${userOrganisationId}`);
+      logger.info(
+        `Getting programs list for userOrganisation: ${userOrganisationId}`
+      );
 
       // Validate userOrganisationId format
       if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
-        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
+        logger.warn(
+          `Invalid userOrganisation ID format: ${userOrganisationId}`
+        );
         throw new InvalidInstitutionIdError();
       }
 
       // Get UserOrganisation to find the institution
       const UserOrganisation = require("../models/UserOrganisation");
-      
+
       const userOrg = await UserOrganisation.findById(userOrganisationId)
-        .populate('user_id')
-        .populate('organisation_id');
-      
+        .populate("user_id")
+        .populate("organisation_id");
+
       if (!userOrg) {
-        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
+        logger.warn(
+          `UserOrganisation not found with ID: ${userOrganisationId}`
+        );
         throw new InstitutionNotFoundError();
       }
 
       // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== 'institution') {
+      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
         logger.warn(`User is not an institution: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
@@ -501,18 +515,18 @@ class DashboardInstitutionService {
 
       const progIntActors = await ProgIntActors.find({
         UserOrganisationId: userOrganisationId,
-        status: 'active'
+        status: "active",
       }).populate({
-        path: 'ProgramId',
+        path: "ProgramId",
         populate: {
-          path: 'currency',
-          model: 'currency'
-        }
+          path: "currency",
+          model: "currency",
+        },
       });
 
       const programs = progIntActors
-        .filter(actor => actor.ProgramId)
-        .map(actor => actor.ProgramId);
+        .filter((actor) => actor.ProgramId)
+        .map((actor) => actor.ProgramId);
 
       const detailedPrograms = [];
 
@@ -550,7 +564,7 @@ class DashboardInstitutionService {
             isoCode: program.currency.isoCode,
             name: program.currency.name,
             USD_value: program.currency.USD_value,
-            USD_value_date: program.currency.USD_value_date
+            USD_value_date: program.currency.USD_value_date,
           };
         }
 
@@ -633,7 +647,9 @@ class DashboardInstitutionService {
 
       // Validate userOrganisationId format
       if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
-        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
+        logger.warn(
+          `Invalid userOrganisation ID format: ${userOrganisationId}`
+        );
         throw new CustomError("INVALID_INSTITUTION_ID", 400, {
           en: "Invalid userOrganisation ID format",
           fr: "Format d'ID d'userOrganisation invalide",
@@ -653,13 +669,15 @@ class DashboardInstitutionService {
 
       // Get UserOrganisation to verify institution user
       const UserOrganisation = require("../models/UserOrganisation");
-      
+
       const userOrg = await UserOrganisation.findById(userOrganisationId)
-        .populate('user_id')
-        .populate('organisation_id');
-      
+        .populate("user_id")
+        .populate("organisation_id");
+
       if (!userOrg) {
-        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
+        logger.warn(
+          `UserOrganisation not found with ID: ${userOrganisationId}`
+        );
         throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
           en: "UserOrganisation not found",
           fr: "UserOrganisation non trouvée",
@@ -667,7 +685,7 @@ class DashboardInstitutionService {
       }
 
       // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== 'institution') {
+      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
         logger.warn(`User is not an institution: ${userOrganisationId}`);
         throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
           en: "User is not an institution",
@@ -677,10 +695,10 @@ class DashboardInstitutionService {
 
       // Get programs using Prog_Int_Actors model
       const { ProgIntActors } = require("../models/Prog_Int_Actors");
-      
-      let progIntActorsQuery = { 
+
+      let progIntActorsQuery = {
         UserOrganisationId: userOrganisationId,
-        status: 'active'
+        status: "active",
       };
 
       // If specific program requested, add filter
@@ -688,12 +706,13 @@ class DashboardInstitutionService {
         progIntActorsQuery.ProgramId = programId;
       }
 
-      const progIntActors = await ProgIntActors.find(progIntActorsQuery)
-        .populate('ProgramId');
+      const progIntActors = await ProgIntActors.find(
+        progIntActorsQuery
+      ).populate("ProgramId");
 
       const programs = progIntActors
-        .filter(actor => actor.ProgramId)
-        .map(actor => actor.ProgramId);
+        .filter((actor) => actor.ProgramId)
+        .map((actor) => actor.ProgramId);
 
       // If specific program requested but not found in user's programs
       if (programId && programs.length === 0) {
@@ -983,39 +1002,43 @@ class DashboardInstitutionService {
 
       // Validate userOrganisationId format
       if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
-        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
+        logger.warn(
+          `Invalid userOrganisation ID format: ${userOrganisationId}`
+        );
         throw new InvalidInstitutionIdError();
       }
 
       // Get UserOrganisation to verify institution user
       const UserOrganisation = require("../models/UserOrganisation");
-      
+
       const userOrg = await UserOrganisation.findById(userOrganisationId)
-        .populate('user_id')
-        .populate('organisation_id');
-      
+        .populate("user_id")
+        .populate("organisation_id");
+
       if (!userOrg) {
-        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
+        logger.warn(
+          `UserOrganisation not found with ID: ${userOrganisationId}`
+        );
         throw new InstitutionNotFoundError();
       }
 
       // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== 'institution') {
+      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
         logger.warn(`User is not an institution: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
 
       // Get programs using Prog_Int_Actors model
       const { ProgIntActors } = require("../models/Prog_Int_Actors");
-      
-      const progIntActors = await ProgIntActors.find({ 
+
+      const progIntActors = await ProgIntActors.find({
         UserOrganisationId: userOrganisationId,
-        status: 'active'
-      }).populate('ProgramId');
+        status: "active",
+      }).populate("ProgramId");
 
       const programs = progIntActors
-        .filter(actor => actor.ProgramId)
-        .map(actor => actor.ProgramId);
+        .filter((actor) => actor.ProgramId)
+        .map((actor) => actor.ProgramId);
 
       // Count programs by status
       const statusCounts = {
@@ -1090,34 +1113,39 @@ class DashboardInstitutionService {
 
       // Validate userOrganisationId format
       if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
-        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
+        logger.warn(
+          `Invalid userOrganisation ID format: ${userOrganisationId}`
+        );
         throw new InvalidInstitutionIdError();
       }
 
       // Get UserOrganisation to verify institution user
       const UserOrganisation = require("../models/UserOrganisation");
-      
+
       const userOrg = await UserOrganisation.findById(userOrganisationId)
-        .populate('user_id')
-        .populate('organisation_id');
-      
+        .populate("user_id")
+        .populate("organisation_id");
+
       if (!userOrg) {
-        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
+        logger.warn(
+          `UserOrganisation not found with ID: ${userOrganisationId}`
+        );
         throw new InstitutionNotFoundError();
       }
 
       // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== 'institution') {
+      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
         logger.warn(`User is not an institution: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
 
       // Get institution name for response
       const institution = {
-        name: userOrg.organisation_id.legalName || 
-              userOrg.organisation_id.commercialName || 
-              userOrg.organisation_id.name || 
-              'Institution'
+        name:
+          userOrg.organisation_id.legalName ||
+          userOrg.organisation_id.commercialName ||
+          userOrg.organisation_id.name ||
+          "Institution",
       };
 
       // Get programs using Prog_Int_Actors model
@@ -1125,18 +1153,18 @@ class DashboardInstitutionService {
 
       const progIntActors = await ProgIntActors.find({
         UserOrganisationId: userOrganisationId,
-        status: 'active'
+        status: "active",
       }).populate({
-        path: 'ProgramId',
+        path: "ProgramId",
         populate: {
-          path: 'currency',
-          model: 'currency'
-        }
+          path: "currency",
+          model: "currency",
+        },
       });
 
       const institutionPrograms = progIntActors
-        .filter(actor => actor.ProgramId)
-        .map(actor => actor.ProgramId);
+        .filter((actor) => actor.ProgramId)
+        .map((actor) => actor.ProgramId);
 
       const institutionProgramIds = institutionPrograms.map((p) => p._id);
 
@@ -1150,7 +1178,7 @@ class DashboardInstitutionService {
           isoCode: currency.isoCode,
           name: currency.name,
           USD_value: currency.USD_value,
-          USD_value_date: currency.USD_value_date
+          USD_value_date: currency.USD_value_date,
         };
       }
 
@@ -1392,40 +1420,44 @@ class DashboardInstitutionService {
       );
 
       if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
-        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
+        logger.warn(
+          `Invalid userOrganisation ID format: ${userOrganisationId}`
+        );
         throw new InvalidInstitutionIdError();
       }
 
       // Get UserOrganisation to verify institution user
       const UserOrganisation = require("../models/UserOrganisation");
-      
+
       const userOrg = await UserOrganisation.findById(userOrganisationId)
-        .populate('user_id')
-        .populate('organisation_id');
-      
+        .populate("user_id")
+        .populate("organisation_id");
+
       if (!userOrg) {
-        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
+        logger.warn(
+          `UserOrganisation not found with ID: ${userOrganisationId}`
+        );
         throw new InstitutionNotFoundError();
       }
 
       // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== 'institution') {
+      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
         logger.warn(`User is not an institution: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
 
       // Get programs using Prog_Int_Actors model
       const { ProgIntActors } = require("../models/Prog_Int_Actors");
-      
-      const progIntActors = await ProgIntActors.find({ 
+
+      const progIntActors = await ProgIntActors.find({
         UserOrganisationId: userOrganisationId,
-        status: 'active'
-      }).populate('ProgramId');
+        status: "active",
+      }).populate("ProgramId");
 
       const programs = progIntActors
-        .filter(actor => actor.ProgramId)
-        .map(actor => actor.ProgramId);
-      
+        .filter((actor) => actor.ProgramId)
+        .map((actor) => actor.ProgramId);
+
       const programIds = programs.map((p) => p._id);
 
       const ProgramStep = require("../models/ProgramStep");
@@ -1449,7 +1481,8 @@ class DashboardInstitutionService {
             ).length;
 
             if (totalSteps > 0) {
-              const programCompletionScore = (completedSteps / totalSteps) * 100;
+              const programCompletionScore =
+                (completedSteps / totalSteps) * 100;
               totalCompletionScore += programCompletionScore;
             }
           }
@@ -1469,11 +1502,11 @@ class DashboardInstitutionService {
       let totalParticipants = 0;
       if (programIds.length > 0) {
         const participants = await Participant.find({
-          programId: { $in: programIds }
+          programId: { $in: programIds },
         }).lean();
 
         // Get unique participants by email
-        const uniqueEmails = new Set(participants.map(p => p.email));
+        const uniqueEmails = new Set(participants.map((p) => p.email));
         totalParticipants = uniqueEmails.size;
       }
 
@@ -1513,40 +1546,44 @@ class DashboardInstitutionService {
       );
 
       if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
-        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
+        logger.warn(
+          `Invalid userOrganisation ID format: ${userOrganisationId}`
+        );
         throw new InvalidInstitutionIdError();
       }
 
       // Get UserOrganisation to verify institution user
       const UserOrganisation = require("../models/UserOrganisation");
-      
+
       const userOrg = await UserOrganisation.findById(userOrganisationId)
-        .populate('user_id')
-        .populate('organisation_id');
-      
+        .populate("user_id")
+        .populate("organisation_id");
+
       if (!userOrg) {
-        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
+        logger.warn(
+          `UserOrganisation not found with ID: ${userOrganisationId}`
+        );
         throw new InstitutionNotFoundError();
       }
 
       // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== 'institution') {
+      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
         logger.warn(`User is not an institution: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
 
       // Get programs using Prog_Int_Actors model
       const { ProgIntActors } = require("../models/Prog_Int_Actors");
-      
-      const progIntActors = await ProgIntActors.find({ 
+
+      const progIntActors = await ProgIntActors.find({
         UserOrganisationId: userOrganisationId,
-        status: 'active'
-      }).populate('ProgramId');
+        status: "active",
+      }).populate("ProgramId");
 
       const programs = progIntActors
-        .filter(actor => actor.ProgramId)
-        .map(actor => actor.ProgramId);
-      
+        .filter((actor) => actor.ProgramId)
+        .map((actor) => actor.ProgramId);
+
       const programIds = programs.map((p) => p._id);
 
       if (programIds.length === 0) {
@@ -1585,15 +1622,15 @@ class DashboardInstitutionService {
               path: "step",
               populate: {
                 path: "phaseId",
-                model: "Phase"
-              }
+                model: "Phase",
+              },
             });
 
             // Filter steps by phase number
             const phaseSteps = programSteps.filter(
-              (programStep) => 
-                programStep.step && 
-                programStep.step.phaseId && 
+              (programStep) =>
+                programStep.step &&
+                programStep.step.phaseId &&
                 programStep.step.phaseId.number === phaseNumber
             );
 
@@ -1736,39 +1773,43 @@ class DashboardInstitutionService {
       );
 
       if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
-        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
+        logger.warn(
+          `Invalid userOrganisation ID format: ${userOrganisationId}`
+        );
         throw new InvalidInstitutionIdError();
       }
 
       // Get UserOrganisation to verify institution user
       const UserOrganisation = require("../models/UserOrganisation");
-      
+
       const userOrg = await UserOrganisation.findById(userOrganisationId)
-        .populate('user_id')
-        .populate('organisation_id');
-      
+        .populate("user_id")
+        .populate("organisation_id");
+
       if (!userOrg) {
-        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
+        logger.warn(
+          `UserOrganisation not found with ID: ${userOrganisationId}`
+        );
         throw new InstitutionNotFoundError();
       }
 
       // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== 'institution') {
+      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
         logger.warn(`User is not an institution: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
 
       // Get programs using Prog_Int_Actors model
       const { ProgIntActors } = require("../models/Prog_Int_Actors");
-      
-      const progIntActors = await ProgIntActors.find({ 
+
+      const progIntActors = await ProgIntActors.find({
         UserOrganisationId: userOrganisationId,
-        status: 'active'
-      }).populate('ProgramId');
+        status: "active",
+      }).populate("ProgramId");
 
       const programs = progIntActors
-        .filter(actor => actor.ProgramId)
-        .map(actor => actor.ProgramId);
+        .filter((actor) => actor.ProgramId)
+        .map((actor) => actor.ProgramId);
 
       if (programs.length === 0) {
         return {
@@ -1864,8 +1905,7 @@ class DashboardInstitutionService {
               } else {
                 imprintDetails.push({
                   imprintId,
-                  imprintName:
-                    imprintData.category || `Imprint ${imprintId}`,
+                  imprintName: imprintData.category || `Imprint ${imprintId}`,
                   scores: [score],
                   totalScore: score,
                 });
@@ -1952,45 +1992,50 @@ class DashboardInstitutionService {
       );
 
       if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
-        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
+        logger.warn(
+          `Invalid userOrganisation ID format: ${userOrganisationId}`
+        );
         throw new InvalidInstitutionIdError();
       }
 
       // Get UserOrganisation to verify institution user
       const UserOrganisation = require("../models/UserOrganisation");
-      
+
       const userOrg = await UserOrganisation.findById(userOrganisationId)
-        .populate('user_id')
-        .populate('organisation_id');
-      
+        .populate("user_id")
+        .populate("organisation_id");
+
       if (!userOrg) {
-        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
+        logger.warn(
+          `UserOrganisation not found with ID: ${userOrganisationId}`
+        );
         throw new InstitutionNotFoundError();
       }
 
       // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== 'institution') {
+      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
         logger.warn(`User is not an institution: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
 
       // Get institution name for response
-      const institutionName = userOrg.organisation_id.legalName || 
-                             userOrg.organisation_id.commercialName || 
-                             userOrg.organisation_id.name || 
-                             'Institution';
+      const institutionName =
+        userOrg.organisation_id.legalName ||
+        userOrg.organisation_id.commercialName ||
+        userOrg.organisation_id.name ||
+        "Institution";
 
       // Get programs using Prog_Int_Actors model
       const { ProgIntActors } = require("../models/Prog_Int_Actors");
-      
-      const progIntActors = await ProgIntActors.find({ 
+
+      const progIntActors = await ProgIntActors.find({
         UserOrganisationId: userOrganisationId,
-        status: 'active'
-      }).populate('ProgramId');
+        status: "active",
+      }).populate("ProgramId");
 
       const programs = progIntActors
-        .filter(actor => actor.ProgramId)
-        .map(actor => actor.ProgramId);
+        .filter((actor) => actor.ProgramId)
+        .map((actor) => actor.ProgramId);
 
       if (programs.length === 0) {
         return {
@@ -2184,31 +2229,39 @@ class DashboardInstitutionService {
    * @param {string} value - Optional filter value to search for specific location
    * @returns {Promise<Object>} Geographic distribution data
    */
-  async getGeographicDistribution(userOrganisationId, filter = null, value = null) {
+  async getGeographicDistribution(
+    userOrganisationId,
+    filter = null,
+    value = null
+  ) {
     try {
       logger.info(
         `Getting geographic distribution for userOrganisation: ${userOrganisationId}, filter: ${filter}, value: ${value}`
       );
 
       if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
-        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
+        logger.warn(
+          `Invalid userOrganisation ID format: ${userOrganisationId}`
+        );
         throw new InvalidInstitutionIdError();
       }
 
       // Get UserOrganisation to verify institution user
       const UserOrganisation = require("../models/UserOrganisation");
-      
+
       const userOrg = await UserOrganisation.findById(userOrganisationId)
-        .populate('user_id')
-        .populate('organisation_id');
-      
+        .populate("user_id")
+        .populate("organisation_id");
+
       if (!userOrg) {
-        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
+        logger.warn(
+          `UserOrganisation not found with ID: ${userOrganisationId}`
+        );
         throw new InstitutionNotFoundError();
       }
 
       // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== 'institution') {
+      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
         logger.warn(`User is not an institution: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
@@ -2220,16 +2273,16 @@ class DashboardInstitutionService {
 
       // Get programs using Prog_Int_Actors model
       const { ProgIntActors } = require("../models/Prog_Int_Actors");
-      
-      const progIntActors = await ProgIntActors.find({ 
+
+      const progIntActors = await ProgIntActors.find({
         UserOrganisationId: userOrganisationId,
-        status: 'active'
-      }).populate('ProgramId');
+        status: "active",
+      }).populate("ProgramId");
 
       const programs = progIntActors
-        .filter(actor => actor.ProgramId)
-        .map(actor => actor.ProgramId);
-      
+        .filter((actor) => actor.ProgramId)
+        .map((actor) => actor.ProgramId);
+
       const programIds = programs.map((p) => p._id);
 
       if (programIds.length === 0) {
@@ -2324,14 +2377,19 @@ class DashboardInstitutionService {
       }
 
       // Calculate total count of all location entries for correct percentage calculation
-      const totalLocationCount = Object.values(locationData).reduce((sum, count) => sum + count, 0);
+      const totalLocationCount = Object.values(locationData).reduce(
+        (sum, count) => sum + count,
+        0
+      );
 
       const distribution = Object.entries(locationData)
         .map(([location, count]) => ({
           location,
           programCount: count,
           percentage:
-            totalLocationCount > 0 ? Math.round((count / totalLocationCount) * 100) : 0,
+            totalLocationCount > 0
+              ? Math.round((count / totalLocationCount) * 100)
+              : 0,
         }))
         .sort((a, b) => b.programCount - a.programCount);
 
@@ -2485,7 +2543,9 @@ class DashboardInstitutionService {
       );
 
       if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
-        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
+        logger.warn(
+          `Invalid userOrganisation ID format: ${userOrganisationId}`
+        );
         throw new CustomError("INVALID_INSTITUTION_ID", 400, {
           en: "Invalid userOrganisation ID format",
           fr: "Format d'ID d'userOrganisation invalide",
@@ -2494,13 +2554,15 @@ class DashboardInstitutionService {
 
       // Get UserOrganisation to verify institution user
       const UserOrganisation = require("../models/UserOrganisation");
-      
+
       const userOrg = await UserOrganisation.findById(userOrganisationId)
-        .populate('user_id')
-        .populate('organisation_id');
-      
+        .populate("user_id")
+        .populate("organisation_id");
+
       if (!userOrg) {
-        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
+        logger.warn(
+          `UserOrganisation not found with ID: ${userOrganisationId}`
+        );
         throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
           en: "UserOrganisation not found",
           fr: "UserOrganisation non trouvée",
@@ -2508,7 +2570,7 @@ class DashboardInstitutionService {
       }
 
       // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== 'institution') {
+      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
         logger.warn(`User is not an institution: ${userOrganisationId}`);
         throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
           en: "User is not an institution",
@@ -2518,16 +2580,16 @@ class DashboardInstitutionService {
 
       // Get programs using Prog_Int_Actors model
       const { ProgIntActors } = require("../models/Prog_Int_Actors");
-      
-      const progIntActors = await ProgIntActors.find({ 
+
+      const progIntActors = await ProgIntActors.find({
         UserOrganisationId: userOrganisationId,
-        status: 'active'
-      }).populate('ProgramId');
+        status: "active",
+      }).populate("ProgramId");
 
       const programs = progIntActors
-        .filter(actor => actor.ProgramId)
-        .map(actor => actor.ProgramId);
-      
+        .filter((actor) => actor.ProgramId)
+        .map((actor) => actor.ProgramId);
+
       const programIds = programs.map((p) => p._id);
 
       const ProgramProject = require("../models/ProgramProject");
@@ -2570,10 +2632,14 @@ class DashboardInstitutionService {
                 } else {
                   // Find the corresponding corporate project and program project
                   const corporateProject = corporateProjects.find(
-                    (cp) => cp._id.toString() === exam.corporateProjectId.toString()
+                    (cp) =>
+                      cp._id.toString() === exam.corporateProjectId.toString()
                   );
 
-                  if (corporateProject && Array.isArray(corporateProject.projectId)) {
+                  if (
+                    corporateProject &&
+                    Array.isArray(corporateProject.projectId)
+                  ) {
                     const projectId = corporateProject.projectId[0];
                     const programProject = programProjects.find(
                       (pp) => pp.projectId.toString() === projectId.toString()
@@ -2581,7 +2647,9 @@ class DashboardInstitutionService {
 
                     if (programProject) {
                       const program = programs.find(
-                        (p) => p._id.toString() === programProject.programId.toString()
+                        (p) =>
+                          p._id.toString() ===
+                          programProject.programId.toString()
                       );
                       const imprintIds = program?.imprintIds || [];
 
@@ -2631,7 +2699,9 @@ class DashboardInstitutionService {
           }).lean();
 
           // Get all corporateProjectIds
-          const allCorporateProjectIds = allCorporateProjects.map((cp) => cp._id);
+          const allCorporateProjectIds = allCorporateProjects.map(
+            (cp) => cp._id
+          );
 
           if (allCorporateProjectIds.length > 0) {
             // Find all exams for these corporate projects with scores
@@ -2647,10 +2717,14 @@ class DashboardInstitutionService {
                 } else {
                   // Find the corresponding corporate project and program project
                   const corporateProject = allCorporateProjects.find(
-                    (cp) => cp._id.toString() === exam.corporateProjectId.toString()
+                    (cp) =>
+                      cp._id.toString() === exam.corporateProjectId.toString()
                   );
 
-                  if (corporateProject && Array.isArray(corporateProject.projectId)) {
+                  if (
+                    corporateProject &&
+                    Array.isArray(corporateProject.projectId)
+                  ) {
                     const projectId = corporateProject.projectId[0];
                     const programProject = allProgramProjects.find(
                       (pp) => pp.projectId.toString() === projectId.toString()
@@ -2658,7 +2732,9 @@ class DashboardInstitutionService {
 
                     if (programProject) {
                       const program = allPrograms.find(
-                        (p) => p._id.toString() === programProject.programId.toString()
+                        (p) =>
+                          p._id.toString() ===
+                          programProject.programId.toString()
                       );
                       const imprintIds = program?.imprintIds || [];
 
@@ -2705,10 +2781,11 @@ class DashboardInstitutionService {
         xkorinAverage: xkorinDistribution[category] || 0,
       }));
 
-      const institutionName = userOrg.organisation_id.legalName || 
-                             userOrg.organisation_id.commercialName || 
-                             userOrg.organisation_id.name || 
-                             'Institution';
+      const institutionName =
+        userOrg.organisation_id.legalName ||
+        userOrg.organisation_id.commercialName ||
+        userOrg.organisation_id.name ||
+        "Institution";
 
       const result = {
         institutionName: institutionName,
@@ -2813,7 +2890,9 @@ class DashboardInstitutionService {
       );
 
       if (!userOrganisationId || !this.isValidObjectId(userOrganisationId)) {
-        logger.warn(`Invalid userOrganisation ID format: ${userOrganisationId}`);
+        logger.warn(
+          `Invalid userOrganisation ID format: ${userOrganisationId}`
+        );
         throw new CustomError("INVALID_INSTITUTION_ID", 400, {
           en: "Invalid userOrganisation ID format",
           fr: "Format d'ID d'userOrganisation invalide",
@@ -2822,13 +2901,15 @@ class DashboardInstitutionService {
 
       // Get UserOrganisation to verify institution user
       const UserOrganisation = require("../models/UserOrganisation");
-      
+
       const userOrg = await UserOrganisation.findById(userOrganisationId)
-        .populate('user_id')
-        .populate('organisation_id');
-      
+        .populate("user_id")
+        .populate("organisation_id");
+
       if (!userOrg) {
-        logger.warn(`UserOrganisation not found with ID: ${userOrganisationId}`);
+        logger.warn(
+          `UserOrganisation not found with ID: ${userOrganisationId}`
+        );
         throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
           en: "UserOrganisation not found",
           fr: "UserOrganisation non trouvée",
@@ -2836,7 +2917,7 @@ class DashboardInstitutionService {
       }
 
       // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== 'institution') {
+      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
         logger.warn(`User is not an institution: ${userOrganisationId}`);
         throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
           en: "User is not an institution",
@@ -2845,28 +2926,29 @@ class DashboardInstitutionService {
       }
 
       // Get institution name for response
-      const institutionName = userOrg.organisation_id.legalName ||
-                             userOrg.organisation_id.commercialName ||
-                             userOrg.organisation_id.name ||
-                             'Institution';
+      const institutionName =
+        userOrg.organisation_id.legalName ||
+        userOrg.organisation_id.commercialName ||
+        userOrg.organisation_id.name ||
+        "Institution";
 
       // Get programs using Prog_Int_Actors model
       const { ProgIntActors } = require("../models/Prog_Int_Actors");
 
       const progIntActors = await ProgIntActors.find({
         UserOrganisationId: userOrganisationId,
-        status: 'active'
+        status: "active",
       }).populate({
-        path: 'ProgramId',
+        path: "ProgramId",
         populate: {
-          path: 'currency',
-          model: 'currency'
-        }
+          path: "currency",
+          model: "currency",
+        },
       });
 
       const programs = progIntActors
-        .filter(actor => actor.ProgramId)
-        .map(actor => actor.ProgramId);
+        .filter((actor) => actor.ProgramId)
+        .map((actor) => actor.ProgramId);
 
       const programIds = programs.map((p) => p._id);
 
@@ -2879,17 +2961,18 @@ class DashboardInstitutionService {
           isoCode: currency.isoCode,
           name: currency.name,
           USD_value: currency.USD_value,
-          USD_value_date: currency.USD_value_date
+          USD_value_date: currency.USD_value_date,
         };
       }
 
       // Get institution data by using existing method with program IDs
-      const institutionData = programIds.length > 0 
-        ? await this.calculateResourcesRequestsFromProgramIds(programIds)
-        : {
-            financial: { requested: 0, approved: 0, rejected: 0 },
-            material: { requested: 0, approved: 0, rejected: 0 },
-          };
+      const institutionData =
+        programIds.length > 0
+          ? await this.calculateResourcesRequestsFromProgramIds(programIds)
+          : {
+              financial: { requested: 0, approved: 0, rejected: 0 },
+              material: { requested: 0, approved: 0, rejected: 0 },
+            };
 
       // Get all Xkorin programs data
       const xkorinData = await this.calculateResourcesRequests(null, false);
@@ -3044,90 +3127,80 @@ class DashboardInstitutionService {
    * @returns {Promise<Object>} Resources analysis
    */
   async calculateResourcesRequests(institutionId, _isInstitution) {
-    const Programs = await Program.find(institutionId ? { institutionId } : {});
-    const programIds = Programs.map((p) => p._id);
+    // Si institutionId est fourni, calculer pour cette institution uniquement
+    if (institutionId) {
+      const Programs = await Program.find({ institutionId });
+      const programIds = Programs.map((p) => p._id);
+      return await this.calculateResourcesRequestsFromProgramIds(programIds);
+    }
 
-    if (programIds.length === 0) {
+    // Sinon, calculer la moyenne pour toutes les institutions Xkorin
+    const UserOrganisation = require("../models/UserOrganisation");
+    const { ProgIntActors } = require("../models/Prog_Int_Actors");
+
+    // Obtenir toutes les UserOrganisations de type institution
+    const userOrganisations = await UserOrganisation.find()
+      .populate("user_id")
+      .populate("organisation_id");
+
+    const institutionUserOrgs = userOrganisations.filter(
+      (uo) => uo.user_id && uo.user_id.type === "institution"
+    );
+
+    if (institutionUserOrgs.length === 0) {
       return {
         financial: { requested: 0, approved: 0, rejected: 0 },
         material: { requested: 0, approved: 0, rejected: 0 },
       };
     }
 
-    const ProgramProject = require("../models/ProgramProject");
-    const programProjects = await ProgramProject.find({
-      programId: { $in: programIds },
-    });
+    // Calculer les totaux pour chaque institution
+    let totalFinancialRequested = 0;
+    let totalFinancialApproved = 0;
+    let totalFinancialRejected = 0;
+    let totalMaterialRequested = 0;
+    let totalMaterialApproved = 0;
+    let totalMaterialRejected = 0;
 
-    const programProjectIds = programProjects.map((pp) => pp._id);
+    for (const userOrg of institutionUserOrgs) {
+      // Obtenir les programmes de cette institution via ProgIntActors
+      const progIntActors = await ProgIntActors.find({
+        UserOrganisationId: userOrg._id,
+        status: "active",
+      }).populate("ProgramId");
 
-    if (programProjectIds.length === 0) {
-      return {
-        financial: { requested: 0, approved: 0, rejected: 0 },
-        material: { requested: 0, approved: 0, rejected: 0 },
-      };
-    }
+      const programs = progIntActors
+        .filter((actor) => actor.ProgramId)
+        .map((actor) => actor.ProgramId);
 
-    const resources = await Resources.find({
-      programProjectId: { $in: programProjectIds },
-    });
+      const programIds = programs.map((p) => p._id);
 
-    let financialRequested = 0,
-      financialApproved = 0;
-    let materialRequested = 0,
-      materialApproved = 0;
+      if (programIds.length > 0) {
+        const institutionData =
+          await this.calculateResourcesRequestsFromProgramIds(programIds);
 
-    for (const resource of resources) {
-      if (resource.variables) {
-        for (const variable of resource.variables) {
-          // Financial resources analysis
-          if (
-            variable.resourceType === "financial" ||
-            variable.resourceType === "both"
-          ) {
-            // Calculate requested amount from financialItems
-            if (variable.financialItems) {
-              for (const item of variable.financialItems) {
-                financialRequested += item.price || 0;
-              }
-            }
-
-            // Calculate requested from financial_needs
-            if (variable.financial_needs) {
-              financialRequested += variable.financial_needs.estimated || 0;
-              financialApproved += variable.financial_needs.allowed || 0;
-            }
-          }
-
-          // Material resources analysis
-          if (
-            variable.resourceType === "material" ||
-            variable.resourceType === "both"
-          ) {
-            if (variable.materialItems) {
-              // Each material item represents a request
-              materialRequested += variable.materialItems.length;
-              // For simplicity, assume 70% approval rate for material items
-              // In a real scenario, you'd have a status field indicating approval
-              materialApproved += Math.floor(
-                variable.materialItems.length * 0.7
-              );
-            }
-          }
-        }
+        totalFinancialRequested += institutionData.financial.requested;
+        totalFinancialApproved += institutionData.financial.approved;
+        totalFinancialRejected += institutionData.financial.rejected;
+        totalMaterialRequested += institutionData.material.requested;
+        totalMaterialApproved += institutionData.material.approved;
+        totalMaterialRejected += institutionData.material.rejected;
       }
     }
 
+    // Calculer les moyennes
+    const count = institutionUserOrgs.length;
+
     return {
       financial: {
-        requested: financialRequested,
-        approved: financialApproved,
-        rejected: Math.max(0, financialRequested - financialApproved),
+        requested: Math.round(totalFinancialRequested / count),
+        approved: Math.round(totalFinancialApproved / count),
+        rejected: Math.round(totalFinancialRejected / count),
       },
       material: {
-        requested: materialRequested,
-        approved: materialApproved,
-        rejected: Math.max(0, materialRequested - materialApproved),
+        requested: Math.round(totalMaterialRequested / count),
+        approved: Math.round(totalMaterialApproved / count),
+        rejected: Math.round(totalMaterialRejected / count),
       },
     };
   }
