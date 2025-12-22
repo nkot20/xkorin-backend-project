@@ -4243,6 +4243,19 @@ class ImprintRepository {
           "Training Imprint";
       }
 
+      // Extract the imprint description based on the language (isoCode)
+      let imprintDescription = imprint.description;
+      if (
+        typeof imprintDescription === "object" &&
+        imprintDescription !== null
+      ) {
+        imprintDescription =
+          imprintDescription[isoCode] ||
+          imprintDescription.en ||
+          imprintDescription.fr ||
+          "";
+      }
+
       // Ensure xkorinLogo is loaded with ultimate fallback
       let finalXkorinLogo = xkorinLogo || templateData.xkorinLogo;
       if (!finalXkorinLogo) {
@@ -4274,7 +4287,8 @@ class ImprintRepository {
         bandeImage: bandImage || "",
         patternHumanBet: patternHumanBetBase64,
         recipientName: user?.name || "Name not available",
-        description: imprint.description.en,
+        imprintName: imprintName, // Add imprint name to certificate data
+        description: imprintDescription, // Use localized description
         imprintType: imprint.type,
         awardedTo: "AWARDED TO",
         verificationTitle: "To verify the authenticity of this certificate",
