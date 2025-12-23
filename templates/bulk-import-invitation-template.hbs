@@ -1,0 +1,175 @@
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Invitation au Programme | Program Invitation</title>
+    <style>
+      body { font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.8;
+      color: #1f2937; margin: 0; padding: 0; background-color: #f3f4f6; }
+      .container { max-width: 600px; margin: 40px auto; padding: 0;
+      background-color: #ffffff; border-radius: 8px; box-shadow: 0 4px 6px -1px
+      rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); } .header {
+      background: linear-gradient(135deg, #2563eb, #1e40af); color: white;
+      text-align: center; padding: 40px 20px; border-radius: 8px 8px 0 0; }
+      .header h1 { margin: 0; font-size: 28px; font-weight: 600; } .content {
+      padding: 40px; background-color: #ffffff; border-radius: 0 0 8px 8px; }
+      .section { margin-bottom: 30px; padding-bottom: 30px; border-bottom: 1px
+      solid #e5e7eb; } .section:last-child { border-bottom: none; margin-bottom:
+      0; padding-bottom: 0; } .button { display: inline-block; background:
+      #2563eb; color: white !important; text-decoration: none; padding: 12px
+      24px; border-radius: 8px; margin: 20px 0; font-weight: 500; transition:
+      all 0.3s ease; } .button:hover { background: #1e40af; transform:
+      translateY(-1px); } .credentials-box { background: linear-gradient(135deg,
+      #f0f9ff, #e0f2fe); border: 2px solid #0ea5e9; border-radius: 12px;
+      padding: 20px; margin: 20px 0; } .credentials-box h3 { color: #0369a1;
+      margin: 0 0 15px 0; font-size: 16px; } .credential-item { display: flex;
+      align-items: center; margin: 10px 0; padding: 10px; background: white;
+      border-radius: 8px; border: 1px solid #bae6fd; } .credential-label {
+      font-weight: 600; color: #0369a1; min-width: 150px; } .credential-value {
+      font-family: 'Courier New', monospace; font-weight: 600; color: #1e40af;
+      word-break: break-all; } .code { font-weight: 600; font-size: 18px; color:
+      #2563eb; padding: 8px 16px; border: 2px solid #e5e7eb; border-radius: 8px;
+      background-color: #f9fafb; display: inline-block; margin: 10px 0;
+      letter-spacing: 2px; } .footer { text-align: center; margin-top: 30px;
+      font-size: 14px; color: #6b7280; padding: 20px; } .info-box {
+      background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px;
+      margin: 20px 0; border-radius: 0 8px 8px 0; } .info-box.success {
+      background-color: #d1fae5; border-left-color: #10b981; } .project-badge {
+      display: inline-block; background: #dbeafe; color: #1e40af; padding: 6px
+      12px; border-radius: 20px; font-weight: 600; margin: 5px 0; } .role-badge
+      { display: inline-block; background: #fce7f3; color: #be185d; padding: 4px
+      10px; border-radius: 15px; font-size: 12px; font-weight: 600; }
+      .language-divider { border-top: 2px solid #e5e7eb; margin: 30px 0;
+      padding-top: 30px; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <img
+          src="cid:logo-xkorin"
+          alt="Logo Xkorin"
+          style="max-width: 180px; height: auto; margin: 0 auto 20px; display: block; border: 0; outline: none;"
+          border="0"
+        />
+        <h1>🎓 Invitation au Programme</h1>
+      </div>
+      <div class="content">
+        <!-- French Section -->
+        <div class="section">
+          <p>Bonjour{{#if userName}} <strong>{{userName}}</strong>{{/if}},</p>
+
+          <div class="info-box success">
+            <p style="margin: 0;">🎉 Félicitations ! Vous avez été
+              sélectionné(e) pour participer au programme
+              <strong>{{programName}}</strong>.</p>
+          </div>
+
+          {{#if projectName}}
+            <p>Votre projet :
+              <span class="project-badge">{{projectName}}</span>
+              {{#if isLeader}}
+                <span class="role-badge">Chef de projet</span>
+              {{else}}
+                <span class="role-badge">Membre</span>
+              {{/if}}
+            </p>
+          {{/if}}
+
+          {{#if isNewUser}}
+            <div class="credentials-box">
+              <h3>🔐 Vos identifiants de connexion</h3>
+              <div class="credential-item">
+                <span class="credential-label">Email :</span>
+                <span class="credential-value">{{email}}</span>
+              </div>
+              <div class="credential-item">
+                <span class="credential-label">Mot de passe temporaire :</span>
+                <span class="credential-value">{{tempPassword}}</span>
+              </div>
+            </div>
+            <div class="info-box">
+              <p style="margin: 0;">⚠️
+                <strong>Important :</strong>
+                Vous devrez changer votre mot de passe lors de votre première
+                connexion.</p>
+            </div>
+          {{else}}
+            <p>Utilisez votre compte existant pour accéder au programme.</p>
+          {{/if}}
+
+          <div style="text-align: center;">
+            <a href="{{signupUrl}}" class="button">Accéder au programme</a>
+          </div>
+
+          <p>Si vous avez des questions, n'hésitez pas à nous contacter.</p>
+
+          <p>Cordialement,<br />L'équipe Xkorin</p>
+        </div>
+
+        <!-- English Section -->
+        <div class="language-divider"></div>
+        <div class="section">
+          <p>Hello{{#if userName}} <strong>{{userName}}</strong>{{/if}},</p>
+
+          <div class="info-box success">
+            <p style="margin: 0;">🎉 Congratulations! You have been selected to
+              participate in the
+              <strong>{{programName}}</strong>
+              program.</p>
+          </div>
+
+          {{#if projectName}}
+            <p>Your project:
+              <span class="project-badge">{{projectName}}</span>
+              {{#if isLeader}}
+                <span class="role-badge">Project Leader</span>
+              {{else}}
+                <span class="role-badge">Member</span>
+              {{/if}}
+            </p>
+          {{/if}}
+
+          {{#if isNewUser}}
+            <div class="credentials-box">
+              <h3>🔐 Your login credentials</h3>
+              <div class="credential-item">
+                <span class="credential-label">Email:</span>
+                <span class="credential-value">{{email}}</span>
+              </div>
+              <div class="credential-item">
+                <span class="credential-label">Temporary password:</span>
+                <span class="credential-value">{{tempPassword}}</span>
+              </div>
+            </div>
+            <div class="info-box">
+              <p style="margin: 0;">⚠️
+                <strong>Important:</strong>
+                You will need to change your password on first login.</p>
+            </div>
+          {{else}}
+            <p>Use your existing account to access the program.</p>
+          {{/if}}
+
+          <div style="text-align: center;">
+            <a href="{{signupUrl}}" class="button">Access the program</a>
+          </div>
+
+          <p>If you have any questions, please don't hesitate to contact us.</p>
+
+          <p>Best regards,<br />The Xkorin Team</p>
+        </div>
+      </div>
+      <div class="footer">
+        <p>©
+          {{currentYear}}
+          Xkorin. Tous droits réservés | All rights reserved.</p>
+        <p style="font-size: 12px; color: #9ca3af;">
+          Cet email a été envoyé automatiquement. Veuillez ne pas y répondre.<br
+          />
+          This email was sent automatically. Please do not reply.
+        </p>
+      </div>
+    </div>
+  </body>
+</html>
