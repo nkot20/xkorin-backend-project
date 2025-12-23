@@ -1311,6 +1311,30 @@ const ERROR_CATALOG = {
       fr: "Le corps de la requête est requis",
     },
   },
+  PROJECT_TEAM_NOT_FOUND: {
+    code: "PROJECT_TEAM_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "No team members found for this project",
+      fr: "Aucun membre d'équipe trouvé pour ce projet",
+    },
+  },
+  PROJECT_TEAM_FETCH_FAILED: {
+    code: "PROJECT_TEAM_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch project team members",
+      fr: "Échec de la récupération des membres de l'équipe du projet",
+    },
+  },
+  INVALID_PROJECT_ID: {
+    code: "INVALID_PROJECT_ID",
+    status: 400,
+    messages: {
+      en: "Invalid project ID format",
+      fr: "Format d'identifiant de projet invalide",
+    },
+  },
 
   // ProgramProject Errors
   PROGRAM_PROJECT_NOT_FOUND: {
