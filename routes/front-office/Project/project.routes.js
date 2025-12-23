@@ -11,10 +11,7 @@ const projectCreateSchema = Joi.object({
   title: Joi.string().required(),
   description: Joi.string().required(),
   activitySector: Joi.string().required(),
-  currency: Joi.string()
-    .hex()
-    .length(24)
-    .required(),
+  currency: Joi.string().hex().length(24).required(),
   location: Joi.object({
     city: Joi.array().items(Joi.string()),
     department: Joi.array().items(Joi.string()),
@@ -216,8 +213,6 @@ router.post(
   validateSchema(projectCreateSchema),
   asyncHandler(ProjectController.createProjectWithUserOrganisation)
 );
-
-
 
 /**
  * @route GET /api/projects
@@ -653,5 +648,78 @@ router.put(
  *         description: Internal server error
  */
 router.delete("/:id", asyncHandler(ProjectController.deleteProject));
+
+/**
+ * @swagger
+ * /front-office/project/{projectId}/team:
+ *   get:
+ *     summary: Get project team members
+ *     description: Retrieves all team members for a specific project via CorporateProject relationships
+ *     tags: [Project]
+ *     parameters:
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Project ID
+ *     responses:
+ *       200:
+ *         description: Project team members retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     projectId:
+ *                       type: string
+ *                     totalMembers:
+ *                       type: number
+ *                     members:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           userId:
+ *                             type: string
+ *                           name:
+ *                             type: string
+ *                           email:
+ *                             type: string
+ *                           userType:
+ *                             type: string
+ *                           status:
+ *                             type: string
+ *                           isValided:
+ *                             type: boolean
+ *                           role:
+ *                             type: string
+ *                             description: User role in organization (admin/member)
+ *                           function:
+ *                             type: string
+ *                           isOwner:
+ *                             type: boolean
+ *                             description: Whether the user is the project owner/leader
+ *                           organizationId:
+ *                             type: string
+ *                           organizationName:
+ *                             type: string
+ *                           userOrganisationId:
+ *                             type: string
+ *                           corporateProjectId:
+ *                             type: string
+ *       400:
+ *         description: Invalid project ID format
+ *       404:
+ *         description: No team members found for this project
+ *       500:
+ *         description: Internal server error
+ */
+router.get("/:projectId/team", asyncHandler(ProjectController.getProjectTeam));
 
 module.exports = router;
