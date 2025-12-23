@@ -81,6 +81,13 @@ const sourcePreselection = fs.readFileSync(
 );
 const templatePreselection = Handlebars.compile(sourcePreselection);
 
+// Load bulk import invitation template
+const sourceBulkImportInvitation = fs.readFileSync(
+  path.join(__dirname, "..", "templates", "bulk-import-invitation-template.hbs"),
+  "utf8"
+);
+const templateBulkImportInvitation = Handlebars.compile(sourceBulkImportInvitation);
+
 // Register helpers handlebars for comparaisons
 Handlebars.registerHelper("gte", function (a, b) {
   return a >= b;
@@ -722,6 +729,51 @@ class EmailService {
   };
 
   /**
+   * Send bulk import invitation email to participant
+   * @param {Object} data - Email data containing participant details
+   * @returns {Promise} - Promise that resolves when email is sent
+   */
+  sendBulkImportInvitationEmail = async (data) => {
+    try {
+      const emailData = {
+        ...data,
+        currentYear: new Date().getFullYear(),
+      };
+
+      const emailContent = templateBulkImportInvitation(emailData);
+      const subject = data.language === "en"
+        ? `🎓 Program Invitation - ${data.programName}`
+        : `🎓 Invitation au Programme - ${data.programName}`;
+
+      const mailOptions = {
+        from: `${this.senderName} <${process.env.MAIL_SOURCE}>`,
+        to: data.email,
+        subject: subject,
+        html: emailContent,
+        attachments: this.getLogoAttachment(),
+      };
+
+      return new Promise((resolve, reject) => {
+        this.transporter.sendMail(mailOptions, (error, info) => {
+          if (error) {
+            logger.error("Error while sending bulk import invitation email:", error);
+            reject(error);
+          } else {
+            logger.info(
+              `Bulk import invitation email sent to ${data.email}:`,
+              info.response
+            );
+            resolve(info);
+          }
+        });
+      });
+    } catch (error) {
+      logger.error("Error in sendBulkImportInvitationEmail:", error);
+      throw error;
+    }
+  };
+
+  /**
    * Generic send email method for backward compatibility
    * @param {Object} emailData - Email data with template type
    * @returns {Promise} - Promise that resolves when email is sent
@@ -747,6 +799,8 @@ class EmailService {
           return await this.sendPreselectionEmail(data);
         case "stakeholder-invitation":
           return await this.sendStakeholderInvitationEmail(data);
+        case "bulk-import-invitation":
+          return await this.sendBulkImportInvitationEmail(data);
         default:
           throw new Error(`Unknown template type: ${template}`);
       }
