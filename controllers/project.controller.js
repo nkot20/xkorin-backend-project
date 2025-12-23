@@ -5,6 +5,9 @@ const logger = require("../logger");
 const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError");
 const ProjectUnauthorizedUpdateError = require("../exceptions/project/ProjectUnauthorizedUpdateError");
 const ProjectMissingRequiredFieldsError = require("../exceptions/project/ProjectMissingRequiredFieldsError");
+const ProjectTeamNotFoundError = require("../exceptions/project/ProjectTeamNotFoundError");
+const ProjectTeamFetchFailedError = require("../exceptions/project/ProjectTeamFetchFailedError");
+const InvalidProjectIdError = require("../exceptions/project/InvalidProjectIdError");
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
 const ImprintRepository = require("../repositories/ImprintRepository");
 const Exam = require("../models/Exam");
@@ -1545,6 +1548,110 @@ class ProjectController {
           message: internalError.getMessage(req.lang),
         });
       }
+    }
+  }
+
+  /**
+   * Get project team members (from CorporateProject)
+   * GET /projects/:projectId/team
+   * @param {Object} req - Express request object
+   * @param {Object} res - Express response object
+   */
+  async getProjectTeam(req, res) {
+    try {
+      const { projectId } = req.params;
+
+      // Validate projectId (fallback to regex if mongoose is mocked)
+      const isValidObjectId =
+        (typeof mongoose.Types?.ObjectId?.isValid === "function" &&
+          mongoose.Types.ObjectId.isValid(projectId)) ||
+        /^[0-9a-fA-F]{24}$/.test(projectId);
+
+      if (!isValidObjectId) {
+        throw new InvalidProjectIdError();
+      }
+
+      // Find all CorporateProject entries for this project
+      const corporateProjects = await CorporateProject.find({
+        projectId: projectId,
+      })
+        .populate({
+          path: "userOrganisationId",
+          populate: {
+            path: "user_id",
+            select: "name email type status isValided keycloakId",
+          },
+        })
+        .populate({
+          path: "userOrganisationId",
+          populate: {
+            path: "organisation_id",
+            select: "legalName commercialName email",
+          },
+        })
+        .lean();
+
+      if (!corporateProjects || corporateProjects.length === 0) {
+        throw new ProjectTeamNotFoundError();
+      }
+
+      // Format the response
+      const teamMembers = [];
+
+      for (const cp of corporateProjects) {
+        // Handle array of userOrganisationId
+        const userOrgs = Array.isArray(cp.userOrganisationId)
+          ? cp.userOrganisationId
+          : [cp.userOrganisationId];
+
+        for (const userOrg of userOrgs) {
+          if (userOrg && userOrg.user_id) {
+            teamMembers.push({
+              userId: userOrg.user_id._id,
+              name: userOrg.user_id.name,
+              email: userOrg.user_id.email,
+              userType: userOrg.user_id.type,
+              status: userOrg.user_id.status,
+              isValided: userOrg.user_id.isValided,
+              role: userOrg.role,
+              function: userOrg.function,
+              isOwner: cp.isOwner,
+              organizationId: userOrg.organisation_id?._id,
+              organizationName:
+                userOrg.organisation_id?.legalName ||
+                userOrg.organisation_id?.commercialName,
+              userOrganisationId: userOrg._id,
+              corporateProjectId: cp._id,
+            });
+          }
+        }
+      }
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          projectId,
+          totalMembers: teamMembers.length,
+          members: teamMembers,
+        },
+      });
+    } catch (error) {
+      logger.error(`Error getting project team: ${error.message}`, {
+        error: error.stack,
+      });
+
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang),
+        });
+      }
+
+      const fetchError = new ProjectTeamFetchFailedError();
+      return res.status(fetchError.status).json({
+        code: fetchError.code,
+        message: fetchError.getMessage(req.lang),
+      });
     }
   }
 }
