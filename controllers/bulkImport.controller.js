@@ -1,4 +1,5 @@
-const BulkImportService = require("../services/BulkImportService");
+// Utiliser le service optimisé pour de meilleures performances
+const BulkImportService = require("../services/BulkImportService.optimized");
 const logger = require("../logger");
 const CustomError = require("../exceptions/CustomError");
 const GeneralInternalServerError = require("../exceptions/GeneralInternalServerError");
