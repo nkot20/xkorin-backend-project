@@ -12,4 +12,3 @@ class InvalidProjectIdError extends CustomError {
 }
 
 module.exports = InvalidProjectIdError;
-

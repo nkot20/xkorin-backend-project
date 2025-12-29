@@ -824,7 +824,7 @@ class ProgramProjectService {
       const corporateProjects = await CorporateProject.find({
         userOrganisationId,
       })
-        .select("_id projectId")
+        .select("_id projectId isOwner userOrganisationId")
         .lean();
 
       if (!corporateProjects || corporateProjects.length === 0) {
@@ -916,8 +916,10 @@ class ProgramProjectService {
       const normalizeExam = (examDoc) =>
         typeof examDoc?.toObject === "function" ? examDoc.toObject() : examDoc;
 
-      // Track the most recent exam per corporate project
+      // Track the most recent GROUP exam per corporate project (parentExamId = null)
       const examByCorporateProjectId = new Map();
+      const groupExamIds = [];
+
       examsByCorporateProject.forEach((examDoc) => {
         const exam = normalizeExam(examDoc);
         const corporateProjectId = exam?.corporateProjectId?.toString?.();
@@ -925,22 +927,47 @@ class ProgramProjectService {
           return;
         }
 
-        const current = examByCorporateProjectId.get(corporateProjectId);
-        if (
-          !current ||
-          new Date(exam.createdAt || 0) > new Date(current.createdAt || 0)
-        ) {
-          examByCorporateProjectId.set(corporateProjectId, exam);
+        // Only consider GROUP exams (parentExamId = null) for the main exam
+        if (!exam.parentExamId) {
+          groupExamIds.push(exam._id.toString());
+          const current = examByCorporateProjectId.get(corporateProjectId);
+          if (
+            !current ||
+            new Date(exam.createdAt || 0) > new Date(current.createdAt || 0)
+          ) {
+            examByCorporateProjectId.set(corporateProjectId, exam);
+          }
+        }
+      });
+
+      // Get individual exams (child exams) that reference group exams
+      const Exam = require("../models/Exam");
+      const individualExams =
+        groupExamIds.length > 0
+          ? await Exam.find({
+              parentExamId: { $in: groupExamIds },
+            }).lean()
+          : [];
+
+      // Map individual exams by their parentExamId for quick lookup
+      const individualExamsByParentId = new Map();
+      individualExams.forEach((exam) => {
+        const parentId = exam.parentExamId?.toString();
+        if (parentId) {
+          if (!individualExamsByParentId.has(parentId)) {
+            individualExamsByParentId.set(parentId, []);
+          }
+          individualExamsByParentId.get(parentId).push(exam);
         }
       });
 
       // Process each project and attach its most relevant exam (if any)
       const projectsWithDetails = [];
 
-      projectAggregates.forEach((aggregate, projectId) => {
+      for (const [projectId, aggregate] of projectAggregates) {
         const project = projectMap.get(projectId);
         if (!project) {
-          return;
+          continue;
         }
 
         // Check if project is in a program
@@ -1016,6 +1043,50 @@ class ProgramProjectService {
             ? this.determineGlobalIndexCategory(numericScore)
             : this.determineCategory(numericScore);
 
+        // Find the corporateProject for this user (the one containing userOrganisationId)
+        let userCorporateProject = null;
+        let userCorporateProjectId = null;
+
+        for (const cpId of aggregate.corporateProjectIds) {
+          const cp = corporateProjects.find((c) => c._id.toString() === cpId);
+          if (cp) {
+            userCorporateProject = cp;
+            userCorporateProjectId = cpId;
+            break;
+          }
+        }
+
+        // Find individual exam (child exam) for this member if it exists
+        // Individual exam has parentExamId != null and is linked to the member's corporateProject
+        let individualExam = null;
+        if (selectedExam) {
+          const parentExamId = selectedExam._id.toString();
+          const childExams = individualExamsByParentId.get(parentExamId) || [];
+
+          // Find the individual exam that belongs to this member's corporateProject
+          // The individual exam's corporateProject should contain only this userOrganisationId
+          for (const childExam of childExams) {
+            const childCpId = childExam.corporateProjectId?.toString();
+            if (childCpId) {
+              // Check if this child exam's corporateProject is for this specific member
+              // (a CorporateProject with userOrganisationId containing only our user)
+              const childCp = await CorporateProject.findById(childCpId)
+                .select("userOrganisationId")
+                .lean();
+
+              if (
+                childCp &&
+                Array.isArray(childCp.userOrganisationId) &&
+                childCp.userOrganisationId.length === 1 &&
+                childCp.userOrganisationId[0].toString() === userOrganisationId
+              ) {
+                individualExam = childExam;
+                break;
+              }
+            }
+          }
+        }
+
         projectsWithDetails.push({
           _id: project._id,
           date: selectedExam?.createdAt || project.createdAt,
@@ -1026,13 +1097,24 @@ class ProgramProjectService {
           category,
           status: selectedExam?.status || "todo",
           inProgram: !!programProject,
+          // Add corporateProject info
+          corporateProject: userCorporateProject
+            ? {
+                _id: userCorporateProject._id,
+                projectId: userCorporateProject.projectId,
+                isOwner: userCorporateProject.isOwner,
+              }
+            : null,
+          // Group exam (parent exam)
           exam: selectedExam
             ? {
                 _id: selectedExam._id,
                 corporateProjectId: selectedExam.corporateProjectId,
+                parentExamId: selectedExam.parentExamId || null,
                 createdAt: selectedExam.createdAt,
                 updatedAt: selectedExam.updatedAt,
                 status: selectedExam.status,
+                score: selectedExam.score,
                 completionRate: selectedExam.completionRate || 0,
                 lastQuestionAnswered: selectedExam.lastQuestionAnswered,
                 totalQuestions: selectedExam.totalQuestions,
@@ -1043,8 +1125,22 @@ class ProgramProjectService {
                 audited: selectedExam.audited,
               }
             : null,
+          // Individual exam (child exam) - null if member hasn't done individual evaluation
+          individualExam: individualExam
+            ? {
+                _id: individualExam._id,
+                corporateProjectId: individualExam.corporateProjectId,
+                parentExamId: individualExam.parentExamId,
+                createdAt: individualExam.createdAt,
+                updatedAt: individualExam.updatedAt,
+                status: individualExam.status,
+                score: individualExam.score,
+                completionRate: individualExam.completionRate || 0,
+                audited: individualExam.audited,
+              }
+            : null,
         });
-      });
+      }
 
       // Sort projects by date (most recent first)
       projectsWithDetails.sort((a, b) => {

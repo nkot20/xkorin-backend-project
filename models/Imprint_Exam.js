@@ -14,6 +14,16 @@ const ImprintExamSchema = new mongoose.Schema(
       ref: "exam",
       required: true,
     },
+    parentImprintExamId: {
+      type: Schema.Types.ObjectId,
+      ref: "imprintExam",
+      default: null,
+    },
+    // Calculated score for this imprint
+    score: {
+      type: Number,
+      default: null,
+    },
     status: {
       type: String,
       enum: ["Active", "Inactive", "Pending", "Completed", "Cancelled"],
@@ -25,6 +35,12 @@ const ImprintExamSchema = new mongoose.Schema(
 );
 
 ImprintExamSchema.plugin(aggregatePaginate);
+// Add indexes for performance optimization
+ImprintExamSchema.index({ examId: 1 });
+ImprintExamSchema.index({ imprintId: 1 });
+ImprintExamSchema.index({ parentImprintExamId: 1 });
+ImprintExamSchema.index({ examId: 1, imprintId: 1 });
+ImprintExamSchema.index({ examId: 1, parentImprintExamId: 1 });
 
 const ImprintExam = mongoose.model("imprintExam", ImprintExamSchema);
 module.exports = ImprintExam;

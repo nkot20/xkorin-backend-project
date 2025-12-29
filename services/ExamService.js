@@ -40,10 +40,35 @@ const ProjectNotFoundError = require("../exceptions/project/ProjectNotFoundError
 const Exam = require("../models/Exam");
 const subcategoryImprintRepository = require("../repositories/SubCategoryImprintRepository");
 
+// Individual evaluation exceptions
+const IndividualExamAlreadyExistsError = require("../exceptions/exam/IndividualExamAlreadyExistsError");
+const MemberNotInProjectError = require("../exceptions/exam/MemberNotInProjectError");
+const ParentExamNotFoundError = require("../exceptions/exam/ParentExamNotFoundError");
+const CorporateProjectNotFoundError = require("../exceptions/exam/CorporateProjectNotFoundError");
+
 class ExamService {
+  /**
+   * Create an exam (group or individual)
+   * 
+   * For GROUP exams: parentExamId should be null or absent
+   * For INDIVIDUAL exams: parentExamId should reference the group exam
+   * 
+   * @param {Object} payload - Exam creation payload
+   * @param {string} payload.corporateProjectId - CorporateProject ID for this exam
+   * @param {string} [payload.parentExamId] - Parent group exam ID (for individual exams)
+   * @param {string} [payload.usagerId] - Legacy usager ID
+   * @param {string} [payload.projectId] - Legacy project ID
+   * @returns {Promise<Object>} Created exam
+   */
   async createExam(payload) {
     try {
-      // Check if the user can take an exam for this project
+      // ===== INDIVIDUAL EVALUATION VALIDATION =====
+      // If parentExamId is provided, this is an individual evaluation
+      if (payload.parentExamId) {
+        await this.validateIndividualExam(payload);
+      }
+
+      // Check if the user can take an exam for this project (legacy support)
       if (payload.usagerId && payload.projectId) {
         try {
           // This method throws an exception if the user cannot take the exam
@@ -66,6 +91,11 @@ class ExamService {
         payload.status = ExamStatus.TODO;
       }
       const exam = await examRepository.create(payload);
+      
+      logger.info(
+        `Created exam ${exam._id} (parentExamId: ${payload.parentExamId || 'null - GROUP EXAM'})`
+      );
+      
       return exam;
     } catch (error) {
       // If it's a custom error, propagate it
@@ -76,6 +106,258 @@ class ExamService {
       // Otherwise, throw a generic error
       logger.error(`Error creating exam: ${error.message}`);
       throw new ExamCreationFailedError();
+    }
+  }
+
+  /**
+   * Validate individual exam creation
+   * Ensures:
+   * 1. Parent exam exists
+   * 2. CorporateProject exists and belongs to the same project
+   * 3. Member hasn't already created an individual exam for this group
+   * 
+   * @param {Object} payload - Exam creation payload
+   * @throws {ParentExamNotFoundError} If parent exam doesn't exist
+   * @throws {CorporateProjectNotFoundError} If CorporateProject doesn't exist
+   * @throws {MemberNotInProjectError} If member doesn't belong to the project
+   * @throws {IndividualExamAlreadyExistsError} If individual exam already exists
+   */
+  async validateIndividualExam(payload) {
+    const { parentExamId, corporateProjectId } = payload;
+
+    logger.info(
+      `Validating individual exam: parentExamId=${parentExamId}, corporateProjectId=${corporateProjectId}`
+    );
+
+    // 1. Verify parent exam exists and get its data
+    const parentExam = await Exam.findById(parentExamId).lean();
+    if (!parentExam) {
+      logger.error(`Parent exam not found: ${parentExamId}`);
+      throw new ParentExamNotFoundError();
+    }
+
+    // Ensure parent exam is actually a group exam (parentExamId should be null)
+    if (parentExam.parentExamId) {
+      logger.error(
+        `Parent exam ${parentExamId} is not a group exam (has its own parent)`
+      );
+      throw new ParentExamNotFoundError();
+    }
+
+    // 2. Verify the member's CorporateProject exists
+    const memberCP = await CorporateProject.findById(corporateProjectId).lean();
+    if (!memberCP) {
+      logger.error(`Member CorporateProject not found: ${corporateProjectId}`);
+      throw new CorporateProjectNotFoundError();
+    }
+
+    // 3. Get the owner's CorporateProject from parent exam
+    const ownerCP = await CorporateProject.findById(
+      parentExam.corporateProjectId
+    ).lean();
+    if (!ownerCP) {
+      logger.error(
+        `Owner CorporateProject not found: ${parentExam.corporateProjectId}`
+      );
+      throw new CorporateProjectNotFoundError();
+    }
+
+    // 4. Verify both CorporateProjects belong to the same project
+    const memberProjectId = Array.isArray(memberCP.projectId)
+      ? memberCP.projectId[0]?.toString()
+      : memberCP.projectId?.toString();
+    const ownerProjectId = Array.isArray(ownerCP.projectId)
+      ? ownerCP.projectId[0]?.toString()
+      : ownerCP.projectId?.toString();
+
+    if (memberProjectId !== ownerProjectId) {
+      logger.error(
+        `Member project ${memberProjectId} doesn't match owner project ${ownerProjectId}`
+      );
+      throw new MemberNotInProjectError();
+    }
+
+    // 5. Check uniqueness: member should only have ONE individual exam per group exam
+    const existingIndividualExam = await Exam.findOne({
+      corporateProjectId: corporateProjectId,
+      parentExamId: parentExamId,
+    }).lean();
+
+    if (existingIndividualExam) {
+      logger.error(
+        `Individual exam already exists for member ${corporateProjectId} in group ${parentExamId}`
+      );
+      throw new IndividualExamAlreadyExistsError();
+    }
+
+    logger.info(
+      `Individual exam validation passed for member ${corporateProjectId} in group ${parentExamId}`
+    );
+  }
+
+  /**
+   * Get all individual exams for a group exam
+   * 
+   * @param {string} groupExamId - ID of the group exam
+   * @returns {Promise<Array>} List of individual exams with member details
+   */
+  async getIndividualExams(groupExamId) {
+    try {
+      const individualExams = await Exam.find({
+        parentExamId: groupExamId,
+      })
+        .populate({
+          path: "corporateProjectId",
+          populate: {
+            path: "userOrganisationId",
+            populate: {
+              path: "user_id",
+              select: "name email avatar",
+            },
+          },
+        })
+        .lean();
+
+      return individualExams.map((exam) => ({
+        examId: exam._id,
+        status: exam.status,
+        score: exam.score,
+        createdAt: exam.createdAt,
+        member: this.extractMemberFromCorporateProject(exam.corporateProjectId),
+      }));
+    } catch (error) {
+      logger.error(`Error getting individual exams: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Extract member information from CorporateProject
+   * @private
+   */
+  extractMemberFromCorporateProject(corporateProject) {
+    if (!corporateProject) return null;
+
+    const userOrgArray = Array.isArray(corporateProject.userOrganisationId)
+      ? corporateProject.userOrganisationId
+      : [corporateProject.userOrganisationId];
+
+    const userOrg = userOrgArray[0];
+    if (!userOrg) return null;
+
+    const user = Array.isArray(userOrg.user_id)
+      ? userOrg.user_id[0]
+      : userOrg.user_id;
+
+    return {
+      corporateProjectId: corporateProject._id,
+      userOrganisationId: userOrg._id,
+      isOwner: corporateProject.isOwner,
+      user: user
+        ? {
+            userId: user._id,
+            name: user.name,
+            email: user.email,
+            avatar: user.avatar,
+          }
+        : null,
+    };
+  }
+
+  /**
+   * Get group exam evaluation status
+   * Returns completion rate and individual exam statuses
+   * 
+   * @param {string} groupExamId - ID of the group exam
+   * @returns {Promise<Object>} Evaluation status with completion rate
+   */
+  async getGroupExamStatus(groupExamId) {
+    try {
+      const groupExam = await Exam.findById(groupExamId)
+        .populate("corporateProjectId")
+        .lean();
+
+      if (!groupExam) {
+        throw new ExamNotFoundError();
+      }
+
+      // Verify it's a group exam
+      if (groupExam.parentExamId) {
+        throw new Error("The provided exam is not a group exam");
+      }
+
+      // Get the project ID from the group exam
+      const projectId = Array.isArray(groupExam.corporateProjectId?.projectId)
+        ? groupExam.corporateProjectId.projectId[0]
+        : groupExam.corporateProjectId?.projectId;
+
+      // Get all CorporateProjects for this project (all members)
+      const allMembers = await CorporateProject.find({
+        projectId: projectId,
+      }).lean();
+
+      // Get all individual exams for this group
+      const individualExams = await Exam.find({
+        parentExamId: groupExamId,
+      }).lean();
+
+      const completedExams = individualExams.filter(
+        (e) => e.status === ExamStatus.COMPLETED
+      );
+
+      return {
+        groupExamId,
+        groupScore: groupExam.score,
+        groupStatus: groupExam.status,
+        totalMembers: allMembers.length,
+        evaluatedMembers: individualExams.length,
+        completedEvaluations: completedExams.length,
+        completionRate:
+          allMembers.length > 0
+            ? Math.round((completedExams.length / allMembers.length) * 100)
+            : 0,
+        individualExams: individualExams.map((e) => ({
+          examId: e._id,
+          corporateProjectId: e.corporateProjectId,
+          status: e.status,
+          score: e.score,
+        })),
+      };
+    } catch (error) {
+      logger.error(`Error getting group exam status: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Find the group exam for a project
+   * 
+   * @param {string} projectId - Project ID
+   * @returns {Promise<Object|null>} Group exam or null
+   */
+  async findGroupExamForProject(projectId) {
+    try {
+      // Find the owner's CorporateProject
+      const ownerCP = await CorporateProject.findOne({
+        projectId: projectId,
+        isOwner: true,
+      }).lean();
+
+      if (!ownerCP) {
+        logger.warn(`No owner CorporateProject found for project ${projectId}`);
+        return null;
+      }
+
+      // Find the group exam (parentExamId = null)
+      const groupExam = await Exam.findOne({
+        corporateProjectId: ownerCP._id,
+        parentExamId: null,
+      }).lean();
+
+      return groupExam;
+    } catch (error) {
+      logger.error(`Error finding group exam for project: ${error.message}`);
+      throw error;
     }
   }
 

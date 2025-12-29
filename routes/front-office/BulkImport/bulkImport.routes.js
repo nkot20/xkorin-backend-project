@@ -98,6 +98,99 @@ router.get(
 
 /**
  * @swagger
+ * /bulk-import/validate:
+ *   post:
+ *     summary: Validate a file without importing
+ *     description: |
+ *       Validates the file structure and returns a preview of the groups that would be created.
+ *       Useful for previewing before import.
+ *     tags: [BulkImport]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - file
+ *             properties:
+ *               file:
+ *                 type: string
+ *                 format: binary
+ *                 description: CSV or Excel file to validate
+ *     responses:
+ *       200:
+ *         description: Validation result
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     totalRows:
+ *                       type: number
+ *                     totalGroups:
+ *                       type: number
+ *                     isValid:
+ *                       type: boolean
+ *                     errors:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                     groups:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           name:
+ *                             type: string
+ *                           membersCount:
+ *                             type: number
+ *                           leader:
+ *                             type: string
+ *                           members:
+ *                             type: array
+ *       400:
+ *         description: Validation error
+ */
+router.post(
+  "/validate",
+  (req, res, next) => {
+    upload.single("file")(req, res, (err) => {
+      if (err instanceof multer.MulterError) {
+        // Multer-specific errors
+        if (err.code === "LIMIT_FILE_SIZE") {
+          return res.status(400).json({
+            success: false,
+            code: "FILE_TOO_LARGE",
+            message: "File is too large (max 5MB)",
+          });
+        }
+        return res.status(400).json({
+          success: false,
+          code: "UPLOAD_ERROR",
+          message: `Upload error: ${err.message}`,
+        });
+      } else if (err) {
+        // Custom errors from fileFilter
+        return res.status(400).json({
+          success: false,
+          code: "INVALID_FILE",
+          message: err.message,
+        });
+      }
+      next();
+    });
+  },
+  asyncHandler(BulkImportController.validateCSV)
+);
+
+/**
+ * @swagger
  * /bulk-import/{programId}:
  *   post:
  *     summary: Import participants from a CSV or Excel file
@@ -210,106 +303,6 @@ router.post(
     });
   },
   asyncHandler(BulkImportController.importFromCSV)
-);
-
-/**
- * @swagger
- * /bulk-import/{programId}/validate:
- *   post:
- *     summary: Validate a file without importing
- *     description: |
- *       Validates the file structure and returns a preview of the groups that would be created.
- *       Useful for previewing before import.
- *     tags: [BulkImport]
- *     parameters:
- *       - in: path
- *         name: programId
- *         required: true
- *         schema:
- *           type: string
- *         description: Program ID
- *     requestBody:
- *       required: true
- *       content:
- *         multipart/form-data:
- *           schema:
- *             type: object
- *             required:
- *               - file
- *             properties:
- *               file:
- *                 type: string
- *                 format: binary
- *                 description: CSV or Excel file to validate
- *     responses:
- *       200:
- *         description: Validation result
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 data:
- *                   type: object
- *                   properties:
- *                     totalRows:
- *                       type: number
- *                     totalGroups:
- *                       type: number
- *                     isValid:
- *                       type: boolean
- *                     errors:
- *                       type: array
- *                       items:
- *                         type: string
- *                     groups:
- *                       type: array
- *                       items:
- *                         type: object
- *                         properties:
- *                           name:
- *                             type: string
- *                           membersCount:
- *                             type: number
- *                           leader:
- *                             type: string
- *                           members:
- *                             type: array
- *       400:
- *         description: Validation error
- */
-router.post(
-  "/:programId/validate",
-  (req, res, next) => {
-    upload.single("file")(req, res, (err) => {
-      if (err instanceof multer.MulterError) {
-        // Multer-specific errors
-        if (err.code === "LIMIT_FILE_SIZE") {
-          return res.status(400).json({
-            success: false,
-            code: "FILE_TOO_LARGE",
-            message: "File is too large (max 5MB)",
-          });
-        }
-        return res.status(400).json({
-          success: false,
-          code: "UPLOAD_ERROR",
-          message: `Upload error: ${err.message}`,
-        });
-      } else if (err) {
-        // Custom errors from fileFilter
-        return res.status(400).json({
-          success: false,
-          code: "INVALID_FILE",
-          message: err.message,
-        });
-      }
-      next();
-    });
-  },
-  asyncHandler(BulkImportController.validateCSV)
 );
 
 module.exports = router;
