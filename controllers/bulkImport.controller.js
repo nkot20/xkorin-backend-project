@@ -190,15 +190,13 @@ class BulkImportController {
 
   /**
    * Validate file without importing (CSV or XLSX)
-   * POST /:programId/bulk-import/validate
+   * POST /bulk-import/validate
    *
    * @param {Object} req - Express request with file in req.file
    * @param {Object} res - Express response
    */
   async validateCSV(req, res) {
     try {
-      const { programId } = req.params;
-
       // Validate file upload
       if (!req.file) {
         return res.status(400).json({

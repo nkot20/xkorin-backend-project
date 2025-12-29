@@ -1259,8 +1259,12 @@ class PhaseTransitionService {
         // Determine expected status based on dates and program status
         if (now < stepStartDate) {
           // Step hasn't started yet
-          expectedStatus = "pending";
-          reason = "Step start date is in the future";
+          // BUT: Don't regress "in progress" to "pending" - this protects bulk import workflow
+          // The bulk import may have manually advanced a step before its scheduled date
+          if (currentStatus !== "in progress" && currentStatus !== "completed") {
+            expectedStatus = "pending";
+            reason = "Step start date is in the future";
+          }
         } else if (now >= stepStartDate && now <= stepEndDate) {
           // Step is currently active
           if (program.status === "Open" || program.status === "In progress") {
@@ -1282,7 +1286,9 @@ class PhaseTransitionService {
         }
 
         // Fix if status doesn't match expected
-        if (currentStatus !== expectedStatus) {
+        // Additional protection: Never regress "in progress" to "pending" (bulk import protection)
+        const isRegression = currentStatus === "in progress" && expectedStatus === "pending";
+        if (currentStatus !== expectedStatus && !isRegression) {
           // Use findByIdAndUpdate to ensure the update is persisted
           await ProgramStep.findByIdAndUpdate(
             programStep._id,

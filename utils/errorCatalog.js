@@ -2394,6 +2394,61 @@ const ERROR_CATALOG = {
       fr: "Organisation introuvable.",
     },
   },
+
+  // ===== Individual/Group Evaluation Errors =====
+  INDIVIDUAL_EXAM_ALREADY_EXISTS: {
+    code: "INDIVIDUAL_EXAM_ALREADY_EXISTS",
+    status: 409,
+    messages: {
+      en: "This member already has an individual evaluation for this group exam.",
+      fr: "Ce membre a déjà une évaluation individuelle pour cet examen de groupe.",
+    },
+  },
+
+  MEMBER_NOT_IN_PROJECT: {
+    code: "MEMBER_NOT_IN_PROJECT",
+    status: 403,
+    messages: {
+      en: "The member does not belong to this project.",
+      fr: "Le membre n'appartient pas à ce projet.",
+    },
+  },
+
+  PARENT_EXAM_NOT_FOUND: {
+    code: "PARENT_EXAM_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Parent group exam not found.",
+      fr: "Examen de groupe parent introuvable.",
+    },
+  },
+
+  CORPORATE_PROJECT_NOT_FOUND: {
+    code: "CORPORATE_PROJECT_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "CorporateProject not found.",
+      fr: "CorporateProject introuvable.",
+    },
+  },
+
+  GROUP_EXAM_RECALCULATION_FAILED: {
+    code: "GROUP_EXAM_RECALCULATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to recalculate group exam score.",
+      fr: "Échec du recalcul du score de l'examen de groupe.",
+    },
+  },
+
+  INVALID_PARENT_EXAM_ID: {
+    code: "INVALID_PARENT_EXAM_ID",
+    status: 400,
+    messages: {
+      en: "Invalid parent exam ID format.",
+      fr: "Format d'ID d'examen parent invalide.",
+    },
+  },
 };
 
 module.exports = { ERROR_CATALOG };

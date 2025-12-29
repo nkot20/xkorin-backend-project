@@ -148,11 +148,11 @@ class BulkImportService {
         errors.push(`Row ${index + 2}: Missing Nom_Groupe`);
       }
       // Validate EstChef with flexible matching (case insensitive, trim spaces)
-      const estChef = (row.EstChef || "").trim().toLowerCase();
-      if (!row.EstChef || !["oui", "non", "yes", "no"].includes(estChef)) {
+      const estChef = row.EstChef ? row.EstChef.trim().toLowerCase() : "";
+      if (!estChef || !["oui", "non", "yes", "no"].includes(estChef)) {
         errors.push(
           `Row ${index + 2}: EstChef must be 'Oui' or 'Non' (current value: '${
-            row.EstChef
+            row.EstChef || "empty"
           }')`
         );
       }
@@ -193,12 +193,12 @@ class BulkImportService {
       }
 
       // Normalize EstChef value: remove spaces, convert to lowercase
-      const estChefNormalized = (row.EstChef || "").trim().toLowerCase();
+      const estChefNormalized = row.EstChef ? row.EstChef.trim().toLowerCase() : "";
       const isLeader =
         estChefNormalized === "oui" || estChefNormalized === "yes";
 
       const member = {
-        email: row.Email.toLowerCase(),
+        email: row.Email ? row.Email.toLowerCase() : "",
         nom: row.Nom || "",
         prenom: row.Prenom || "",
         isLeader: isLeader,
@@ -286,6 +286,11 @@ class BulkImportService {
    */
   async findOrCreateUser(memberData, adminAccessToken) {
     const { email, nom, prenom } = memberData;
+
+    if (!email) {
+      throw new Error("Email is required for user creation");
+    }
+
     const normalizedEmail = email.toLowerCase();
 
     // Check if user already exists
@@ -308,8 +313,9 @@ class BulkImportService {
           );
           logger.info(`User already exists in Keycloak: ${normalizedEmail}`);
         } catch (notFoundError) {
-          // User doesn't exist, create it
-          await keycloakService.createUserTemporaryInKeycloak(
+          // User doesn't exist, create it with permanent password for bulk import
+          // This allows users to login immediately with the credentials sent by email
+          await keycloakService.createUserInKeycloak(
             normalizedEmail,
             tempPassword,
             adminAccessToken
@@ -457,9 +463,15 @@ class BulkImportService {
    * @returns {Promise<Object>} - Created participant
    */
   async createParticipant(email, programId, promoterName, companyName) {
+    if (!email) {
+      throw new Error("Email is required for participant creation");
+    }
+
+    const normalizedEmail = email.toLowerCase();
+
     // Check if participant already exists
     const existingParticipant = await Participant.findOne({
-      email: email.toLowerCase(),
+      email: normalizedEmail,
       programId,
     });
 
@@ -469,7 +481,7 @@ class BulkImportService {
     }
 
     const participant = new Participant({
-      email: email.toLowerCase(),
+      email: normalizedEmail,
       programId,
       promoterName,
       companyName,
@@ -522,21 +534,35 @@ class BulkImportService {
    */
   async transitionToPreselection(programProjectId, programId) {
     try {
+      logger.info(`Starting transition to preselection for project ${programProjectId}`);
+
       // Initialize steps for this project (won't duplicate if already exists)
       await ProgramProjectStepService.initializeStepsForProject(
         programProjectId,
         programId
       );
 
-      // Find the identification phase
-      const identificationPhase = await Phase.findOne({
+      // Find the identification phase - try multiple patterns
+      let identificationPhase = await Phase.findOne({
         name: { $regex: /identification.*beneficiaries/i },
       });
 
+      // If not found, try simpler pattern
       if (!identificationPhase) {
-        logger.warn("Identification phase not found");
+        identificationPhase = await Phase.findOne({
+          name: { $regex: /identification/i },
+        });
+      }
+
+      if (!identificationPhase) {
+        logger.error("Identification phase not found in database");
+        // Log all phases to help debug
+        const allPhases = await Phase.find({});
+        logger.error(`Available phases: ${allPhases.map(p => p.name).join(", ")}`);
         return;
       }
+
+      logger.info(`Found identification phase: ${identificationPhase.name}`);
 
       // Find relevant steps
       const candidatureStep = await Step.findOne({
@@ -546,60 +572,72 @@ class BulkImportService {
 
       const preselectedStep = await Step.findOne({
         phaseId: identificationPhase._id,
-        name: { $regex: /pre.?selected/i },
+        name: { $regex: /pre.?selected|preselected|pré.?sélection/i },
       });
+
+      if (!candidatureStep) {
+        logger.warn(`Candidature step not found for phase ${identificationPhase.name}`);
+      } else {
+        logger.info(`Found candidature step: ${candidatureStep.name}`);
+      }
+
+      if (!preselectedStep) {
+        logger.error(`Pre-selected step not found for phase ${identificationPhase.name}`);
+        // Log all steps in this phase to help debug
+        const allSteps = await Step.find({ phaseId: identificationPhase._id });
+        logger.error(`Available steps in phase: ${allSteps.map(s => s.name).join(", ")}`);
+      } else {
+        logger.info(`Found preselected step: ${preselectedStep.name}`);
+      }
 
       // 1. Mark candidature step as completed for this project
       if (candidatureStep) {
-        // Only update if not already completed (protect existing imports)
+        logger.info(`Attempting to mark candidature step ${candidatureStep._id} as completed for project ${programProjectId}`);
+
         const existingCandidature = await ProgramProjectStep.findOne({
           programProjectId,
           stepId: candidatureStep._id,
         });
 
-        if (
-          !existingCandidature ||
-          existingCandidature.status !== "completed"
-        ) {
-          await ProgramProjectStep.findOneAndUpdate(
-            {
-              programProjectId,
-              stepId: candidatureStep._id,
-            },
-            {
-              $set: {
-                status: "completed",
-                completedAt: new Date(),
-                metadata: {
-                  autoCompletedByBulkImport: true,
-                  importedAt: new Date(),
-                },
+        logger.info(`Existing candidature step status: ${existingCandidature ? existingCandidature.status : 'not found'}`);
+
+        // Force update to completed for bulk import
+        const updatedCandidature = await ProgramProjectStep.findOneAndUpdate(
+          {
+            programProjectId,
+            stepId: candidatureStep._id,
+          },
+          {
+            $set: {
+              status: "completed",
+              completedAt: new Date(),
+              metadata: {
+                autoCompletedByBulkImport: true,
+                importedAt: new Date(),
               },
             },
-            { upsert: true }
-          );
-          logger.info(
-            `Marked candidature step as completed for project ${programProjectId}`
-          );
-        } else {
-          logger.info(
-            `Candidature step already completed for project ${programProjectId}, skipping`
-          );
-        }
+          },
+          { upsert: true, new: true }
+        );
+
+        logger.info(
+          `Successfully marked candidature step as completed for project ${programProjectId}. New status: ${updatedCandidature.status}`
+        );
       }
 
       // 2. Mark pre-selected step as pending_action (current step for this project)
       if (preselectedStep) {
-        // Only update if not already in a later state
+        logger.info(`Attempting to mark preselected step ${preselectedStep._id} as pending_action for project ${programProjectId}`);
+
         const existingPreselected = await ProgramProjectStep.findOne({
           programProjectId,
           stepId: preselectedStep._id,
         });
 
-        if (
-          !existingPreselected ||
-          !["completed", "pending_review"].includes(existingPreselected.status)
-        ) {
+        logger.info(`Existing preselected step status: ${existingPreselected ? existingPreselected.status : 'not found'}`);
+
+        // Force update to pending_action for bulk import (unless already completed)
+        if (!existingPreselected || existingPreselected.status !== "completed") {
           const preselectedStepDoc = await ProgramProjectStep.findOneAndUpdate(
             {
               programProjectId,
@@ -618,19 +656,30 @@ class BulkImportService {
           );
 
           // Apply status style
-          preselectedStepDoc.statusStyle = preselectedStepDoc.getStatusStyle();
-          await preselectedStepDoc.save();
+          if (preselectedStepDoc.getStatusStyle) {
+            preselectedStepDoc.statusStyle = preselectedStepDoc.getStatusStyle();
+            await preselectedStepDoc.save();
+          }
+
           logger.info(
-            `Marked pre-selected step as pending_action for project ${programProjectId}`
+            `Successfully marked pre-selected step as pending_action for project ${programProjectId}. New status: ${preselectedStepDoc.status}`
           );
         } else {
           logger.info(
-            `Pre-selected step already ${existingPreselected.status} for project ${programProjectId}, skipping`
+            `Pre-selected step already completed for project ${programProjectId}, skipping`
           );
         }
+      } else {
+        logger.error(`Cannot transition to preselection: preselectedStep not found for project ${programProjectId}`);
       }
+
+      logger.info(`Transition to preselection completed for project ${programProjectId}`);
     } catch (error) {
-      logger.error(`Error transitioning to preselection: ${error.message}`);
+      logger.error(`Error transitioning to preselection: ${error.message}`, {
+        stack: error.stack,
+        programProjectId,
+        programId
+      });
       // Don't throw, continue with other operations
     }
   }
@@ -644,15 +693,27 @@ class BulkImportService {
    */
   async updateProgramStepStatus(programId) {
     try {
-      // Find the identification phase
-      const identificationPhase = await Phase.findOne({
+      logger.info(`Updating ProgramStep status for program ${programId}`);
+
+      // Find the identification phase - try multiple patterns
+      let identificationPhase = await Phase.findOne({
         name: { $regex: /identification.*beneficiaries/i },
       });
 
       if (!identificationPhase) {
-        logger.warn("Identification phase not found for program step update");
+        identificationPhase = await Phase.findOne({
+          name: { $regex: /identification/i },
+        });
+      }
+
+      if (!identificationPhase) {
+        logger.error("Identification phase not found for program step update");
+        const allPhases = await Phase.find({});
+        logger.error(`Available phases: ${allPhases.map(p => p.name).join(", ")}`);
         return;
       }
+
+      logger.info(`Found identification phase: ${identificationPhase.name}`);
 
       // Find steps
       const candidatureStep = await Step.findOne({
@@ -662,8 +723,22 @@ class BulkImportService {
 
       const preselectedStep = await Step.findOne({
         phaseId: identificationPhase._id,
-        name: { $regex: /pre.?selected/i },
+        name: { $regex: /pre.?selected|preselected|pré.?sélection/i },
       });
+
+      if (!candidatureStep) {
+        logger.warn(`Candidature step not found in phase ${identificationPhase.name}`);
+      } else {
+        logger.info(`Found candidature step: ${candidatureStep.name}`);
+      }
+
+      if (!preselectedStep) {
+        logger.error(`Pre-selected step not found in phase ${identificationPhase.name}`);
+        const allSteps = await Step.find({ phaseId: identificationPhase._id });
+        logger.error(`Available steps: ${allSteps.map(s => s.name).join(", ")}`);
+      } else {
+        logger.info(`Found pre-selected step: ${preselectedStep.name}`);
+      }
 
       // 1. Update ProgramStep for candidature to "completed"
       if (candidatureStep) {
@@ -672,15 +747,21 @@ class BulkImportService {
           step: candidatureStep._id,
         });
 
-        if (
-          candidatureProgramStep &&
-          candidatureProgramStep.statut !== "completed"
-        ) {
+        if (candidatureProgramStep) {
+          logger.info(
+            `Current candidature ProgramStep status: ${candidatureProgramStep.statut}`
+          );
+
+          // Force update to completed for bulk import
           await ProgramStep.findByIdAndUpdate(candidatureProgramStep._id, {
             statut: "completed",
           });
           logger.info(
-            `Updated ProgramStep candidature to completed for program ${programId}`
+            `Successfully updated ProgramStep candidature to completed for program ${programId}`
+          );
+        } else {
+          logger.warn(
+            `No ProgramStep found for candidature step in program ${programId}`
           );
         }
       }
@@ -692,20 +773,37 @@ class BulkImportService {
           step: preselectedStep._id,
         });
 
-        if (
-          preselectedProgramStep &&
-          !["in progress", "completed"].includes(preselectedProgramStep.statut)
-        ) {
-          await ProgramStep.findByIdAndUpdate(preselectedProgramStep._id, {
-            statut: "in progress",
-          });
+        if (preselectedProgramStep) {
           logger.info(
-            `Updated ProgramStep pre-selected to in progress for program ${programId}`
+            `Current pre-selected ProgramStep status: ${preselectedProgramStep.statut}`
+          );
+
+          // Force update to in progress (unless already completed)
+          if (preselectedProgramStep.statut !== "completed") {
+            await ProgramStep.findByIdAndUpdate(preselectedProgramStep._id, {
+              statut: "in progress",
+            });
+            logger.info(
+              `Successfully updated ProgramStep pre-selected to in progress for program ${programId}`
+            );
+          } else {
+            logger.info(
+              `Pre-selected ProgramStep already completed for program ${programId}, skipping`
+            );
+          }
+        } else {
+          logger.warn(
+            `No ProgramStep found for pre-selected step in program ${programId}`
           );
         }
       }
+
+      logger.info(`Finished updating ProgramStep status for program ${programId}`);
     } catch (error) {
-      logger.error(`Error updating program step status: ${error.message}`);
+      logger.error(`Error updating program step status: ${error.message}`, {
+        stack: error.stack,
+        programId
+      });
       // Don't throw, continue with other operations
     }
   }
@@ -884,7 +982,8 @@ class BulkImportService {
           results.groupsCreated++;
 
           // Send invitation emails
-          const signupUrl = `${process.env.CONFIRM_ACCOUNT_LINK}/register?code=${participant.code}`;
+          // Use SIGNIN URL to redirect users to the login page
+          const signupUrl = process.env.SIGNIN || "http://185.98.139.202:4200/sign-in";
 
           for (const emailData of emailsToNotify) {
             await this.sendBulkImportInvitationEmail({
@@ -925,6 +1024,15 @@ class BulkImportService {
       // This puts the program in pre-selection phase
       if (results.groupsCreated > 0) {
         await this.updateProgramStepStatus(programId);
+        
+        // Also update Program status to "In progress" if not already
+        // This ensures the middleware won't regress the step statuses
+        const updatedProgram = await Program.findById(programId);
+        if (updatedProgram && updatedProgram.status !== "In progress" && updatedProgram.status !== "Finished" && updatedProgram.status !== "Closed") {
+          await Program.findByIdAndUpdate(programId, { status: "In progress" });
+          logger.info(`Updated program ${programId} status to "In progress" for bulk import workflow`);
+        }
+        
         logger.info(`Updated program ${programId} to pre-selection phase`);
       }
 

@@ -35,12 +35,13 @@ class ParticipantServiceNew {
 
       const now = new Date();
 
-      // Find the current active step (where today is between startDate and endDate)
+      // Find the current active step - prioritize by status first, then by dates
       // Note: Using 'statut' field as per ProgramStep model
+
+      // 1. Try to find a step with "in progress" status
       let currentProgramStep = await ProgramStep.findOne({
         programId: new mongoose.Types.ObjectId(programId),
-        startDate: { $lte: now },
-        endDate: { $gte: now },
+        statut: "in progress",
       })
         .populate({
           path: "step",
@@ -51,10 +52,51 @@ class ParticipantServiceNew {
         })
         .sort({ startDate: 1 });
 
-      // If no active step found, get the latest step (most recent by startDate)
+      // 2. If no "in progress" step, find step within date range (excluding completed)
       if (!currentProgramStep) {
         logger.info(
-          `No active step found for program ${programId}, getting the latest step`
+          `No "in progress" step found for program ${programId}, checking date range`
+        );
+        currentProgramStep = await ProgramStep.findOne({
+          programId: new mongoose.Types.ObjectId(programId),
+          startDate: { $lte: now },
+          endDate: { $gte: now },
+          statut: { $ne: "completed" }, // Exclude completed steps
+        })
+          .populate({
+            path: "step",
+            populate: {
+              path: "phaseId",
+              model: "Phase",
+            },
+          })
+          .sort({ startDate: 1 });
+      }
+
+      // 3. If still no step found, get the FIRST non-completed step (chronologically)
+      // This ensures new programs start at Candidature, not Post Financing
+      if (!currentProgramStep) {
+        logger.info(
+          `No active step found for program ${programId}, getting the FIRST non-completed step`
+        );
+        currentProgramStep = await ProgramStep.findOne({
+          programId: new mongoose.Types.ObjectId(programId),
+          statut: { $ne: "completed" },
+        })
+          .populate({
+            path: "step",
+            populate: {
+              path: "phaseId",
+              model: "Phase",
+            },
+          })
+          .sort({ startDate: 1 }); // Changed to ascending - get FIRST step
+      }
+
+      // 4. Last resort: get the FIRST step (even completed) - fallback for edge cases
+      if (!currentProgramStep) {
+        logger.info(
+          `No non-completed step found for program ${programId}, getting the FIRST step`
         );
         currentProgramStep = await ProgramStep.findOne({
           programId: new mongoose.Types.ObjectId(programId),
@@ -66,7 +108,7 @@ class ParticipantServiceNew {
               model: "Phase",
             },
           })
-          .sort({ startDate: -1 });
+          .sort({ startDate: 1 }); // Changed to ascending - get FIRST step
       }
 
       let currentStep = null;
@@ -225,6 +267,7 @@ class ParticipantServiceNew {
           },
         },
         // Lookup ProgramProjectStep - Get the current step for this project
+        // We need to get the ACTIVE step (pending_action), not completed ones
         {
           $lookup: {
             from: "programprojectsteps",
@@ -233,13 +276,7 @@ class ParticipantServiceNew {
               {
                 $match: {
                   $expr: {
-                    $and: [
-                      { $eq: ["$programProjectId", "$$programProjectId"] },
-                      // Filter by currentStep if available
-                      ...(currentStep
-                        ? [{ $eq: ["$stepId", new mongoose.Types.ObjectId(currentStep._id)] }]
-                        : []),
-                    ],
+                    $eq: ["$programProjectId", "$$programProjectId"]
                   },
                 },
               },
@@ -273,17 +310,76 @@ class ParticipantServiceNew {
                   preserveNullAndEmptyArrays: true,
                 },
               },
-              // Sort to get the current/latest step
-              { $sort: { createdAt: -1 } },
+              // Sort to prioritize active steps
+              {
+                $sort: {
+                  // Priority order: pending_action > pending_review > completed > locked
+                  status: 1, // This won't work as intended, so we need custom logic
+                  "stepDetails.number": 1,
+                  createdAt: -1
+                }
+              },
             ],
-            as: "projectSteps",
+            as: "allProjectSteps",
           },
         },
-        // Add temporary field for filtering
+        // Find the current active step (pending_action or pending_review)
         {
           $addFields: {
             _currentProjectStep: {
-              $arrayElemAt: ["$projectSteps", 0],
+              $let: {
+                vars: {
+                  // Try to get pending_action step first
+                  pendingStep: {
+                    $arrayElemAt: [
+                      {
+                        $filter: {
+                          input: "$allProjectSteps",
+                          cond: { $eq: ["$$this.status", "pending_action"] }
+                        }
+                      },
+                      0
+                    ]
+                  },
+                  // If no pending_action, get pending_review
+                  reviewStep: {
+                    $arrayElemAt: [
+                      {
+                        $filter: {
+                          input: "$allProjectSteps",
+                          cond: { $eq: ["$$this.status", "pending_review"] }
+                        }
+                      },
+                      0
+                    ]
+                  },
+                  // Last resort: get most recent non-locked step
+                  latestStep: {
+                    $arrayElemAt: [
+                      {
+                        $filter: {
+                          input: "$allProjectSteps",
+                          cond: { $ne: ["$$this.status", "locked"] }
+                        }
+                      },
+                      -1  // Get last element (most recent)
+                    ]
+                  }
+                },
+                in: {
+                  $cond: {
+                    if: { $ne: ["$$pendingStep", null] },
+                    then: "$$pendingStep",
+                    else: {
+                      $cond: {
+                        if: { $ne: ["$$reviewStep", null] },
+                        then: "$$reviewStep",
+                        else: "$$latestStep"
+                      }
+                    }
+                  }
+                }
+              }
             },
           },
         },

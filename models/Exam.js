@@ -12,6 +12,14 @@ const ExamStatus = {
 
 const examSchema = Schema({
   corporateProjectId: { type: Schema.Types.ObjectId, ref: "corporateProject" },
+  // Parent exam reference for individual evaluations
+  // null = group/project exam (average of all individual exams)
+  // ObjectId = individual member exam (linked to parent group exam)
+  parentExamId: {
+    type: Schema.Types.ObjectId,
+    ref: "exam",
+    default: null,
+  },
   audited: {
     type: Boolean,
     default: false,
@@ -33,6 +41,8 @@ examSchema.plugin(aggregatePaginate);
 
 // Add indexes for performance optimization
 examSchema.index({ corporateProjectId: 1 });
+examSchema.index({ parentExamId: 1 });
+examSchema.index({ corporateProjectId: 1, parentExamId: 1 });
 
 const Exam = mongoose.model("exam", examSchema);
 

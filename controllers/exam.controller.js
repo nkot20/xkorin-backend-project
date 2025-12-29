@@ -3,6 +3,7 @@ const GeneralInternalServerError = require("../exceptions/GeneralInternalServerE
 const logger = require("../logger");
 const ImprintRepository = require("../repositories/ImprintRepository");
 const ExamService = require("../services/ExamService");
+const ImprintService = require("../services/ImprintService");
 const Usager = require("../models/Usager");
 const Project = require("../models/Project");
 const ProgramProject = require("../models/ProgramProject");
@@ -13,6 +14,7 @@ const Program = require("../models/Program");
 const UserOrganisation = require("../models/UserOrganisation");
 const CorporateProject = require("../models/CorporateProject");
 const Exam = require("../models/Exam");
+const mongoose = require("mongoose");
 
 class ExamController {
   /**
@@ -905,6 +907,278 @@ class ExamController {
         message: "Failed to fetch user applied programs",
         error: error.message,
       });
+    }
+  }
+
+  // ===================================================================
+  // INDIVIDUAL / GROUP EVALUATION ENDPOINTS
+  // ===================================================================
+
+  /**
+   * Create an individual evaluation exam linked to a group exam
+   *
+   * @route POST /exam/individual
+   * @body {string} corporateProjectId - CorporateProject ID of the member
+   * @body {string} parentExamId - ID of the group exam (parent)
+   */
+  async createIndividualExam(req, res) {
+    try {
+      const { corporateProjectId, parentExamId } = req.body;
+
+      if (!corporateProjectId || !parentExamId) {
+        return res.status(400).json({
+          success: false,
+          message: "corporateProjectId and parentExamId are required",
+        });
+      }
+
+      // Validate ObjectIds
+      if (
+        !mongoose.Types.ObjectId.isValid(corporateProjectId) ||
+        !mongoose.Types.ObjectId.isValid(parentExamId)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid corporateProjectId or parentExamId format",
+        });
+      }
+
+      // Create the individual exam (validation is done in the service)
+      const examPayload = {
+        corporateProjectId,
+        parentExamId,
+      };
+
+      const createdExam = await ExamService.createExam(examPayload);
+
+      return res.status(201).json({
+        success: true,
+        message: "Individual exam created successfully",
+        exam: createdExam,
+      });
+    } catch (error) {
+      logger.error("Error in createIndividualExam controller:", error);
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
+        });
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get all individual exams for a group exam
+   *
+   * @route GET /exam/:groupExamId/individuals
+   * @param {string} groupExamId - ID of the group exam
+   */
+  async getIndividualExams(req, res) {
+    try {
+      const { groupExamId } = req.params;
+
+      if (!mongoose.Types.ObjectId.isValid(groupExamId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid groupExamId format",
+        });
+      }
+
+      const individualExams = await ExamService.getIndividualExams(groupExamId);
+
+      return res.status(200).json({
+        success: true,
+        count: individualExams.length,
+        data: individualExams,
+      });
+    } catch (error) {
+      logger.error("Error in getIndividualExams controller:", error);
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
+        });
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get group exam status with evaluation completion rate
+   *
+   * @route GET /exam/:groupExamId/status
+   * @param {string} groupExamId - ID of the group exam
+   */
+  async getGroupExamStatus(req, res) {
+    try {
+      const { groupExamId } = req.params;
+
+      if (!mongoose.Types.ObjectId.isValid(groupExamId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid groupExamId format",
+        });
+      }
+
+      const status = await ExamService.getGroupExamStatus(groupExamId);
+
+      return res.status(200).json({
+        success: true,
+        data: status,
+      });
+    } catch (error) {
+      logger.error("Error in getGroupExamStatus controller:", error);
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
+        });
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Get evaluation status for a group (ImprintService version)
+   * Returns detailed evaluation status including average scores
+   *
+   * @route GET /exam/:groupExamId/evaluation-status
+   * @param {string} groupExamId - ID of the group exam
+   */
+  async getGroupEvaluationStatus(req, res) {
+    try {
+      const { groupExamId } = req.params;
+
+      if (!mongoose.Types.ObjectId.isValid(groupExamId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid groupExamId format",
+        });
+      }
+
+      const status = await ImprintService.getGroupEvaluationStatus(groupExamId);
+
+      return res.status(200).json({
+        success: true,
+        data: status,
+      });
+    } catch (error) {
+      logger.error("Error in getGroupEvaluationStatus controller:", error);
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
+        });
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Find or create the group exam for a project
+   *
+   * @route POST /exam/group/:projectId
+   * @param {string} projectId - ID of the project
+   */
+  async findOrCreateGroupExam(req, res) {
+    try {
+      const { projectId } = req.params;
+
+      if (!mongoose.Types.ObjectId.isValid(projectId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid projectId format",
+        });
+      }
+
+      // First, try to find an existing group exam
+      let groupExam = await ExamService.findGroupExamForProject(projectId);
+
+      if (groupExam) {
+        return res.status(200).json({
+          success: true,
+          message: "Existing group exam found",
+          exam: groupExam,
+          created: false,
+        });
+      }
+
+      // No group exam exists, create one
+      // Find the owner's CorporateProject
+      const ownerCP = await CorporateProject.findOne({
+        projectId: projectId,
+        isOwner: true,
+      }).lean();
+
+      if (!ownerCP) {
+        return res.status(404).json({
+          success: false,
+          message: "No owner CorporateProject found for this project",
+        });
+      }
+
+      // Create the group exam
+      const examPayload = {
+        corporateProjectId: ownerCP._id,
+        // parentExamId is null by default (group exam)
+      };
+
+      groupExam = await ExamService.createExam(examPayload);
+
+      return res.status(201).json({
+        success: true,
+        message: "Group exam created successfully",
+        exam: groupExam,
+        created: true,
+      });
+    } catch (error) {
+      logger.error("Error in findOrCreateGroupExam controller:", error);
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
+        });
+      }
+      throw new GeneralInternalServerError();
+    }
+  }
+
+  /**
+   * Recalculate group exam score from individual exams
+   *
+   * @route POST /exam/:groupExamId/recalculate
+   * @param {string} groupExamId - ID of the group exam
+   */
+  async recalculateGroupScore(req, res) {
+    try {
+      const { groupExamId } = req.params;
+
+      if (!mongoose.Types.ObjectId.isValid(groupExamId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid groupExamId format",
+        });
+      }
+
+      const updatedExam = await ImprintService.recalculateGroupScore(
+        groupExamId
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Group score recalculated successfully",
+        exam: updatedExam,
+      });
+    } catch (error) {
+      logger.error("Error in recalculateGroupScore controller:", error);
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(req.lang || "en"),
+        });
+      }
+      throw new GeneralInternalServerError();
     }
   }
 }
