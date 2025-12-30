@@ -36,7 +36,7 @@ class ContactFormController {
       return res.status(201).json({
         success: true,
         message:
-          isoCode === "fr"
+          isoCode === "en"
             ? "Formulaire de contact créé avec succès"
             : "Contact form created successfully",
         data: contactForm,
@@ -106,7 +106,7 @@ class ContactFormController {
       return res.status(200).json({
         success: true,
         message:
-          isoCode === "fr"
+          isoCode === "en"
             ? "Formulaires de contact récupérés avec succès"
             : "Contact forms retrieved successfully",
         data: result.data,
@@ -161,7 +161,7 @@ class ContactFormController {
       return res.status(200).json({
         success: true,
         message:
-          isoCode === "fr"
+          isoCode === "en"
             ? "Formulaire de contact récupéré avec succès"
             : "Contact form retrieved successfully",
         data: contactForm,
@@ -219,7 +219,7 @@ class ContactFormController {
       return res.status(200).json({
         success: true,
         message:
-          isoCode === "fr"
+          isoCode === "en"
             ? "Formulaire de contact mis à jour avec succès"
             : "Contact form updated successfully",
         data: contactForm,
@@ -263,7 +263,7 @@ class ContactFormController {
       return res.status(200).json({
         success: true,
         message:
-          isoCode === "fr"
+          isoCode === "en"
             ? "Statistiques récupérées avec succès"
             : "Statistics retrieved successfully",
         data: stats,

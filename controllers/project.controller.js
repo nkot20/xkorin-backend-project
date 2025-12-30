@@ -60,7 +60,7 @@ const projectCache = {
 async function calculateProjectEvaluation(
   projectId,
   latestExam = null,
-  isoCode = "fr", // Default to French
+  isoCode = "en", // Default to French
   corporateProjectId = null // New parameter for corporate project ID
 ) {
   // Check if data is in cache - include corporateProjectId in cache key
@@ -275,8 +275,8 @@ async function calculateProjectEvaluation(
                   imprint.name && imprint.name[isoCode]
                     ? imprint.name[isoCode]
                     : imprint.name && imprint.name.en
-                    ? imprint.name.en
-                    : imprint.name;
+                      ? imprint.name.en
+                      : imprint.name;
 
                 return {
                   imprintId: imprint._id,
@@ -294,8 +294,8 @@ async function calculateProjectEvaluation(
                   imprint.name && imprint.name[isoCode]
                     ? imprint.name[isoCode]
                     : imprint.name && imprint.name.fr
-                    ? imprint.name.fr
-                    : imprint.name;
+                      ? imprint.name.fr
+                      : imprint.name;
 
                 return {
                   imprintId: imprint._id,
@@ -434,8 +434,7 @@ async function calculateProjectEvaluation(
             }
           } else {
             logger.info(
-              `No previous score found for projectId: ${projectId} (corporateProjectId: ${
-                corporateProjectId || "N/A"
+              `No previous score found for projectId: ${projectId} (corporateProjectId: ${corporateProjectId || "N/A"
               })`
             );
           }
@@ -573,13 +572,13 @@ async function getProjectProgramProjects(projectId) {
               // Add program details
               program: program
                 ? {
-                    _id: program._id,
-                    name: program.name,
-                    acronym: program.acronym || "",
-                    aim: program.aim,
-                    description: program.description,
-                    logoProgram: program.logoProgram,
-                  }
+                  _id: program._id,
+                  name: program.name,
+                  acronym: program.acronym || "",
+                  aim: program.aim,
+                  description: program.description,
+                  logoProgram: program.logoProgram,
+                }
                 : null,
             };
           } catch (error) {
@@ -979,8 +978,7 @@ class ProjectController {
         .lean();
 
       logger.info(
-        `Latest exam for corporateProject ${corporateProject._id}: ${
-          latestExam ? latestExam._id : "none"
+        `Latest exam for corporateProject ${corporateProject._id}: ${latestExam ? latestExam._id : "none"
         }`
       );
 
@@ -1177,8 +1175,7 @@ class ProjectController {
       } else {
         // For debugging
         logger.error(
-          `Unhandled error type: ${typeof error}, Stack: ${
-            error.stack || "No stack trace"
+          `Unhandled error type: ${typeof error}, Stack: ${error.stack || "No stack trace"
           }`
         );
 

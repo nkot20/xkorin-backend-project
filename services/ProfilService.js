@@ -68,7 +68,7 @@ class ProfilService {
         const doc = profil.toObject ? profil.toObject() : profil;
         const { fr, en, ...rest } = doc;
 
-        return isoCode === "fr"
+        return isoCode === "en"
           ? { ...rest, label: fr }
           : { ...rest, label: en };
       });

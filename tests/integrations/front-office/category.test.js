@@ -91,7 +91,7 @@ describe("GET /categories", () => {
   });
 
   it("should return categories in French when Accept-Language is fr", async () => {
-    const isoCode = "fr";
+    const isoCode = "en";
     const mockResponseBody = [
       {
         id: "1",

@@ -100,7 +100,7 @@ class SubCategoryService {
 
         const { fr, en, ...rest } = doc;
 
-        return isoCode === "fr"
+        return isoCode === "en"
           ? { ...rest, label: fr }
           : { ...rest, label: en };
       });
