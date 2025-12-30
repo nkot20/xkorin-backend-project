@@ -705,6 +705,8 @@ router.get(
  *       - Program-specific index (saved in ProgramProject.initialIndex) - based on program participants
  *       - Global population index (saved in Exam.score) - based on all Xkorin population
  *
+ *       The programId is automatically determined from the ProgramProject if not provided in the body.
+ *
  *       Use cases:
  *       - Scenario B: User applies to a program with a non-evaluated project, then completes evaluation
  *       - Can also be used to recalculate indices if needed
@@ -732,17 +734,17 @@ router.get(
  *           default: en
  *         description: Language code for localized responses
  *     requestBody:
- *       required: true
+ *       required: false
  *       content:
  *         application/json:
  *           schema:
  *             type: object
- *             required:
- *               - programId
  *             properties:
  *               programId:
  *                 type: string
- *                 description: The unique identifier of the program
+ *                 description: |
+ *                   (Optional) The unique identifier of the program.
+ *                   If not provided, it will be automatically determined from the ProgramProject.
  *                 example: "673b9876abcd1234ef567890"
  *     responses:
  *       200:

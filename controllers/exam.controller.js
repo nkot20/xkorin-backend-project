@@ -66,70 +66,112 @@ class ExamController {
   }
 
   /**
-   * Create an exam for a user's organization and link project to organization
-   * Required body: { userOrganisationId, projectId }
-   * - Ensures a CorporateProject document exists linking organization to project
-   * - Creates an Exam for the given project (no usager dependency)
+   * Create an exam (group or individual)
+   *
+   * MODE 1 - GROUP EXAM: { userOrganisationId, projectId }
+   * - Finds the CorporateProject linking organization to project
+   * - Creates a group exam (parentExamId = null)
+   *
+   * MODE 2 - INDIVIDUAL EXAM: { corporateProjectId, parentExamId }
+   * - Uses the provided CorporateProject directly
+   * - Creates an individual exam linked to parent group exam
    */
   async createExamForUserOrganisation(req, res) {
     try {
-      const { userOrganisationId, projectId, aim, amount } = req.body;
+      const {
+        userOrganisationId,
+        projectId,
+        corporateProjectId,
+        parentExamId,
+        aim,
+        amount,
+      } = req.body;
 
-      if (!userOrganisationId || !projectId) {
+      let finalCorporateProjectId;
+
+      // MODE 1: Group exam creation (userOrganisationId + projectId)
+      if (userOrganisationId && projectId) {
+        // Validate user-organization link
+        const userOrg = await UserOrganisation.findById(
+          userOrganisationId
+        ).lean();
+        if (!userOrg) {
+          return res.status(404).json({
+            success: false,
+            message: "UserOrganisation not found",
+          });
+        }
+
+        // Ensure the project exists
+        const project = await Project.findById(projectId).lean();
+        if (!project) {
+          return res.status(404).json({
+            success: false,
+            message: "Project not found",
+          });
+        }
+
+        // Find CorporateProject that links this userOrganisation and project
+        const corporateProject = await CorporateProject.findOne({
+          userOrganisationId: userOrganisationId,
+          projectId: projectId,
+        });
+
+        if (!corporateProject) {
+          return res.status(404).json({
+            success: false,
+            message:
+              "No CorporateProject found linking this UserOrganisation and Project",
+          });
+        }
+
+        finalCorporateProjectId = corporateProject._id;
+      }
+      // MODE 2: Individual exam creation (corporateProjectId + parentExamId)
+      else if (corporateProjectId && parentExamId) {
+        finalCorporateProjectId = corporateProjectId;
+      } else {
         return res.status(400).json({
           success: false,
-          message: "userOrganisationId and projectId are required",
-        });
-      }
-
-      // Validate user-organization link
-      const userOrg = await UserOrganisation.findById(
-        userOrganisationId
-      ).lean();
-      if (!userOrg) {
-        return res
-          .status(404)
-          .json({ success: false, message: "UserOrganisation not found" });
-      }
-
-      // Ensure the project exists
-      const project = await Project.findById(projectId).lean();
-      if (!project) {
-        return res
-          .status(404)
-          .json({ success: false, message: "Project not found" });
-      }
-
-      const organizationId = userOrg.organisation_id;
-
-      // Find CorporateProject that links this userOrganisation and project
-      let corporateProject = await CorporateProject.findOne({
-        userOrganisationId: userOrganisationId,
-        projectId: projectId,
-      });
-
-      if (!corporateProject) {
-        return res.status(404).json({
-          success: false,
           message:
-            "No CorporateProject found linking this UserOrganisation and Project",
+            "Either (userOrganisationId + projectId) or (corporateProjectId + parentExamId) must be provided",
         });
       }
 
-      // Create the exam using only the CorporateProject ID
+      // Create the exam
       const examPayload = {
-        corporateProjectId: corporateProject._id,
+        corporateProjectId: finalCorporateProjectId,
       };
+
+      // Add parentExamId if provided (individual exam)
+      if (parentExamId) {
+        examPayload.parentExamId = parentExamId;
+      }
+
+      // Add optional fields
       if (aim) examPayload.aim = aim;
       if (amount) examPayload.amount = amount;
 
       const createdExam = await ExamService.createExam(examPayload);
 
-      return res.status(201).json({
+      // Build response based on mode
+      const response = {
         success: true,
+        message: parentExamId
+          ? "Individual exam created successfully"
+          : "Group exam created successfully",
         exam: createdExam,
-        corporateProject,
-      });
+      };
+
+      // Add CorporateProject info for group exams
+      if (userOrganisationId && projectId) {
+        const corporateProject = await CorporateProject.findById(
+          finalCorporateProjectId
+        );
+        response.corporateProject = corporateProject;
+      }
+
+      return res.status(201).json(response);
     } catch (error) {
       logger.error("Error in createExamForUserOrganisation controller:", error);
       if (error instanceof CustomError) {
@@ -913,60 +955,6 @@ class ExamController {
   // ===================================================================
   // INDIVIDUAL / GROUP EVALUATION ENDPOINTS
   // ===================================================================
-
-  /**
-   * Create an individual evaluation exam linked to a group exam
-   *
-   * @route POST /exam/individual
-   * @body {string} corporateProjectId - CorporateProject ID of the member
-   * @body {string} parentExamId - ID of the group exam (parent)
-   */
-  async createIndividualExam(req, res) {
-    try {
-      const { corporateProjectId, parentExamId } = req.body;
-
-      if (!corporateProjectId || !parentExamId) {
-        return res.status(400).json({
-          success: false,
-          message: "corporateProjectId and parentExamId are required",
-        });
-      }
-
-      // Validate ObjectIds
-      if (
-        !mongoose.Types.ObjectId.isValid(corporateProjectId) ||
-        !mongoose.Types.ObjectId.isValid(parentExamId)
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid corporateProjectId or parentExamId format",
-        });
-      }
-
-      // Create the individual exam (validation is done in the service)
-      const examPayload = {
-        corporateProjectId,
-        parentExamId,
-      };
-
-      const createdExam = await ExamService.createExam(examPayload);
-
-      return res.status(201).json({
-        success: true,
-        message: "Individual exam created successfully",
-        exam: createdExam,
-      });
-    } catch (error) {
-      logger.error("Error in createIndividualExam controller:", error);
-      if (error instanceof CustomError) {
-        return res.status(error.status).json({
-          code: error.code,
-          message: error.getMessage(req.lang || "en"),
-        });
-      }
-      throw new GeneralInternalServerError();
-    }
-  }
 
   /**
    * Get all individual exams for a group exam

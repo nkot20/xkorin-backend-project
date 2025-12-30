@@ -11,13 +11,28 @@ const examController = require("../../../controllers/exam.controller");
 const authenticateKeycloak = require("../../../middlewares/keycloakAuth.middleware");
 
 router.use(authenticateKeycloak);
+
+// Schema for creating an exam (group or individual)
+// Two modes supported:
+// 1. GROUP EXAM: userOrganisationId + projectId (parentExamId absent)
+// 2. INDIVIDUAL EXAM: corporateProjectId + parentExamId
 const examCreateSchema = Joi.object({
-  userOrganisationId: Joi.string().length(24).required(),
-  projectId: Joi.string().length(24).required(),
+  // Mode 1: Group exam creation
+  userOrganisationId: Joi.string().length(24),
+  projectId: Joi.string().length(24),
+  
+  // Mode 2: Individual exam creation
+  corporateProjectId: Joi.string().length(24),
+  parentExamId: Joi.string().length(24),
+  
   // Optional extra fields
   aim: Joi.string().optional(),
   amount: Joi.number().optional(),
-}).unknown(false);
+})
+  .or('userOrganisationId', 'corporateProjectId') // At least one mode must be provided
+  .with('userOrganisationId', 'projectId') // If userOrganisationId, projectId is required
+  .with('corporateProjectId', 'parentExamId') // If corporateProjectId, parentExamId is required
+  .unknown(false);
 
 /**
  * @route POST /create
@@ -29,32 +44,59 @@ const examCreateSchema = Joi.object({
  * @swagger
  * /front-office/exam/create:
  *   post:
- *     summary: Create an exam using existing CorporateProject link
- *     description: Creates an exam by finding the CorporateProject that links the given UserOrganisation and Project, then using that CorporateProject ID in the exam
+ *     summary: Create an exam (group or individual)
+ *     description: |
+ *       Creates an exam using one of two modes:
+ *       
+ *       **MODE 1 - GROUP EXAM**: Provide userOrganisationId + projectId
+ *       - Finds the CorporateProject linking the organisation to the project
+ *       - Creates a group exam (parentExamId = null)
+ *       
+ *       **MODE 2 - INDIVIDUAL EXAM**: Provide corporateProjectId + parentExamId
+ *       - Uses the provided CorporateProject directly
+ *       - Creates an individual exam linked to the parent group exam
  *     tags: [Exam]
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
  *           schema:
- *             type: object
- *             required: [userOrganisationId, projectId]
- *             properties:
- *               userOrganisationId:
- *                 type: string
- *                 description: ID of UserOrganisation document
- *               projectId:
- *                 type: string
- *                 description: ID of Project document
- *               aim:
- *                 type: string
- *                 description: Optional exam aim/objective
- *               amount:
- *                 type: number
- *                 description: Optional exam amount
+ *             oneOf:
+ *               - type: object
+ *                 title: Group Exam Mode
+ *                 required: [userOrganisationId, projectId]
+ *                 properties:
+ *                   userOrganisationId:
+ *                     type: string
+ *                     description: ID of UserOrganisation document
+ *                   projectId:
+ *                     type: string
+ *                     description: ID of Project document
+ *                   aim:
+ *                     type: string
+ *                     description: Optional exam aim/objective
+ *                   amount:
+ *                     type: number
+ *                     description: Optional exam amount
+ *               - type: object
+ *                 title: Individual Exam Mode
+ *                 required: [corporateProjectId, parentExamId]
+ *                 properties:
+ *                   corporateProjectId:
+ *                     type: string
+ *                     description: ID of CorporateProject for the member
+ *                   parentExamId:
+ *                     type: string
+ *                     description: ID of the parent group exam
+ *                   aim:
+ *                     type: string
+ *                     description: Optional exam aim/objective
+ *                   amount:
+ *                     type: number
+ *                     description: Optional exam amount
  *     responses:
  *       201:
- *         description: Exam created successfully using CorporateProject link
+ *         description: Exam created successfully
  *         content:
  *           application/json:
  *             schema:
@@ -62,6 +104,9 @@ const examCreateSchema = Joi.object({
  *               properties:
  *                 success:
  *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                   example: "Group exam created successfully"
  *                 exam:
  *                   type: object
  *                   properties:
@@ -69,7 +114,9 @@ const examCreateSchema = Joi.object({
  *                       type: string
  *                     corporateProjectId:
  *                       type: string
- *                       description: ID of the CorporateProject linking UserOrganisation and Project
+ *                     parentExamId:
+ *                       type: string
+ *                       nullable: true
  *                     status:
  *                       type: string
  *                       enum: [todo, "in progress", completed]
@@ -77,32 +124,20 @@ const examCreateSchema = Joi.object({
  *                       type: boolean
  *                     score:
  *                       type: number
- *                     aim:
- *                       type: string
- *                     amount:
- *                       type: number
+ *                       nullable: true
  *                     createdAt:
  *                       type: string
  *                       format: date-time
  *                 corporateProject:
  *                   type: object
- *                   properties:
- *                     _id:
- *                       type: string
- *                     userOrganisationId:
- *                       type: array
- *                       items:
- *                         type: string
- *                     projectId:
- *                       type: array
- *                       items:
- *                         type: string
- *                     isOwner:
- *                       type: boolean
+ *                   description: Only returned for group exam mode
+ *                   nullable: true
  *       400:
  *         description: Missing or invalid parameters
  *       404:
- *         description: UserOrganisation, Project, or CorporateProject link not found
+ *         description: UserOrganisation, Project, CorporateProject not found, or Parent exam not found
+ *       409:
+ *         description: Individual exam already exists for this member
  *       500:
  *         description: Internal server error
  */
@@ -942,60 +977,6 @@ router.get(
 // INDIVIDUAL / GROUP EVALUATION ROUTES
 // ===================================================================
 
-/**
- * @swagger
- * /front-office/exam/individual:
- *   post:
- *     summary: Create an individual evaluation exam linked to a group exam
- *     description: Creates an individual member evaluation that is linked to a parent group exam. The score of the group exam is automatically recalculated as the average of all individual exams.
- *     tags: [Exam - Individual Evaluation]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [corporateProjectId, parentExamId]
- *             properties:
- *               corporateProjectId:
- *                 type: string
- *                 description: CorporateProject ID of the member creating the individual evaluation
- *               parentExamId:
- *                 type: string
- *                 description: ID of the group exam (parent) this individual exam is linked to
- *     responses:
- *       201:
- *         description: Individual exam created successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 message:
- *                   type: string
- *                 exam:
- *                   type: object
- *                   properties:
- *                     _id:
- *                       type: string
- *                     corporateProjectId:
- *                       type: string
- *                     parentExamId:
- *                       type: string
- *                     status:
- *                       type: string
- *                     score:
- *                       type: number
- *       400:
- *         description: Invalid parameters or validation error
- *       404:
- *         description: Parent exam or CorporateProject not found
- *       409:
- *         description: Individual exam already exists for this member
- */
-router.post("/individual", asyncHandler(examController.createIndividualExam));
 
 /**
  * @swagger
