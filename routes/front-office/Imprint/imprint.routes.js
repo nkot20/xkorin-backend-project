@@ -5,7 +5,7 @@ const ImprintRepository = require("../../../repositories/ImprintRepository");
 const logger = require("../../../logger");
 const asyncHandler = require("../../../middlewares/asyncHandler");
 const imprintController = require("../../../controllers/imprint.controller");
-const imprintCrudController= require("../../../controllers/ImprintCrudController")
+const imprintCrudController = require("../../../controllers/ImprintCrudController")
 /**
  * @swagger
  * /xkorin/api/v1/front-office/imprint/variable-questions/{profilId}/{imprintId}:
@@ -927,6 +927,272 @@ router.get(
 router.get(
   "/program/:programId/project/:projectId/team-certificates",
   asyncHandler(imprintController.downloadTeamCertificates)
+);
+
+/**
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/program/{programId}/project/{projectId}/imprint/{imprintId}/certificate:
+ *   get:
+ *     summary: Download imprint certificate for one project (group exam)
+ *     description: |
+ *       Generates a certificate for a specific imprint of a project (group exam) in a program.
+ *       The certificate shows the average score from all team members' individual evaluations
+ *       for this specific imprint. Uses ImprintExam parent score.
+ *     tags: [Program Imprint Certificates]
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the program
+ *         example: "69523dd70b7170fa6a413ecf"
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the project
+ *         example: "69531f3be5dc0e6b5d62b082"
+ *       - in: path
+ *         name: imprintId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the imprint (e.g., well-being, governance)
+ *         example: "663a05d5c986d59858066ea9"
+ *     responses:
+ *       200:
+ *         description: Imprint certificate PDF file
+ *         content:
+ *           application/pdf:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *       404:
+ *         description: Project, imprint or program not found
+ */
+router.get(
+  "/program/:programId/project/:projectId/imprint/:imprintId/certificate",
+  asyncHandler(imprintController.downloadProjectImprintCertificate)
+);
+
+/**
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/program/{programId}/project/{projectId}/imprint/{imprintId}/team-certificates:
+ *   get:
+ *     summary: Download imprint certificates for all team members of a project (ZIP)
+ *     description: |
+ *       Generates a ZIP file containing individual imprint certificates for all team members
+ *       who have completed their evaluation for the specified imprint.
+ *       Each certificate shows the member's individual score for this specific imprint.
+ *     tags: [Program Imprint Certificates]
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the program
+ *         example: "69523dd70b7170fa6a413ecf"
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the project
+ *         example: "69531f3be5dc0e6b5d62b082"
+ *       - in: path
+ *         name: imprintId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the imprint
+ *         example: "663a05d5c986d59858066ea9"
+ *     responses:
+ *       200:
+ *         description: ZIP file with all team member imprint certificates
+ *         content:
+ *           application/zip:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *       404:
+ *         description: Project, imprint or no completed evaluations found
+ */
+router.get(
+  "/program/:programId/project/:projectId/imprint/:imprintId/team-certificates",
+  asyncHandler(imprintController.downloadTeamImprintCertificates)
+);
+
+/**
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/program/{programId}/project/{projectId}/member/{memberId}/imprint/{imprintId}/certificate:
+ *   get:
+ *     summary: Download imprint certificate for a specific team member
+ *     description: |
+ *       Generates an imprint certificate for a specific team member in a project.
+ *       The certificate shows the member's individual score for the specified imprint.
+ *     tags: [Program Imprint Certificates]
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the program
+ *         example: "69523dd70b7170fa6a413ecf"
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the project
+ *         example: "69531f3be5dc0e6b5d62b082"
+ *       - in: path
+ *         name: memberId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the team member (User ID or UserOrganisation ID)
+ *         example: "6753abc123def456789abcde"
+ *       - in: path
+ *         name: imprintId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the imprint
+ *         example: "663a05d5c986d59858066ea9"
+ *     responses:
+ *       200:
+ *         description: Member imprint certificate PDF file
+ *         content:
+ *           application/pdf:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *       404:
+ *         description: Member, project, imprint or program not found
+ */
+router.get(
+  "/program/:programId/project/:projectId/member/:memberId/imprint/:imprintId/certificate",
+  asyncHandler(imprintController.downloadMemberImprintCertificate)
+);
+
+/**
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/program/{programId}/project/{projectId}/imprint-certificates/all:
+ *   get:
+ *     summary: Download all imprint certificates for a project (ZIP)
+ *     description: |
+ *       Generates a ZIP file containing certificates for all imprints of a project.
+ *       Each certificate shows the average score from all team members for that imprint.
+ *       Uses ImprintExam parent scores.
+ *     tags: [Program Imprint Certificates]
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the program
+ *         example: "69523dd70b7170fa6a413ecf"
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the project
+ *         example: "69531f3be5dc0e6b5d62b082"
+ *     responses:
+ *       200:
+ *         description: ZIP file with all imprint certificates
+ *         content:
+ *           application/zip:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *       404:
+ *         description: Project or program not found, or no imprint scores available
+ */
+router.get(
+  "/program/:programId/project/:projectId/imprint-certificates/all",
+  asyncHandler(imprintController.downloadAllProjectImprintCertificates)
+);
+
+/**
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/project/{projectId}/imprint/{imprintId}/group-certificate:
+ *   get:
+ *     summary: Download imprint certificate for a project group (without program context)
+ *     description: |
+ *       Generates a certificate for a specific imprint of a project group without requiring a program.
+ *       The certificate shows the average score from all team members' individual evaluations
+ *       for this specific imprint. Uses ImprintExam parent score.
+ *     tags: [Group Imprint Certificates]
+ *     parameters:
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the project
+ *         example: "69531f3be5dc0e6b5d62b082"
+ *       - in: path
+ *         name: imprintId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the imprint (e.g., well-being, governance)
+ *         example: "663a05d5c986d59858066ea9"
+ *     responses:
+ *       200:
+ *         description: Group imprint certificate PDF file
+ *         content:
+ *           application/pdf:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *       404:
+ *         description: Project or imprint not found, or no team evaluations completed
+ */
+router.get(
+  "/project/:projectId/imprint/:imprintId/group-certificate",
+  asyncHandler(imprintController.downloadGroupImprintCertificate)
+);
+
+/**
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/project/{projectId}/imprint-certificates/all:
+ *   get:
+ *     summary: Download all imprint certificates for a project group (ZIP, without program context)
+ *     description: |
+ *       Generates a ZIP file containing certificates for all imprints of a project group.
+ *       Each certificate shows the average score from all team members for that imprint.
+ *       Uses ImprintExam parent scores. Does not require a program context.
+ *     tags: [Group Imprint Certificates]
+ *     parameters:
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the project
+ *         example: "69531f3be5dc0e6b5d62b082"
+ *     responses:
+ *       200:
+ *         description: ZIP file with all group imprint certificates
+ *         content:
+ *           application/zip:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *       404:
+ *         description: Project not found, or no imprint scores available
+ */
+router.get(
+  "/project/:projectId/imprint-certificates/all",
+  asyncHandler(imprintController.downloadAllGroupImprintCertificates)
 );
 
 module.exports = router;
