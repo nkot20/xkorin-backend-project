@@ -1,6 +1,3 @@
-main:
-
-
 stages:
   - code_quality
   - build
