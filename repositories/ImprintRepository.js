@@ -471,7 +471,7 @@ class ImprintRepository {
           },
           examId,
           imprint.name
-        ).then(() => {});
+        ).then(() => { });
       }
 
       return {
@@ -1497,12 +1497,12 @@ class ImprintRepository {
                   points: value,
                   qrcode: Helper.imageFileToBase64(
                     "./public/qrcode/" +
-                      imprint.name +
-                      "_" +
-                      examId +
-                      "_" +
-                      person._id +
-                      ".png"
+                    imprint.name +
+                    "_" +
+                    examId +
+                    "_" +
+                    person._id +
+                    ".png"
                   ),
                   logoentetegauche: institution.customization.logo,
                   logoentetedroit: Helper.imageFileToBase64(
@@ -2152,7 +2152,7 @@ class ImprintRepository {
         if (
           !projectExamMap.has(projectId) ||
           new Date(exam.createdAt) >
-            new Date(projectExamMap.get(projectId).createdAt)
+          new Date(projectExamMap.get(projectId).createdAt)
         ) {
           projectExamMap.set(projectId, exam);
         }
@@ -2258,8 +2258,7 @@ class ImprintRepository {
       }
 
       logger.info(
-        `Built importance dictionary for ${
-          Object.keys(importances).length
+        `Built importance dictionary for ${Object.keys(importances).length
         } variables`
       );
 
@@ -2293,8 +2292,7 @@ class ImprintRepository {
       const { importances } = await this.calculatePopulationImprint();
 
       logger.info(
-        `Got importance dictionary with ${
-          Object.keys(importances).length
+        `Got importance dictionary with ${Object.keys(importances).length
         } variables`
       );
 
@@ -2880,10 +2878,9 @@ class ImprintRepository {
                     });
 
                   logger.info(
-                    `Participant found for email notification: ${
-                      participant
-                        ? `${participant._id} (${participant.status})`
-                        : "not found"
+                    `Participant found for email notification: ${participant
+                      ? `${participant._id} (${participant.status})`
+                      : "not found"
                     }`
                   );
 
@@ -2926,9 +2923,8 @@ class ImprintRepository {
                 }
               } else {
                 logger.warn(
-                  `Exam user data incomplete: examWithUser=${!!examWithUser}, corporateProjectId=${!!examWithUser?.corporateProjectId}, userOrganisationId length=${
-                    examWithUser?.corporateProjectId?.userOrganisationId
-                      ?.length || 0
+                  `Exam user data incomplete: examWithUser=${!!examWithUser}, corporateProjectId=${!!examWithUser?.corporateProjectId}, userOrganisationId length=${examWithUser?.corporateProjectId?.userOrganisationId
+                    ?.length || 0
                   }`
                 );
               }
@@ -3415,8 +3411,7 @@ class ImprintRepository {
       const importances = customImportances;
 
       logger.info(
-        `Got importance dictionary with ${
-          Object.keys(importances).length
+        `Got importance dictionary with ${Object.keys(importances).length
         } variables`
       );
 
@@ -3678,8 +3673,7 @@ class ImprintRepository {
       const allExamIds = allExams.map((exam) => exam._id);
 
       logger.info(
-        `Using ${allExams.length} exam(s) for global population calculation ${
-          isBootstrap ? "(bootstrap mode)" : ""
+        `Using ${allExams.length} exam(s) for global population calculation ${isBootstrap ? "(bootstrap mode)" : ""
         }`
       );
 
@@ -3922,8 +3916,7 @@ class ImprintRepository {
       const allExamIds = allExams.map((exam) => exam._id);
 
       logger.info(
-        `Using ${allExams.length} exam(s) for global population calculation ${
-          isBootstrap ? "(bootstrap mode)" : ""
+        `Using ${allExams.length} exam(s) for global population calculation ${isBootstrap ? "(bootstrap mode)" : ""
         }`
       );
 
@@ -4116,8 +4109,7 @@ class ImprintRepository {
       const allExamIds = allExams.map((exam) => exam._id);
 
       logger.info(
-        `Using ${allExams.length} exam(s) for population calculation ${
-          isBootstrap ? "(bootstrap mode)" : ""
+        `Using ${allExams.length} exam(s) for population calculation ${isBootstrap ? "(bootstrap mode)" : ""
         }`
       );
 
@@ -4213,8 +4205,7 @@ class ImprintRepository {
       }
 
       logger.info(
-        `Built importance dictionary with ${
-          Object.keys(populationImportances).length
+        `Built importance dictionary with ${Object.keys(populationImportances).length
         } variables`
       );
 
@@ -4254,7 +4245,7 @@ class ImprintRepository {
    * @param {String} isoCode - Language ISO code
    * @returns {Promise<String>} Path to the generated PDF file
    */
-  async generateImprintCertificate(examId, imprintId, isoCode) {
+  async generateImprintCertificate(examId, imprintId, isoCode, precomputedScore = null) {
     try {
       // Load the new certificate template
       const templateNewCertificate = fs.readFileSync(
@@ -4301,8 +4292,15 @@ class ImprintRepository {
         throw new Error(`User not found for exam: ${examId}`);
       }
 
-      // Calculate the imprint score
-      const score = await this.calculateImprintValue(imprintId, examId);
+      // Use precomputed score from ImprintExam if provided, otherwise calculate
+      let score;
+      if (precomputedScore !== null && precomputedScore !== undefined) {
+        score = precomputedScore;
+        logger.info(`Using precomputed score from ImprintExam: ${score}`);
+      } else {
+        score = await this.calculateImprintValue(imprintId, examId);
+        logger.info(`Calculated score: ${score}`);
+      }
 
       // determine category based on score
       const category = this.determineCategory(score);
@@ -4553,8 +4551,8 @@ class ImprintRepository {
         decisionText: programId ? "Given the decision of" : null,
         decisionDate: programId
           ? Helper.formatDate(
-              new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
-            )
+            new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
+          )
           : null, // 2 days after evaluation
         expirationDate: Helper.formatDate(expirationDate),
         verificationCode: verificationCode,
@@ -4766,7 +4764,7 @@ class ImprintRepository {
    * Generates a certificate for a specific imprint using program information
    * @param {String} examId - Exam ID
    * @param {String} imprintId - Specific imprint ID
-   * @param {String} isoCode - Language ISO code (default: 'fr')
+   * @param {String} isoCode - Language ISO code (default: 'en')
    * @returns {Promise<String>} Path to the generated PDF file
    *
    * Note: This function only generates the PDF file and does not display it directly.
@@ -4774,7 +4772,8 @@ class ImprintRepository {
   async generateImprintCertificateFromProgram(
     examId,
     imprintId,
-    isoCode = "fr"
+    isoCode = "en",
+    precomputedScore = null
   ) {
     try {
       // Load the HTML template for the certificate
@@ -4840,8 +4839,15 @@ class ImprintRepository {
         throw new Error(`User not found for exam: ${examId}`);
       }
 
-      // Calculate the imprint score
-      const score = await this.calculateImprintValue(imprintId, examId);
+      // Use precomputed score from ImprintExam if provided, otherwise calculate
+      let score;
+      if (precomputedScore !== null && precomputedScore !== undefined) {
+        score = precomputedScore;
+        logger.info(`Using precomputed score from ImprintExam: ${score}`);
+      } else {
+        score = await this.calculateImprintValue(imprintId, examId);
+        logger.info(`Calculated score: ${score}`);
+      }
 
       // Determine the category based on the score
       const category = this.determineCategory(score);
@@ -4987,7 +4993,27 @@ class ImprintRepository {
         },
       };
 
-      const lang = translations[isoCode] || translations["fr"];
+      const lang = translations[isoCode] || translations["en"];
+
+      // Extract the imprint name based on the language (isoCode)
+      let imprintName = imprint.name;
+      if (typeof imprintName === "object" && imprintName !== null) {
+        imprintName =
+          imprintName[isoCode] ||
+          imprintName.en ||
+          imprintName.fr ||
+          "Imprint Not Available";
+      }
+
+      // Extract the imprint description based on the language (isoCode)
+      let imprintDescription = imprint.description;
+      if (typeof imprintDescription === "object" && imprintDescription !== null) {
+        imprintDescription =
+          imprintDescription[isoCode] ||
+          imprintDescription.en ||
+          imprintDescription.fr ||
+          "";
+      }
 
       // Prepare data for the template
       const certificateData = {
@@ -5000,7 +5026,8 @@ class ImprintRepository {
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
         recipientName: user?.name || "Name not available",
-        imprintName: imprint.name || "Imprint Not Available",
+        imprintName: imprintName,
+        description: imprintDescription,
         imprintType: imprint.type || "",
         category: category.toUpperCase(), // EXPLORER, BRONZE, SILVER, etc.
         score: score.toFixed(0),
@@ -5168,7 +5195,7 @@ class ImprintRepository {
   async generateIndexCertificateFromProgram(
     examId,
     programId = null,
-    isoCode = "fr"
+    isoCode = "en"
   ) {
     try {
       // Load the QR code library
@@ -5202,8 +5229,7 @@ class ImprintRepository {
           exam.corporateProjectId
         );
         logger.info(
-          `CorporateProject lookup result: ${
-            corporateProject ? corporateProject._id : "not found"
+          `CorporateProject lookup result: ${corporateProject ? corporateProject._id : "not found"
           }`
         );
 
@@ -5217,8 +5243,7 @@ class ImprintRepository {
               corporateProject.userOrganisationId[0]
             );
             logger.info(
-              `UserOrganisation lookup result: ${
-                userOrganisation ? userOrganisation._id : "not found"
+              `UserOrganisation lookup result: ${userOrganisation ? userOrganisation._id : "not found"
               }`
             );
           }
@@ -5239,16 +5264,14 @@ class ImprintRepository {
                 projectId: project._id,
               });
               logger.info(
-                `ProgramProject lookup result: ${
-                  programProject ? programProject._id : "not found"
+                `ProgramProject lookup result: ${programProject ? programProject._id : "not found"
                 }`
               );
 
               if (programProject) {
                 program = await Program.findById(programProject.programId);
                 logger.info(
-                  `Program lookup result: ${
-                    program ? program._id : "not found"
+                  `Program lookup result: ${program ? program._id : "not found"
                   }`
                 );
               }
@@ -5278,8 +5301,8 @@ class ImprintRepository {
       const programName = program
         ? program.name
         : isoCode === "en"
-        ? "Default Program"
-        : "Programme par défaut";
+          ? "Default Program"
+          : "Programme par défaut";
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}`
@@ -5544,9 +5567,8 @@ class ImprintRepository {
         project: projectName,
         isAudited: isAudited,
         auditedDate: auditedDate,
-        verifyUrl: `${
-          process.env.FRONTEND_URL || "https://xkorin.com"
-        }/verify/${verificationCode}`,
+        verifyUrl: `${process.env.FRONTEND_URL || "https://xkorin.com"
+          }/verify/${verificationCode}`,
       };
 
       // Generate the QR code in base64
@@ -5854,8 +5876,7 @@ class ImprintRepository {
           exam.corporateProjectId
         );
         logger.info(
-          `CorporateProject lookup result: ${
-            corporateProject ? corporateProject._id : "not found"
+          `CorporateProject lookup result: ${corporateProject ? corporateProject._id : "not found"
           }`
         );
 
@@ -5869,8 +5890,7 @@ class ImprintRepository {
               corporateProject.userOrganisationId[0]
             );
             logger.info(
-              `UserOrganisation lookup result: ${
-                userOrganisation ? userOrganisation._id : "not found"
+              `UserOrganisation lookup result: ${userOrganisation ? userOrganisation._id : "not found"
               }`
             );
           }
@@ -5894,8 +5914,7 @@ class ImprintRepository {
               if (programProject) {
                 program = await Program.findById(programProject.programId);
                 logger.info(
-                  `Program lookup result: ${
-                    program ? program._id : "not found"
+                  `Program lookup result: ${program ? program._id : "not found"
                   }`
                 );
               }
@@ -5908,13 +5927,13 @@ class ImprintRepository {
       const projectName = project
         ? project.title
         : isoCode === "en"
-        ? `Project ${examId}`
-        : `Projet ${examId}`;
+          ? `Project ${examId}`
+          : `Projet ${examId}`;
       const programName = program
         ? program.name
         : isoCode === "en"
-        ? "Individual Assessment"
-        : "Évaluation individuelle";
+          ? "Individual Assessment"
+          : "Évaluation individuelle";
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}, Imprint: ${imprint.name}`
@@ -5934,7 +5953,8 @@ class ImprintRepository {
       const imprintScore = await this.calculateImprintValue(imprintId, examId);
 
       // Determine the category based on the imprint score
-      const category = this.determineCategory(imprintScore);
+      // Use determineGlobalIndexCategory which returns an object with name and description
+      const category = this.determineGlobalIndexCategory(imprintScore, isoCode);
 
       // Create a mock index data structure for this specific imprint
       const indexData = {
@@ -6070,12 +6090,22 @@ class ImprintRepository {
       }
 
       // Get coordinator from ProgIntActors for generateImprintIndexCertificate
+      let coordinatorName = "";
       if (program) {
         const coordinator = await ProgIntActors.findOne({
           ProgramId: program._id,
           role: "COORDINATOR",
           status: "active",
         }).populate("UserOrganisationId");
+
+        // Get coordinator name from UserOrganisation
+        if (coordinator && coordinator.UserOrganisationId) {
+          const userOrg = coordinator.UserOrganisationId;
+          const coordinatorUser = await User.findById(userOrg.user_id);
+          if (coordinatorUser) {
+            coordinatorName = coordinatorUser.name || "";
+          }
+        }
 
         // Use the coordinator's signature if available
         if (
@@ -6151,9 +6181,8 @@ class ImprintRepository {
         recipient: user?.name || "Name not available",
         imprint: imprint.name,
         project: projectName,
-        verifyUrl: `${
-          process.env.FRONTEND_URL || "https://xkorin.com"
-        }/verify/${verificationCode}`,
+        verifyUrl: `${process.env.FRONTEND_URL || "https://xkorin.com"
+          }/verify/${verificationCode}`,
       };
 
       // Generate the QR code in base64
@@ -6462,8 +6491,7 @@ class ImprintRepository {
           exam.corporateProjectId
         );
         logger.info(
-          `CorporateProject lookup result: ${
-            corporateProject ? corporateProject._id : "not found"
+          `CorporateProject lookup result: ${corporateProject ? corporateProject._id : "not found"
           }`
         );
 
@@ -6477,8 +6505,7 @@ class ImprintRepository {
               corporateProject.userOrganisationId[0]
             );
             logger.info(
-              `UserOrganisation lookup result: ${
-                userOrganisation ? userOrganisation._id : "not found"
+              `UserOrganisation lookup result: ${userOrganisation ? userOrganisation._id : "not found"
               }`
             );
           }
@@ -6502,8 +6529,7 @@ class ImprintRepository {
               if (programProject) {
                 program = await Program.findById(programProject.programId);
                 logger.info(
-                  `Program lookup result: ${
-                    program ? program._id : "not found"
+                  `Program lookup result: ${program ? program._id : "not found"
                   }`
                 );
               }
@@ -6516,13 +6542,13 @@ class ImprintRepository {
       const projectName = project
         ? project.title
         : isoCode === "en"
-        ? `Assessment ${examId}`
-        : `Évaluation ${examId}`;
+          ? `Assessment ${examId}`
+          : `Évaluation ${examId}`;
       const programName = program
         ? program.name
         : isoCode === "en"
-        ? "Global Assessment"
-        : "Évaluation globale";
+          ? "Global Assessment"
+          : "Évaluation globale";
 
       logger.info(
         `Final values - Project: ${projectName}, Program: ${programName}`
@@ -6759,9 +6785,8 @@ class ImprintRepository {
         project: projectName,
         isAudited: isAudited,
         auditedDate: auditedDate,
-        verifyUrl: `${
-          process.env.FRONTEND_URL || "https://xkorin.com"
-        }/verify/${verificationCode}`,
+        verifyUrl: `${process.env.FRONTEND_URL || "https://xkorin.com"
+          }/verify/${verificationCode}`,
       };
 
       // Generate the QR code in base64

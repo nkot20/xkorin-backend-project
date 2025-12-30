@@ -207,10 +207,10 @@ class AnswerService {
    * Checks if all questions for an imprint are answered
    * @param {string} examId - ID of the exam to verify
    * @param {string} imprintId - ID of the imprint to verify
-   * @param {string} [isoCode="fr"] - ISO language code
+   * @param {string} [isoCode="en"] - ISO language code
    * @returns {Promise<boolean>} True if all questions have been answered, false otherwise
    */
-  async checkImprintCompletion(examId, imprintId, isoCode = "fr") {
+  async checkImprintCompletion(examId, imprintId, isoCode = "en") {
     try {
       logger.info(`[DEBUG] checkImprintCompletion called for exam ${examId}, imprint ${imprintId}`);
 
@@ -304,11 +304,11 @@ class AnswerService {
   /**
    * Checks if an exam is complete based on answered questions
    * @param {string} examId - ID of the exam to check
-   * @param {string} [isoCode="fr"] - Language ISO code
+   * @param {string} [isoCode="en"] - Language ISO code
    * @throws {ExamNotFoundError} If the exam is not found
    * @returns {Promise<boolean>} True if exam is complete, false otherwise
    */
-  async checkExamCompletion(examId, isoCode = "fr") {
+  async checkExamCompletion(examId, isoCode = "en") {
     try {
       logger.info(`[DEBUG] checkExamCompletion called for exam ${examId}`);
 
@@ -477,10 +477,10 @@ class AnswerService {
   /**
    * Debug endpoint to analyze exam completion status
    * @param {string} examId - ID of the exam to debug
-   * @param {string} [isoCode="fr"] - Language ISO code
+   * @param {string} [isoCode="en"] - Language ISO code
    * @returns {Promise<Object>} Detailed completion status
    */
-  async debugExamCompletion(examId, isoCode = "fr") {
+  async debugExamCompletion(examId, isoCode = "en") {
     try {
       const result = {
         examId,

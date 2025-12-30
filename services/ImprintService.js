@@ -459,7 +459,7 @@ class ImprintService {
   async generateImprintCertificateFromProgram(
     examId,
     imprintId,
-    isoCode = "fr"
+    isoCode = "en"
   ) {
     try {
       return await ImprintRepository.generateImprintCertificateFromProgram(
@@ -486,7 +486,7 @@ class ImprintService {
   async generateIndexCertificateFromProgram(
     examId,
     programId = null,
-    isoCode = "fr"
+    isoCode = "en"
   ) {
     try {
       return await ImprintRepository.generateIndexCertificateFromProgram(
@@ -544,7 +544,7 @@ class ImprintService {
    * @param {String} isoCode - Language code (optional)
    * @returns {Promise<Object>} - Calculated imprint value and related data
    */
-  async calculatePopulationImprintForExam(imprintId, examId, isoCode = "fr") {
+  async calculatePopulationImprintForExam(imprintId, examId, isoCode = "en") {
     try {
       const result = await ImprintRepository.calculatePopulationImprintForExam(
         imprintId,
@@ -707,7 +707,7 @@ class ImprintService {
    * @param {String} isoCode - Language code
    * @returns {Promise<String>} Path to the generated PDF certificate
    */
-  async generateImprintIndexCertificate(examId, imprintId, isoCode = "fr") {
+  async generateImprintIndexCertificate(examId, imprintId, isoCode = "en") {
     try {
       const certificatePath =
         await ImprintRepository.generateImprintIndexCertificate(
@@ -737,7 +737,7 @@ class ImprintService {
    * @param {String} isoCode - Language code
    * @returns {Promise<String>} Path to the generated PDF certificate
    */
-  async generateIndexCertificateFromExam(examId, isoCode = "fr") {
+  async generateIndexCertificateFromExam(examId, isoCode = "en") {
     try {
       const certificatePath =
         await ImprintRepository.generateIndexCertificateFromExam(
@@ -1805,14 +1805,18 @@ class ImprintService {
         if (!updatedGroupImprintExam || updatedGroupImprintExam.score === null) {
           throw new Error('No imprint score available for this project. Team members need to complete evaluations first.');
         }
+        // Use the updated score
+        groupImprintExam.score = updatedGroupImprintExam.score;
       }
 
       // 5. Generate the certificate using the repository
+      // Use generateImprintCertificateFromProgram for program context
       logger.info(`Generating imprint certificate for group exam ${groupExam._id}, imprint ${imprintId}`);
-      const certificatePath = await ImprintRepository.generateImprintIndexCertificate(
+      const certificatePath = await ImprintRepository.generateImprintCertificateFromProgram(
         groupExam._id.toString(),
         imprintId,
-        isoCode
+        isoCode,
+        groupImprintExam.score  // Pass the precomputed score
       );
 
       logger.info(`Imprint certificate generated successfully at ${certificatePath}`);
@@ -1940,10 +1944,11 @@ class ImprintService {
 
       const certificatePromises = examsWithImprintScores.map(async ({ exam, imprintExam }) => {
         try {
-          const certificatePath = await ImprintRepository.generateImprintIndexCertificate(
+          const certificatePath = await ImprintRepository.generateImprintCertificateFromProgram(
             exam._id.toString(),
             imprintId,
-            isoCode
+            isoCode,
+            imprintExam.score  // Pass the precomputed score
           );
 
           // Get member name
@@ -2143,11 +2148,13 @@ class ImprintService {
       }
 
       // 6. Generate the certificate
+      // Use generateImprintCertificateFromProgram for program context
       logger.info(`Generating imprint certificate for member exam ${memberExam._id}, imprint ${imprintId}`);
-      const certificatePath = await ImprintRepository.generateImprintIndexCertificate(
+      const certificatePath = await ImprintRepository.generateImprintCertificateFromProgram(
         memberExam._id.toString(),
         imprintId,
-        isoCode
+        isoCode,
+        imprintExam.score  // Pass the precomputed score
       );
 
       logger.info(`Member imprint certificate generated successfully at ${certificatePath}`);
@@ -2248,10 +2255,11 @@ class ImprintService {
         try {
           const imprintId = groupImprintExam.imprintId.toString();
 
-          const certificatePath = await ImprintRepository.generateImprintIndexCertificate(
+          const certificatePath = await ImprintRepository.generateImprintCertificateFromProgram(
             groupExam._id.toString(),
             imprintId,
-            isoCode
+            isoCode,
+            groupImprintExam.score  // Pass the precomputed score
           );
 
           // Get imprint name for file naming
@@ -2393,11 +2401,13 @@ class ImprintService {
       logger.info(`Found group ImprintExam with score: ${groupImprintExam.score}`);
 
       // 3. Generate the certificate using the repository
+      // Use generateImprintCertificate with the precomputed score from ImprintExam
       logger.info(`Generating imprint certificate for group exam ${groupExam._id}, imprint ${imprintId}`);
-      const certificatePath = await ImprintRepository.generateImprintIndexCertificate(
+      const certificatePath = await ImprintRepository.generateImprintCertificate(
         groupExam._id.toString(),
         imprintId,
-        isoCode
+        isoCode,
+        groupImprintExam.score  // Pass the precomputed score
       );
 
       logger.info(`Group imprint certificate generated successfully at ${certificatePath}`);
@@ -2477,10 +2487,11 @@ class ImprintService {
         try {
           const imprintId = groupImprintExam.imprintId.toString();
 
-          const certificatePath = await ImprintRepository.generateImprintIndexCertificate(
+          const certificatePath = await ImprintRepository.generateImprintCertificate(
             groupExam._id.toString(),
             imprintId,
-            isoCode
+            isoCode,
+            groupImprintExam.score  // Pass the precomputed score
           );
 
           // Get imprint name for file naming
