@@ -92,7 +92,7 @@ class CategoryService {
           const doc = category.toObject ? category.toObject() : { ...category };
           const { fr, en, ...rest } = doc;
 
-          return isoCode === "fr"
+          return isoCode === "en"
             ? { ...rest, label: doc.label || fr || en || "" }
             : { ...rest, label: doc.label || en || fr || "" };
         })

@@ -127,7 +127,7 @@ class ImprintRepository {
     if (!obj) return obj;
 
     const { fr, en, ...rest } = obj; // Exclure fr et en
-    const label = isoCode === "fr" ? fr : en;
+    const label = isoCode === "en" ? fr : en;
 
     // Handle nested multilingual fields (e.g., objective: {fr: "...", en: "..."})
     const transformedRest = {};
@@ -338,7 +338,7 @@ class ImprintRepository {
 
   getVariableLabelByIsoCode(variable, isoCode) {
     if (!variable) return "";
-    if (isoCode === "fr" && variable.fr) {
+    if (isoCode === "en" && variable.fr) {
       return variable.fr;
     } else if (isoCode === "en" && variable.en) {
       return variable.en;
@@ -4243,9 +4243,11 @@ class ImprintRepository {
    * @param {String} examId - ID of the exam
    * @param {String} imprintId - ID of the specific imprint
    * @param {String} isoCode - Language ISO code
+   * @param {Number} precomputedScore - Optional precomputed score from ImprintExam
+   * @param {String} recipientName - Optional recipient name (for group certificates, use project name)
    * @returns {Promise<String>} Path to the generated PDF file
    */
-  async generateImprintCertificate(examId, imprintId, isoCode, precomputedScore = null) {
+  async generateImprintCertificate(examId, imprintId, isoCode, precomputedScore = null, recipientName = null) {
     try {
       // Load the new certificate template
       const templateNewCertificate = fs.readFileSync(
@@ -4522,6 +4524,32 @@ class ImprintRepository {
         }
       }
 
+      // Translations for certificate texts
+      const translations = {
+        fr: {
+          awarded_to: "EST DÉCERNÉ À",
+          validity: "VALIDITÉ",
+          verification_title: "Pour vérifier l'authenticité de cette notation",
+          technical_referent_title: "Référent technique",
+          coordinator_title: "Coordinateur Général",
+          evaluation_text: "Compte tenu de l'évaluation du",
+          decision_text: "Compte tenu de la décision du",
+          additional_info: "Des informations complémentaires concernant son champ d'application sont disponibles sur demande, conformément aux réglementations en vigueur sur la plateforme Xkorin.",
+        },
+        en: {
+          awarded_to: "AWARDED TO",
+          validity: "VALID UNTIL",
+          verification_title: "To verify the authenticity of this certificate",
+          technical_referent_title: "Technical referent",
+          coordinator_title: "General Coordinator",
+          evaluation_text: "Given the assessment of",
+          decision_text: "Given the decision of",
+          additional_info: "Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform.",
+        },
+      };
+
+      const lang = translations[isoCode] || translations["en"];
+
       // Prepare data for the template by combining template data with specific certificate data
       const certificateData = {
         ...templateData,
@@ -4535,20 +4563,22 @@ class ImprintRepository {
           coordinatorSignature || templateData.coordinatorSignature,
         bandeImage: bandImage || "",
         patternHumanBet: patternHumanBetBase64,
-        recipientName: user?.name || "Name not available",
+        recipientName: recipientName || user?.name || "Name not available",
         imprintName: imprintName, // Add imprint name to certificate data
         description: imprintDescription, // Use localized description
         imprintType: imprint.type,
-        awardedTo: "AWARDED TO",
-        verificationTitle: "To verify the authenticity of this certificate",
-        additionalInfo:
-          "Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform.",
-        evaluationText: "Given the assessment of",
+        awardedTo: lang.awarded_to,
+        validity: lang.validity,
+        verificationTitle: lang.verification_title,
+        technicalReferentTitle: lang.technical_referent_title,
+        coordinatorTitle: lang.coordinator_title,
+        additionalInfo: lang.additional_info,
+        evaluationText: lang.evaluation_text,
         category: category.toUpperCase(), // EXPLORER, BRONZE, SILVER, etc.
         score: score.toFixed(0),
         evaluationDate: Helper.formatDate(currentDate),
         // Decision date only for programs
-        decisionText: programId ? "Given the decision of" : null,
+        decisionText: programId ? lang.decision_text : null,
         decisionDate: programId
           ? Helper.formatDate(
             new Date(currentDate.getTime() + 2 * 24 * 60 * 60 * 1000)
@@ -4773,7 +4803,8 @@ class ImprintRepository {
     examId,
     imprintId,
     isoCode = "en",
-    precomputedScore = null
+    precomputedScore = null,
+    recipientName = null
   ) {
     try {
       // Load the HTML template for the certificate
@@ -4901,7 +4932,7 @@ class ImprintRepository {
       }
 
       // Get coordinator from ProgIntActors
-      let coordinatorName = "Coordinator Name";
+      let coordinatorName = "";
       const coordinator = await ProgIntActors.findOne({
         ProgramId: program._id,
         role: "COORDINATOR",
@@ -4982,6 +5013,9 @@ class ImprintRepository {
           technical_referent_title: "Référent technique",
           coordinator_title: "Coordinateur Général",
           auditor_title: "AUDITEUR CERTIFIÉ",
+          evaluation_text: "Compte tenu de l'évaluation du",
+          decision_text: "Compte tenu de la décision du",
+          additional_info: "Des informations complémentaires concernant son champ d'application sont disponibles sur demande, conformément aux réglementations en vigueur sur la plateforme Xkorin.",
         },
         en: {
           awarded_to: "AWARDED TO",
@@ -4990,6 +5024,9 @@ class ImprintRepository {
           technical_referent_title: "Technical referent",
           coordinator_title: "General Coordinator",
           auditor_title: "CERTIFIED AUDITOR",
+          evaluation_text: "Given the assessment of",
+          decision_text: "Given the decision of",
+          additional_info: "Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform.",
         },
       };
 
@@ -5025,7 +5062,7 @@ class ImprintRepository {
         technicalReferentSignature, // Use signaturemondo.PNG as technical-reference signature
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
-        recipientName: user?.name || "Name not available",
+        recipientName: recipientName || user?.name || "Name not available",
         imprintName: imprintName,
         description: imprintDescription,
         imprintType: imprint.type || "",
@@ -5051,13 +5088,11 @@ class ImprintRepository {
         // show or hide the auditor section
         showAuditor: hasAudits,
         // additional program information (multilingual)
-        additionalInfo:
-          "Additional information regarding its scope of application is available on request, in accordance with the regulations in force on the Xkorin platform.",
-        description: program.description || "",
+        additionalInfo: lang.additional_info,
         objectives: program.generalObjective || "",
         // translation for evaluation and decision section
-        evaluationText: "Given the assessment of",
-        decisionText: "Given the decision of",
+        evaluationText: lang.evaluation_text,
+        decisionText: lang.decision_text,
       };
 
       // create directory for certificates if it doesn't exist

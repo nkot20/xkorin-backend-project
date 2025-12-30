@@ -2189,6 +2189,7 @@ class ImprintService {
     const CorporateProject = require('../models/CorporateProject');
     const Program = require('../models/Program');
     const Imprint = require('../models/Imprint');
+    const Project = require('../models/Project');
 
     let tempDir = null;
     const certificatePaths = [];
@@ -2202,7 +2203,14 @@ class ImprintService {
         throw new Error('Program not found');
       }
 
-      // 2. Verify project is in program
+      // 2. Get project name
+      const project = await Project.findById(projectId).lean();
+      if (!project) {
+        throw new Error('Project not found');
+      }
+      const projectName = project.title || project.name || `Project ${projectId}`;
+
+      // 3. Verify project is in program
       const programProject = await ProgramProject.findOne({
         programId,
         projectId,
@@ -2212,7 +2220,7 @@ class ImprintService {
         throw new Error('Project not found in this program');
       }
 
-      // 3. Find the group exam
+      // 4. Find the group exam
       const corporateProject = await CorporateProject.findOne({
         projectId: projectId,
         isOwner: true,
@@ -2231,7 +2239,7 @@ class ImprintService {
         throw new Error('Group exam not found for this project');
       }
 
-      // 4. Get all ImprintExams (parent/group level) for this project
+      // 5. Get all ImprintExams (parent/group level) for this project
       const groupImprintExams = await ImprintExam.find({
         examId: groupExam._id,
         parentImprintExamId: null,
@@ -2244,11 +2252,11 @@ class ImprintService {
 
       logger.info(`Found ${groupImprintExams.length} imprints with scores for project ${projectId}`);
 
-      // 5. Create temp directory for ZIP
+      // 6. Create temp directory for ZIP
       tempDir = path.join(__dirname, '../temp', `project_${projectId}_imprints_${Date.now()}`);
       await fs.mkdir(tempDir, { recursive: true });
 
-      // 6. Generate all certificates in parallel
+      // 7. Generate all certificates in parallel
       logger.info(`Generating ${groupImprintExams.length} imprint certificates in parallel...`);
 
       const certificatePromises = groupImprintExams.map(async (groupImprintExam) => {
@@ -2259,7 +2267,8 @@ class ImprintService {
             groupExam._id.toString(),
             imprintId,
             isoCode,
-            groupImprintExam.score  // Pass the precomputed score
+            groupImprintExam.score,  // Pass the precomputed score
+            projectName  // Pass the project name as recipientName
           );
 
           // Get imprint name for file naming
@@ -2353,10 +2362,18 @@ class ImprintService {
   async generateGroupImprintCertificate(projectId, imprintId, isoCode = "en") {
     try {
       const CorporateProject = require('../models/CorporateProject');
+      const Project = require('../models/Project');
 
       logger.info(`Generating imprint certificate for project group ${projectId}, imprint ${imprintId} (no program context)`);
 
-      // 1. Find the group exam (owner's corporate project)
+      // 1. Get project name
+      const project = await Project.findById(projectId).lean();
+      if (!project) {
+        throw new Error('Project not found');
+      }
+      const projectName = project.title || project.name || `Project ${projectId}`;
+
+      // 2. Find the group exam (owner's corporate project)
       const corporateProject = await CorporateProject.findOne({
         projectId: projectId,
         isOwner: true,
@@ -2375,7 +2392,7 @@ class ImprintService {
         throw new Error('Group exam not found for this project');
       }
 
-      // 2. Check if we have the ImprintExam parent (group) score
+      // 3. Check if we have the ImprintExam parent (group) score
       let groupImprintExam = await ImprintExam.findOne({
         examId: groupExam._id,
         imprintId: imprintId,
@@ -2400,14 +2417,16 @@ class ImprintService {
 
       logger.info(`Found group ImprintExam with score: ${groupImprintExam.score}`);
 
-      // 3. Generate the certificate using the repository
+      // 4. Generate the certificate using the repository
       // Use generateImprintCertificate with the precomputed score from ImprintExam
-      logger.info(`Generating imprint certificate for group exam ${groupExam._id}, imprint ${imprintId}`);
+      // Pass the project name as recipientName for group certificates
+      logger.info(`Generating imprint certificate for group exam ${groupExam._id}, imprint ${imprintId}, recipient: ${projectName}`);
       const certificatePath = await ImprintRepository.generateImprintCertificate(
         groupExam._id.toString(),
         imprintId,
         isoCode,
-        groupImprintExam.score  // Pass the precomputed score
+        groupImprintExam.score,  // Pass the precomputed score
+        projectName  // Pass the project name as recipientName
       );
 
       logger.info(`Group imprint certificate generated successfully at ${certificatePath}`);
@@ -2444,7 +2463,15 @@ class ImprintService {
     try {
       logger.info(`Generating all imprint certificates for project group ${projectId} (no program context)`);
 
-      // 1. Find the group exam
+      // 1. Get project name
+      const Project = require('../models/Project');
+      const project = await Project.findById(projectId).lean();
+      if (!project) {
+        throw new Error('Project not found');
+      }
+      const projectName = project.title || project.name || `Project ${projectId}`;
+
+      // 2. Find the group exam
       const corporateProject = await CorporateProject.findOne({
         projectId: projectId,
         isOwner: true,
@@ -2463,7 +2490,7 @@ class ImprintService {
         throw new Error('Group exam not found for this project');
       }
 
-      // 2. Get all ImprintExams (parent/group level) for this project
+      // 3. Get all ImprintExams (parent/group level) for this project
       const groupImprintExams = await ImprintExam.find({
         examId: groupExam._id,
         parentImprintExamId: null,
@@ -2476,11 +2503,11 @@ class ImprintService {
 
       logger.info(`Found ${groupImprintExams.length} imprints with scores for project ${projectId}`);
 
-      // 3. Create temp directory for ZIP
+      // 4. Create temp directory for ZIP
       tempDir = path.join(__dirname, '../temp', `project_${projectId}_imprints_${Date.now()}`);
       await fs.mkdir(tempDir, { recursive: true });
 
-      // 4. Generate all certificates in parallel
+      // 5. Generate all certificates in parallel
       logger.info(`Generating ${groupImprintExams.length} imprint certificates in parallel...`);
 
       const certificatePromises = groupImprintExams.map(async (groupImprintExam) => {
@@ -2491,7 +2518,8 @@ class ImprintService {
             groupExam._id.toString(),
             imprintId,
             isoCode,
-            groupImprintExam.score  // Pass the precomputed score
+            groupImprintExam.score,  // Pass the precomputed score
+            projectName  // Pass the project name as recipientName
           );
 
           // Get imprint name for file naming
