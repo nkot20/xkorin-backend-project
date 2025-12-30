@@ -459,6 +459,16 @@ class ImprintController {
       const { examId, programId } = req.params;
       const { forceInitialSave = false } = req.body;
 
+      // Validate examId format (must be 24 hex characters)
+      if (!examId || !/^[0-9a-fA-F]{24}$/.test(examId)) {
+        return res.status(400).json({
+          code: "INVALID_EXAM_ID",
+          message: isoCode === "fr" 
+            ? `L'ID de l'examen est invalide. Format attendu: 24 caractères hexadécimaux (reçu: ${examId?.length || 0} caractères)`
+            : `Invalid exam ID. Expected format: 24 hexadecimal characters (received: ${examId?.length || 0} characters)`,
+        });
+      }
+
       const result = await imprintService.calculateProgramPopulationIndex(
         examId,
         programId || null,
@@ -492,6 +502,16 @@ class ImprintController {
     const isoCode = req.lang;
     try {
       const { examId } = req.params;
+
+      // Validate examId format (must be 24 hex characters)
+      if (!examId || !/^[0-9a-fA-F]{24}$/.test(examId)) {
+        return res.status(400).json({
+          code: "INVALID_EXAM_ID",
+          message: isoCode === "fr" 
+            ? `L'ID de l'examen est invalide. Format attendu: 24 caractères hexadécimaux (reçu: ${examId?.length || 0} caractères)`
+            : `Invalid exam ID. Expected format: 24 hexadecimal characters (received: ${examId?.length || 0} characters)`,
+        });
+      }
 
       const result = await imprintService.calculateGlobalPopulationIndex(
         examId,
@@ -837,17 +857,40 @@ class ImprintController {
     const isoCode = req.lang || "en";
     try {
       const { examId, programProjectId } = req.params;
-      const { programId } = req.body;
+      let { programId } = req.body;
 
-      if (!examId || !programProjectId || !programId) {
+      // Validate required parameters (programId is optional)
+      if (!examId || !programProjectId) {
         return res.status(400).json({
           success: false,
           code: "MISSING_PARAMETERS",
           message:
             isoCode === "fr"
-              ? "Les paramètres examId, programProjectId et programId sont requis"
-              : "Parameters examId, programProjectId and programId are required",
+              ? "Les paramètres examId et programProjectId sont requis"
+              : "Parameters examId and programProjectId are required",
         });
+      }
+
+      // If programId not provided, get it from ProgramProject
+      if (!programId) {
+        const ProgramProject = require("../models/ProgramProject");
+        const programProject = await ProgramProject.findById(programProjectId).lean();
+
+        if (!programProject) {
+          return res.status(404).json({
+            success: false,
+            code: "PROGRAM_PROJECT_NOT_FOUND",
+            message:
+              isoCode === "fr"
+                ? "ProgramProject introuvable"
+                : "ProgramProject not found",
+          });
+        }
+
+        programId = programProject.programId.toString();
+        logger.info(
+          `ProgramId automatically determined from ProgramProject: ${programId}`
+        );
       }
 
       const result = await imprintService.calculateAndSaveInitialIndices(
