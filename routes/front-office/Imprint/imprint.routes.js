@@ -815,4 +815,118 @@ router.post(
   asyncHandler(imprintController.calculateInitialIndicesForProgram)
 );
 
+/**
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/program/{programId}/certificates/all:
+ *   get:
+ *     summary: Download all certificates for all projects in a program (ZIP)
+ *     description: |
+ *       Generates a ZIP file containing certificates for all group exams (projects)
+ *       in the specified program. Each certificate includes the average scores
+ *       from all team members' individual evaluations.
+ *     tags: [Program Certificates]
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the program
+ *         example: "69523dd70b7170fa6a413ecf"
+ *     responses:
+ *       200:
+ *         description: ZIP file with all certificates
+ *         content:
+ *           application/zip:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *       404:
+ *         description: Program not found or no projects in program
+ */
+router.get(
+  "/program/:programId/certificates/all",
+  asyncHandler(imprintController.downloadAllProgramCertificates)
+);
+
+/**
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/program/{programId}/project/{projectId}/certificate:
+ *   get:
+ *     summary: Download certificate for one project in a program (group exam)
+ *     description: |
+ *       Generates a certificate for a specific project (group exam) in a program.
+ *       The certificate shows the average scores from all team members' individual evaluations.
+ *     tags: [Program Certificates]
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the program
+ *         example: "69523dd70b7170fa6a413ecf"
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the project
+ *         example: "69531f3be5dc0e6b5d62b082"
+ *     responses:
+ *       200:
+ *         description: Certificate PDF file
+ *         content:
+ *           application/pdf:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *       404:
+ *         description: Project not found or not in program
+ */
+router.get(
+  "/program/:programId/project/:projectId/certificate",
+  asyncHandler(imprintController.downloadProjectCertificate)
+);
+
+/**
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/program/{programId}/project/{projectId}/team-certificates:
+ *   get:
+ *     summary: Download certificates for all team members of a project (ZIP)
+ *     description: |
+ *       Generates a ZIP file containing individual certificates for all team members
+ *       who have completed their evaluation for the specified project.
+ *     tags: [Program Certificates]
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the program
+ *         example: "69523dd70b7170fa6a413ecf"
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the project
+ *         example: "69531f3be5dc0e6b5d62b082"
+ *     responses:
+ *       200:
+ *         description: ZIP file with all team member certificates
+ *         content:
+ *           application/zip:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *       404:
+ *         description: Project not found or no completed evaluations
+ */
+router.get(
+  "/program/:programId/project/:projectId/team-certificates",
+  asyncHandler(imprintController.downloadTeamCertificates)
+);
+
 module.exports = router;

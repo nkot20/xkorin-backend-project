@@ -6538,6 +6538,14 @@ class ImprintRepository {
         throw new Error(`User not found for exam: ${examId}`);
       }
 
+      // Determine recipient name based on exam type
+      // Group exam (parentExamId === null): use project name
+      // Individual exam (parentExamId !== null): use user name
+      const isGroupExam = !exam.parentExamId;
+      const recipientName = isGroupExam
+        ? projectName // Group exam: use project name
+        : (user?.name || "Name not available"); // Individual exam: use user name
+
       // Calculate the global population index (without program restriction)
       const indexData = await this.calculateGlobalPopulationIndex(examId);
 
@@ -6746,7 +6754,7 @@ class ImprintRepository {
         category: category,
         verificationCode: verificationCode,
         issuedDate: currentDate.toISOString(),
-        recipient: user?.name || "Name not available",
+        recipient: recipientName,
         program: programName,
         project: projectName,
         isAudited: isAudited,
@@ -6829,7 +6837,7 @@ class ImprintRepository {
         technicalReferentSignature,
         coordinatorSignature,
         patternHumanBet: patternHumanBetBase64,
-        recipientName: user?.name || "Name not available",
+        recipientName: recipientName,
         category: category.name.toUpperCase(),
         categoryDescription: category.description,
         categoryClass: getCategoryClass(category.name), // CSS class for the color

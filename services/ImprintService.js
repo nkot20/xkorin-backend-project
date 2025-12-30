@@ -1341,6 +1341,395 @@ class ImprintService {
       throw error;
     }
   }
+
+  /**
+   * Generate certificates for all projects in a program (ZIP)
+   * @param {String} programId - ID of the program
+   * @param {String} isoCode - Language code
+   * @returns {Promise<String>} Path to the generated ZIP file
+   */
+  async generateAllProgramCertificates(programId, isoCode = "en") {
+    const archiver = require('archiver');
+    const fs = require('fs').promises;
+    const fsSync = require('fs');
+    const path = require('path');
+    const ProgramProject = require('../models/ProgramProject');
+    const CorporateProject = require('../models/CorporateProject');
+    const Exam = require('../models/Exam');
+    const Project = require('../models/Project');
+    const Program = require('../models/Program');
+
+    let tempDir = null;
+    const certificatePaths = [];
+
+    try {
+      logger.info(`Generating all certificates for program ${programId}`);
+
+      // 1. Validate program exists
+      const program = await Program.findById(programId).lean();
+      if (!program) {
+        throw new Error('Program not found');
+      }
+
+      // 2. Get all projects in the program
+      const programProjects = await ProgramProject.find({ programId }).lean();
+      if (programProjects.length === 0) {
+        throw new Error('No projects found in this program');
+      }
+
+      const projectIds = programProjects.map(pp => pp.projectId);
+
+      // 3. Find all group exams for these projects (optimized with single query)
+      const corporateProjects = await CorporateProject.find({
+        projectId: { $in: projectIds },
+        isOwner: true, // Only owner's corporate project (for group exam)
+      }).lean();
+
+      const corporateProjectIds = corporateProjects.map(cp => cp._id);
+
+      const groupExams = await Exam.find({
+        corporateProjectId: { $in: corporateProjectIds },
+        parentExamId: null, // Only group exams
+        status: 'completed',
+      }).lean();
+
+      if (groupExams.length === 0) {
+        throw new Error('No completed group exams found for this program');
+      }
+
+      // 4. Create temp directory for ZIP
+      tempDir = path.join(__dirname, '../temp', `program_${programId}_${Date.now()}`);
+      await fs.mkdir(tempDir, { recursive: true });
+
+      // 5. Generate all certificates in parallel
+      logger.info(`Generating ${groupExams.length} certificates in parallel...`);
+
+      const certificatePromises = groupExams.map(async (exam) => {
+        try {
+          const certificatePath = await ImprintRepository.generateIndexCertificateFromExam(
+            exam._id.toString(),
+            isoCode
+          );
+
+          // Find project name
+          const corporateProject = corporateProjects.find(
+            cp => cp._id.toString() === exam.corporateProjectId.toString()
+          );
+
+          let projectName = `project_${exam._id}`;
+          if (corporateProject) {
+            const projectId = Array.isArray(corporateProject.projectId)
+              ? corporateProject.projectId[0]
+              : corporateProject.projectId;
+            const project = await Project.findById(projectId).lean();
+            projectName = project?.title || projectName;
+          }
+
+          return {
+            path: certificatePath,
+            name: `${projectName.replace(/[/\\?%*:|"<>]/g, '_')}_certificate.pdf`, // Sanitize filename
+          };
+        } catch (certError) {
+          logger.error(`Error generating certificate for exam ${exam._id}: ${certError.message}`);
+          return null;
+        }
+      });
+
+      const certificateResults = await Promise.all(certificatePromises);
+      const validCertificates = certificateResults.filter(cert => cert !== null);
+
+      if (validCertificates.length === 0) {
+        throw new Error('Failed to generate any certificates');
+      }
+
+      logger.info(`Successfully generated ${validCertificates.length}/${groupExams.length} certificates`);
+
+      // 6. Create ZIP
+      const zipPath = path.join(tempDir, `certificates.zip`);
+      const output = fsSync.createWriteStream(zipPath);
+      const archive = archiver('zip', { zlib: { level: 9 } });
+
+      const zipPromise = new Promise((resolve, reject) => {
+        output.on('close', () => {
+          logger.info(`ZIP created: ${archive.pointer()} bytes`);
+          resolve(zipPath);
+        });
+        archive.on('error', reject);
+        output.on('error', reject);
+      });
+
+      archive.pipe(output);
+
+      // Add all certificates to ZIP
+      validCertificates.forEach(({ path: certPath, name }) => {
+        archive.file(certPath, { name });
+        certificatePaths.push(certPath);
+      });
+
+      await archive.finalize();
+      const finalZipPath = await zipPromise;
+
+      // 7. Cleanup individual certificate files
+      await Promise.all(
+        certificatePaths.map(certPath =>
+          fs.unlink(certPath).catch(err =>
+            logger.warn(`Failed to delete temp certificate ${certPath}: ${err.message}`)
+          )
+        )
+      );
+
+      return finalZipPath;
+    } catch (error) {
+      logger.error(`Error generating all program certificates: ${error.message}`);
+
+      // Cleanup on error
+      if (tempDir) {
+        await fs.rm(tempDir, { recursive: true, force: true }).catch(err =>
+          logger.warn(`Failed to cleanup temp dir ${tempDir}: ${err.message}`)
+        );
+      }
+
+      throw error;
+    }
+  }
+
+  /**
+   * Generate certificate for one project in a program (group exam)
+   * @param {String} programId - ID of the program
+   * @param {String} projectId - ID of the project
+   * @param {String} isoCode - Language code
+   * @returns {Promise<String>} Path to the generated certificate
+   */
+  async generateProjectCertificate(programId, projectId, isoCode = "en") {
+    try {
+      const ProgramProject = require('../models/ProgramProject');
+      const CorporateProject = require('../models/CorporateProject');
+      const Exam = require('../models/Exam');
+      const Program = require('../models/Program');
+
+      logger.info(`Generating certificate for project ${projectId} in program ${programId}`);
+
+      // 1. Validate program exists
+      const program = await Program.findById(programId).lean();
+      if (!program) {
+        throw new Error('Program not found');
+      }
+
+      // 2. Verify project is in program
+      const programProject = await ProgramProject.findOne({
+        programId,
+        projectId,
+      }).lean();
+
+      if (!programProject) {
+        throw new Error('Project not found in this program');
+      }
+
+      // 3. Find the group exam (owner's corporate project)
+      const corporateProject = await CorporateProject.findOne({
+        projectId: projectId,
+        isOwner: true,
+      }).lean();
+
+      if (!corporateProject) {
+        throw new Error('Corporate project not found');
+      }
+
+      const groupExam = await Exam.findOne({
+        corporateProjectId: corporateProject._id,
+        parentExamId: null, // Group exam
+      }).lean();
+
+      if (!groupExam) {
+        throw new Error('Group exam not found for this project');
+      }
+
+      if (groupExam.status !== 'completed') {
+        throw new Error('Group exam is not completed yet');
+      }
+
+      // 4. Generate the certificate
+      logger.info(`Generating certificate for group exam ${groupExam._id}`);
+      const certificatePath = await ImprintRepository.generateIndexCertificateFromExam(
+        groupExam._id.toString(),
+        isoCode
+      );
+
+      logger.info(`Certificate generated successfully at ${certificatePath}`);
+      return certificatePath;
+    } catch (error) {
+      logger.error(`Error generating project certificate: ${error.message}`, {
+        programId,
+        projectId,
+        error: error.stack,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Generate certificates for all team members of a project (ZIP)
+   * @param {String} programId - ID of the program
+   * @param {String} projectId - ID of the project
+   * @param {String} isoCode - Language code
+   * @returns {Promise<String>} Path to the generated ZIP file
+   */
+  async generateTeamCertificates(programId, projectId, isoCode = "en") {
+    const archiver = require('archiver');
+    const fs = require('fs').promises;
+    const fsSync = require('fs');
+    const path = require('path');
+    const ProgramProject = require('../models/ProgramProject');
+    const CorporateProject = require('../models/CorporateProject');
+    const Exam = require('../models/Exam');
+    const UserOrganisation = require('../models/UserOrganisation');
+    const Program = require('../models/Program');
+
+    let tempDir = null;
+    const certificatePaths = [];
+
+    try {
+      logger.info(`Generating team certificates for project ${projectId} in program ${programId}`);
+
+      // 1. Validate program exists
+      const program = await Program.findById(programId).lean();
+      if (!program) {
+        throw new Error('Program not found');
+      }
+
+      // 2. Verify project is in program
+      const programProject = await ProgramProject.findOne({
+        programId,
+        projectId,
+      }).lean();
+
+      if (!programProject) {
+        throw new Error('Project not found in this program');
+      }
+
+      // 3. Find the group exam
+      const ownerCorporateProject = await CorporateProject.findOne({
+        projectId: projectId,
+        isOwner: true,
+      }).lean();
+
+      if (!ownerCorporateProject) {
+        throw new Error('Corporate project not found');
+      }
+
+      const groupExam = await Exam.findOne({
+        corporateProjectId: ownerCorporateProject._id,
+        parentExamId: null,
+      }).lean();
+
+      if (!groupExam) {
+        throw new Error('Group exam not found');
+      }
+
+      // 4. Find all individual exams for this group
+      const individualExams = await Exam.find({
+        parentExamId: groupExam._id,
+        status: 'completed',
+      }).populate('corporateProjectId').lean();
+
+      if (individualExams.length === 0) {
+        throw new Error('No completed individual exams found for this project');
+      }
+
+      logger.info(`Found ${individualExams.length} completed individual exams`);
+
+      // 5. Create temp directory for ZIP
+      tempDir = path.join(__dirname, '../temp', `project_${projectId}_${Date.now()}`);
+      await fs.mkdir(tempDir, { recursive: true });
+
+      // 6. Generate all certificates in parallel
+      logger.info(`Generating ${individualExams.length} certificates in parallel...`);
+
+      const certificatePromises = individualExams.map(async (exam) => {
+        try {
+          const certificatePath = await ImprintRepository.generateIndexCertificateFromExam(
+            exam._id.toString(),
+            isoCode
+          );
+
+          // Get member name
+          const corporateProject = exam.corporateProjectId;
+          const userOrgId = corporateProject.userOrganisationId?.[0] || corporateProject.userOrganisationId;
+
+          const userOrg = await UserOrganisation.findById(userOrgId).populate('user_id').lean();
+          const userName = userOrg?.user_id?.[0]?.name || userOrg?.user_id?.name || `member_${exam._id}`;
+
+          return {
+            path: certificatePath,
+            name: `${userName.replace(/[/\\?%*:|"<>]/g, '_')}_certificate.pdf`, // Sanitize filename
+          };
+        } catch (certError) {
+          logger.error(`Error generating certificate for exam ${exam._id}: ${certError.message}`);
+          return null;
+        }
+      });
+
+      const certificateResults = await Promise.all(certificatePromises);
+      const validCertificates = certificateResults.filter(cert => cert !== null);
+
+      if (validCertificates.length === 0) {
+        throw new Error('Failed to generate any team member certificates');
+      }
+
+      logger.info(`Successfully generated ${validCertificates.length}/${individualExams.length} certificates`);
+
+      // 7. Create ZIP
+      const zipPath = path.join(tempDir, `team_certificates.zip`);
+      const output = fsSync.createWriteStream(zipPath);
+      const archive = archiver('zip', { zlib: { level: 9 } });
+
+      const zipPromise = new Promise((resolve, reject) => {
+        output.on('close', () => {
+          logger.info(`ZIP created: ${archive.pointer()} bytes`);
+          resolve(zipPath);
+        });
+        archive.on('error', reject);
+        output.on('error', reject);
+      });
+
+      archive.pipe(output);
+
+      // Add all certificates to ZIP
+      validCertificates.forEach(({ path: certPath, name }) => {
+        archive.file(certPath, { name });
+        certificatePaths.push(certPath);
+      });
+
+      await archive.finalize();
+      const finalZipPath = await zipPromise;
+
+      // 8. Cleanup individual certificate files
+      await Promise.all(
+        certificatePaths.map(certPath =>
+          fs.unlink(certPath).catch(err =>
+            logger.warn(`Failed to delete temp certificate ${certPath}: ${err.message}`)
+          )
+        )
+      );
+
+      return finalZipPath;
+    } catch (error) {
+      logger.error(`Error generating team certificates: ${error.message}`, {
+        programId,
+        projectId,
+        error: error.stack,
+      });
+
+      // Cleanup on error
+      if (tempDir) {
+        await fs.rm(tempDir, { recursive: true, force: true }).catch(err =>
+          logger.warn(`Failed to cleanup temp dir ${tempDir}: ${err.message}`)
+        );
+      }
+
+      throw error;
+    }
+  }
 }
 
 module.exports = new ImprintService();

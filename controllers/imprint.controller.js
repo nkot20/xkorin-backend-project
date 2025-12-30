@@ -927,6 +927,188 @@ class ImprintController {
       }
     }
   }
+
+  /**
+   * Download all certificates for all projects in a program (ZIP)
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async downloadAllProgramCertificates(req, res) {
+    const isoCode = req.lang || "en";
+    try {
+      const { programId } = req.params;
+
+      logger.info(`Generating all certificates for program ${programId}`);
+      const zipPath = await imprintService.generateAllProgramCertificates(
+        programId,
+        isoCode
+      );
+
+      logger.info(`Sending ZIP file: ${zipPath}`);
+
+      // Set proper headers for ZIP download
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="program_${programId}_certificates.zip"`);
+
+      // Use res.download which handles file streaming
+      res.download(zipPath, `program_${programId}_certificates.zip`, (err) => {
+        if (err) {
+          logger.error(`Error downloading ZIP: ${err.message}`);
+          if (!res.headersSent) {
+            return res.status(500).json({
+              success: false,
+              message: isoCode === "fr"
+                ? "Erreur lors du téléchargement du fichier"
+                : "Error downloading file",
+            });
+          }
+        } else {
+          logger.info(`ZIP file sent successfully`);
+        }
+
+        // Clean up the ZIP file after sending
+        const fs = require('fs');
+        setTimeout(() => {
+          fs.unlink(zipPath, (unlinkErr) => {
+            if (unlinkErr) {
+              logger.error(`Error deleting ZIP file: ${unlinkErr.message}`);
+            } else {
+              logger.info(`Cleaned up ZIP file: ${zipPath}`);
+            }
+          });
+        }, 1000); // Wait 1 second before cleanup
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        logger.error("Error generating program certificates:", error);
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors de la génération des certificats"
+              : "An error occurred while generating certificates"),
+        });
+      }
+    }
+  }
+
+  /**
+   * Download certificate for one project in a program (group exam)
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async downloadProjectCertificate(req, res) {
+    const isoCode = req.lang || "en";
+    try {
+      const { programId, projectId } = req.params;
+
+      const certificatePath = await imprintService.generateProjectCertificate(
+        programId,
+        projectId,
+        isoCode
+      );
+
+      return res.download(certificatePath, `project_${projectId}_certificate.pdf`, (err) => {
+        if (err) {
+          logger.error(`Error downloading certificate: ${err.message}`);
+        }
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        logger.error("Error generating project certificate:", error);
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors de la génération du certificat"
+              : "An error occurred while generating certificate"),
+        });
+      }
+    }
+  }
+
+  /**
+   * Download certificates for all team members of a project (ZIP)
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async downloadTeamCertificates(req, res) {
+    const isoCode = req.lang || "en";
+    try {
+      const { programId, projectId } = req.params;
+
+      logger.info(`Generating team certificates for project ${projectId} in program ${programId}`);
+      const zipPath = await imprintService.generateTeamCertificates(
+        programId,
+        projectId,
+        isoCode
+      );
+
+      logger.info(`Sending ZIP file: ${zipPath}`);
+
+      // Set proper headers for ZIP download
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="project_${projectId}_team_certificates.zip"`);
+
+      // Use res.download which handles file streaming
+      res.download(zipPath, `project_${projectId}_team_certificates.zip`, (err) => {
+        if (err) {
+          logger.error(`Error downloading ZIP: ${err.message}`);
+          if (!res.headersSent) {
+            return res.status(500).json({
+              success: false,
+              message: isoCode === "fr"
+                ? "Erreur lors du téléchargement du fichier"
+                : "Error downloading file",
+            });
+          }
+        } else {
+          logger.info(`ZIP file sent successfully`);
+        }
+
+        // Clean up the ZIP file after sending
+        const fs = require('fs');
+        setTimeout(() => {
+          fs.unlink(zipPath, (unlinkErr) => {
+            if (unlinkErr) {
+              logger.error(`Error deleting ZIP file: ${unlinkErr.message}`);
+            } else {
+              logger.info(`Cleaned up ZIP file: ${zipPath}`);
+            }
+          });
+        }, 1000); // Wait 1 second before cleanup
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        logger.error("Error generating team certificates:", error);
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors de la génération des certificats d'équipe"
+              : "An error occurred while generating team certificates"),
+        });
+      }
+    }
+  }
 }
 
 module.exports = new ImprintController();
