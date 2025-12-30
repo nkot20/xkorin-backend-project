@@ -1110,8 +1110,8 @@ class ProgramService {
         // Get imprints data
         program.imprintIds && program.imprintIds.length > 0
           ? Imprint.find({
-              _id: { $in: program.imprintIds },
-            }).select("name description")
+            _id: { $in: program.imprintIds },
+          }).select("name description")
           : [],
 
         // Get institution data via Prog_Int_Actors (creator)
@@ -1209,11 +1209,11 @@ class ProgramService {
         // currency: program.currency,
         currency: currency
           ? {
-              _id: currency._id,
-              name: currency.name,
-              symbol: currency.symbol,
-              code: currency.code,
-            }
+            _id: currency._id,
+            name: currency.name,
+            symbol: currency.symbol,
+            code: currency.code,
+          }
           : null,
         participantCount: program.participantCount,
         status: program.status,
@@ -1242,18 +1242,18 @@ class ProgramService {
             isActive: criteria.isActive,
             standardField: criteria.standardFieldId
               ? {
-                  _id: criteria.standardFieldId._id,
-                  name: criteria.standardFieldId.name,
-                  description: criteria.standardFieldId.description,
-                  type: criteria.standardFieldId.type,
-                }
+                _id: criteria.standardFieldId._id,
+                name: criteria.standardFieldId.name,
+                description: criteria.standardFieldId.description,
+                type: criteria.standardFieldId.type,
+              }
               : null,
             option: criteria.optionId
               ? {
-                  _id: criteria.optionId._id,
-                  name: criteria.optionId.name,
-                  value: criteria.optionId.value,
-                }
+                _id: criteria.optionId._id,
+                name: criteria.optionId.name,
+                value: criteria.optionId.value,
+              }
               : null,
           };
 
@@ -1276,11 +1276,11 @@ class ProgramService {
           isActive: criteria.isActive,
           option: criteria.optionId
             ? {
-                _id: criteria.optionId._id,
-                name: criteria.optionId.name,
-                value: criteria.optionId.value,
-                description: criteria.optionId.description,
-              }
+              _id: criteria.optionId._id,
+              name: criteria.optionId.name,
+              value: criteria.optionId.value,
+              description: criteria.optionId.description,
+            }
             : null,
         })
       );
@@ -1296,19 +1296,19 @@ class ProgramService {
         calculatedDuration: programStep.calculateDuration(),
         step: programStep.step
           ? {
-              _id: programStep.step._id,
-              name: programStep.step.name,
-              description: programStep.step.description,
-              number: programStep.step.number,
-              phase: programStep.step.phaseId
-                ? {
-                    _id: programStep.step.phaseId._id,
-                    name: programStep.step.phaseId.name,
-                    phaseNumber: programStep.step.phaseId.phaseNumber,
-                    description: programStep.step.phaseId.description,
-                  }
-                : null,
-            }
+            _id: programStep.step._id,
+            name: programStep.step.name,
+            description: programStep.step.description,
+            number: programStep.step.number,
+            phase: programStep.step.phaseId
+              ? {
+                _id: programStep.step.phaseId._id,
+                name: programStep.step.phaseId.name,
+                phaseNumber: programStep.step.phaseId.phaseNumber,
+                description: programStep.step.phaseId.description,
+              }
+              : null,
+          }
           : null,
         createdAt: programStep.createdAt,
         updatedAt: programStep.updatedAt,
@@ -1325,29 +1325,29 @@ class ProgramService {
         permissions: stakeholder.permissions,
         userOrganisation: stakeholder.UserOrganisationId
           ? {
-              _id: stakeholder.UserOrganisationId._id,
-              function: stakeholder.UserOrganisationId.function,
-              role: stakeholder.UserOrganisationId.role,
-              status: stakeholder.UserOrganisationId.status,
-              organisation: stakeholder.UserOrganisationId.organisation_id
-                ? {
-                    _id: stakeholder.UserOrganisationId.organisation_id._id,
-                    name: stakeholder.UserOrganisationId.organisation_id.legalName || stakeholder.UserOrganisationId.organisation_id.name,
-                    logoUrl:
-                      stakeholder.UserOrganisationId.organisation_id.logoUrl,
-                    type: stakeholder.UserOrganisationId.organisation_id.type,
-                  }
-                : null,
-              user: stakeholder.UserOrganisationId.user_id
-                ? {
-                    _id: stakeholder.UserOrganisationId.user_id._id,
-                    name: stakeholder.UserOrganisationId.user_id.name,
-                    email: stakeholder.UserOrganisationId.user_id.email,
-                    avatar: stakeholder.UserOrganisationId.user_id.avatar,
-                    type: stakeholder.UserOrganisationId.user_id.type,
-                  }
-                : null,
-            }
+            _id: stakeholder.UserOrganisationId._id,
+            function: stakeholder.UserOrganisationId.function,
+            role: stakeholder.UserOrganisationId.role,
+            status: stakeholder.UserOrganisationId.status,
+            organisation: stakeholder.UserOrganisationId.organisation_id
+              ? {
+                _id: stakeholder.UserOrganisationId.organisation_id._id,
+                name: stakeholder.UserOrganisationId.organisation_id.legalName || stakeholder.UserOrganisationId.organisation_id.name,
+                logoUrl:
+                  stakeholder.UserOrganisationId.organisation_id.logoUrl,
+                type: stakeholder.UserOrganisationId.organisation_id.type,
+              }
+              : null,
+            user: stakeholder.UserOrganisationId.user_id
+              ? {
+                _id: stakeholder.UserOrganisationId.user_id._id,
+                name: stakeholder.UserOrganisationId.user_id.name,
+                email: stakeholder.UserOrganisationId.user_id.email,
+                avatar: stakeholder.UserOrganisationId.user_id.avatar,
+                type: stakeholder.UserOrganisationId.user_id.type,
+              }
+              : null,
+          }
           : null,
         areaOfExpertise: stakeholder.areaOfExpertise,
         notes: stakeholder.notes,
@@ -1390,12 +1390,12 @@ class ProgramService {
         program: programData,
         institution: institution
           ? {
-              _id: institution._id,
-              name: institution.legalName || institution.name,
-              logoUrl: institution.logoUrl,
-              description: institution.description,
-              type: institution.type,
-            }
+            _id: institution._id,
+            name: institution.legalName || institution.name,
+            logoUrl: institution.logoUrl,
+            description: institution.description,
+            type: institution.type,
+          }
           : null,
         eligibilityCriteria: {
           total: formattedEligibilityCriteria.length,
@@ -1487,11 +1487,11 @@ class ProgramService {
 
         currentPhase = programStep.step?.phase
           ? {
-              _id: programStep.step.phase._id,
-              phaseName: programStep.step.phase.name,
-              phaseNumber: programStep.step.phase.phaseNumber,
-              phaseDescription: programStep.step.phase.description,
-            }
+            _id: programStep.step.phase._id,
+            phaseName: programStep.step.phase.name,
+            phaseNumber: programStep.step.phase.phaseNumber,
+            phaseDescription: programStep.step.phase.description,
+          }
           : null;
 
         break;
@@ -1516,11 +1516,11 @@ class ProgramService {
 
           currentPhase = programStep.step?.phase
             ? {
-                _id: programStep.step.phase._id,
-                phaseName: programStep.step.phase.name,
-                phaseNumber: programStep.step.phase.phaseNumber,
-                phaseDescription: programStep.step.phase.description,
-              }
+              _id: programStep.step.phase._id,
+              phaseName: programStep.step.phase.name,
+              phaseNumber: programStep.step.phase.phaseNumber,
+              phaseDescription: programStep.step.phase.description,
+            }
             : null;
 
           break;
@@ -1699,19 +1699,19 @@ class ProgramService {
           acceptedAt: stakeholder.acceptedAt,
           user: stakeholder.UserOrganisationId?.user_id
             ? {
-                _id: stakeholder.UserOrganisationId.user_id._id,
-                name: stakeholder.UserOrganisationId.user_id.name,
-                email: stakeholder.UserOrganisationId.user_id.email,
-                avatar: stakeholder.UserOrganisationId.user_id.avatar,
-              }
+              _id: stakeholder.UserOrganisationId.user_id._id,
+              name: stakeholder.UserOrganisationId.user_id.name,
+              email: stakeholder.UserOrganisationId.user_id.email,
+              avatar: stakeholder.UserOrganisationId.user_id.avatar,
+            }
             : null,
           organisation: stakeholder.UserOrganisationId?.organisation_id
             ? {
-                _id: stakeholder.UserOrganisationId.organisation_id._id,
-                name: stakeholder.UserOrganisationId.organisation_id.legalName || stakeholder.UserOrganisationId.organisation_id.name,
-                logoUrl: stakeholder.UserOrganisationId.organisation_id.logoUrl,
-                type: stakeholder.UserOrganisationId.organisation_id.type,
-              }
+              _id: stakeholder.UserOrganisationId.organisation_id._id,
+              name: stakeholder.UserOrganisationId.organisation_id.legalName || stakeholder.UserOrganisationId.organisation_id.name,
+              logoUrl: stakeholder.UserOrganisationId.organisation_id.logoUrl,
+              type: stakeholder.UserOrganisationId.organisation_id.type,
+            }
             : null,
         }));
       } catch (error) {
@@ -1867,8 +1867,7 @@ class ProgramService {
       }
 
       logger.info(
-        `Current phase: ${
-          currentPhase ? currentPhase.name : "None"
+        `Current phase: ${currentPhase ? currentPhase.name : "None"
         }, Current step: ${currentStep ? currentStep.name : "None"}`
       );
 
@@ -2051,52 +2050,59 @@ class ProgramService {
         phases: phases,
         currentPhase: currentPhase
           ? {
-              _id: currentPhase._id,
-              name: currentPhase.name,
-              number: currentPhase.number,
-              status: currentPhase.status,
-              isCurrentPhase: currentPhase.isCurrentPhase,
-              startDate: currentPhase.startDate,
-              endDate: currentPhase.endDate,
-              createdAt: currentPhase.createdAt,
-              updatedAt: currentPhase.updatedAt,
-            }
+            _id: currentPhase._id,
+            name: currentPhase.name,
+            number: currentPhase.number,
+            status: currentPhase.status,
+            isCurrentPhase: currentPhase.isCurrentPhase,
+            startDate: currentPhase.startDate,
+            endDate: currentPhase.endDate,
+            createdAt: currentPhase.createdAt,
+            updatedAt: currentPhase.updatedAt,
+          }
           : null,
         currentStep: currentStep
           ? {
-              _id: currentStep._id,
-              name: currentStep.name,
-              description: currentStep.description,
-              number: currentStep.number,
-              status: currentStep.status,
-              isCurrentStep: currentStep.isCurrentStep,
-              startDate: currentStep.startDate,
-              endDate: currentStep.endDate,
-              actions: currentStepActions.map((action) => ({
+            _id: currentStep._id,
+            name: currentStep.name,
+            description: currentStep.description,
+            number: currentStep.number,
+            status: currentStep.status,
+            isCurrentStep: currentStep.isCurrentStep,
+            startDate: currentStep.startDate,
+            endDate: currentStep.endDate,
+            actions: currentStepActions.map((action) => {
+              // If candidature is approved and action type is OPEN_APPLICATION_MODAL,
+              // override to OPEN_VIEW_SUBMISSION_MODAL
+              const isApproved = participant && participant.status === 'approved';
+              const shouldOverrideType = isApproved && action.type === 'OPEN_APPLICATION_MODAL';
+
+              return {
                 _id: action._id,
-                label: action.label,
+                label: shouldOverrideType ? 'View my candidature' : action.label,
                 status: action.status,
-                actionState: action.actionState,
-                type: action.type,
+                actionState: shouldOverrideType ? 'Your candidature has been approved.' : action.actionState,
+                type: shouldOverrideType ? 'OPEN_VIEW_SUBMISSION_MODAL' : action.type,
                 params: action.params,
                 createdAt: action.createdAt,
                 updatedAt: action.updatedAt,
-              })),
-              createdAt: currentStep.createdAt,
-              updatedAt: currentStep.updatedAt,
-            }
+              };
+            }),
+            createdAt: currentStep.createdAt,
+            updatedAt: currentStep.updatedAt,
+          }
           : null,
         candidature: participant
           ? {
-              _id: participant._id,
-              email: participant.email,
-              tel: participant.tel,
-              promoterName: participant.promoterName,
-              companyName: participant.companyName,
-              status: participant.status,
-              registeredAt: participant.registeredAt,
-              formData: programProject.formData || {},
-            }
+            _id: participant._id,
+            email: participant.email,
+            tel: participant.tel,
+            promoterName: participant.promoterName,
+            companyName: participant.companyName,
+            status: participant.status,
+            registeredAt: participant.registeredAt,
+            formData: programProject.formData || {},
+          }
           : null,
       };
     } catch (error) {
@@ -2747,24 +2753,24 @@ class ProgramService {
             requestedAmount: pp.projectId.financingNeeds,
             currentPhase: currentStep?.stepId?.phaseId
               ? {
-                  phaseId: currentStep.stepId.phaseId._id,
-                  phaseName: currentStep.stepId.phaseId.name,
-                  phaseNumber: currentStep.stepId.phaseId.phaseNumber,
-                  phaseStatus: "in_progress", // You can determine this based on step status
-                }
+                phaseId: currentStep.stepId.phaseId._id,
+                phaseName: currentStep.stepId.phaseId.name,
+                phaseNumber: currentStep.stepId.phaseId.phaseNumber,
+                phaseStatus: "in_progress", // You can determine this based on step status
+              }
               : null,
             currentStep: currentStep
               ? {
-                  stepId: currentStep.stepId._id,
-                  stepName: currentStep.stepId.name,
-                  stepStatus: currentStep.status,
-                  stepNumber: currentStep.stepId.number,
-                  stepDescription: currentStep.stepId.description,
-                  statusStyle: currentStep.statusStyle,
-                  completedAt: currentStep.completedAt,
-                  rejectedAt: currentStep.rejectedAt,
-                  rejectionReason: currentStep.rejectionReason,
-                }
+                stepId: currentStep.stepId._id,
+                stepName: currentStep.stepId.name,
+                stepStatus: currentStep.status,
+                stepNumber: currentStep.stepId.number,
+                stepDescription: currentStep.stepId.description,
+                statusStyle: currentStep.statusStyle,
+                completedAt: currentStep.completedAt,
+                rejectedAt: currentStep.rejectedAt,
+                rejectionReason: currentStep.rejectionReason,
+              }
               : null,
             allSteps: allSteps.map((step) => ({
               stepId: step.stepId._id,
@@ -2977,74 +2983,74 @@ class ProgramService {
             },
             program: program
               ? {
-                  _id: program._id,
-                  imprintIds: program.imprintIds,
-                  name: program.name,
-                  acronym: program.acronym,
-                  category: program.category,
-                  description: program.description,
-                  generalObjective: program.generalObjective,
-                  specificObjectives: program.specificObjectives,
-                  totalAmountAllocated: program.totalAmountAllocated,
-                  currency: program.currency,
-                  participantCount: program.participantCount,
-                  location: program.location,
-                  eligibility: program.eligibility,
-                  criteriaAssessmentIds: program.criteriaAssessmentIds,
-                  archived: program.archived,
-                  amount: program.amount,
-                  numberOfParticipants: program.numberOfParticipants,
-                  status: program.status,
-                  aim: program.aim,
-                  startDate: program.startDate,
-                  endDate: program.endDate,
-                  logoProgram: program.logoProgram,
-                  executionLocation: program.executionLocation,
-                  numberOfEvaluationsForParticipant:
-                    program.numberOfEvaluationsForParticipant,
-                  code: program.code,
-                  createdAt: program.createdAt,
-                  updatedAt: program.updatedAt,
-                }
+                _id: program._id,
+                imprintIds: program.imprintIds,
+                name: program.name,
+                acronym: program.acronym,
+                category: program.category,
+                description: program.description,
+                generalObjective: program.generalObjective,
+                specificObjectives: program.specificObjectives,
+                totalAmountAllocated: program.totalAmountAllocated,
+                currency: program.currency,
+                participantCount: program.participantCount,
+                location: program.location,
+                eligibility: program.eligibility,
+                criteriaAssessmentIds: program.criteriaAssessmentIds,
+                archived: program.archived,
+                amount: program.amount,
+                numberOfParticipants: program.numberOfParticipants,
+                status: program.status,
+                aim: program.aim,
+                startDate: program.startDate,
+                endDate: program.endDate,
+                logoProgram: program.logoProgram,
+                executionLocation: program.executionLocation,
+                numberOfEvaluationsForParticipant:
+                  program.numberOfEvaluationsForParticipant,
+                code: program.code,
+                createdAt: program.createdAt,
+                updatedAt: program.updatedAt,
+              }
               : null,
             project: project
               ? {
-                  _id: project._id,
-                  title: project.title,
-                  description: project.description,
-                  createdAt: project.createdAt,
-                  updatedAt: project.updatedAt,
-                }
+                _id: project._id,
+                title: project.title,
+                description: project.description,
+                createdAt: project.createdAt,
+                updatedAt: project.updatedAt,
+              }
               : null,
             currentPhase: currentPhase
               ? {
-                  _id: currentPhase._id,
-                  name: currentPhase.name,
-                  description: currentPhase.description,
-                  number: currentPhase.number,
-                  userStatus: currentPhase.userStatus,
-                  programStatusStyle: currentPhase.programStatusStyle,
-                  userStatusStyle: currentPhase.userStatusStyle,
-                  createdAt: currentPhase.createdAt,
-                  updatedAt: currentPhase.updatedAt,
-                }
+                _id: currentPhase._id,
+                name: currentPhase.name,
+                description: currentPhase.description,
+                number: currentPhase.number,
+                userStatus: currentPhase.userStatus,
+                programStatusStyle: currentPhase.programStatusStyle,
+                userStatusStyle: currentPhase.userStatusStyle,
+                createdAt: currentPhase.createdAt,
+                updatedAt: currentPhase.updatedAt,
+              }
               : null,
             currentStep:
               currentStep && currentStep.stepId
                 ? {
-                    _id: currentStep.stepId._id,
-                    name: currentStep.stepId.name,
-                    description: currentStep.stepId.description,
-                    phaseId: currentStep.stepId.phaseId,
-                    number: currentStep.stepId.number,
-                    userStatus: currentStep.stepId.userStatus,
-                    programStatusStyle: currentStep.stepId.programStatusStyle,
-                    userStatusStyle: currentStep.stepId.userStatusStyle,
-                    actions: currentStep.stepId.actions,
-                    data: currentStep.stepId.data,
-                    createdAt: currentStep.stepId.createdAt,
-                    updatedAt: currentStep.stepId.updatedAt,
-                  }
+                  _id: currentStep.stepId._id,
+                  name: currentStep.stepId.name,
+                  description: currentStep.stepId.description,
+                  phaseId: currentStep.stepId.phaseId,
+                  number: currentStep.stepId.number,
+                  userStatus: currentStep.stepId.userStatus,
+                  programStatusStyle: currentStep.stepId.programStatusStyle,
+                  userStatusStyle: currentStep.stepId.userStatusStyle,
+                  actions: currentStep.stepId.actions,
+                  data: currentStep.stepId.data,
+                  createdAt: currentStep.stepId.createdAt,
+                  updatedAt: currentStep.stepId.updatedAt,
+                }
                 : null,
           };
         })
@@ -3231,75 +3237,75 @@ class ProgramService {
             },
             program: program
               ? {
-                  _id: program._id,
-                  imprintIds: program.imprintIds,
-                  name: program.name,
-                  acronym: program.acronym,
-                  category: program.category,
-                  description: program.description,
-                  generalObjective: program.generalObjective,
-                  specificObjectives: program.specificObjectives,
-                  totalAmountAllocated: program.totalAmountAllocated,
-                  currency: program.currency,
-                  participantCount: program.participantCount,
-                  location: program.location,
-                  eligibility: program.eligibility,
-                  criteriaAssessmentIds: program.criteriaAssessmentIds,
-                  archived: program.archived,
-                  amount: program.amount,
-                  numberOfParticipants: program.numberOfParticipants,
-                  status: program.status,
-                  aim: program.aim,
-                  startDate: program.startDate,
-                  endDate: program.endDate,
-                  logoProgram: program.logoProgram,
-                  executionLocation: program.executionLocation,
-                  numberOfEvaluationsForParticipant:
-                    program.numberOfEvaluationsForParticipant,
-                  code: program.code,
-                  createdAt: program.createdAt,
-                  updatedAt: program.updatedAt,
-                }
+                _id: program._id,
+                imprintIds: program.imprintIds,
+                name: program.name,
+                acronym: program.acronym,
+                category: program.category,
+                description: program.description,
+                generalObjective: program.generalObjective,
+                specificObjectives: program.specificObjectives,
+                totalAmountAllocated: program.totalAmountAllocated,
+                currency: program.currency,
+                participantCount: program.participantCount,
+                location: program.location,
+                eligibility: program.eligibility,
+                criteriaAssessmentIds: program.criteriaAssessmentIds,
+                archived: program.archived,
+                amount: program.amount,
+                numberOfParticipants: program.numberOfParticipants,
+                status: program.status,
+                aim: program.aim,
+                startDate: program.startDate,
+                endDate: program.endDate,
+                logoProgram: program.logoProgram,
+                executionLocation: program.executionLocation,
+                numberOfEvaluationsForParticipant:
+                  program.numberOfEvaluationsForParticipant,
+                code: program.code,
+                createdAt: program.createdAt,
+                updatedAt: program.updatedAt,
+              }
               : null,
             project: project
               ? {
-                  _id: project._id,
-                  title: project.title,
-                  description: project.description,
-                  financingNeeds: project.financingNeeds,
-                  createdAt: project.createdAt,
-                  updatedAt: project.updatedAt,
-                }
+                _id: project._id,
+                title: project.title,
+                description: project.description,
+                financingNeeds: project.financingNeeds,
+                createdAt: project.createdAt,
+                updatedAt: project.updatedAt,
+              }
               : null,
             currentPhase: currentPhase
               ? {
-                  _id: currentPhase._id,
-                  name: currentPhase.name,
-                  description: currentPhase.description,
-                  number: currentPhase.number,
-                  userStatus: currentPhase.userStatus,
-                  programStatusStyle: currentPhase.programStatusStyle,
-                  userStatusStyle: currentPhase.userStatusStyle,
-                  createdAt: currentPhase.createdAt,
-                  updatedAt: currentPhase.updatedAt,
-                }
+                _id: currentPhase._id,
+                name: currentPhase.name,
+                description: currentPhase.description,
+                number: currentPhase.number,
+                userStatus: currentPhase.userStatus,
+                programStatusStyle: currentPhase.programStatusStyle,
+                userStatusStyle: currentPhase.userStatusStyle,
+                createdAt: currentPhase.createdAt,
+                updatedAt: currentPhase.updatedAt,
+              }
               : null,
             currentStep:
               currentStep && currentStep.stepId
                 ? {
-                    _id: currentStep.stepId._id,
-                    name: currentStep.stepId.name,
-                    description: currentStep.stepId.description,
-                    phaseId: currentStep.stepId.phaseId,
-                    number: currentStep.stepId.number,
-                    userStatus: currentStep.stepId.userStatus,
-                    programStatusStyle: currentStep.stepId.programStatusStyle,
-                    userStatusStyle: currentStep.stepId.userStatusStyle,
-                    actions: currentStep.stepId.actions,
-                    data: currentStep.stepId.data,
-                    createdAt: currentStep.stepId.createdAt,
-                    updatedAt: currentStep.stepId.updatedAt,
-                  }
+                  _id: currentStep.stepId._id,
+                  name: currentStep.stepId.name,
+                  description: currentStep.stepId.description,
+                  phaseId: currentStep.stepId.phaseId,
+                  number: currentStep.stepId.number,
+                  userStatus: currentStep.stepId.userStatus,
+                  programStatusStyle: currentStep.stepId.programStatusStyle,
+                  userStatusStyle: currentStep.stepId.userStatusStyle,
+                  actions: currentStep.stepId.actions,
+                  data: currentStep.stepId.data,
+                  createdAt: currentStep.stepId.createdAt,
+                  updatedAt: currentStep.stepId.updatedAt,
+                }
                 : null,
           };
         })

@@ -1160,7 +1160,8 @@ class ImprintController {
    * @param {Response} res - Express response
    */
   async downloadTeamImprintCertificates(req, res) {
-    const isoCode = req.lang || "en";
+    // Force English for certificates
+    const isoCode = "en";
     try {
       const { programId, projectId, imprintId } = req.params;
 
