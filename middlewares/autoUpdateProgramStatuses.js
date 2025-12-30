@@ -98,7 +98,7 @@ const cache = new ProgramStatusCache();
  *
  * 2. **Step Status Corrections:**
  *    - Past steps marked as "completed"
- *    - Current steps marked as "pending_action"
+ *    - Current steps marked as "in progress"
  *    - Future steps marked as "pending"
  *
  * The middleware runs in the background (non-blocking by default) and uses

@@ -20,6 +20,7 @@ module.exports = {
     "^../models/Step$": "<rootDir>/__mocks__/models/Step.js",
     "^../models/PhaseProgram$": "<rootDir>/__mocks__/models/PhaseProgram.js",
     "^../models/Exam$": "<rootDir>/__mocks__/models/Exam.js",
+    "^../../models/Exam$": "<rootDir>/__mocks__/models/Exam.js",
     "^../models/Project$": "<rootDir>/__mocks__/models/Project.js",
     "^../models/Person$": "<rootDir>/__mocks__/models/Person.js",
     "^mongodb-memory-server$": "<rootDir>/__mocks__/mongodb-memory-server.js",

@@ -1311,6 +1311,30 @@ const ERROR_CATALOG = {
       fr: "Le corps de la requête est requis",
     },
   },
+  PROJECT_TEAM_NOT_FOUND: {
+    code: "PROJECT_TEAM_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "No team members found for this project",
+      fr: "Aucun membre d'équipe trouvé pour ce projet",
+    },
+  },
+  PROJECT_TEAM_FETCH_FAILED: {
+    code: "PROJECT_TEAM_FETCH_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to fetch project team members",
+      fr: "Échec de la récupération des membres de l'équipe du projet",
+    },
+  },
+  INVALID_PROJECT_ID: {
+    code: "INVALID_PROJECT_ID",
+    status: 400,
+    messages: {
+      en: "Invalid project ID format",
+      fr: "Format d'identifiant de projet invalide",
+    },
+  },
 
   // ProgramProject Errors
   PROGRAM_PROJECT_NOT_FOUND: {
@@ -2295,6 +2319,134 @@ const ERROR_CATALOG = {
     messages: {
       en: "Failed to update contact form submission",
       fr: "Échec de la mise à jour de la soumission du formulaire de contact",
+    },
+  },
+
+  // User Organization Update Errors
+  USER_ORGANIZATION_NOT_FOUND: {
+    code: "USER_ORGANIZATION_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "User-organization relationship not found. The user must first be associated with an organization.",
+      fr: "Relation utilisateur-organisation introuvable. L'utilisateur doit d'abord être associé à une organisation.",
+    },
+  },
+
+  USER_ORGANIZATION_UNSUPPORTED_TYPE: {
+    code: "USER_ORGANIZATION_UNSUPPORTED_TYPE",
+    status: 400,
+    messages: {
+      en: "Unsupported user type. Only 'company' or 'institution' users are allowed for this route.",
+      fr: "Type d'utilisateur non pris en charge. Seuls les utilisateurs de type 'company' ou 'institution' sont autorisés pour cette route.",
+    },
+  },
+
+  USER_ORGANIZATION_USER_UPDATE_FAILED: {
+    code: "USER_ORGANIZATION_USER_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Error updating user.",
+      fr: "Erreur lors de la mise à jour de l'utilisateur.",
+    },
+  },
+
+  USER_ORGANIZATION_ORG_UPDATE_FAILED: {
+    code: "USER_ORGANIZATION_ORG_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Error updating organization.",
+      fr: "Erreur lors de la mise à jour de l'organisation.",
+    },
+  },
+
+  USER_ORGANIZATION_RELATION_UPDATE_FAILED: {
+    code: "USER_ORGANIZATION_RELATION_UPDATE_FAILED",
+    status: 500,
+    messages: {
+      en: "Error updating user-organization relationship.",
+      fr: "Erreur lors de la mise à jour de la relation utilisateur-organisation.",
+    },
+  },
+
+  USER_ORGANIZATION_INVALID_PROFIL: {
+    code: "USER_ORGANIZATION_INVALID_PROFIL",
+    status: 400,
+    messages: {
+      en: "The provided profil_id is invalid.",
+      fr: "Le profil_id fourni est invalide.",
+    },
+  },
+
+  USER_ORGANIZATION_INVALID_SUBCATEGORY: {
+    code: "USER_ORGANIZATION_INVALID_SUBCATEGORY",
+    status: 400,
+    messages: {
+      en: "The provided subCategoryId is invalid.",
+      fr: "Le subCategoryId fourni est invalide.",
+    },
+  },
+
+  USER_ORGANIZATION_ORG_NOT_FOUND: {
+    code: "USER_ORGANIZATION_ORG_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Organization not found.",
+      fr: "Organisation introuvable.",
+    },
+  },
+
+  // ===== Individual/Group Evaluation Errors =====
+  INDIVIDUAL_EXAM_ALREADY_EXISTS: {
+    code: "INDIVIDUAL_EXAM_ALREADY_EXISTS",
+    status: 409,
+    messages: {
+      en: "This member already has an individual evaluation for this group exam.",
+      fr: "Ce membre a déjà une évaluation individuelle pour cet examen de groupe.",
+    },
+  },
+
+  MEMBER_NOT_IN_PROJECT: {
+    code: "MEMBER_NOT_IN_PROJECT",
+    status: 403,
+    messages: {
+      en: "The member does not belong to this project.",
+      fr: "Le membre n'appartient pas à ce projet.",
+    },
+  },
+
+  PARENT_EXAM_NOT_FOUND: {
+    code: "PARENT_EXAM_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "Parent group exam not found.",
+      fr: "Examen de groupe parent introuvable.",
+    },
+  },
+
+  CORPORATE_PROJECT_NOT_FOUND: {
+    code: "CORPORATE_PROJECT_NOT_FOUND",
+    status: 404,
+    messages: {
+      en: "CorporateProject not found.",
+      fr: "CorporateProject introuvable.",
+    },
+  },
+
+  GROUP_EXAM_RECALCULATION_FAILED: {
+    code: "GROUP_EXAM_RECALCULATION_FAILED",
+    status: 500,
+    messages: {
+      en: "Failed to recalculate group exam score.",
+      fr: "Échec du recalcul du score de l'examen de groupe.",
+    },
+  },
+
+  INVALID_PARENT_EXAM_ID: {
+    code: "INVALID_PARENT_EXAM_ID",
+    status: 400,
+    messages: {
+      en: "Invalid parent exam ID format.",
+      fr: "Format d'ID d'examen parent invalide.",
     },
   },
 };

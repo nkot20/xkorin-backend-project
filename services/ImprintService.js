@@ -10,6 +10,10 @@ const ExamNotFoundError = require("../exceptions/exam/ExamNotFoundError");
 const ImprintCalculationFailedError = require("../exceptions/imprints/ImprintCalculationFailedError");
 const NoDataAvailableError = require("../exceptions/imprints/NoDataAvailableError");
 const VariablesFetchError = require("../exceptions/imprints/VariablesFetchError");
+
+// Models for individual/group evaluation
+const Exam = require("../models/Exam");
+const ImprintExam = require("../models/Imprint_Exam");
 class ImprintService {
   async getListImprint() {
     try {
@@ -812,6 +816,529 @@ class ImprintService {
       }
       logger.error("Error calculating single imprint population index:", error);
       throw new ImprintCalculationFailedError(isoCode);
+    }
+  }
+
+  /**
+   * Calculate and save initial indices for a project in a program
+   * This handles both scenarios:
+   * A. Project already evaluated: uses existing exam score
+   * B. Project not evaluated: calculates scores after evaluation
+   *
+   * IMPORTANT: If an individual exam ID is passed, it automatically redirects
+   * to use the group exam (parentExamId) for program calculations.
+   *
+   * @param {String} examId - ID of the exam (evaluation)
+   * @param {String} programProjectId - ID of the ProgramProject to update
+   * @param {String} programId - ID of the program
+   * @param {String} isoCode - Language code for error messages
+   * @returns {Promise<Object>} Object containing both global and program indices
+   */
+  async calculateAndSaveInitialIndices(examId, programProjectId, programId, isoCode = "en") {
+    try {
+      const ProgramProject = require("../models/ProgramProject");
+
+      logger.info(`Calculating initial indices for exam ${examId}, programProject ${programProjectId}, program ${programId}`);
+
+      // ===== AUTO-REDIRECT: If individual exam, use group exam =====
+      const exam = await Exam.findById(examId).lean();
+      if (!exam) {
+        throw new ExamNotFoundError();
+      }
+
+      if (exam.parentExamId) {
+        // This is an individual exam → use the group exam parent
+        logger.info(
+          `Exam ${examId} is individual, redirecting to group exam ${exam.parentExamId}`
+        );
+        examId = exam.parentExamId.toString();
+
+        // Ensure the group exam score is up to date (average of individuals)
+        await this.recalculateGroupScore(examId);
+      }
+
+      // 1. Calculate program-specific index (for initial index)
+      const programIndexResult = await this.calculateProgramPopulationIndex(
+        examId,
+        programId,
+        isoCode,
+        false // Don't force save yet
+      );
+
+      // 2. Calculate global population index (for exam score)
+      const globalIndexResult = await this.calculateGlobalPopulationIndex(
+        examId,
+        isoCode
+      );
+
+      // Extract the main score from global index
+      const globalScore = globalIndexResult?.globalIndex || globalIndexResult?.score || 0;
+      const programScore = programIndexResult?.globalIndex || programIndexResult?.score || 0;
+
+      logger.info(`Calculated scores - Global: ${globalScore}, Program: ${programScore}`);
+
+      // 3. Update the Exam with global score
+      await Exam.findByIdAndUpdate(examId, {
+        score: globalScore,
+        status: "completed"
+      });
+
+      logger.info(`Updated exam ${examId} with global score: ${globalScore}`);
+
+      // 4. Update ProgramProject with initial index (program-specific score)
+      const programProject = await ProgramProject.findByIdAndUpdate(
+        programProjectId,
+        {
+          initialIndex: {
+            examId: examId,
+            score: programScore
+          }
+        },
+        { new: true }
+      );
+
+      logger.info(`Updated programProject ${programProjectId} with initial index: ${programScore}`);
+
+      return {
+        success: true,
+        examId,
+        programProjectId,
+        globalScore,
+        programScore,
+        programProject,
+        globalIndexResult,
+        programIndexResult
+      };
+
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error("Error calculating and saving initial indices:", error);
+      throw new ImprintCalculationFailedError(isoCode);
+    }
+  }
+
+  // ===================================================================
+  // INDIVIDUAL / GROUP EVALUATION METHODS
+  // ===================================================================
+
+  /**
+   * Recalculate group exam score as the average of all completed individual exams
+   * This is called automatically after each individual exam score is calculated.
+   *
+   * @param {String} groupExamId - ID of the group exam
+   * @returns {Promise<Object>} Updated group exam with new average score
+   */
+  async recalculateGroupScore(groupExamId) {
+    try {
+      logger.info(`Recalculating group score for exam ${groupExamId}`);
+
+      // Find all completed individual exams for this group
+      const individualExams = await Exam.find({
+        parentExamId: groupExamId,
+        status: "completed",
+        score: { $ne: null },
+      }).lean();
+
+      if (individualExams.length === 0) {
+        logger.info(
+          `No completed individual exams found for group ${groupExamId}`
+        );
+        return null;
+      }
+
+      // Calculate average score
+      const totalScore = individualExams.reduce(
+        (sum, exam) => sum + (exam.score || 0),
+        0
+      );
+      const avgScore = Math.round(totalScore / individualExams.length);
+
+      // Update group exam score
+      const updatedGroupExam = await Exam.findByIdAndUpdate(
+        groupExamId,
+        { score: avgScore },
+        { new: true }
+      );
+
+      logger.info(
+        `Recalculated group exam ${groupExamId} score: ${avgScore} (from ${individualExams.length} individual exams)`
+      );
+
+      // Also recalculate ImprintExam scores for the group
+      await this.recalculateGroupImprintScores(groupExamId);
+
+      return updatedGroupExam;
+    } catch (error) {
+      logger.error(`Error recalculating group score: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Recalculate all ImprintExam scores for a group exam
+   * Each group ImprintExam score becomes the average of individual ImprintExam scores
+   *
+   * @param {String} groupExamId - ID of the group exam
+   * @returns {Promise<void>}
+   */
+  async recalculateGroupImprintScores(groupExamId) {
+    try {
+      logger.info(`Recalculating group ImprintExam scores for exam ${groupExamId}`);
+
+      // Get all group-level ImprintExams (parentImprintExamId = null)
+      const groupImprintExams = await ImprintExam.find({
+        examId: groupExamId,
+        parentImprintExamId: null,
+      }).lean();
+
+      if (groupImprintExams.length === 0) {
+        logger.info(`No group ImprintExams found for exam ${groupExamId}`);
+        return;
+      }
+
+      for (const groupIE of groupImprintExams) {
+        // Find all individual ImprintExams that reference this group ImprintExam
+        const individualIEs = await ImprintExam.find({
+          parentImprintExamId: groupIE._id,
+          score: { $ne: null },
+        }).lean();
+
+        if (individualIEs.length > 0) {
+          // Calculate average score
+          const totalScore = individualIEs.reduce(
+            (sum, ie) => sum + (ie.score || 0),
+            0
+          );
+          const avgScore = Math.round(totalScore / individualIEs.length);
+
+          // Update group ImprintExam score
+          await ImprintExam.findByIdAndUpdate(groupIE._id, {
+            score: avgScore,
+          });
+
+          logger.info(
+            `Updated group ImprintExam ${groupIE._id} (imprint: ${groupIE.imprintId}) score: ${avgScore}`
+          );
+        }
+      }
+
+      logger.info(
+        `Completed recalculating ${groupImprintExams.length} group ImprintExam scores`
+      );
+    } catch (error) {
+      logger.error(
+        `Error recalculating group ImprintExam scores: ${error.message}`
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Called after an individual exam score is calculated
+   * Updates the individual exam, recalculates group score, and optionally updates program indices
+   *
+   * @param {String} examId - ID of the individual exam
+   * @param {Number} calculatedScore - The calculated score for this exam
+   * @param {Boolean} updateProgramIndices - Whether to update program indices automatically
+   * @returns {Promise<Object>} Updated exam with recalculated group
+   */
+  async afterIndividualScoreCalculation(
+    examId,
+    calculatedScore,
+    updateProgramIndices = false
+  ) {
+    try {
+      logger.info(
+        `After score calculation for exam ${examId}: score=${calculatedScore}`
+      );
+
+      // Update the individual exam score and status
+      const exam = await Exam.findByIdAndUpdate(
+        examId,
+        {
+          score: calculatedScore,
+          status: "completed",
+        },
+        { new: true }
+      );
+
+      if (!exam) {
+        throw new ExamNotFoundError();
+      }
+
+      // If this is an individual exam, recalculate the group score
+      if (exam.parentExamId) {
+        logger.info(
+          `Exam ${examId} is individual, recalculating group ${exam.parentExamId}`
+        );
+        await this.recalculateGroupScore(exam.parentExamId);
+
+        // Optionally update program indices
+        if (updateProgramIndices) {
+          await this.updateProgramIndicesAfterEvaluation(exam.parentExamId);
+        }
+      }
+
+      return exam;
+    } catch (error) {
+      logger.error(
+        `Error in afterIndividualScoreCalculation: ${error.message}`
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Update program indices after an evaluation is completed
+   * Finds the ProgramProject and recalculates initial indices
+   *
+   * @param {String} groupExamId - ID of the group exam
+   * @returns {Promise<Object|null>} Updated program indices or null
+   */
+  async updateProgramIndicesAfterEvaluation(groupExamId) {
+    try {
+      const CorporateProject = require("../models/CorporateProject");
+      const ProgramProject = require("../models/ProgramProject");
+
+      // Get the group exam and its CorporateProject
+      const groupExam = await Exam.findById(groupExamId)
+        .populate("corporateProjectId")
+        .lean();
+
+      if (!groupExam || !groupExam.corporateProjectId) {
+        logger.warn(
+          `Could not find group exam or CorporateProject for ${groupExamId}`
+        );
+        return null;
+      }
+
+      // Get the project ID
+      const projectId = Array.isArray(
+        groupExam.corporateProjectId.projectId
+      )
+        ? groupExam.corporateProjectId.projectId[0]
+        : groupExam.corporateProjectId.projectId;
+
+      // Find the ProgramProject
+      const programProject = await ProgramProject.findOne({
+        projectId: projectId,
+      }).lean();
+
+      if (!programProject) {
+        logger.info(
+          `No ProgramProject found for project ${projectId} - skipping program index update`
+        );
+        return null;
+      }
+
+      // Recalculate and save initial indices
+      const result = await this.calculateAndSaveInitialIndices(
+        groupExamId,
+        programProject._id.toString(),
+        programProject.programId.toString()
+      );
+
+      logger.info(
+        `Auto-updated program indices after individual evaluation. Global: ${result.globalScore}, Program: ${result.programScore}`
+      );
+
+      return result;
+    } catch (error) {
+      logger.error(
+        `Error updating program indices after evaluation: ${error.message}`
+      );
+      // Don't throw - this is an optional operation
+      return null;
+    }
+  }
+
+  /**
+   * Create or link ImprintExam for an individual exam
+   * Links individual ImprintExam to the group ImprintExam
+   *
+   * @param {String} examId - ID of the individual exam
+   * @param {String} imprintId - ID of the imprint
+   * @param {Number} score - Calculated score for this imprint
+   * @returns {Promise<Object>} Created or updated ImprintExam
+   */
+  async createImprintExamForIndividual(examId, imprintId, score) {
+    try {
+      const exam = await Exam.findById(examId).lean();
+
+      if (!exam) {
+        throw new ExamNotFoundError();
+      }
+
+      let parentImprintExamId = null;
+
+      // If this is an individual exam, find or create the parent group ImprintExam
+      if (exam.parentExamId) {
+        // Find the group ImprintExam
+        let groupImprintExam = await ImprintExam.findOne({
+          examId: exam.parentExamId,
+          imprintId: imprintId,
+          parentImprintExamId: null,
+        }).lean();
+
+        // Create group ImprintExam if it doesn't exist
+        if (!groupImprintExam) {
+          groupImprintExam = await ImprintExam.create({
+            examId: exam.parentExamId,
+            imprintId: imprintId,
+            parentImprintExamId: null,
+            score: null, // Will be calculated as average later
+            status: "Active",
+          });
+          logger.info(
+            `Created group ImprintExam for imprint ${imprintId} and group exam ${exam.parentExamId}`
+          );
+        }
+
+        parentImprintExamId = groupImprintExam._id;
+      }
+
+      // Create or update the ImprintExam for this exam
+      const imprintExam = await ImprintExam.findOneAndUpdate(
+        {
+          examId: examId,
+          imprintId: imprintId,
+        },
+        {
+          examId: examId,
+          imprintId: imprintId,
+          parentImprintExamId: parentImprintExamId,
+          score: score,
+          status: "Completed",
+        },
+        { upsert: true, new: true }
+      );
+
+      logger.info(
+        `Created/updated ImprintExam for exam ${examId}, imprint ${imprintId}, score: ${score}`
+      );
+
+      // If this is an individual exam, trigger recalculation of group ImprintExam score
+      if (parentImprintExamId) {
+        await this.recalculateSingleGroupImprintScore(parentImprintExamId);
+      }
+
+      return imprintExam;
+    } catch (error) {
+      logger.error(
+        `Error creating ImprintExam for individual: ${error.message}`
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Recalculate a single group ImprintExam score
+   *
+   * @param {String} groupImprintExamId - ID of the group ImprintExam
+   * @returns {Promise<Object>} Updated group ImprintExam
+   */
+  async recalculateSingleGroupImprintScore(groupImprintExamId) {
+    try {
+      // Find all individual ImprintExams
+      const individualIEs = await ImprintExam.find({
+        parentImprintExamId: groupImprintExamId,
+        score: { $ne: null },
+      }).lean();
+
+      if (individualIEs.length === 0) {
+        return null;
+      }
+
+      // Calculate average
+      const totalScore = individualIEs.reduce(
+        (sum, ie) => sum + (ie.score || 0),
+        0
+      );
+      const avgScore = Math.round(totalScore / individualIEs.length);
+
+      // Update
+      const updated = await ImprintExam.findByIdAndUpdate(
+        groupImprintExamId,
+        { score: avgScore },
+        { new: true }
+      );
+
+      logger.info(
+        `Recalculated single group ImprintExam ${groupImprintExamId} score: ${avgScore}`
+      );
+
+      return updated;
+    } catch (error) {
+      logger.error(
+        `Error recalculating single group ImprintExam score: ${error.message}`
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Get evaluation status for a group (completion rate and scores)
+   *
+   * @param {String} groupExamId - ID of the group exam
+   * @returns {Promise<Object>} Evaluation status with details
+   */
+  async getGroupEvaluationStatus(groupExamId) {
+    try {
+      const CorporateProject = require("../models/CorporateProject");
+
+      const groupExam = await Exam.findById(groupExamId)
+        .populate("corporateProjectId")
+        .lean();
+
+      if (!groupExam) {
+        throw new ExamNotFoundError();
+      }
+
+      // Get project ID
+      const projectId = Array.isArray(
+        groupExam.corporateProjectId?.projectId
+      )
+        ? groupExam.corporateProjectId.projectId[0]
+        : groupExam.corporateProjectId?.projectId;
+
+      // Get all members (CorporateProjects) for this project
+      const allMembers = await CorporateProject.find({
+        projectId: projectId,
+      }).lean();
+
+      // Get all individual exams
+      const individualExams = await Exam.find({
+        parentExamId: groupExamId,
+      }).lean();
+
+      const completedExams = individualExams.filter(
+        (e) => e.status === "completed"
+      );
+
+      return {
+        groupExamId,
+        groupScore: groupExam.score,
+        groupStatus: groupExam.status,
+        totalMembers: allMembers.length,
+        evaluatedMembers: individualExams.length,
+        completedEvaluations: completedExams.length,
+        completionRate:
+          allMembers.length > 0
+            ? Math.round((completedExams.length / allMembers.length) * 100)
+            : 0,
+        averageIndividualScore:
+          completedExams.length > 0
+            ? Math.round(
+                completedExams.reduce((sum, e) => sum + (e.score || 0), 0) /
+                  completedExams.length
+              )
+            : null,
+      };
+    } catch (error) {
+      logger.error(`Error getting group evaluation status: ${error.message}`);
+      throw error;
     }
   }
 }

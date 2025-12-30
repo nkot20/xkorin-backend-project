@@ -78,61 +78,71 @@ class ProgramStatsService {
 
   async calculateProgramCompletionScore(programId) {
     try {
+      // Retrieve the program to get start and end dates
+      const program = await programStatsRepository.findProgramById(programId);
+
+      if (!program) {
+        return 0;
+      }
+
+      // Retrieve ProgramSteps to calculate total duration
       const programSteps =
         await programStatsRepository.findProgramStepsWithPhases(programId);
 
-      if (programSteps.length === 0) {
+      let startDate, endDate;
+
+      // Priority to ProgramSteps dates if available
+      if (programSteps.length > 0) {
+        // Find the earliest start date and latest end date
+        const sortedByStart = [...programSteps].sort(
+          (a, b) => new Date(a.startDate) - new Date(b.startDate)
+        );
+        const sortedByEnd = [...programSteps].sort(
+          (a, b) => new Date(b.endDate) - new Date(a.endDate)
+        );
+
+        startDate = new Date(sortedByStart[0].startDate);
+        endDate = new Date(sortedByEnd[0].endDate);
+      } else if (program.startDate && program.endDate) {
+        // Use program dates if no ProgramSteps
+        startDate = new Date(program.startDate);
+        endDate = new Date(program.endDate);
+      } else {
+        // No dates available
         return 0;
       }
 
       const currentDate = new Date();
-      let currentPhase = null;
 
-      for (const programStep of programSteps) {
-        if (programStep.statut === "active") {
-          if (programStep.step && programStep.step.phaseId) {
-            currentPhase = programStep.step.phaseId;
-            break;
-          }
-        }
-      }
-
-      if (!currentPhase) {
-        const ongoingSteps = programSteps.filter(
-          (ps) => ps.startDate <= currentDate && ps.endDate >= currentDate
-        );
-
-        if (ongoingSteps.length > 0) {
-          currentPhase = ongoingSteps[0].step?.phaseId;
-        }
-      }
-
-      if (!currentPhase) {
-        const firstPhase = await programStatsRepository.findFirstPhase();
-        currentPhase = firstPhase;
-      }
-
-      if (!currentPhase) {
+      // If the program has not started yet
+      if (currentDate < startDate) {
         return 0;
       }
 
-      const currentPhaseSteps = programSteps.filter(
-        (ps) =>
-          ps.step &&
-          ps.step.phaseId &&
-          ps.step.phaseId._id.toString() === currentPhase._id.toString()
+      // If the program is finished
+      if (currentDate >= endDate) {
+        return 100;
+      }
+
+      // Calculate the total number of days of the program
+      const totalDays = Math.ceil(
+        (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)
       );
 
-      if (currentPhaseSteps.length === 0) {
+      if (totalDays <= 0) {
         return 0;
       }
 
-      const completedSteps = currentPhaseSteps.filter(
-        (ps) => ps.statut === "completed"
-      ).length;
-      const totalSteps = currentPhaseSteps.length;
+      // Calculate the number of elapsed days
+      const elapsedDays = Math.ceil(
+        (currentDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)
+      );
 
-      return (completedSteps / totalSteps) * 100;
+      // Calculate completion percentage
+      const completionPercentage = (elapsedDays / totalDays) * 100;
+
+      // Ensure percentage is between 0 and 100
+      return Math.min(Math.max(completionPercentage, 0), 100);
     } catch (error) {
       logger.error("Error calculating program completion score:", error);
       return 0;
@@ -496,9 +506,9 @@ class ProgramStatsService {
         topSector:
           distribution.length > 0
             ? {
-                title: distribution[0].sectorTitle,
-                percentage: distribution[0].percentage,
-              }
+              title: distribution[0].sectorTitle,
+              percentage: distribution[0].percentage,
+            }
             : null,
       };
 
@@ -811,9 +821,17 @@ class ProgramStatsService {
 
       const projectIds = programProjects.map((pp) => pp.projectId);
 
-      // 2. Récupérer tous les examens complétés pour ce programme
-      const completedExams = await Exam.find({
+      // 2. Utiliser CorporateProject pour obtenir les corporateProjectIds
+      const CorporateProject = require("../models/CorporateProject");
+      const corporateProjects = await CorporateProject.find({
         projectId: { $in: projectIds },
+      }).lean();
+
+      const corporateProjectIds = corporateProjects.map((cp) => cp._id);
+
+      // 3. Récupérer tous les examens complétés via corporateProjectId
+      const completedExams = await Exam.find({
+        corporateProjectId: { $in: corporateProjectIds },
         status: "completed",
       });
 
@@ -839,7 +857,7 @@ class ProgramStatsService {
         };
       }
 
-      // 3. Calculer le score total du programme à partir des ProgramProjects
+      // 4. Calculer le score total du programme à partir des ProgramProjects
       let totalProgramScore = 0;
       let validScoresCount = 0;
 
@@ -857,10 +875,10 @@ class ProgramStatsService {
       const averageProgramScore =
         validScoresCount > 0 ? totalProgramScore / validScoresCount : 0;
 
-      // 4. Calculer la moyenne globale de tous les programmes Xkorin
+      // 5. Calculer la moyenne globale de tous les programmes Xkorin
       const globalAverageScore = await this.calculateGlobalAverageScore();
 
-      // 5. Calculer les métriques
+      // 6. Calculer les métriques
       const maximum = 6080;
       const programPercentage = (averageProgramScore / maximum) * 100;
       const globalPercentage = (globalAverageScore / maximum) * 100;
@@ -980,15 +998,26 @@ class ProgramStatsService {
 
       // 1. Récupérer les scores du programme spécifique
       const programScores = [];
-      const programProjects = await ProgramProject.find({ programId }).populate(
-        "projectId"
-      );
+      const programProjects = await ProgramProject.find({ programId });
 
-      for (const programProject of programProjects) {
-        if (!programProject.projectId) continue;
+      if (programProjects.length === 0) {
+        logger.info("No program projects found");
+      }
 
+      const projectIds = programProjects.map((pp) => pp.projectId);
+
+      // 2. Utiliser CorporateProject pour obtenir les corporateProjectIds
+      const CorporateProject = require("../models/CorporateProject");
+      const corporateProjects = await CorporateProject.find({
+        projectId: { $in: projectIds },
+      }).lean();
+
+      const corporateProjectIds = corporateProjects.map((cp) => cp._id);
+
+      // 3. Récupérer tous les examens via corporateProjectId
+      if (corporateProjectIds.length > 0) {
         const exams = await Exam.find({
-          projectId: programProject.projectId._id,
+          corporateProjectId: { $in: corporateProjectIds },
           score: { $exists: true, $ne: null },
         });
 
@@ -997,7 +1026,7 @@ class ProgramStatsService {
             if (exam.score && typeof exam.score === "number") {
               programScores.push(exam.score);
             } else {
-              // Utiliser les imprintIds du programme si disponibles
+              // Use program imprintIds if available
               const imprintIds = program?.imprintIds || [];
 
               for (const imprintId of imprintIds) {
@@ -1082,6 +1111,7 @@ class ProgramStatsService {
   async getXkorinAverageScoresOptimized() {
     try {
       // Use aggregation pipeline to get scores more efficiently
+      // Flow: Program → ProgramProject → CorporateProject → Exam
       const pipeline = [
         {
           $lookup: {
@@ -1096,9 +1126,20 @@ class ProgramStatsService {
         },
         {
           $lookup: {
-            from: "exams",
+            from: "corporateprojects",
             localField: "programProjects.projectId",
             foreignField: "projectId",
+            as: "corporateProjects",
+          },
+        },
+        {
+          $unwind: "$corporateProjects",
+        },
+        {
+          $lookup: {
+            from: "exams",
+            localField: "corporateProjects._id",
+            foreignField: "corporateProjectId",
             as: "exams",
           },
         },
@@ -1145,24 +1186,38 @@ class ProgramStatsService {
       if (programIds.length > 0) {
         const programProjects = await ProgramProject.find({
           programId: { $in: programIds },
-        })
-          .populate("projectId")
-          .limit(1000);
+        }).limit(1000);
 
-        for (const programProject of programProjects) {
-          if (!programProject.projectId) continue;
+        // Get all project IDs
+        const projectIds = programProjects
+          .map((pp) => pp.projectId)
+          .filter((id) => id);
 
-          const exams = await Exam.find({
-            projectId: programProject.projectId._id,
-            score: { $exists: true, $ne: null, $type: "number" },
-          }).limit(100);
+        if (projectIds.length > 0) {
+          // Use CorporateProject to get corporateProjectIds
+          const CorporateProject = require("../models/CorporateProject");
+          const corporateProjects = await CorporateProject.find({
+            projectId: { $in: projectIds },
+          })
+            .select("_id")
+            .limit(1000)
+            .lean();
 
-          scores.push(
-            ...exams.map((exam) => exam.score).filter((score) => score != null)
-          );
+          const corporateProjectIds = corporateProjects.map((cp) => cp._id);
 
-          // Break if we have enough scores for a representative sample
-          if (scores.length >= 1000) break;
+          if (corporateProjectIds.length > 0) {
+            // Get exams via corporateProjectId
+            const exams = await Exam.find({
+              corporateProjectId: { $in: corporateProjectIds },
+              score: { $exists: true, $ne: null, $type: "number" },
+            }).limit(1000);
+
+            scores.push(
+              ...exams
+                .map((exam) => exam.score)
+                .filter((score) => score != null)
+            );
+          }
         }
       }
 
@@ -1343,8 +1398,8 @@ class ProgramStatsService {
       const organizationCoverage =
         totalParticipants > 0
           ? Math.round(
-              (participantsWithOrganization / totalParticipants) * 100 * 10
-            ) / 10
+            (participantsWithOrganization / totalParticipants) * 100 * 10
+          ) / 10
           : 0;
 
       const result = {
@@ -1358,23 +1413,23 @@ class ProgramStatsService {
           topOrganization:
             organizationArray.length > 0
               ? {
-                  name: organizationArray[0].name,
-                  count: organizationArray[0].count,
-                  percentage:
-                    organizationArray[0].count > 0
-                      ? Math.round(
-                          (organizationArray[0].count / totalParticipants) *
-                            100 *
-                            10
-                        ) / 10
-                      : 0,
-                }
+                name: organizationArray[0].name,
+                count: organizationArray[0].count,
+                percentage:
+                  organizationArray[0].count > 0
+                    ? Math.round(
+                      (organizationArray[0].count / totalParticipants) *
+                      100 *
+                      10
+                    ) / 10
+                    : 0,
+              }
               : null,
           averageParticipantsPerOrganization:
             organizationArray.length > 0
               ? Math.round(
-                  (participantsWithOrganization / organizationArray.length) * 10
-                ) / 10
+                (participantsWithOrganization / organizationArray.length) * 10
+              ) / 10
               : 0,
         },
       };

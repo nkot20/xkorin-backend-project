@@ -261,12 +261,145 @@ router.get(
 );
 
 /**
- * @route GET /population-imprint/:imprintId/:examId
- * @desc Calculate imprint for a specific exam using population importance weights
- * @access Public
- * @param {string} imprintId - The ID of the imprint to calculate
- * @param {string} examId - The ID of the exam
- * @returns {Object} Calculated imprint value using population importance weights
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/population-imprint/{imprintId}/{examId}:
+ *   get:
+ *     summary: Calculate population-based imprint index for a specific exam
+ *     description: |
+ *       Calculates the imprint index for a specific exam using population-based importance weights.
+ *       This endpoint computes the index for a single imprint by analyzing the exam's answers
+ *       and applying weighting based on population-wide importance of questions and options.
+ *
+ *       The calculation uses:
+ *       - Population-based importance dictionary for questions
+ *       - Weighted scoring based on answer options marked as important
+ *       - Aggregation of all variables within the specified imprint
+ *     tags: [Imprint Evaluation]
+ *     parameters:
+ *       - in: path
+ *         name: imprintId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the imprint to calculate (e.g., well-being, governance, etc.)
+ *         example: "663a05d5c986d59858066ea9"
+ *       - in: path
+ *         name: examId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the exam being evaluated
+ *         example: "68dd1ed28cbdc2ba4bda3218"
+ *       - in: header
+ *         name: Accept-Language
+ *         schema:
+ *           type: string
+ *           enum: [fr, en]
+ *           default: en
+ *         description: Language code for localized responses and error messages
+ *     responses:
+ *       200:
+ *         description: Successfully calculated the population-based imprint index
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   description: Indicates if the calculation was successful
+ *                   example: true
+ *                 data:
+ *                   type: object
+ *                   description: The calculated imprint index data
+ *                   properties:
+ *                     imprintId:
+ *                       type: string
+ *                       description: ID of the evaluated imprint
+ *                       example: "663a05d5c986d59858066ea9"
+ *                     examId:
+ *                       type: string
+ *                       description: ID of the evaluated exam
+ *                       example: "68dd1ed28cbdc2ba4bda3218"
+ *                     imprintValue:
+ *                       type: number
+ *                       description: The calculated index value (typically 0-1000)
+ *                       example: 850
+ *                     imprintLabel:
+ *                       type: string
+ *                       description: Localized label of the imprint
+ *                       example: "Well-being"
+ *                     variables:
+ *                       type: array
+ *                       description: Detailed breakdown by variable
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           variableId:
+ *                             type: string
+ *                             description: Variable identifier
+ *                           variableLabel:
+ *                             type: string
+ *                             description: Localized variable label
+ *                           variableValue:
+ *                             type: number
+ *                             description: Calculated value for this variable
+ *             example:
+ *               success: true
+ *               data:
+ *                 imprintId: "663a05d5c986d59858066ea9"
+ *                 examId: "68dd1ed28cbdc2ba4bda3218"
+ *                 imprintValue: 850
+ *                 imprintLabel: "Well-being"
+ *                 variables: []
+ *       400:
+ *         description: Invalid request parameters
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 code:
+ *                   type: string
+ *                   description: Error code
+ *                 message:
+ *                   type: string
+ *                   description: Localized error message
+ *             example:
+ *               code: "INVALID_PARAMETERS"
+ *               message: "Invalid imprint ID or exam ID provided"
+ *       404:
+ *         description: Imprint or exam not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 code:
+ *                   type: string
+ *                   description: Error code
+ *                 message:
+ *                   type: string
+ *                   description: Localized error message
+ *             example:
+ *               code: "IMPRINT_NOT_FOUND"
+ *               message: "The specified imprint or exam was not found"
+ *       500:
+ *         description: Internal server error during calculation
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 code:
+ *                   type: string
+ *                   description: Error code
+ *                 message:
+ *                   type: string
+ *                   description: Localized error message
+ *             example:
+ *               code: "IMPRINT_CALCULATION_FAILED"
+ *               message: "An error occurred while calculating the imprint index"
  */
 router.get(
   "/population-imprint/:imprintId/:examId",
@@ -274,11 +407,169 @@ router.get(
 );
 
 /**
- * @route GET /global-population-index/:examId
- * @desc Calculate the index for the total population
- * @access Public
- * @param {string} examId - ID of the exam to evaluate
- * @returns {Object} Calculated indices for all imprints
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/global-population-index/{examId}:
+ *   get:
+ *     summary: Calculate global population index for all imprints
+ *     description: |
+ *       Calculates the comprehensive population-based index for all imprints associated with a specific exam.
+ *       This endpoint provides a complete evaluation across all dimensions (well-being, governance, etc.)
+ *       using population-wide importance weights to compute each imprint's index.
+ *
+ *       The calculation process:
+ *       - Retrieves all imprints associated with the exam
+ *       - For each imprint, applies population-based importance weighting
+ *       - Aggregates question importance and important option selections
+ *       - Returns a comprehensive index for each imprint dimension
+ *
+ *       This is typically used for:
+ *       - Global dashboard views
+ *       - Comprehensive exam evaluations
+ *       - Multi-dimensional analysis
+ *       - Population-level comparisons
+ *     tags: [Imprint Evaluation]
+ *     parameters:
+ *       - in: path
+ *         name: examId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the exam to evaluate
+ *         example: "68dd1ed28cbdc2ba4bda3218"
+ *       - in: header
+ *         name: Accept-Language
+ *         schema:
+ *           type: string
+ *           enum: [fr, en]
+ *           default: en
+ *         description: Language code for localized responses and error messages
+ *     responses:
+ *       200:
+ *         description: Successfully calculated global population indices for all imprints
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 examId:
+ *                   type: string
+ *                   description: ID of the evaluated exam
+ *                   example: "68dd1ed28cbdc2ba4bda3218"
+ *                 globalIndex:
+ *                   type: number
+ *                   description: Overall index across all imprints (weighted average)
+ *                   example: 825
+ *                 imprints:
+ *                   type: array
+ *                   description: Detailed indices for each imprint
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       imprintId:
+ *                         type: string
+ *                         description: Unique identifier of the imprint
+ *                         example: "663a05d5c986d59858066ea9"
+ *                       imprintLabel:
+ *                         type: string
+ *                         description: Localized label of the imprint
+ *                         example: "Well-being"
+ *                       imprintCode:
+ *                         type: string
+ *                         description: Code identifier for the imprint
+ *                         example: "well-being"
+ *                       imprintValue:
+ *                         type: number
+ *                         description: Calculated index value for this imprint (0-1000)
+ *                         example: 850
+ *                       weight:
+ *                         type: number
+ *                         description: Weight of this imprint in the global index calculation
+ *                         example: 0.25
+ *                       variableCount:
+ *                         type: integer
+ *                         description: Number of variables evaluated in this imprint
+ *                         example: 12
+ *                       completionRate:
+ *                         type: number
+ *                         description: Percentage of questions answered (0-100)
+ *                         example: 95.5
+ *                 calculatedAt:
+ *                   type: string
+ *                   format: date-time
+ *                   description: Timestamp when the calculation was performed
+ *                   example: "2024-11-27T10:30:00.000Z"
+ *                 populationSize:
+ *                   type: integer
+ *                   description: Number of exams used in population importance calculation
+ *                   example: 1547
+ *             example:
+ *               examId: "68dd1ed28cbdc2ba4bda3218"
+ *               globalIndex: 825
+ *               imprints:
+ *                 - imprintId: "663a05d5c986d59858066ea9"
+ *                   imprintLabel: "Well-being"
+ *                   imprintCode: "well-being"
+ *                   imprintValue: 850
+ *                   weight: 0.25
+ *                   variableCount: 12
+ *                   completionRate: 95.5
+ *                 - imprintId: "663a05d5c986d59858066eaa"
+ *                   imprintLabel: "Governance"
+ *                   imprintCode: "governance"
+ *                   imprintValue: 800
+ *                   weight: 0.25
+ *                   variableCount: 10
+ *                   completionRate: 100
+ *               calculatedAt: "2024-11-27T10:30:00.000Z"
+ *               populationSize: 1547
+ *       400:
+ *         description: Invalid exam ID format
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 code:
+ *                   type: string
+ *                   description: Error code
+ *                 message:
+ *                   type: string
+ *                   description: Localized error message
+ *             example:
+ *               code: "INVALID_EXAM_ID"
+ *               message: "The provided exam ID is not valid"
+ *       404:
+ *         description: Exam not found or no imprints associated
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 code:
+ *                   type: string
+ *                   description: Error code
+ *                 message:
+ *                   type: string
+ *                   description: Localized error message
+ *             example:
+ *               code: "EXAM_NOT_FOUND"
+ *               message: "The specified exam was not found"
+ *       500:
+ *         description: Internal server error during calculation
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 code:
+ *                   type: string
+ *                   description: Error code
+ *                 message:
+ *                   type: string
+ *                   description: Localized error message
+ *             example:
+ *               code: "IMPRINT_CALCULATION_FAILED"
+ *               message: "An error occurred while calculating the global population index"
  */
 router.get(
   "/global-population-index/:examId",
@@ -401,6 +692,125 @@ router.get(
 router.get(
   "/exam-index-certificate/:examId",
   asyncHandler(imprintController.generateIndexCertificateFromExam)
+);
+
+/**
+ * @swagger
+ * /xkorin/api/v1/front-office/imprint/calculate-initial-indices/{examId}/{programProjectId}:
+ *   post:
+ *     summary: Calculate and save initial indices for a program candidature (Scenario B)
+ *     description: |
+ *       This endpoint is called after a user completes their evaluation for a project
+ *       within a program context. It calculates both:
+ *       - Program-specific index (saved in ProgramProject.initialIndex) - based on program participants
+ *       - Global population index (saved in Exam.score) - based on all Xkorin population
+ *
+ *       Use cases:
+ *       - Scenario B: User applies to a program with a non-evaluated project, then completes evaluation
+ *       - Can also be used to recalculate indices if needed
+ *     tags: [Imprint Evaluation]
+ *     parameters:
+ *       - in: path
+ *         name: examId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the completed exam
+ *         example: "68dd1ed28cbdc2ba4bda3218"
+ *       - in: path
+ *         name: programProjectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The unique identifier of the ProgramProject relationship
+ *         example: "675a1234dcba5678ef901234"
+ *       - in: header
+ *         name: Accept-Language
+ *         schema:
+ *           type: string
+ *           enum: [fr, en]
+ *           default: en
+ *         description: Language code for localized responses
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - programId
+ *             properties:
+ *               programId:
+ *                 type: string
+ *                 description: The unique identifier of the program
+ *                 example: "673b9876abcd1234ef567890"
+ *     responses:
+ *       200:
+ *         description: Indices calculated and saved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     examId:
+ *                       type: string
+ *                       description: ID of the exam
+ *                     programProjectId:
+ *                       type: string
+ *                       description: ID of the ProgramProject
+ *                     globalScore:
+ *                       type: number
+ *                       description: Global population score (saved in Exam.score)
+ *                       example: 825
+ *                     programScore:
+ *                       type: number
+ *                       description: Program-specific score (saved in ProgramProject.initialIndex.score)
+ *                       example: 845
+ *                     programProject:
+ *                       type: object
+ *                       description: Updated ProgramProject object
+ *                 message:
+ *                   type: string
+ *                   example: "Les indices ont été calculés et sauvegardés avec succès"
+ *       400:
+ *         description: Missing required parameters
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: false
+ *                 code:
+ *                   type: string
+ *                   example: "MISSING_PARAMETERS"
+ *                 message:
+ *                   type: string
+ *                   example: "Les paramètres examId, programProjectId et programId sont requis"
+ *       500:
+ *         description: Internal server error during calculation
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: false
+ *                 message:
+ *                   type: string
+ *                   example: "Une erreur est survenue lors du calcul des indices"
+ */
+router.post(
+  "/calculate-initial-indices/:examId/:programProjectId",
+  asyncHandler(imprintController.calculateInitialIndicesForProgram)
 );
 
 module.exports = router;

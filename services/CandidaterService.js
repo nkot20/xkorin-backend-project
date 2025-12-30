@@ -246,6 +246,61 @@ class CandidaterService {
         programProjectData
       );
 
+      // 11.5. SCENARIO A: Check if project already has an evaluation (exam)
+      // If yes, calculate and save the initial index
+      let updatedProgramProject = programProject; // Keep reference to potentially updated programProject
+      try {
+        const CorporateProject = require("../models/CorporateProject");
+        const Exam = require("../models/Exam");
+
+        // Find the CorporateProject link for this project
+        const corporateProject = await CorporateProject.findOne({
+          projectId: { $in: [projectId] }
+        });
+
+        if (corporateProject) {
+          // Check if there's a completed exam for this corporate project
+          const existingExam = await Exam.findOne({
+            corporateProjectId: corporateProject._id,
+            status: "completed"
+          }).sort({ createdAt: -1 }); // Get the most recent completed exam
+
+          if (existingExam && existingExam._id) {
+            logger.info(
+              `SCENARIO A: Found existing exam ${existingExam._id} for project ${projectId}. Calculating initial indices...`
+            );
+
+            // Use the helper function to calculate and save both indices
+            const imprintService = require("./ImprintService");
+            const indicesResult = await imprintService.calculateAndSaveInitialIndices(
+              existingExam._id.toString(),
+              programProject._id.toString(),
+              programId,
+              "en"
+            );
+
+            // Update the programProject reference with the updated version from the result
+            if (indicesResult && indicesResult.programProject) {
+              updatedProgramProject = indicesResult.programProject;
+            }
+
+            logger.info(
+              `Successfully calculated initial indices for candidature. Global: ${indicesResult.globalScore}, Program: ${indicesResult.programScore}`
+            );
+          } else {
+            logger.info(
+              `SCENARIO B: No existing exam found for project ${projectId}. User will need to evaluate later.`
+            );
+          }
+        }
+      } catch (examCheckError) {
+        logger.error(
+          `Error checking for existing exam during candidature: ${examCheckError.message}`,
+          { error: examCheckError.stack }
+        );
+        // Don't fail the candidature if index calculation fails
+      }
+
       // Initialize program project steps
       try {
         const ProgramProjectStepService = require("./ProgramProjectStepService");
@@ -332,8 +387,8 @@ class CandidaterService {
 
       return {
         participantId: participant._id,
-        programProject: programProject, // Return full programProject object
-        programProjectId: programProject._id,
+        programProject: updatedProgramProject, // Return updated programProject object with initialIndex
+        programProjectId: updatedProgramProject._id,
         phases: phases_status,
         eligibilityPercentage: eligibilityPercentage,
       };

@@ -938,4 +938,333 @@ router.get(
   asyncHandler(examController.getUserAppliedProgramsByUserOrganisation)
 );
 
+// ===================================================================
+// INDIVIDUAL / GROUP EVALUATION ROUTES
+// ===================================================================
+
+/**
+ * @swagger
+ * /front-office/exam/individual:
+ *   post:
+ *     summary: Create an individual evaluation exam linked to a group exam
+ *     description: Creates an individual member evaluation that is linked to a parent group exam. The score of the group exam is automatically recalculated as the average of all individual exams.
+ *     tags: [Exam - Individual Evaluation]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [corporateProjectId, parentExamId]
+ *             properties:
+ *               corporateProjectId:
+ *                 type: string
+ *                 description: CorporateProject ID of the member creating the individual evaluation
+ *               parentExamId:
+ *                 type: string
+ *                 description: ID of the group exam (parent) this individual exam is linked to
+ *     responses:
+ *       201:
+ *         description: Individual exam created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 exam:
+ *                   type: object
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                     corporateProjectId:
+ *                       type: string
+ *                     parentExamId:
+ *                       type: string
+ *                     status:
+ *                       type: string
+ *                     score:
+ *                       type: number
+ *       400:
+ *         description: Invalid parameters or validation error
+ *       404:
+ *         description: Parent exam or CorporateProject not found
+ *       409:
+ *         description: Individual exam already exists for this member
+ */
+router.post("/individual", asyncHandler(examController.createIndividualExam));
+
+/**
+ * @swagger
+ * /front-office/exam/{groupExamId}/individuals:
+ *   get:
+ *     summary: Get all individual exams for a group exam
+ *     description: Returns all individual member evaluations linked to a specific group exam
+ *     tags: [Exam - Individual Evaluation]
+ *     parameters:
+ *       - in: path
+ *         name: groupExamId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the group exam
+ *     responses:
+ *       200:
+ *         description: List of individual exams
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 count:
+ *                   type: number
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       examId:
+ *                         type: string
+ *                       status:
+ *                         type: string
+ *                       score:
+ *                         type: number
+ *                       createdAt:
+ *                         type: string
+ *                         format: date-time
+ *                       member:
+ *                         type: object
+ *                         properties:
+ *                           corporateProjectId:
+ *                             type: string
+ *                           userOrganisationId:
+ *                             type: string
+ *                           isOwner:
+ *                             type: boolean
+ *                           user:
+ *                             type: object
+ *                             properties:
+ *                               userId:
+ *                                 type: string
+ *                               name:
+ *                                 type: string
+ *                               email:
+ *                                 type: string
+ *       400:
+ *         description: Invalid groupExamId format
+ *       404:
+ *         description: Group exam not found
+ */
+router.get(
+  "/:groupExamId/individuals",
+  asyncHandler(examController.getIndividualExams)
+);
+
+/**
+ * @swagger
+ * /front-office/exam/{groupExamId}/status:
+ *   get:
+ *     summary: Get group exam status with evaluation completion rate
+ *     description: Returns the status of a group exam including completion rate of individual evaluations
+ *     tags: [Exam - Individual Evaluation]
+ *     parameters:
+ *       - in: path
+ *         name: groupExamId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the group exam
+ *     responses:
+ *       200:
+ *         description: Group exam status
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     groupExamId:
+ *                       type: string
+ *                     groupScore:
+ *                       type: number
+ *                       description: Average score of all completed individual exams
+ *                     groupStatus:
+ *                       type: string
+ *                     totalMembers:
+ *                       type: number
+ *                       description: Total number of members in the project
+ *                     evaluatedMembers:
+ *                       type: number
+ *                       description: Number of members who have started their evaluation
+ *                     completedEvaluations:
+ *                       type: number
+ *                       description: Number of completed individual evaluations
+ *                     completionRate:
+ *                       type: number
+ *                       description: Percentage of completed evaluations (0-100)
+ *       400:
+ *         description: Invalid groupExamId format
+ *       404:
+ *         description: Group exam not found
+ */
+router.get("/:groupExamId/status", asyncHandler(examController.getGroupExamStatus));
+
+/**
+ * @swagger
+ * /front-office/exam/{groupExamId}/evaluation-status:
+ *   get:
+ *     summary: Get detailed evaluation status for a group
+ *     description: Returns detailed evaluation status including average individual score
+ *     tags: [Exam - Individual Evaluation]
+ *     parameters:
+ *       - in: path
+ *         name: groupExamId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the group exam
+ *     responses:
+ *       200:
+ *         description: Detailed group evaluation status
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     groupExamId:
+ *                       type: string
+ *                     groupScore:
+ *                       type: number
+ *                     groupStatus:
+ *                       type: string
+ *                     totalMembers:
+ *                       type: number
+ *                     evaluatedMembers:
+ *                       type: number
+ *                     completedEvaluations:
+ *                       type: number
+ *                     completionRate:
+ *                       type: number
+ *                     averageIndividualScore:
+ *                       type: number
+ *                       description: Average score across all completed individual evaluations
+ */
+router.get(
+  "/:groupExamId/evaluation-status",
+  asyncHandler(examController.getGroupEvaluationStatus)
+);
+
+/**
+ * @swagger
+ * /front-office/exam/group/{projectId}:
+ *   post:
+ *     summary: Find or create the group exam for a project
+ *     description: Returns existing group exam or creates a new one using the owner's CorporateProject
+ *     tags: [Exam - Individual Evaluation]
+ *     parameters:
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the project
+ *     responses:
+ *       200:
+ *         description: Existing group exam found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 exam:
+ *                   type: object
+ *                 created:
+ *                   type: boolean
+ *                   example: false
+ *       201:
+ *         description: Group exam created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 exam:
+ *                   type: object
+ *                 created:
+ *                   type: boolean
+ *                   example: true
+ *       404:
+ *         description: No owner CorporateProject found for this project
+ */
+router.post(
+  "/group/:projectId",
+  asyncHandler(examController.findOrCreateGroupExam)
+);
+
+/**
+ * @swagger
+ * /front-office/exam/{groupExamId}/recalculate:
+ *   post:
+ *     summary: Recalculate group exam score from individual exams
+ *     description: Manually triggers recalculation of the group exam score as the average of all completed individual exams
+ *     tags: [Exam - Individual Evaluation]
+ *     parameters:
+ *       - in: path
+ *         name: groupExamId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID of the group exam
+ *     responses:
+ *       200:
+ *         description: Group score recalculated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 exam:
+ *                   type: object
+ *                   properties:
+ *                     _id:
+ *                       type: string
+ *                     score:
+ *                       type: number
+ *                       description: New average score
+ *       400:
+ *         description: Invalid groupExamId format
+ *       404:
+ *         description: Group exam not found
+ */
+router.post(
+  "/:groupExamId/recalculate",
+  asyncHandler(examController.recalculateGroupScore)
+);
+
 module.exports = router;

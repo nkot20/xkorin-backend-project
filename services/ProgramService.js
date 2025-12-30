@@ -1019,7 +1019,7 @@ class ProgramService {
           // Legacy fields if they exist
           projectManagerName: program.projectManagerName || "",
           coordinatorName: program.coordinatorName || "",
-          generalObjectives: program.generalObjectives || "",
+          generalObjectives: program.generalObjective || "",
         };
       });
 
@@ -1114,10 +1114,59 @@ class ProgramService {
             }).select("name description")
           : [],
 
-        // Get institution data
-        Institution.findById(program.institutionId).select(
-          "name logoUrl description type"
-        ),
+        // Get institution data via Prog_Int_Actors (creator)
+        (async () => {
+          try {
+            const programCreator = await ProgIntActors.findOne({
+              ProgramId: programId,
+              creator: true,
+              status: "active",
+            })
+              .populate({
+                path: "UserOrganisationId",
+                populate: {
+                  path: "organisation_id",
+                  select: "legalName name logoUrl description",
+                },
+              })
+              .lean();
+
+            if (
+              programCreator &&
+              programCreator.UserOrganisationId &&
+              programCreator.UserOrganisationId.organisation_id
+            ) {
+              return programCreator.UserOrganisationId.organisation_id;
+            }
+
+            // Fallback: try to find any active stakeholder with an organization
+            const anyStakeholder = await ProgIntActors.findOne({
+              ProgramId: programId,
+              status: "active",
+            })
+              .populate({
+                path: "UserOrganisationId",
+                populate: {
+                  path: "organisation_id",
+                  select: "legalName name logoUrl description",
+                },
+              })
+              .lean();
+
+            if (
+              anyStakeholder &&
+              anyStakeholder.UserOrganisationId &&
+              anyStakeholder.UserOrganisationId.organisation_id
+            ) {
+              return anyStakeholder.UserOrganisationId.organisation_id;
+            }
+
+            return null;
+          } catch (error) {
+            logger.warn(`Could not fetch institution for program ${programId}: ${error.message}`);
+            return null;
+          }
+        })(),
 
         // Get stakeholders using new Prog_Int_Actors model
         ProgIntActors.find({
@@ -1131,7 +1180,7 @@ class ProgramService {
             populate: [
               {
                 path: "organisation_id",
-                select: "name logoUrl type",
+                select: "legalName name logoUrl type",
               },
               {
                 path: "user_id",
@@ -1283,7 +1332,7 @@ class ProgramService {
               organisation: stakeholder.UserOrganisationId.organisation_id
                 ? {
                     _id: stakeholder.UserOrganisationId.organisation_id._id,
-                    name: stakeholder.UserOrganisationId.organisation_id.name,
+                    name: stakeholder.UserOrganisationId.organisation_id.legalName || stakeholder.UserOrganisationId.organisation_id.name,
                     logoUrl:
                       stakeholder.UserOrganisationId.organisation_id.logoUrl,
                     type: stakeholder.UserOrganisationId.organisation_id.type,
@@ -1342,7 +1391,7 @@ class ProgramService {
         institution: institution
           ? {
               _id: institution._id,
-              name: institution.name,
+              name: institution.legalName || institution.name,
               logoUrl: institution.logoUrl,
               description: institution.description,
               type: institution.type,
@@ -1423,7 +1472,7 @@ class ProgramService {
 
     // Find the current active step or the next pending step
     for (const programStep of sortedSteps) {
-      if (programStep.status === "active") {
+      if (programStep.status === "in progress") {
         currentStep = {
           _id: programStep._id,
           stepId: programStep.step?._id,
@@ -1582,6 +1631,7 @@ class ProgramService {
             path: "UserOrganisationId",
             populate: {
               path: "organisation_id",
+              select: "legalName name logoUrl description type",
             },
           })
           .lean();
@@ -1592,7 +1642,7 @@ class ProgramService {
           programCreator.UserOrganisationId.organisation_id
         ) {
           institution = programCreator.UserOrganisationId.organisation_id;
-          institutionName = institution.name || "Unknown Institution";
+          institutionName = institution.legalName || institution.name || "Unknown Institution";
         } else {
           // Fallback: try to find any active stakeholder with an organization
           const anyStakeholder = await ProgIntActors.findOne({
@@ -1603,6 +1653,7 @@ class ProgramService {
               path: "UserOrganisationId",
               populate: {
                 path: "organisation_id",
+                select: "legalName name logoUrl description type",
               },
             })
             .lean();
@@ -1613,7 +1664,7 @@ class ProgramService {
             anyStakeholder.UserOrganisationId.organisation_id
           ) {
             institution = anyStakeholder.UserOrganisationId.organisation_id;
-            institutionName = institution.name || "Unknown Institution";
+            institutionName = institution.legalName || institution.name || "Unknown Institution";
           }
         }
 
@@ -1628,7 +1679,7 @@ class ProgramService {
             populate: [
               {
                 path: "organisation_id",
-                select: "name logoUrl type",
+                select: "legalName name logoUrl type",
               },
               {
                 path: "user_id",
@@ -1657,7 +1708,7 @@ class ProgramService {
           organisation: stakeholder.UserOrganisationId?.organisation_id
             ? {
                 _id: stakeholder.UserOrganisationId.organisation_id._id,
-                name: stakeholder.UserOrganisationId.organisation_id.name,
+                name: stakeholder.UserOrganisationId.organisation_id.legalName || stakeholder.UserOrganisationId.organisation_id.name,
                 logoUrl: stakeholder.UserOrganisationId.organisation_id.logoUrl,
                 type: stakeholder.UserOrganisationId.organisation_id.type,
               }
@@ -1827,18 +1878,107 @@ class ProgramService {
 
       // Get ProgramProjectStep to get actions for current step
       const ProgramProjectStep = require("../models/ProgramProjectStep");
+      const Step = require("../models/Step");
+      const Action = require("../models/Action");
       let currentStepActions = [];
+      let userStatus = "locked";
 
       if (currentStep) {
         const programProjectStep = await ProgramProjectStep.findOne({
           programProjectId: programProject._id,
           stepId: currentStep._id,
-        })
-          .populate("actions")
-          .lean();
+        }).lean();
 
-        if (programProjectStep && programProjectStep.actions) {
-          currentStepActions = programProjectStep.actions;
+        if (programProjectStep) {
+          userStatus = programProjectStep.status;
+
+          // Get the Step with actionsByStatus (use findOne instead of findById to get proper data)
+          const stepWithActions = await Step.findOne({ _id: currentStep._id }).lean();
+
+          if (stepWithActions && stepWithActions.actionsByStatus) {
+            // Convert Map to plain object if needed
+            const actionsByStatusObj = stepWithActions.actionsByStatus instanceof Map
+              ? Object.fromEntries(stepWithActions.actionsByStatus)
+              : stepWithActions.actionsByStatus;
+
+            // Get action IDs for this status
+            const actionIds = actionsByStatusObj[userStatus];
+
+            logger.info(`Looking for actions with userStatus: ${userStatus}, found: ${actionIds ? actionIds.length : 0} action IDs`);
+
+            if (actionIds && actionIds.length > 0) {
+              // Fetch the actions
+              const actions = await Action.find({
+                _id: { $in: actionIds },
+              }).lean();
+
+              logger.info(`Fetched ${actions.length} actions from database`);
+
+              // Inject dynamic params
+              currentStepActions = actions.map((action) => {
+                const enrichedAction = { ...action };
+
+                // Inject dynamic params based on action type
+                if (action.type === "GOTO_EVALUATION_FORM") {
+                  enrichedAction.params = {
+                    ...action.params,
+                    projectId: programProject.projectId,
+                  };
+                }
+
+                if (action.type === "GOTO_EVALUATION_RESULTS") {
+                  enrichedAction.params = {
+                    ...action.params,
+                    projectId: programProject.projectId,
+                  };
+                  // Replace {score} in actionState with actual score
+                  if (
+                    programProject.initialIndex &&
+                    programProject.initialIndex.score
+                  ) {
+                    enrichedAction.actionState =
+                      enrichedAction.actionState.replace(
+                        "{score}",
+                        Math.round(programProject.initialIndex.score)
+                      );
+                  }
+                }
+
+                if (action.type === "GOTO_NEEDS_FORM") {
+                  enrichedAction.params = {
+                    ...action.params,
+                    candidatureId: programProject._id,
+                    programId: programProject.programId,
+                  };
+                }
+
+                if (action.type === "GOTO_VIEW_NEEDS") {
+                  enrichedAction.params = {
+                    ...action.params,
+                    programId: programProject.programId,
+                  };
+                  // Replace {juryDate} in actionState if available
+                  if (programProjectStep.metadata && programProjectStep.metadata.juryDate) {
+                    enrichedAction.actionState =
+                      enrichedAction.actionState.replace(
+                        "{juryDate}",
+                        new Date(
+                          programProjectStep.metadata.juryDate
+                        ).toLocaleDateString("fr-FR")
+                      );
+                  }
+                }
+
+                return enrichedAction;
+              });
+            } else {
+              logger.warn(`No actions found for userStatus: ${userStatus} in step ${currentStep.name}`);
+            }
+          } else {
+            logger.warn(`Step ${currentStep._id} has no actionsByStatus field`);
+          }
+        } else {
+          logger.warn(`No ProgramProjectStep found for programProject ${programProject._id} and step ${currentStep._id}`);
         }
       }
 
@@ -1860,13 +2000,14 @@ class ProgramService {
           acronym: program.acronym || "",
           logoProgram: program.logoProgram || "",
           description: program.description || "",
-          generalObjectives: program.generalObjectives || "",
+          generalObjectives: program.generalObjective || "",
           specificObjectives: program.specificObjectives || "",
           startDate: program.startDate,
           endDate: program.endDate,
           status: program.status,
           institutionId: institution ? institution._id : program.institutionId,
           institutionName: institutionName,
+          institutionLogoUrl: institution ? institution.logoUrl : null,
           stakeholders: stakeholders,
           createdAt: program.createdAt,
           updatedAt: program.updatedAt,
@@ -3163,6 +3304,13 @@ class ProgramService {
           };
         })
       );
+
+      // Sort candidatures by creation date (most recent first)
+      candidatures.sort((a, b) => {
+        const dateA = a.programProject?.createdAt ? new Date(a.programProject.createdAt) : new Date(0);
+        const dateB = b.programProject?.createdAt ? new Date(b.programProject.createdAt) : new Date(0);
+        return dateB - dateA;
+      });
 
       logger.info(
         `Returning ${candidatures.length} candidatures for user organisation: ${userOrganisationId}`

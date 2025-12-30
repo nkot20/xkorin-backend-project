@@ -35,12 +35,13 @@ class ParticipantServiceNew {
 
       const now = new Date();
 
-      // Find the current active step (where today is between startDate and endDate)
+      // Find the current active step - prioritize by status first, then by dates
       // Note: Using 'statut' field as per ProgramStep model
+
+      // 1. Try to find a step with "in progress" status
       let currentProgramStep = await ProgramStep.findOne({
         programId: new mongoose.Types.ObjectId(programId),
-        startDate: { $lte: now },
-        endDate: { $gte: now },
+        statut: "in progress",
       })
         .populate({
           path: "step",
@@ -51,10 +52,51 @@ class ParticipantServiceNew {
         })
         .sort({ startDate: 1 });
 
-      // If no active step found, get the latest step (most recent by startDate)
+      // 2. If no "in progress" step, find step within date range (excluding completed)
       if (!currentProgramStep) {
         logger.info(
-          `No active step found for program ${programId}, getting the latest step`
+          `No "in progress" step found for program ${programId}, checking date range`
+        );
+        currentProgramStep = await ProgramStep.findOne({
+          programId: new mongoose.Types.ObjectId(programId),
+          startDate: { $lte: now },
+          endDate: { $gte: now },
+          statut: { $ne: "completed" }, // Exclude completed steps
+        })
+          .populate({
+            path: "step",
+            populate: {
+              path: "phaseId",
+              model: "Phase",
+            },
+          })
+          .sort({ startDate: 1 });
+      }
+
+      // 3. If still no step found, get the FIRST non-completed step (chronologically)
+      // This ensures new programs start at Candidature, not Post Financing
+      if (!currentProgramStep) {
+        logger.info(
+          `No active step found for program ${programId}, getting the FIRST non-completed step`
+        );
+        currentProgramStep = await ProgramStep.findOne({
+          programId: new mongoose.Types.ObjectId(programId),
+          statut: { $ne: "completed" },
+        })
+          .populate({
+            path: "step",
+            populate: {
+              path: "phaseId",
+              model: "Phase",
+            },
+          })
+          .sort({ startDate: 1 }); // Changed to ascending - get FIRST step
+      }
+
+      // 4. Last resort: get the FIRST step (even completed) - fallback for edge cases
+      if (!currentProgramStep) {
+        logger.info(
+          `No non-completed step found for program ${programId}, getting the FIRST step`
         );
         currentProgramStep = await ProgramStep.findOne({
           programId: new mongoose.Types.ObjectId(programId),
@@ -66,7 +108,7 @@ class ParticipantServiceNew {
               model: "Phase",
             },
           })
-          .sort({ startDate: -1 });
+          .sort({ startDate: 1 }); // Changed to ascending - get FIRST step
       }
 
       let currentStep = null;
@@ -92,16 +134,112 @@ class ParticipantServiceNew {
             ...(status && { status }),
           },
         },
-        // Lookup ProgramProject
+        // Lookup User by email
         {
           $lookup: {
-            from: "programprojects",
-            let: { participantEmail: "$email", participantTel: "$tel" },
+            from: "users",
+            localField: "email",
+            foreignField: "email",
+            as: "user",
+          },
+        },
+        {
+          $unwind: {
+            path: "$user",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Lookup UserOrganisation by user_id
+        {
+          $lookup: {
+            from: "userorganizations",
+            localField: "user._id",
+            foreignField: "user_id",
+            as: "userOrganisation",
+          },
+        },
+        {
+          $unwind: {
+            path: "$userOrganisation",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Lookup Organisation by organisation_id to get legalName
+        {
+          $lookup: {
+            from: "organizations",
+            localField: "userOrganisation.organisation_id",
+            foreignField: "_id",
+            as: "organisation",
+          },
+        },
+        {
+          $unwind: {
+            path: "$organisation",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Lookup CorporateProject by userOrganisationId
+        {
+          $lookup: {
+            from: "corporateprojects",
+            let: { userOrgId: "$userOrganisation._id" },
             pipeline: [
               {
                 $match: {
                   $expr: {
                     $and: [
+                      { $ne: ["$$userOrgId", null] },
+                      { $isArray: "$userOrganisationId" },
+                      { $in: ["$$userOrgId", { $ifNull: ["$userOrganisationId", []] }] },
+                      { $eq: ["$isOwner", true] },
+                    ],
+                  },
+                },
+              },
+            ],
+            as: "corporateProjects",
+          },
+        },
+        {
+          $unwind: {
+            path: "$corporateProjects",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Unwind projectId from CorporateProject (it's an array)
+        {
+          $unwind: {
+            path: "$corporateProjects.projectId",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Lookup Project details
+        {
+          $lookup: {
+            from: "projects",
+            localField: "corporateProjects.projectId",
+            foreignField: "_id",
+            as: "project",
+          },
+        },
+        {
+          $unwind: {
+            path: "$project",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        // Lookup ProgramProject by projectId and programId
+        {
+          $lookup: {
+            from: "programprojects",
+            let: { projectId: "$project._id" },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $and: [
+                      { $eq: ["$projectId", "$$projectId"] },
                       {
                         $eq: [
                           "$programId",
@@ -116,32 +254,20 @@ class ParticipantServiceNew {
             as: "programProjects",
           },
         },
-        // Unwind program projects
         {
           $unwind: {
             path: "$programProjects",
             preserveNullAndEmptyArrays: true,
           },
         },
-        // Lookup Project details
+        // Filter out participants whose projects are not in this program
         {
-          $lookup: {
-            from: "projects",
-            localField: "programProjects.projectId",
-            foreignField: "_id",
-            as: "project",
-          },
-        },
-        // Lookup User (Usager)
-        {
-          $lookup: {
-            from: "users",
-            localField: "programProjects.usagerId",
-            foreignField: "_id",
-            as: "user",
+          $match: {
+            "programProjects._id": { $exists: true },
           },
         },
         // Lookup ProgramProjectStep - Get the current step for this project
+        // We need to get the ACTIVE step (pending_action), not completed ones
         {
           $lookup: {
             from: "programprojectsteps",
@@ -150,7 +276,7 @@ class ParticipantServiceNew {
               {
                 $match: {
                   $expr: {
-                    $eq: ["$programProjectId", "$$programProjectId"],
+                    $eq: ["$programProjectId", "$$programProjectId"]
                   },
                 },
               },
@@ -184,17 +310,76 @@ class ParticipantServiceNew {
                   preserveNullAndEmptyArrays: true,
                 },
               },
-              // Sort to get the current/latest step
-              { $sort: { createdAt: -1 } },
+              // Sort to prioritize active steps
+              {
+                $sort: {
+                  // Priority order: pending_action > pending_review > completed > locked
+                  status: 1, // This won't work as intended, so we need custom logic
+                  "stepDetails.number": 1,
+                  createdAt: -1
+                }
+              },
             ],
-            as: "projectSteps",
+            as: "allProjectSteps",
           },
         },
-        // Add temporary field for filtering
+        // Find the current active step (pending_action or pending_review)
         {
           $addFields: {
             _currentProjectStep: {
-              $arrayElemAt: ["$projectSteps", 0],
+              $let: {
+                vars: {
+                  // Try to get pending_action step first
+                  pendingStep: {
+                    $arrayElemAt: [
+                      {
+                        $filter: {
+                          input: "$allProjectSteps",
+                          cond: { $eq: ["$$this.status", "pending_action"] }
+                        }
+                      },
+                      0
+                    ]
+                  },
+                  // If no pending_action, get pending_review
+                  reviewStep: {
+                    $arrayElemAt: [
+                      {
+                        $filter: {
+                          input: "$allProjectSteps",
+                          cond: { $eq: ["$$this.status", "pending_review"] }
+                        }
+                      },
+                      0
+                    ]
+                  },
+                  // Last resort: get most recent non-locked step
+                  latestStep: {
+                    $arrayElemAt: [
+                      {
+                        $filter: {
+                          input: "$allProjectSteps",
+                          cond: { $ne: ["$$this.status", "locked"] }
+                        }
+                      },
+                      -1  // Get last element (most recent)
+                    ]
+                  }
+                },
+                in: {
+                  $cond: {
+                    if: { $ne: ["$$pendingStep", null] },
+                    then: "$$pendingStep",
+                    else: {
+                      $cond: {
+                        if: { $ne: ["$$reviewStep", null] },
+                        then: "$$reviewStep",
+                        else: "$$latestStep"
+                      }
+                    }
+                  }
+                }
+              }
             },
           },
         },
@@ -208,10 +393,30 @@ class ParticipantServiceNew {
         $project: {
           _id: 1,
           email: 1,
-          tel: 1,
+          // Use organisation phone as tel
+          tel: {
+            $cond: {
+              if: { $ne: ["$organisation.phone", null] },
+              then: "$organisation.phone",
+              else: "$tel",
+            },
+          },
           code: 1,
           promoterName: 1,
-          companyName: 1,
+          // Use organisation legalName as companyName
+          companyName: {
+            $cond: {
+              if: { $ne: ["$organisation.legalName", null] },
+              then: "$organisation.legalName",
+              else: {
+                $cond: {
+                  if: { $ne: ["$organisation.name", null] },
+                  then: "$organisation.name",
+                  else: "$companyName",
+                },
+              },
+            },
+          },
           status: 1,
           eligibilityPercentage: 1,
           registeredAt: 1,
@@ -224,12 +429,8 @@ class ParticipantServiceNew {
           readyForSelectionAt: 1,
           createdAt: 1,
           updatedAt: 1,
-          project: {
-            $arrayElemAt: ["$project", 0],
-          },
-          user: {
-            $arrayElemAt: ["$user", 0],
-          },
+          project: "$project",
+          user: "$user",
           programProject: "$programProjects",
           // Add current project step info
           currentProjectStep: {

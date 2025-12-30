@@ -32,6 +32,7 @@
 .settings/
 xcuserdata/
 *.sublime-workspace
+*.py
 
 # IDE - VSCode
 .vscode/*
@@ -91,5 +92,6 @@ scripts/test-program-status.js
 
 /scripts/recreate-standard-fields.js
 /scripts/test-program-status.js
+/scripts/*.js
 /examples/repository-usage-examples.js
 /examples/stakeholder-usage-examples.js

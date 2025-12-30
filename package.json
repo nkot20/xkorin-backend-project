@@ -33,6 +33,7 @@
     "cookie-parser": "~1.4.4",
     "cors": "^2.8.5",
     "crypto-random-string": "^4.0.0",
+    "csv-parser": "^3.2.0",
     "debug": "~2.6.9",
     "dotenv": "^10.0.0",
     "ejs": "~2.6.1",
@@ -94,11 +95,13 @@
     "uuid": "^8.3.2",
     "validator": "^13.7.0",
     "winston": "^3.17.0",
-    "winston-daily-rotate-file": "^4.7.1"
+    "winston-daily-rotate-file": "^4.7.1",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@shelf/jest-mongodb": "^4.3.2",
     "@stryker-mutator/core": "^9.0.1",
+    "@stryker-mutator/javascript-mutator": "^4.0.0",
     "@stryker-mutator/jest-runner": "^9.0.1",
     "chai": "^4.3.7",
     "eslint": "^8.43.0",

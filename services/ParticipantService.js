@@ -1947,6 +1947,98 @@ class ParticipantService {
         participant.registeredAt = new Date();
       } else if (newStatus === ParticipantStatus.APPROVED) {
         participant.approvedAt = new Date();
+
+        // Update ProgramProjectStep for "Candidature" step to "completed"
+        try {
+          const ProgramProject = require("../models/ProgramProject");
+          const ProgramProjectStep = require("../models/ProgramProjectStep");
+          const Step = require("../models/Step");
+          const User = require("../models/User");
+          const UserOrganisation = require("../models/UserOrganisation");
+          const CorporateProject = require("../models/CorporateProject");
+
+          // Find the user's project via email
+          // Path: Participant.email → User → UserOrganisation → CorporateProject → projectId → ProgramProject
+
+          // 1. Find user by email
+          const user = await User.findOne({ email: participant.email });
+          if (!user) {
+            logger.warn(`No user found for participant email: ${participant.email}`);
+            return;
+          }
+
+          // 2. Find UserOrganisation for this user
+          const userOrganisation = await UserOrganisation.findOne({ user_id: user._id });
+          if (!userOrganisation) {
+            logger.warn(`No UserOrganisation found for user: ${user._id}`);
+            return;
+          }
+
+          // 3. Find CorporateProject via UserOrganisation
+          const corporateProject = await CorporateProject.findOne({
+            userOrganisationId: { $in: [userOrganisation._id] }
+          });
+          if (!corporateProject) {
+            logger.warn(`No CorporateProject found for UserOrganisation: ${userOrganisation._id}`);
+            return;
+          }
+
+          // 4. Get projectIds from CorporateProject
+          const projectIds = corporateProject.projectId || [];
+          if (projectIds.length === 0) {
+            logger.warn(`No projectIds found in CorporateProject: ${corporateProject._id}`);
+            return;
+          }
+
+          // 5. Find the ProgramProject for this participant's project and program
+          const programProject = await ProgramProject.findOne({
+            programId: participant.programId,
+            projectId: { $in: projectIds }
+          });
+
+          if (!programProject) {
+            logger.warn(`No ProgramProject found for programId: ${participant.programId}, projectIds: ${projectIds}`);
+            return;
+          }
+
+          // 6. Find the "Candidature" step
+          const candidatureStep = await Step.findOne({
+            name: { $regex: /^candidature$/i }
+          });
+
+          if (!candidatureStep) {
+            logger.warn(`Candidature step not found`);
+            return;
+          }
+
+          // 7. Update the ProgramProjectStep status to "completed"
+          const updated = await ProgramProjectStep.findOneAndUpdate(
+            {
+              programProjectId: programProject._id,
+              stepId: candidatureStep._id
+            },
+            {
+              status: "completed",
+              completedAt: new Date()
+            },
+            { new: true }
+          );
+
+          if (updated) {
+            logger.info(
+              `Updated ProgramProjectStep for Candidature to completed for participant ${participantId}`
+            );
+          } else {
+            logger.warn(
+              `ProgramProjectStep not found for programProject: ${programProject._id}, candidature step: ${candidatureStep._id}`
+            );
+          }
+        } catch (stepUpdateError) {
+          logger.error(
+            `Failed to update ProgramProjectStep on participant approval: ${stepUpdateError.message}`
+          );
+          // Don't throw - this is a secondary operation
+        }
       } else if (newStatus === ParticipantStatus.PRESELECTED) {
         participant.preselectedAt = new Date();
       } else if (newStatus === ParticipantStatus.COMPLETED) {
@@ -2940,48 +3032,88 @@ class ParticipantService {
   }
 
   /**
-   * Get participants count by phase and status for an institution
-   * @param {string} institutionId - Institution ID
+   * Get participants count by phase and status for a user organisation
+   * @param {string} userOrganisationId - User Organisation ID
    * @returns {Promise<Array>} Detailed data of participants by phase and status
    */
-  async getParticipantsByPhase(institutionId) {
+  async getParticipantsByPhase(userOrganisationId) {
     try {
       // ID validation
-      if (!isValidObjectId(institutionId)) {
-        logger.error(`Invalid institution ID format: ${institutionId}`);
+      if (!isValidObjectId(userOrganisationId)) {
+        logger.error(`Invalid user organisation ID format: ${userOrganisationId}`);
         throw new InvalidIdError();
       }
 
       logger.info(
-        `Retrieving participants by phase for institution: ${institutionId}`
+        `Retrieving participants by phase for user organisation: ${userOrganisationId}`
       );
 
-      // Get programs for the institution
-      const programs =
-        await programService.listProgramsByInstitutionWithoutPagination(
-          institutionId
-        );
+      // Get UserOrganisation to verify it exists
+      const UserOrganisation = require("../models/UserOrganisation");
+      const userOrg = await UserOrganisation.findById(userOrganisationId).lean();
 
-      if (!programs || programs.length === 0) {
-        logger.info(`No programs found for institution ID: ${institutionId}`);
+      if (!userOrg) {
+        logger.error(`User organisation not found: ${userOrganisationId}`);
+        throw new InvalidIdError();
+      }
+
+      // Get programs via Prog_Int_Actors
+      const { ProgIntActors } = require("../models/Prog_Int_Actors");
+      const progIntActors = await ProgIntActors.find({
+        UserOrganisationId: userOrganisationId,
+        status: "active",
+      }).select("ProgramId").lean();
+
+      if (!progIntActors || progIntActors.length === 0) {
+        logger.info(`No programs found for user organisation ID: ${userOrganisationId}`);
         return [];
       }
 
-      const programIds = programs.map((program) => program._id);
+      const programIds = progIntActors.map((actor) => actor.ProgramId);
 
-      // Get all program phases for these programs
-      const phasePrograms = await PhaseProgram.find({
+      // Get all ProgramProject for these programs
+      const ProgramProject = require("../models/ProgramProject");
+      const programProjects = await ProgramProject.find({
         programId: { $in: programIds },
-      }).populate("phaseId");
+      }).select("_id").lean();
+
+      if (!programProjects || programProjects.length === 0) {
+        logger.info(`No program projects found for user organisation ID: ${userOrganisationId}`);
+        return [];
+      }
+
+      const programProjectIds = programProjects.map((pp) => pp._id);
+
+      // Get all program project steps (participant statuses in steps)
+      const ProgramProjectStep = require("../models/ProgramProjectStep");
+      const programProjectSteps = await ProgramProjectStep.find({
+        programProjectId: { $in: programProjectIds },
+      })
+        .populate({
+          path: "stepId",
+          populate: {
+            path: "phaseId",
+          },
+        })
+        .lean();
+
+      if (!programProjectSteps || programProjectSteps.length === 0) {
+        logger.info(`No program project steps found for user organisation ID: ${userOrganisationId}`);
+        return [];
+      }
 
       // Group results by phase
       const resultsByPhase = {};
 
-      // Initialize results structure
-      for (const phaseProgram of phasePrograms) {
-        const phaseName =
-          phaseProgram.phaseId.name || `Phase ${phaseProgram.order}`;
-        const phaseId = phaseProgram.phaseId._id.toString();
+      // Process program project steps and group by phase
+      for (const programProjectStep of programProjectSteps) {
+        if (!programProjectStep.stepId || !programProjectStep.stepId.phaseId) {
+          continue;
+        }
+
+        const phase = programProjectStep.stepId.phaseId;
+        const phaseId = phase._id.toString();
+        const phaseName = phase.name || `Phase ${phase.number || ""}`;
 
         if (!resultsByPhase[phaseId]) {
           resultsByPhase[phaseId] = {
@@ -2996,28 +3128,30 @@ class ParticipantService {
           };
         }
 
-        // Increment counter for this phase status
-        resultsByPhase[phaseId].statuses[phaseProgram.status] += 1;
+        // Map ProgramProjectStep status to PhaseProgram status format
+        const phaseStatus = this.mapProgramProjectStepStatusToPhaseStatus(programProjectStep.status);
+        resultsByPhase[phaseId].statuses[phaseStatus] =
+          (resultsByPhase[phaseId].statuses[phaseStatus] || 0) + 1;
 
-        // Process the steps
-        for (const step of phaseProgram.steps) {
-          const stepId = step.stepId.toString();
+        // Process the step
+        const stepId = programProjectStep.stepId._id.toString();
 
-          if (!resultsByPhase[phaseId].steps[stepId]) {
-            resultsByPhase[phaseId].steps[stepId] = {
-              stepId,
-              statuses: {
-                "No Start": 0,
-                "In Progress": 0,
-                Completed: 0,
-                Locked: 0,
-              },
-            };
-          }
-
-          // Increment counter for this step status
-          resultsByPhase[phaseId].steps[stepId].statuses[step.status] += 1;
+        if (!resultsByPhase[phaseId].steps[stepId]) {
+          resultsByPhase[phaseId].steps[stepId] = {
+            stepId,
+            statuses: {
+              "No Start": 0,
+              "In Progress": 0,
+              Completed: 0,
+              Locked: 0,
+            },
+          };
         }
+
+        // Map ProgramProjectStep status to step status format
+        const stepStatus = this.mapProgramProjectStepStatusToStepStatus(programProjectStep.status);
+        resultsByPhase[phaseId].steps[stepId].statuses[stepStatus] =
+          (resultsByPhase[phaseId].steps[stepId].statuses[stepStatus] || 0) + 1;
       }
 
       // Convert to array for final result
@@ -3045,6 +3179,38 @@ class ParticipantService {
       }
       throw new GeneralInternalServerError();
     }
+  }
+
+  /**
+   * Map ProgramProjectStep status to PhaseProgram status format
+   * @param {string} programProjectStepStatus - ProgramProjectStep status (locked, pending_action, pending_review, completed, rejected)
+   * @returns {string} PhaseProgram status (Current Phase, Locked, Completed)
+   */
+  mapProgramProjectStepStatusToPhaseStatus(programProjectStepStatus) {
+    const statusMap = {
+      locked: "Locked",
+      pending_action: "Current Phase",
+      pending_review: "Current Phase",
+      completed: "Completed",
+      rejected: "Locked",
+    };
+    return statusMap[programProjectStepStatus] || "Locked";
+  }
+
+  /**
+   * Map ProgramProjectStep status to step status format
+   * @param {string} programProjectStepStatus - ProgramProjectStep status (locked, pending_action, pending_review, completed, rejected)
+   * @returns {string} Step status (No Start, In Progress, Completed, Locked)
+   */
+  mapProgramProjectStepStatusToStepStatus(programProjectStepStatus) {
+    const statusMap = {
+      locked: "Locked",
+      pending_action: "In Progress",
+      pending_review: "In Progress",
+      completed: "Completed",
+      rejected: "Locked",
+    };
+    return statusMap[programProjectStepStatus] || "No Start";
   }
 
   /**
