@@ -31,6 +31,7 @@ const programStatsRouter = require("./program-stats");
 const stakeholderRouter = require("./stakeholder");
 const contactFormRouter = require("./ContactForm");
 const bulkImportRouter = require("./BulkImport/bulkImport.routes");
+const exportRouter = require("./Export/export.routes");
 
 router.use("/category", categoryRouter);
 router.use("/sub-category", subCategoryRouter);
@@ -63,5 +64,6 @@ router.use("/program-stats", programStatsRouter);
 router.use("/stakeholder", stakeholderRouter);
 router.use("/contact-form", contactFormRouter);
 router.use("/participant/bulk-import", bulkImportRouter);
+router.use("/export", exportRouter);
 
 module.exports = router;
