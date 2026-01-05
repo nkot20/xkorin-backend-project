@@ -2495,9 +2495,9 @@ class ProgramSetupService {
                          Math.random().toString(36).slice(-10).toUpperCase() +
                          Math.random().toString(10).slice(-4);
 
-          // Create user in Keycloak with temporary password
+          // Create user in Keycloak with permanent password
           try {
-            await keycloakService.createUserTemporaryInKeycloak(
+            await keycloakService.createUserInKeycloak(
               stakeholder.email,
               tempPassword,
               adminAccessToken
@@ -2519,7 +2519,7 @@ class ProgramSetupService {
               isActive: true,
               keycloakId: keycloakUser.id,
               emailVerified: true, // Auto-verify email for stakeholders
-              isValided: true, // Mark as validated so they can login with temporary password
+              isValided: true, // Mark as validated so they can login
             });
 
             logger.info(`Created new user and Keycloak account for stakeholder: ${stakeholder.email}`);
@@ -2567,41 +2567,37 @@ class ProgramSetupService {
           createdAt: progIntActor.created_date,
         });
 
-        // Send invitation email to stakeholder
-        if (isNewUser && tempPassword) {
-          try {
-            // Get frontend URL from env (use first URL if multiple)
-            const frontendUrls = process.env.FRONTEND_URLS || 'http://localhost:4200';
-            const frontendUrl = frontendUrls.split(',')[0].trim().replace(/'/g, '');
+        // Send invitation email to all stakeholders (new and existing users)
+        try {
+          // Get frontend URL from env (use first URL if multiple)
+          const frontendUrls = process.env.FRONTEND_URLS || 'http://localhost:4200';
+          const frontendUrl = frontendUrls.split(',')[0].trim().replace(/'/g, '');
 
-            const loginUrl = `${frontendUrl}/login`;
-            const acceptInvitationUrl = `${frontendUrl}/accept-invitation?programId=${programId}&stakeholderId=${progIntActor._id}`;
+          const loginUrl = `${frontendUrl}/login`;
+          const acceptInvitationUrl = `${frontendUrl}/accept-invitation?programId=${programId}&stakeholderId=${progIntActor._id}`;
 
-            await emailService.sendStakeholderInvitationEmail({
-              to: stakeholder.email,
-              subject: `Invitation to join ${program.name} program`,
-              userName: stakeholder.name,
-              programName: program.name,
-              role: stakeholder.role,
-              subRole: stakeholder.subRole || null,
-              organizationName: userOrganization.organisation_id?.name || "Organization",
-              invitationToken: progIntActor._id.toString(),
-              isNewUser: true,
-              tempPassword: tempPassword,
-              loginUrl: loginUrl,
-              acceptInvitationUrl: acceptInvitationUrl,
-              language: stakeholder.language || "fr",
-            });
+          await emailService.sendStakeholderInvitationEmail({
+            to: stakeholder.email,
+            subject: `Invitation to join ${program.name} program`,
+            userName: stakeholder.name,
+            programName: program.name,
+            role: stakeholder.role,
+            subRole: stakeholder.subRole || null,
+            organizationName: userOrganization.organisation_id?.name || "Organization",
+            invitationToken: progIntActor._id.toString(),
+            isNewUser: isNewUser,
+            tempPassword: isNewUser ? tempPassword : null,
+            loginUrl: loginUrl,
+            acceptInvitationUrl: acceptInvitationUrl,
+            language: stakeholder.language || "fr",
+          });
 
-            emailsSentCount++;
-            logger.info(`✓ Invitation email sent successfully to ${stakeholder.email}`);
-          } catch (emailError) {
-            emailsFailedCount++;
-            logger.error(`✗ Failed to send invitation email to ${stakeholder.email}:`, emailError.message);
-            // Don't throw error here - stakeholder was created successfully, email is just a notification
-          }
-        } else {
-          logger.info(`Skipping email for existing user: ${stakeholder.email}`);
+          emailsSentCount++;
+          logger.info(`✓ Invitation email sent successfully to ${stakeholder.email} (${isNewUser ? 'new user' : 'existing user'})`);
+        } catch (emailError) {
+          emailsFailedCount++;
+          logger.error(`✗ Failed to send invitation email to ${stakeholder.email}:`, emailError.message);
+          // Don't throw error here - stakeholder was created successfully, email is just a notification
         }
       }
 
@@ -2620,7 +2616,7 @@ class ProgramSetupService {
           `📧 Email Summary: ${emailsSentCount} invitation email(s) sent successfully, ${emailsFailedCount} failed`
         );
       } else {
-        logger.info(`📧 No invitation emails sent (all stakeholders were existing users)`);
+        logger.info(`📧 No invitation emails sent (no additional stakeholders provided)`);
       }
 
       return {
@@ -3791,9 +3787,9 @@ class ProgramSetupService {
                          Math.random().toString(36).slice(-10).toUpperCase() +
                          Math.random().toString(10).slice(-4);
 
-          // Create user in Keycloak with temporary password
+          // Create user in Keycloak with permanent password
           try {
-            await keycloakService.createUserTemporaryInKeycloak(
+            await keycloakService.createUserInKeycloak(
               stakeholderEmail,
               tempPassword,
               adminAccessToken
@@ -3813,7 +3809,7 @@ class ProgramSetupService {
               status: "Active",
               keycloakId: keycloakUser.id,
               emailVerified: true, // Auto-verify email for stakeholders
-              isValided: true, // Mark as validated so they can login with temporary password
+              isValided: true, // Mark as validated so they can login
             });
             await stakeholderUser.save();
             logger.info(`Created stakeholder user with Keycloak account: ${stakeholderEmail}`);
@@ -3857,41 +3853,37 @@ class ProgramSetupService {
         stakeholderIds.push(newStakeholder._id);
         existingEmails.add(stakeholderEmail);
 
-        // Send invitation email to new stakeholders
-        if (isNewUser && tempPassword) {
-          try {
-            // Get frontend URL from env (use first URL if multiple)
-            const frontendUrls = process.env.FRONTEND_URLS || 'http://localhost:4200';
-            const frontendUrl = frontendUrls.split(',')[0].trim().replace(/'/g, '');
+        // Send invitation email to all stakeholders (new and existing users)
+        try {
+          // Get frontend URL from env (use first URL if multiple)
+          const frontendUrls = process.env.FRONTEND_URLS || 'http://localhost:4200';
+          const frontendUrl = frontendUrls.split(',')[0].trim().replace(/'/g, '');
 
-            const loginUrl = `${frontendUrl}/login`;
-            const acceptInvitationUrl = `${frontendUrl}/accept-invitation?programId=${programId}&stakeholderId=${newStakeholder._id}`;
+          const loginUrl = `${frontendUrl}/login`;
+          const acceptInvitationUrl = `${frontendUrl}/accept-invitation?programId=${programId}&stakeholderId=${newStakeholder._id}`;
 
-            await emailService.sendStakeholderInvitationEmail({
-              to: stakeholderEmail,
-              subject: `Invitation to join ${createdProgram.name} program`,
-              userName: stakeholderData.name,
-              programName: createdProgram.name,
-              role: stakeholderData.role,
-              subRole: stakeholderData.subRole || null,
-              organizationName: userOrganization.organisation_id?.name || "Organization",
-              invitationToken: newStakeholder._id.toString(),
-              isNewUser: true,
-              tempPassword: tempPassword,
-              loginUrl: loginUrl,
-              acceptInvitationUrl: acceptInvitationUrl,
-              language: stakeholderData.language || "fr",
-            });
+          await emailService.sendStakeholderInvitationEmail({
+            to: stakeholderEmail,
+            subject: `Invitation to join ${createdProgram.name} program`,
+            userName: stakeholderData.name,
+            programName: createdProgram.name,
+            role: stakeholderData.role,
+            subRole: stakeholderData.subRole || null,
+            organizationName: userOrganization.organisation_id?.name || "Organization",
+            invitationToken: newStakeholder._id.toString(),
+            isNewUser: isNewUser,
+            tempPassword: isNewUser ? tempPassword : null,
+            loginUrl: loginUrl,
+            acceptInvitationUrl: acceptInvitationUrl,
+            language: stakeholderData.language || "fr",
+          });
 
-            emailsSentCount++;
-            logger.info(`✓ Invitation email sent successfully to ${stakeholderEmail}`);
-          } catch (emailError) {
-            emailsFailedCount++;
-            logger.error(`✗ Failed to send invitation email to ${stakeholderEmail}:`, emailError.message);
-            // Don't throw error here - stakeholder was created successfully, email is just a notification
-          }
-        } else {
-          logger.info(`Skipping email for existing user: ${stakeholderEmail}`);
+          emailsSentCount++;
+          logger.info(`✓ Invitation email sent successfully to ${stakeholderEmail} (${isNewUser ? 'new user' : 'existing user'})`);
+        } catch (emailError) {
+          emailsFailedCount++;
+          logger.error(`✗ Failed to send invitation email to ${stakeholderEmail}:`, emailError.message);
+          // Don't throw error here - stakeholder was created successfully, email is just a notification
         }
       }
 
@@ -3924,7 +3916,7 @@ class ProgramSetupService {
           `📧 Email Summary: ${emailsSentCount} invitation email(s) sent successfully, ${emailsFailedCount} failed`
         );
       } else {
-        logger.info(`📧 No invitation emails sent (all stakeholders were existing users)`);
+        logger.info(`📧 No invitation emails sent (no additional stakeholders provided)`);
       }
 
       step2Result = {
