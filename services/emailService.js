@@ -700,9 +700,10 @@ class EmailService {
         subject:
           subject ||
           (language === "fr"
-            ? `Program Invitation - ${programName}`
-            : `Invitation to ${programName} program`),
+            ? `Invitation au Programme - ${programName}`
+            : `Program Invitation - ${programName}`),
         html: emailContent,
+        attachments: this.getLogoAttachment(),
       };
 
       return new Promise((resolve, reject) => {

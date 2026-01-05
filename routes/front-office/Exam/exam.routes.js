@@ -20,18 +20,18 @@ const examCreateSchema = Joi.object({
   // Mode 1: Group exam creation
   userOrganisationId: Joi.string().length(24),
   projectId: Joi.string().length(24),
-  
+
   // Mode 2: Individual exam creation
   corporateProjectId: Joi.string().length(24),
   parentExamId: Joi.string().length(24),
-  
+
   // Optional extra fields
   aim: Joi.string().optional(),
   amount: Joi.number().optional(),
 })
-  .or('userOrganisationId', 'corporateProjectId') // At least one mode must be provided
-  .with('userOrganisationId', 'projectId') // If userOrganisationId, projectId is required
-  .with('corporateProjectId', 'parentExamId') // If corporateProjectId, parentExamId is required
+  .or("userOrganisationId", "corporateProjectId") // At least one mode must be provided
+  .with("userOrganisationId", "projectId") // If userOrganisationId, projectId is required
+  .with("corporateProjectId", "parentExamId") // If corporateProjectId, parentExamId is required
   .unknown(false);
 
 /**
@@ -47,11 +47,11 @@ const examCreateSchema = Joi.object({
  *     summary: Create an exam (group or individual)
  *     description: |
  *       Creates an exam using one of two modes:
- *       
+ *
  *       **MODE 1 - GROUP EXAM**: Provide userOrganisationId + projectId
  *       - Finds the CorporateProject linking the organisation to the project
  *       - Creates a group exam (parentExamId = null)
- *       
+ *
  *       **MODE 2 - INDIVIDUAL EXAM**: Provide corporateProjectId + parentExamId
  *       - Uses the provided CorporateProject directly
  *       - Creates an individual exam linked to the parent group exam
@@ -977,7 +977,6 @@ router.get(
 // INDIVIDUAL / GROUP EVALUATION ROUTES
 // ===================================================================
 
-
 /**
  * @swagger
  * /front-office/exam/{groupExamId}/individuals:
@@ -1097,7 +1096,10 @@ router.get(
  *       404:
  *         description: Group exam not found
  */
-router.get("/:groupExamId/status", asyncHandler(examController.getGroupExamStatus));
+router.get(
+  "/:groupExamId/status",
+  asyncHandler(examController.getGroupExamStatus)
+);
 
 /**
  * @swagger
