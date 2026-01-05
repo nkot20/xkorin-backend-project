@@ -517,6 +517,24 @@ class ImprintController {
         examId,
         isoCode
       );
+
+      // After calculating the score, handle individual/group evaluation logic
+      // This will recalculate group score if this is an individual exam
+      if (result && result.globalIndex !== undefined) {
+        try {
+          await imprintService.afterIndividualScoreCalculation(
+            examId,
+            result.globalIndex,
+            true // Update program indices automatically
+          );
+        } catch (afterCalcError) {
+          // Log but don't fail the main request if group recalculation fails
+          logger.error(
+            `Error in afterIndividualScoreCalculation for exam ${examId}: ${afterCalcError.message}`
+          );
+        }
+      }
+
       return res.status(200).json(result);
     } catch (error) {
       if (error instanceof CustomError) {

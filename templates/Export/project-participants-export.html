@@ -1,556 +1,554 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Export Projet - {{projectTitle}}</title>
-  <style>
-    @page {
-      size: A4;
-      margin: 20mm;
-    }
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Export Projet - {{projectTitle}}</title>
+    <style>
+      @page {
+        size: A4;
+        margin: 20mm;
+      }
 
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
 
-    body {
-      font-family: 'Segoe UI', Arial, sans-serif;
-      color: #1f2937;
-      line-height: 1.6;
-      background-color: #ffffff;
-      position: relative;
-    }
+      body {
+        font-family: "Segoe UI", Arial, sans-serif;
+        color: #1f2937;
+        line-height: 1.6;
+        background-color: #ffffff;
+        position: relative;
+      }
 
-    /* Watermark */
-    .watermark {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%) rotate(-30deg);
-      opacity: 0.04;
-      z-index: -1;
-      pointer-events: none;
-    }
+      /* Watermark */
+      .watermark {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-30deg);
+        opacity: 0.04;
+        z-index: -1;
+        pointer-events: none;
+      }
 
-    .watermark img {
-      width: 400px;
-      height: auto;
-    }
+      .watermark img {
+        width: 400px;
+        height: auto;
+      }
 
-    /* Header */
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-bottom: 20px;
-      border-bottom: 3px solid #188b39;
-      margin-bottom: 30px;
-    }
+      /* Header */
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-bottom: 20px;
+        border-bottom: 3px solid #188b39;
+        margin-bottom: 30px;
+      }
 
-    .header-logo {
-      height: 60px;
-      width: auto;
-    }
+      .header-logo {
+        height: 60px;
+        width: auto;
+      }
 
-    .header-title {
-      text-align: center;
-      flex: 1;
-      padding: 0 20px;
-    }
+      .header-title {
+        text-align: center;
+        flex: 1;
+        padding: 0 20px;
+      }
 
-    .header-title h1 {
-      color: #1b1b98;
-      font-size: 24px;
-      font-weight: 700;
-      margin-bottom: 5px;
-    }
+      .header-title h1 {
+        color: #1b1b98;
+        font-size: 24px;
+        font-weight: 700;
+        margin-bottom: 5px;
+      }
 
-    .header-title p {
-      color: #188b39;
-      font-size: 14px;
-      font-weight: 600;
-    }
+      .header-title p {
+        color: #188b39;
+        font-size: 14px;
+        font-weight: 600;
+      }
 
-    /* Program Info */
-    .program-info {
-      background: linear-gradient(135deg, #1b1b98 0%, #188b39 100%);
-      color: white;
-      padding: 20px;
-      border-radius: 10px;
-      margin-bottom: 30px;
-    }
+      /* Program Info */
+      .program-info {
+        background: linear-gradient(135deg, #1b1b98 0%, #188b39 100%);
+        color: white;
+        padding: 20px;
+        border-radius: 10px;
+        margin-bottom: 30px;
+      }
 
-    .program-info h2 {
-      font-size: 20px;
-      margin-bottom: 10px;
-    }
+      .program-info h2 {
+        font-size: 20px;
+        margin-bottom: 10px;
+      }
 
-    .program-info .program-details {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 20px;
-      font-size: 14px;
-    }
+      .program-info .program-details {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        font-size: 14px;
+      }
 
-    .program-info .detail-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+      .program-info .detail-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
 
-    .program-info .detail-label {
-      opacity: 0.8;
-    }
+      .program-info .detail-label {
+        opacity: 0.8;
+      }
 
-    /* Project Card */
-    .project-card {
-      background: #f8fafc;
-      border: 2px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 25px;
-      margin-bottom: 25px;
-    }
+      /* Project Card */
+      .project-card {
+        background: #f8fafc;
+        border: 2px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 25px;
+        margin-bottom: 25px;
+      }
 
-    .project-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 20px;
-      padding-bottom: 15px;
-      border-bottom: 2px dashed #cbd5e1;
-    }
+      .project-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 2px dashed #cbd5e1;
+      }
 
-    .project-title {
-      flex: 1;
-    }
+      .project-title {
+        flex: 1;
+      }
 
-    .project-title h3 {
-      color: #1b1b98;
-      font-size: 18px;
-      font-weight: 700;
-      margin-bottom: 5px;
-    }
+      .project-title h3 {
+        color: #1b1b98;
+        font-size: 18px;
+        font-weight: 700;
+        margin-bottom: 5px;
+      }
 
-    .project-title .sector {
-      color: #64748b;
-      font-size: 13px;
-    }
+      .project-title .sector {
+        color: #64748b;
+        font-size: 13px;
+      }
 
-    .project-score {
-      background: linear-gradient(135deg, #1b1b98, #188b39);
-      color: white;
-      padding: 15px 25px;
-      border-radius: 10px;
-      text-align: center;
-      min-width: 120px;
-    }
+      .project-score {
+        background: linear-gradient(135deg, #1b1b98, #188b39);
+        color: white;
+        padding: 15px 25px;
+        border-radius: 10px;
+        text-align: center;
+        min-width: 120px;
+      }
 
-    .project-score .score-value {
-      font-size: 28px;
-      font-weight: 700;
-    }
+      .project-score .score-value {
+        font-size: 28px;
+        font-weight: 700;
+      }
 
-    .project-score .score-label {
-      font-size: 11px;
-      opacity: 0.9;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-    }
+      .project-score .score-label {
+        font-size: 11px;
+        opacity: 0.9;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
 
-    /* Project Details */
-    .project-details {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 15px;
-      margin-bottom: 20px;
-    }
+      /* Project Details */
+      .project-details {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 15px;
+        margin-bottom: 20px;
+      }
 
-    .detail-box {
-      background: white;
-      padding: 12px 15px;
-      border-radius: 8px;
-      border-left: 4px solid #188b39;
-    }
+      .detail-box {
+        background: white;
+        padding: 12px 15px;
+        border-radius: 8px;
+        border-left: 4px solid #188b39;
+      }
 
-    .detail-box .label {
-      color: #64748b;
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      margin-bottom: 4px;
-    }
+      .detail-box .label {
+        color: #64748b;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 4px;
+      }
 
-    .detail-box .value {
-      color: #1e293b;
-      font-size: 14px;
-      font-weight: 600;
-    }
+      .detail-box .value {
+        color: #1e293b;
+        font-size: 14px;
+        font-weight: 600;
+      }
 
-    /* Participants Table */
-    .participants-section {
-      margin-top: 20px;
-    }
+      /* Participants Table */
+      .participants-section {
+        margin-top: 20px;
+      }
 
-    .participants-section h4 {
-      color: #1b1b98;
-      font-size: 16px;
-      margin-bottom: 15px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+      .participants-section h4 {
+        color: #1b1b98;
+        font-size: 16px;
+        margin-bottom: 15px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
 
-    .participants-section h4::before {
-      content: '';
-      display: inline-block;
-      width: 4px;
-      height: 20px;
-      background: #188b39;
-      border-radius: 2px;
-    }
+      .participants-section h4::before {
+        content: "";
+        display: inline-block;
+        width: 4px;
+        height: 20px;
+        background: #188b39;
+        border-radius: 2px;
+      }
 
-    .participants-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
+      .participants-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
 
-    .participants-table thead {
-      background: #1b1b98;
-      color: white;
-    }
+      .participants-table thead {
+        background: #1b1b98;
+        color: white;
+      }
 
-    .participants-table th {
-      padding: 12px 15px;
-      text-align: left;
-      font-weight: 600;
-      text-transform: uppercase;
-      font-size: 11px;
-      letter-spacing: 0.5px;
-    }
+      .participants-table th {
+        padding: 12px 15px;
+        text-align: left;
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 11px;
+        letter-spacing: 0.5px;
+      }
 
-    .participants-table th:first-child {
-      border-radius: 8px 0 0 0;
-    }
+      .participants-table th:first-child {
+        border-radius: 8px 0 0 0;
+      }
 
-    .participants-table th:last-child {
-      border-radius: 0 8px 0 0;
-      text-align: center;
-    }
+      .participants-table th:last-child {
+        border-radius: 0 8px 0 0;
+        text-align: center;
+      }
 
-    .participants-table tbody tr {
-      border-bottom: 1px solid #e2e8f0;
-    }
+      .participants-table tbody tr {
+        border-bottom: 1px solid #e2e8f0;
+      }
 
-    .participants-table tbody tr:nth-child(even) {
-      background: #f8fafc;
-    }
+      .participants-table tbody tr:nth-child(even) {
+        background: #f8fafc;
+      }
 
-    .participants-table tbody tr:hover {
-      background: #f1f5f9;
-    }
+      .participants-table tbody tr:hover {
+        background: #f1f5f9;
+      }
 
-    .participants-table td {
-      padding: 12px 15px;
-    }
+      .participants-table td {
+        padding: 12px 15px;
+      }
 
-    .participants-table td:last-child {
-      text-align: center;
-    }
+      .participants-table td:last-child {
+        text-align: center;
+      }
 
-    .participant-name {
-      font-weight: 600;
-      color: #1e293b;
-    }
+      .participant-name {
+        font-weight: 600;
+        color: #1e293b;
+      }
 
-    .participant-email {
-      color: #64748b;
-      font-size: 12px;
-    }
+      .participant-email {
+        color: #64748b;
+        font-size: 12px;
+      }
 
-    .participant-role {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: 20px;
-      font-size: 11px;
-      font-weight: 600;
-    }
+      .participant-role {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 600;
+      }
 
-    .role-owner {
-      background: #dbeafe;
-      color: #1b1b98;
-    }
+      .role-owner {
+        background: #dbeafe;
+        color: #1b1b98;
+      }
 
-    .role-member {
-      background: #dcfce7;
-      color: #166534;
-    }
+      .role-member {
+        background: #dcfce7;
+        color: #166534;
+      }
 
-    .score-badge {
-      display: inline-block;
-      padding: 6px 14px;
-      border-radius: 20px;
-      font-weight: 700;
-      font-size: 14px;
-    }
+      .score-badge {
+        display: inline-block;
+        padding: 6px 14px;
+        border-radius: 20px;
+        font-weight: 700;
+        font-size: 14px;
+      }
 
-    .score-high {
-      background: #dcfce7;
-      color: #166534;
-    }
+      .score-high {
+        background: #dcfce7;
+        color: #166534;
+      }
 
-    .score-medium {
-      background: #fef9c3;
-      color: #854d0e;
-    }
+      .score-medium {
+        background: #fef9c3;
+        color: #854d0e;
+      }
 
-    .score-low {
-      background: #fee2e2;
-      color: #991b1b;
-    }
+      .score-low {
+        background: #fee2e2;
+        color: #991b1b;
+      }
 
-    .score-na {
-      background: #f1f5f9;
-      color: #64748b;
-    }
+      .score-na {
+        background: #f1f5f9;
+        color: #64748b;
+      }
 
-    /* Footer */
-    .footer {
-      margin-top: 40px;
-      padding-top: 20px;
-      border-top: 2px solid #e2e8f0;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11px;
-      color: #64748b;
-    }
+      /* Footer */
+      .footer {
+        margin-top: 40px;
+        padding-top: 20px;
+        border-top: 2px solid #e2e8f0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        color: #64748b;
+      }
 
-    .footer-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+      .footer-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
 
-    .footer-left img {
-      height: 30px;
-      opacity: 0.7;
-    }
+      .footer-left img {
+        height: 30px;
+        opacity: 0.7;
+      }
 
-    /* Page Break */
-    .page-break {
-      page-break-before: always;
-    }
+      /* Page Break */
+      .page-break {
+        page-break-before: always;
+      }
 
-    /* Summary Section */
-    .summary-section {
-      background: #f0f9f4;
-      border: 2px solid #188b39;
-      border-radius: 10px;
-      padding: 20px;
-      margin-bottom: 30px;
-    }
+      /* Summary Section */
+      .summary-section {
+        background: #f0f9f4;
+        border: 2px solid #188b39;
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 30px;
+      }
 
-    .summary-section h3 {
-      color: #188b39;
-      font-size: 16px;
-      margin-bottom: 15px;
-    }
+      .summary-section h3 {
+        color: #188b39;
+        font-size: 16px;
+        margin-bottom: 15px;
+      }
 
-    .summary-stats {
-      display: flex;
-      justify-content: space-around;
-      text-align: center;
-    }
+      .summary-stats {
+        display: flex;
+        justify-content: space-around;
+        text-align: center;
+      }
 
-    .stat-item {
-      padding: 10px 20px;
-    }
+      .stat-item {
+        padding: 10px 20px;
+      }
 
-    .stat-value {
-      font-size: 32px;
-      font-weight: 700;
-      color: #1b1b98;
-    }
+      .stat-value {
+        font-size: 32px;
+        font-weight: 700;
+        color: #1b1b98;
+      }
 
-    .stat-label {
-      font-size: 12px;
-      color: #64748b;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
+      .stat-label {
+        font-size: 12px;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
 
-    /* No Score */
-    .no-score {
-      color: #94a3b8;
-      font-style: italic;
-    }
-  </style>
-</head>
-<body>
-  <!-- Watermark -->
-  <div class="watermark">
-    <img src="data:image/png;base64,{{xkorinLogoBase64}}" alt="Watermark">
-  </div>
-
-  <!-- Header -->
-  <div class="header">
-    <img src="data:image/png;base64,{{xkorinLogoBase64}}" alt="Xkorin" class="header-logo">
-    <div class="header-title">
-      <h1>Rapport d'Export</h1>
-      <p>Projets et Participants</p>
+      /* No Score */
+      .no-score {
+        color: #94a3b8;
+        font-style: italic;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Watermark -->
+    <div class="watermark">
+      <img src="data:image/png;base64,{{xkorinLogoBase64}}" alt="Watermark" />
     </div>
-    {{#programLogoBase64}}
-    <img src="data:image/png;base64,{{programLogoBase64}}" alt="Programme" class="header-logo">
-    {{/programLogoBase64}}
-    {{^programLogoBase64}}
-    <div style="width: 60px;"></div>
-    {{/programLogoBase64}}
-  </div>
 
-  <!-- Program Info -->
-  <div class="program-info">
-    <h2>{{programName}}</h2>
-    <div class="program-details">
-      {{#programCategory}}
-      <div class="detail-item">
-        <span class="detail-label">Catégorie:</span>
-        <strong>{{programCategory}}</strong>
+    <!-- Header -->
+    <div class="header">
+      <img
+        src="data:image/png;base64,{{xkorinLogoBase64}}"
+        alt="Xkorin"
+        class="header-logo"
+      />
+      <div class="header-title">
+        <h1>Rapport d'Export</h1>
+        <p>Projets et Participants</p>
       </div>
-      {{/programCategory}}
-      {{#exportDate}}
-      <div class="detail-item">
-        <span class="detail-label">Date d'export:</span>
-        <strong>{{exportDate}}</strong>
-      </div>
-      {{/exportDate}}
-      {{#totalProjects}}
-      <div class="detail-item">
-        <span class="detail-label">Projets:</span>
-        <strong>{{totalProjects}}</strong>
-      </div>
-      {{/totalProjects}}
-      {{#totalParticipants}}
-      <div class="detail-item">
-        <span class="detail-label">Participants:</span>
-        <strong>{{totalParticipants}}</strong>
-      </div>
-      {{/totalParticipants}}
+      {{#programLogoBase64}}
+      <img
+        src="data:image/png;base64,{{programLogoBase64}}"
+        alt="Programme"
+        class="header-logo"
+      />
+      {{/programLogoBase64}} {{^programLogoBase64}}
+      <div style="width: 60px"></div>
+      {{/programLogoBase64}}
     </div>
-  </div>
 
-  <!-- Summary Statistics -->
-  <div class="summary-section">
-    <h3>Résumé Global</h3>
-    <div class="summary-stats">
-      <div class="stat-item">
-        <div class="stat-value">{{totalProjects}}</div>
-        <div class="stat-label">Projets</div>
-      </div>
-      <div class="stat-item">
-        <div class="stat-value">{{totalParticipants}}</div>
-        <div class="stat-label">Participants</div>
-      </div>
-      <div class="stat-item">
-        <div class="stat-value">{{averageScore}}</div>
-        <div class="stat-label">Score Moyen</div>
-      </div>
-      <div class="stat-item">
-        <div class="stat-value">{{completedEvaluations}}</div>
-        <div class="stat-label">Évaluations Complètes</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Projects -->
-  {{#projects}}
-  <div class="project-card {{#needsPageBreak}}page-break{{/needsPageBreak}}">
-    <div class="project-header">
-      <div class="project-title">
-        <h3>{{title}}</h3>
-        <span class="sector">{{activitySector}}</span>
-      </div>
-      <div class="project-score">
-        {{#groupScore}}
-        <div class="score-value">{{groupScore}}</div>
-        {{/groupScore}}
-        {{^groupScore}}
-        <div class="score-value">N/A</div>
-        {{/groupScore}}
-        <div class="score-label">Score Projet</div>
+    <!-- Program Info -->
+    <div class="program-info">
+      <h2>{{programName}}</h2>
+      <div class="program-details">
+        {{#programCategory}}
+        <div class="detail-item">
+          <span class="detail-label">Catégorie:</span>
+          <strong>{{programCategory}}</strong>
+        </div>
+        {{/programCategory}} {{#exportDate}}
+        <div class="detail-item">
+          <span class="detail-label">Date d'export:</span>
+          <strong>{{exportDate}}</strong>
+        </div>
+        {{/exportDate}} {{#totalProjects}}
+        <div class="detail-item">
+          <span class="detail-label">Projets:</span>
+          <strong>{{totalProjects}}</strong>
+        </div>
+        {{/totalProjects}} {{#totalParticipants}}
+        <div class="detail-item">
+          <span class="detail-label">Participants:</span>
+          <strong>{{totalParticipants}}</strong>
+        </div>
+        {{/totalParticipants}}
       </div>
     </div>
 
-    <div class="project-details">
-      <div class="detail-box">
-        <div class="label">Description</div>
-        <div class="value">{{description}}</div>
-      </div>
-      <div class="detail-box">
-        <div class="label">Localisation</div>
-        <div class="value">{{location}}</div>
-      </div>
-      <div class="detail-box">
-        <div class="label">Besoin de Financement</div>
-        <div class="value">{{financingNeeds}} {{currency}}</div>
-      </div>
-      <div class="detail-box">
-        <div class="label">Statut Évaluation</div>
-        <div class="value">{{evaluationStatus}}</div>
+    <!-- Summary Statistics -->
+    <div class="summary-section">
+      <h3>Résumé Global</h3>
+      <div class="summary-stats">
+        <div class="stat-item">
+          <div class="stat-value">{{totalProjects}}</div>
+          <div class="stat-label">Projets</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value">{{totalParticipants}}</div>
+          <div class="stat-label">Participants</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value">{{averageScore}}</div>
+          <div class="stat-label">Score Moyen</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value">{{completedEvaluations}}</div>
+          <div class="stat-label">Évaluations Complètes</div>
+        </div>
       </div>
     </div>
 
-    <div class="participants-section">
-      <h4>Équipe du Projet ({{participantsCount}} membres)</h4>
-      <table class="participants-table">
-        <thead>
-          <tr>
-            <th>Nom</th>
-            <th>Email</th>
-            <th>Rôle</th>
-            <th>Score Individuel</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{#participants}}
-          <tr>
-            <td>
-              <div class="participant-name">{{name}}</div>
-            </td>
-            <td>
-              <div class="participant-email">{{email}}</div>
-            </td>
-            <td>
-              <span class="participant-role {{roleClass}}">{{role}}</span>
-            </td>
-            <td>
-              {{#score}}
-              <span class="score-badge {{scoreClass}}">{{score}}</span>
-              {{/score}}
-              {{^score}}
-              <span class="score-badge score-na">N/A</span>
-              {{/score}}
-            </td>
-          </tr>
-          {{/participants}}
-        </tbody>
-      </table>
-    </div>
-  </div>
-  {{/projects}}
+    <!-- Projects -->
+    {{#projects}}
+    <div class="project-card {{#needsPageBreak}}page-break{{/needsPageBreak}}">
+      <div class="project-header">
+        <div class="project-title">
+          <h3>{{title}}</h3>
+          <span class="sector">{{activitySector}}</span>
+        </div>
+        <div class="project-score">
+          {{#groupScore}}
+          <div class="score-value">{{groupScore}}</div>
+          {{/groupScore}} {{^groupScore}}
+          <div class="score-value">N/A</div>
+          {{/groupScore}}
+          <div class="score-label">Score Projet</div>
+        </div>
+      </div>
 
-  <!-- Footer -->
-  <div class="footer">
-    <div class="footer-left">
-      <img src="data:image/png;base64,{{xkorinLogoBase64}}" alt="Xkorin">
-      <span>Généré par Xkorin</span>
+      <div class="project-details">
+        <div class="detail-box">
+          <div class="label">Description</div>
+          <div class="value">{{description}}</div>
+        </div>
+        <div class="detail-box">
+          <div class="label">Besoin de Financement</div>
+          <div class="value">{{financingNeeds}} {{currency}}</div>
+        </div>
+        <div class="detail-box">
+          <div class="label">Statut Évaluation</div>
+          <div class="value">{{evaluationStatus}}</div>
+        </div>
+      </div>
+
+      <div class="participants-section">
+        <h4>Équipe du Projet ({{participantsCount}} membres)</h4>
+        <table class="participants-table">
+          <thead>
+            <tr>
+              <th>Nom</th>
+              <th>Email</th>
+              <th>Rôle</th>
+              <th>Score Individuel</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#participants}}
+            <tr>
+              <td>
+                <div class="participant-name">{{name}}</div>
+              </td>
+              <td>
+                <div class="participant-email">{{email}}</div>
+              </td>
+              <td>
+                <span class="participant-role {{roleClass}}">{{role}}</span>
+              </td>
+              <td>
+                {{#score}}
+                <span class="score-badge {{scoreClass}}">{{score}}</span>
+                {{/score}} {{^score}}
+                <span class="score-badge score-na">N/A</span>
+                {{/score}}
+              </td>
+            </tr>
+            {{/participants}}
+          </tbody>
+        </table>
+      </div>
     </div>
-    <div class="footer-right">
-      <span>© {{currentYear}} Xkorin - Tous droits réservés</span>
+    {{/projects}}
+
+    <!-- Footer -->
+    <div class="footer">
+      <div class="footer-left">
+        <img src="data:image/png;base64,{{xkorinLogoBase64}}" alt="Xkorin" />
+        <span>Généré par Xkorin</span>
+      </div>
+      <div class="footer-right">
+        <span>© {{currentYear}} Xkorin - Tous droits réservés</span>
+      </div>
     </div>
-  </div>
-</body>
+  </body>
 </html>

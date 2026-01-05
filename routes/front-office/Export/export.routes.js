@@ -111,9 +111,11 @@ router.get(
  *       Generates a CSV file containing all projects and participants
  *       with their scores. Useful for data analysis in Excel.
  *       Columns include:
- *       - Project info (title, sector, description, location, financing)
+ *       - Project info (title, sector, description, financing)
  *       - Group score and evaluation status
  *       - Participant info (name, email, role, individual score)
+ *       Scores are retrieved from ProgramProject to reflect the average
+ *       of individual evaluations.
  *     tags: [Export]
  *     security:
  *       - bearerAuth: []
@@ -140,6 +142,51 @@ router.get(
   "/program/:programId/projects/csv",
   authenticateKeycloak,
   asyncHandler(projectExportController.exportProgramProjectsToCSV)
+);
+
+/**
+ * @swagger
+ * /export/program/{programId}/projects/zip:
+ *   get:
+ *     summary: Export all projects of a program to ZIP (one PDF per project)
+ *     description: |
+ *       Generates a ZIP file containing individual PDF files for each project
+ *       enrolled in a program. Each PDF contains:
+ *       - Project details (title, description, sector, financing needs)
+ *       - Group score (average of individual scores from ProgramProject)
+ *       - List of participants with their individual scores
+ *       - Xkorin logo and program logo (if available)
+ *       The ZIP filename includes the program ID and timestamp.
+ *       Each PDF is named: "project-[projectTitle]-[projectId].pdf"
+ *       Scores are retrieved from ProgramProject.initialIndex to correctly
+ *       reflect the average of individual evaluations.
+ *     tags: [Export]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: programId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The program ID
+ *     responses:
+ *       200:
+ *         description: ZIP file containing individual PDFs for each project
+ *         content:
+ *           application/zip:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *       404:
+ *         description: Program not found or no projects
+ *       500:
+ *         description: Export failed
+ */
+router.get(
+  "/program/:programId/projects/zip",
+  authenticateKeycloak,
+  asyncHandler(projectExportController.exportProgramProjectsToZip)
 );
 
 module.exports = router;

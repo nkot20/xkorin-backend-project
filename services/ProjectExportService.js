@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const mustache = require("mustache");
 const puppeteer = require("puppeteer");
+const archiver = require("archiver");
 
 // Models
 const Project = require("../models/Project");
@@ -70,9 +71,10 @@ class ProjectExportService {
   /**
    * Get project data with participants and scores
    * @param {string} projectId - Project ID
+   * @param {string} programId - Program ID (optional, for program context)
    * @returns {Promise<Object>} Project data with participants
    */
-  async getProjectWithParticipants(projectId) {
+  async getProjectWithParticipants(projectId, programId = null) {
     try {
       // Get project details
       const project = await Project.findById(projectId)
@@ -97,15 +99,37 @@ class ProjectExportService {
         })
         .lean();
 
-      // Find the group exam for this project (parentExamId = null)
-      const ownerCorporateProject = corporateProjects.find((cp) => cp.isOwner);
+      // Find the group exam for this project
+      // In program context, use ProgramProject to get the exam
+      // Otherwise, find the exam via owner's CorporateProject
       let groupExam = null;
+      let programProject = null;
 
-      if (ownerCorporateProject) {
-        groupExam = await Exam.findOne({
-          corporateProjectId: ownerCorporateProject._id,
-          parentExamId: null,
+      if (programId) {
+        // In program context: get exam from ProgramProject.initialIndex
+        programProject = await ProgramProject.findOne({
+          programId: programId,
+          projectId: projectId,
         }).lean();
+
+        if (programProject?.initialIndex?.examId) {
+          groupExam = await Exam.findById(
+            programProject.initialIndex.examId
+          ).lean();
+        }
+      }
+
+      // Fallback: find group exam via owner's CorporateProject (parentExamId = null)
+      if (!groupExam) {
+        const ownerCorporateProject = corporateProjects.find(
+          (cp) => cp.isOwner
+        );
+        if (ownerCorporateProject) {
+          groupExam = await Exam.findOne({
+            corporateProjectId: ownerCorporateProject._id,
+            parentExamId: null,
+          }).lean();
+        }
       }
 
       // Get individual exams for all members
@@ -128,7 +152,8 @@ class ProjectExportService {
           }).lean();
 
           if (individualExam && individualExam.score !== null) {
-            individualScore = individualExam.score;
+            // Round individual score to integer
+            individualScore = Math.round(individualExam.score);
           }
         }
 
@@ -153,6 +178,13 @@ class ProjectExportService {
         locationParts.push(project.location.country.join(", "));
       }
 
+      // In program context, use ProgramProject.initialIndex.score for group score
+      // This score is the average of individual evaluations (rounded to integer)
+      let groupScore = programProject?.initialIndex?.score ?? groupExam?.score ?? null;
+      if (groupScore !== null) {
+        groupScore = Math.round(groupScore);
+      }
+
       return {
         _id: project._id.toString(),
         title: project.title,
@@ -163,7 +195,7 @@ class ProjectExportService {
         location: locationParts.join(", ") || "N/A",
         financingNeeds: project.financingNeeds?.toLocaleString("fr-FR") || "0",
         currency: project.currency?.code || "",
-        groupScore: groupExam?.score || null,
+        groupScore: groupScore,
         evaluationStatus: groupExam
           ? groupExam.status === "completed"
             ? "Complète"
@@ -240,13 +272,14 @@ class ProjectExportService {
         throw new Error(`No projects found for program: ${programId}`);
       }
 
-      // Get data for each project
+      // Get data for each project (pass programId for correct score retrieval)
       const projectsData = [];
       for (let i = 0; i < programProjects.length; i++) {
         const pp = programProjects[i];
         try {
           const projectData = await this.getProjectWithParticipants(
-            pp.projectId
+            pp.projectId,
+            programId
           );
           // Add page break flag for projects after the first one
           projectData.needsPageBreak = i > 0;
@@ -406,7 +439,6 @@ class ProjectExportService {
         "Projet",
         "Secteur",
         "Description",
-        "Localisation",
         "Besoin Financement",
         "Score Projet",
         "Statut",
@@ -420,8 +452,10 @@ class ProjectExportService {
 
       for (const pp of programProjects) {
         try {
+          // Pass programId for correct score retrieval from ProgramProject
           const projectData = await this.getProjectWithParticipants(
-            pp.projectId
+            pp.projectId,
+            programId
           );
 
           for (const participant of projectData.participants) {
@@ -429,7 +463,6 @@ class ProjectExportService {
               `"${projectData.title}"`,
               `"${projectData.activitySector}"`,
               `"${projectData.description.replace(/"/g, '""')}"`,
-              `"${projectData.location}"`,
               projectData.financingNeeds,
               projectData.groupScore || "N/A",
               `"${projectData.evaluationStatus}"`,
@@ -448,6 +481,120 @@ class ProjectExportService {
       return rows.join("\n");
     } catch (error) {
       logger.error(`Error exporting to CSV: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Export all projects of a program to ZIP (one PDF per project)
+   * @param {string} programId - Program ID
+   * @returns {Promise<Buffer>} ZIP buffer
+   */
+  async exportProgramProjectsToZip(programId) {
+    try {
+      logger.info(
+        `Exporting all projects for program ${programId} to ZIP (individual PDFs)`
+      );
+
+      // Get program info
+      const program = await Program.findById(programId)
+        .populate("currency", "code")
+        .lean();
+
+      if (!program) {
+        throw new Error(`Program not found: ${programId}`);
+      }
+
+      // Get all ProgramProjects for this program
+      const programProjects = await ProgramProject.find({
+        programId: programId,
+      }).lean();
+
+      if (programProjects.length === 0) {
+        throw new Error(`No projects found for program: ${programId}`);
+      }
+
+      // Prepare program data
+      const programData = {
+        name: program.name,
+        category: program.category,
+        logoPath: program.logoProgram,
+      };
+
+      // Create a promise-based ZIP archive
+      return new Promise(async (resolve, reject) => {
+        const archive = archiver("zip", {
+          zlib: { level: 9 }, // Maximum compression
+        });
+
+        const chunks = [];
+
+        archive.on("data", (chunk) => {
+          chunks.push(chunk);
+        });
+
+        archive.on("end", () => {
+          const zipBuffer = Buffer.concat(chunks);
+          logger.info(
+            `ZIP generated successfully with ${programProjects.length} PDFs`
+          );
+          resolve(zipBuffer);
+        });
+
+        archive.on("error", (err) => {
+          logger.error(`Error creating ZIP archive: ${err.message}`);
+          reject(err);
+        });
+
+        // Generate PDF for each project and add to ZIP
+        let successCount = 0;
+        for (const pp of programProjects) {
+          try {
+            // Get project data (pass programId for correct score retrieval)
+            const projectData = await this.getProjectWithParticipants(
+              pp.projectId,
+              programId
+            );
+
+            // Generate PDF for this project
+            const pdfBuffer = await this.generatePDF(
+              [projectData],
+              programData
+            );
+
+            // Sanitize project title for filename
+            const sanitizedTitle = projectData.title
+              .replace(/[^a-z0-9]/gi, "-")
+              .substring(0, 50);
+
+            const filename = `project-${sanitizedTitle}-${projectData._id}.pdf`;
+
+            // Add PDF to ZIP
+            archive.append(pdfBuffer, { name: filename });
+
+            successCount++;
+            logger.info(
+              `Added ${filename} to ZIP (${successCount}/${programProjects.length})`
+            );
+          } catch (err) {
+            logger.warn(`Skipping project ${pp.projectId}: ${err.message}`);
+          }
+        }
+
+        if (successCount === 0) {
+          reject(
+            new Error(
+              `No valid projects could be exported for program: ${programId}`
+            )
+          );
+          return;
+        }
+
+        // Finalize the archive
+        archive.finalize();
+      });
+    } catch (error) {
+      logger.error(`Error exporting program projects to ZIP: ${error.message}`);
       throw error;
     }
   }

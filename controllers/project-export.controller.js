@@ -109,6 +109,41 @@ class ProjectExportController {
       });
     }
   }
+
+  /**
+   * Export all projects of a program to ZIP (one PDF per project)
+   * GET /export/program/:programId/projects/zip
+   */
+  async exportProgramProjectsToZip(req, res) {
+    try {
+      const { programId } = req.params;
+
+      logger.info(
+        `ZIP Export request for all projects of program: ${programId}`
+      );
+
+      const zipBuffer = await projectExportService.exportProgramProjectsToZip(
+        programId
+      );
+
+      // Set response headers for ZIP download
+      res.setHeader("Content-Type", "application/zip");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="export-program-${programId}-projects-${Date.now()}.zip"`
+      );
+      res.setHeader("Content-Length", zipBuffer.length);
+
+      return res.send(zipBuffer);
+    } catch (error) {
+      logger.error(`Error in exportProgramProjectsToZip: ${error.message}`);
+      return res.status(500).json({
+        success: false,
+        code: "EXPORT_FAILED",
+        message: error.message,
+      });
+    }
+  }
 }
 
 module.exports = new ProjectExportController();
