@@ -723,14 +723,23 @@ class ProjectController {
         isOwner: true,
       });
 
+      // Create parent exam for this project
+      const parentExam = await Exam.create({
+        userOrganisationId: userOrganisationId,
+        projectId: project._id,
+        parentExamId: null, // This is a parent exam
+        status: "todo",
+      });
+
       logger.info(
-        `Project created with UserOrganisation: ${project._id} linked to organization: ${userOrg.organisation_id}`
+        `Project created with UserOrganisation: ${project._id} linked to organization: ${userOrg.organisation_id}, parent exam created: ${parentExam._id}`
       );
 
       res.status(201).json({
         success: true,
         project,
         corporateProject,
+        parentExam,
         userOrganisation: userOrg,
       });
     } catch (error) {
