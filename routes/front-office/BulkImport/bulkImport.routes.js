@@ -98,6 +98,126 @@ router.get(
 
 /**
  * @swagger
+ * /bulk-import/user/{userId}/programs:
+ *   get:
+ *     summary: Get all programs for a user imported via CSV
+ *     description: |
+ *       Retrieves all programs where the user was imported via bulk CSV upload,
+ *       including program details, participant status, and current program steps.
+ *     tags: [BulkImport]
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: User ID
+ *     responses:
+ *       200:
+ *         description: Programs retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     userId:
+ *                       type: string
+ *                     email:
+ *                       type: string
+ *                     totalPrograms:
+ *                       type: number
+ *                     programs:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           program:
+ *                             type: object
+ *                             properties:
+ *                               _id:
+ *                                 type: string
+ *                               name:
+ *                                 type: string
+ *                               acronym:
+ *                                 type: string
+ *                               category:
+ *                                 type: string
+ *                               description:
+ *                                 type: string
+ *                               status:
+ *                                 type: string
+ *                               startDate:
+ *                                 type: string
+ *                                 format: date-time
+ *                               endDate:
+ *                                 type: string
+ *                                 format: date-time
+ *                               logoProgram:
+ *                                 type: string
+ *                               code:
+ *                                 type: string
+ *                           participant:
+ *                             type: object
+ *                             properties:
+ *                               _id:
+ *                                 type: string
+ *                               email:
+ *                                 type: string
+ *                               status:
+ *                                 type: string
+ *                               invitationSentAt:
+ *                                 type: string
+ *                                 format: date-time
+ *                               registeredAt:
+ *                                 type: string
+ *                                 format: date-time
+ *                               preselectedAt:
+ *                                 type: string
+ *                                 format: date-time
+ *                               code:
+ *                                 type: string
+ *                           programSteps:
+ *                             type: array
+ *                             items:
+ *                               type: object
+ *                               properties:
+ *                                 _id:
+ *                                   type: string
+ *                                 step:
+ *                                   type: object
+ *                                 statut:
+ *                                   type: string
+ *                                   enum: [pending, in progress, completed, cancelled]
+ *                                 startDate:
+ *                                   type: string
+ *                                   format: date-time
+ *                                 endDate:
+ *                                   type: string
+ *                                   format: date-time
+ *                                 durationInDays:
+ *                                   type: number
+ *                           currentStep:
+ *                             type: object
+ *                             description: The current active step (in progress or pending)
+ *       400:
+ *         description: Missing or invalid user ID
+ *       500:
+ *         description: Internal server error
+ */
+router.get(
+  "/user/:userId/programs",
+  asyncHandler(BulkImportController.getUserPrograms)
+);
+
+/**
+ * @swagger
  * /bulk-import/validate:
  *   post:
  *     summary: Validate a file without importing

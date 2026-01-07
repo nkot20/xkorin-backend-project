@@ -247,6 +247,143 @@ class BulkImportController {
       });
     }
   }
+
+  /**
+   * Get user's programs from bulk imports with ProgramStep status
+   * GET /bulk-import/user/:userId/programs
+   *
+   * @param {Object} req - Express request
+   * @param {Object} res - Express response
+   */
+  async getUserPrograms(req, res) {
+    try {
+      const { userId } = req.params;
+
+      if (!userId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_USER_ID",
+          message: "User ID is required",
+        });
+      }
+
+      const User = require("../models/User");
+      const Participant = require("../models/Participant");
+      const ProgramStep = require("../models/ProgramStep");
+
+      // Find user to get their email
+      const user = await User.findById(userId).lean();
+
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          code: "USER_NOT_FOUND",
+          message: "User not found",
+        });
+      }
+
+      // Find all participants for this user's email
+      const participants = await Participant.find({
+        email: user.email.toLowerCase(),
+      }).lean();
+
+      if (!participants || participants.length === 0) {
+        return res.status(200).json({
+          success: true,
+          message: "No programs found for this user",
+          data: {
+            userId,
+            email: user.email,
+            programs: [],
+          },
+        });
+      }
+
+      // Get unique program IDs
+      const programIds = [
+        ...new Set(participants.map((p) => p.programId.toString())),
+      ];
+
+      // Fetch programs with their details
+      const programs = await Program.find({
+        _id: { $in: programIds },
+      }).lean();
+
+      // Fetch program steps for each program
+      const programsWithSteps = await Promise.all(
+        programs.map(async (program) => {
+          // Find participant info for this program
+          const participant = participants.find(
+            (p) => p.programId.toString() === program._id.toString()
+          );
+
+          // Get program steps
+          const programSteps = await ProgramStep.find({
+            programId: program._id,
+          })
+            .populate("step", "name description")
+            .sort({ startDate: 1 })
+            .lean();
+
+          return {
+            program: {
+              _id: program._id,
+              name: program.name,
+              acronym: program.acronym,
+              category: program.category,
+              description: program.description,
+              status: program.status,
+              startDate: program.startDate,
+              endDate: program.endDate,
+              logoProgram: program.logoProgram,
+              code: program.code,
+            },
+            participant: {
+              _id: participant._id,
+              email: participant.email,
+              status: participant.status,
+              invitationSentAt: participant.invitationSentAt,
+              registeredAt: participant.registeredAt,
+              preselectedAt: participant.preselectedAt,
+              code: participant.code,
+            },
+            programSteps: programSteps.map((ps) => ({
+              _id: ps._id,
+              step: ps.step,
+              statut: ps.statut,
+              startDate: ps.startDate,
+              endDate: ps.endDate,
+              durationInDays: ps.durationInDays,
+            })),
+            currentStep: programSteps.find(
+              (ps) => ps.statut === "in progress"
+            ) || programSteps.find((ps) => ps.statut === "pending"),
+          };
+        })
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: `Found ${programs.length} program(s) for user`,
+        data: {
+          userId,
+          email: user.email,
+          totalPrograms: programs.length,
+          programs: programsWithSteps,
+        },
+      });
+    } catch (error) {
+      logger.error(`Error getting user programs: ${error.message}`, {
+        error: error.stack,
+      });
+
+      const internalError = new GeneralInternalServerError();
+      return res.status(internalError.status).json({
+        code: internalError.code,
+        message: internalError.getMessage(req.lang),
+      });
+    }
+  }
 }
 
 module.exports = new BulkImportController();
