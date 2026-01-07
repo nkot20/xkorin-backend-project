@@ -680,7 +680,7 @@ class BulkImportService {
         programProjectId,
         programId
       });
-      // Don't throw, continue with other operations
+      throw error; // Re-throw to allow proper error handling
     }
   }
 
