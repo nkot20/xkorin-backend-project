@@ -438,12 +438,20 @@ class BulkImportServiceOptimized {
       groupResult.participantId = participant._id.toString();
       groupResult.programProjectId = programProject._id.toString();
 
-      // Transition to preselection (background, non-blocking)
-      this.transitionToPreselection(programProject._id, programId).catch(
-        (err) => {
-          logger.error(`Background transition error: ${err.message}`);
-        }
-      );
+      // Transition to preselection (synchronously to ensure it completes)
+      try {
+        await this.transitionToPreselection(programProject._id, programId);
+        logger.info(
+          `Successfully transitioned project ${programProject._id} to preselection`
+        );
+      } catch (err) {
+        logger.error(
+          `Error transitioning to preselection for project ${programProject._id}: ${err.message}`
+        );
+        groupResult.errors.push(
+          `Failed to transition project to preselection: ${err.message}`
+        );
+      }
 
       // Prepare email data for batch sending later
       const signupUrl =
@@ -599,6 +607,22 @@ class BulkImportServiceOptimized {
   }
 
   async createUserOrganisation(userId, organizationId, isLeader = false) {
+    // Vérifier si une relation UserOrganisation existe déjà
+    const existing = await UserOrganisation.findOne({
+      organisation_id: organizationId,
+      user_id: userId,
+    });
+
+    if (existing) {
+      // Mettre à jour le rôle si nécessaire (le leader doit avoir le rôle admin)
+      if (isLeader && existing.role !== "admin") {
+        existing.role = "admin";
+        existing.function = "Promoter";
+        await existing.save();
+      }
+      return existing;
+    }
+
     return UserOrganisation.create({
       organisation_id: organizationId,
       user_id: userId,
@@ -634,6 +658,57 @@ class BulkImportServiceOptimized {
   }
 
   async createCorporateProject(userOrganisationId, projectId, isOwner = false) {
+    // Chercher un CorporateProject existant pour ce projet
+    const existingByProject = await CorporateProject.findOne({
+      projectId: { $in: [projectId] },
+    });
+
+    if (existingByProject) {
+      // Vérifier si ce userOrganisationId est déjà dans le tableau
+      const userOrgExists = existingByProject.userOrganisationId.some(
+        (id) => id.toString() === userOrganisationId.toString()
+      );
+
+      if (!userOrgExists) {
+        // Ajouter le nouveau userOrganisationId au tableau
+        existingByProject.userOrganisationId.push(userOrganisationId);
+
+        // Mettre à jour isOwner si le nouveau membre est owner
+        if (isOwner) {
+          existingByProject.isOwner = true;
+        }
+
+        await existingByProject.save();
+      }
+      return existingByProject;
+    }
+
+    // Chercher un CorporateProject existant pour ce userOrganisationId
+    const existingByUser = await CorporateProject.findOne({
+      userOrganisationId: { $in: [userOrganisationId] },
+    });
+
+    if (existingByUser) {
+      // Vérifier si ce projectId est déjà dans le tableau
+      const projectExists = existingByUser.projectId.some(
+        (id) => id.toString() === projectId.toString()
+      );
+
+      if (!projectExists) {
+        // Ajouter le nouveau projectId au tableau
+        existingByUser.projectId.push(projectId);
+
+        // Ne pas écraser isOwner s'il est déjà true
+        if (isOwner && !existingByUser.isOwner) {
+          existingByUser.isOwner = true;
+        }
+
+        await existingByUser.save();
+      }
+      return existingByUser;
+    }
+
+    // Créer un nouveau CorporateProject
     return CorporateProject.create({
       userOrganisationId: [userOrganisationId],
       projectId: [projectId],
@@ -684,15 +759,40 @@ class BulkImportServiceOptimized {
 
   async transitionToPreselection(programProjectId, programId) {
     try {
-      await ProgramProjectStepService.initializeStepsForProject(
-        programProjectId,
-        programId
+      logger.info(
+        `Starting transition to preselection for project ${programProjectId}`
+      );
+
+      // Initialize steps first
+      const initializedSteps =
+        await ProgramProjectStepService.initializeStepsForProject(
+          programProjectId,
+          programId
+        );
+
+      logger.info(
+        `Initialized ${
+          initializedSteps?.length || 0
+        } steps for project ${programProjectId}`
       );
 
       const { candidatureStep, preselectedStep } = this._cache;
 
+      if (!candidatureStep) {
+        logger.warn(
+          `No candidature step found in cache for program ${programId}`
+        );
+      }
+
+      if (!preselectedStep) {
+        logger.warn(
+          `No preselected step found in cache for program ${programId}`
+        );
+      }
+
+      // Complete the candidature step
       if (candidatureStep) {
-        await ProgramProjectStep.findOneAndUpdate(
+        const candidatureUpdate = await ProgramProjectStep.findOneAndUpdate(
           { programProjectId, stepId: candidatureStep._id },
           {
             $set: {
@@ -704,18 +804,29 @@ class BulkImportServiceOptimized {
               },
             },
           },
-          { upsert: true }
+          { upsert: true, new: true }
+        );
+
+        logger.info(
+          `Updated candidature step for project ${programProjectId}: ${candidatureUpdate?.status}`
         );
       }
 
+      // Activate the preselection step
       if (preselectedStep) {
         const existing = await ProgramProjectStep.findOne({
           programProjectId,
           stepId: preselectedStep._id,
         });
 
+        logger.info(
+          `Existing preselection step status: ${
+            existing?.status || "not found"
+          }`
+        );
+
         if (!existing || existing.status !== "completed") {
-          await ProgramProjectStep.findOneAndUpdate(
+          const preselectionUpdate = await ProgramProjectStep.findOneAndUpdate(
             { programProjectId, stepId: preselectedStep._id },
             {
               $set: {
@@ -726,46 +837,297 @@ class BulkImportServiceOptimized {
                 },
               },
             },
-            { upsert: true }
+            { upsert: true, new: true }
+          );
+
+          logger.info(
+            `Updated preselection step for project ${programProjectId}: ${preselectionUpdate?.status}`
           );
         }
       }
+
+      // Also update the program step status
+      await this.updateProgramStepStatus(programId);
+
+      logger.info(
+        `Successfully completed transition to preselection for project ${programProjectId}`
+      );
     } catch (error) {
-      logger.error(`Error transitioning to preselection: ${error.message}`);
+      logger.error(
+        `Error transitioning to preselection for project ${programProjectId}: ${error.message}`,
+        { stack: error.stack }
+      );
+      throw error; // Re-throw to allow proper error handling
     }
   }
 
   async updateProgramStepStatus(programId) {
     try {
+      // Convert programId to ObjectId if it's a string
+      const programObjectId =
+        typeof programId === "string"
+          ? new mongoose.Types.ObjectId(programId)
+          : programId;
+
+      logger.info(`Updating ProgramStep status for program ${programObjectId}`);
+
       const { candidatureStep, preselectedStep } = this._cache;
+
+      // Log cache contents for debugging
+      logger.info(`Cache contents:`);
+      logger.info(
+        `  - candidatureStep: ${
+          candidatureStep
+            ? `${candidatureStep.name} (${candidatureStep._id})`
+            : "NOT IN CACHE"
+        }`
+      );
+      logger.info(
+        `  - preselectedStep: ${
+          preselectedStep
+            ? `${preselectedStep.name} (${preselectedStep._id})`
+            : "NOT IN CACHE"
+        }`
+      );
+
+      if (!candidatureStep) {
+        logger.warn(
+          `No candidature step found in cache for program ${programObjectId}`
+        );
+      }
+
+      if (!preselectedStep) {
+        logger.warn(
+          `No preselected step found in cache for program ${programObjectId}`
+        );
+      }
+
+      // First, check if ProgramSteps exist for this program
+      let allProgramSteps = await ProgramStep.find({
+        programId: programObjectId,
+      }).populate("step");
+      logger.info(
+        `Total ProgramSteps found for program ${programObjectId}: ${allProgramSteps.length}`
+      );
+
+      // Log all existing ProgramSteps with their step names and current status
+      allProgramSteps.forEach((ps) => {
+        logger.info(
+          `  - ProgramStep: ${ps.step?.name || "Unknown"} (stepId: ${
+            ps.step?._id
+          }) -> status: ${ps.statut}`
+        );
+      });
+
+      // If no ProgramSteps exist, create them automatically
+      if (allProgramSteps.length === 0) {
+        logger.info(
+          `No ProgramSteps found for program ${programObjectId}. Creating them now...`
+        );
+        await this.createProgramStepsForBulkImport(programObjectId);
+        allProgramSteps = await ProgramStep.find({
+          programId: programObjectId,
+        }).populate("step");
+        logger.info(
+          `Created ${allProgramSteps.length} ProgramSteps for program ${programObjectId}`
+        );
+      }
 
       const updates = [];
 
+      // Mark candidature step as completed
       if (candidatureStep) {
-        updates.push(
-          ProgramStep.findOneAndUpdate(
-            { programId, step: candidatureStep._id },
-            { statut: "completed" }
-          )
+        logger.info(
+          `Looking for candidature step with stepId: ${candidatureStep._id}`
         );
+
+        // First check if the ProgramStep exists
+        const existingCandidature = await ProgramStep.findOne({
+          programId: programObjectId,
+          step: candidatureStep._id,
+        });
+
+        logger.info(
+          `Existing candidature ProgramStep: ${
+            existingCandidature
+              ? `found with status ${existingCandidature.statut}`
+              : "NOT FOUND"
+          }`
+        );
+
+        const candidatureUpdate = await ProgramStep.findOneAndUpdate(
+          { programId: programObjectId, step: candidatureStep._id },
+          { $set: { statut: "completed" } },
+          { new: true }
+        );
+
+        logger.info(
+          `Candidature step update result: ${
+            candidatureUpdate
+              ? candidatureUpdate.statut
+              : "not found - UPDATE FAILED"
+          }`
+        );
+
+        updates.push(candidatureUpdate);
       }
 
+      // Mark preselected step as in progress
       if (preselectedStep) {
-        updates.push(
-          ProgramStep.findOneAndUpdate(
-            {
-              programId,
-              step: preselectedStep._id,
-              statut: { $ne: "completed" },
-            },
-            { statut: "in progress" }
-          )
+        logger.info(
+          `Looking for preselected step with stepId: ${preselectedStep._id}`
         );
+
+        // First check if the ProgramStep exists
+        const existingPreselected = await ProgramStep.findOne({
+          programId: programObjectId,
+          step: preselectedStep._id,
+        });
+
+        logger.info(
+          `Existing preselected ProgramStep: ${
+            existingPreselected
+              ? `found with status ${existingPreselected.statut}`
+              : "NOT FOUND"
+          }`
+        );
+
+        const preselectedUpdate = await ProgramStep.findOneAndUpdate(
+          {
+            programId: programObjectId,
+            step: preselectedStep._id,
+            statut: { $ne: "completed" },
+          },
+          {
+            $set: { statut: "in progress" },
+            $setOnInsert: {
+              startDate: new Date(),
+              endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // +30 days
+              durationInDays: 30,
+            },
+          },
+          { new: true, upsert: true }
+        );
+
+        logger.info(
+          `Preselected step update result: ${
+            preselectedUpdate
+              ? preselectedUpdate.statut
+              : "not found - UPDATE FAILED"
+          }`
+        );
+
+        updates.push(preselectedUpdate);
       }
 
-      await Promise.all(updates);
+      // Log final state of all ProgramSteps
+      const finalSteps = await ProgramStep.find({
+        programId: programObjectId,
+      }).populate("step");
+      logger.info(`Final ProgramSteps status for program ${programObjectId}:`);
+      finalSteps.forEach((ps) => {
+        logger.info(`  - ${ps.step?.name || "Unknown"}: ${ps.statut}`);
+      });
+
+      return updates;
     } catch (error) {
       logger.error(`Error updating program step status: ${error.message}`);
+    }
+  }
+
+  /**
+   * Create ProgramStep records for a program during bulk import
+   * Creates all steps from all phases with default dates
+   */
+  async createProgramStepsForBulkImport(programId) {
+    try {
+      logger.info(
+        `Creating ProgramSteps for program ${programId} during bulk import`
+      );
+
+      // Get all phases
+      const phases = await Phase.find({}).sort({ phaseNumber: 1, number: 1 });
+
+      if (phases.length === 0) {
+        logger.error("No phases found in the system");
+        return [];
+      }
+
+      // Get all steps for these phases
+      const allSteps = await Step.find({
+        phaseId: { $in: phases.map((p) => p._id) },
+      })
+        .populate("phaseId")
+        .sort({ number: 1 });
+
+      if (allSteps.length === 0) {
+        logger.error("No steps found for the phases");
+        return [];
+      }
+
+      logger.info(
+        `Found ${allSteps.length} steps to create for program ${programId}`
+      );
+
+      // Create ProgramStep records with default dates
+      const programSteps = [];
+      const stepDurationDays = 30; // Default 30 days per step
+      let currentDate = new Date();
+
+      for (const step of allSteps) {
+        const startDate = new Date(currentDate);
+        const endDate = new Date(currentDate);
+        endDate.setDate(endDate.getDate() + stepDurationDays);
+
+        // Determine initial status based on step name
+        let initialStatus = "pending";
+        const stepName = step.name.toLowerCase();
+
+        if (
+          stepName.includes("candidature") ||
+          stepName.includes("application")
+        ) {
+          initialStatus = "completed"; // Candidature is completed after bulk import
+        } else if (
+          stepName.includes("pre-selected") ||
+          stepName.includes("preselected") ||
+          stepName.includes("pré-sélection")
+        ) {
+          initialStatus = "in progress"; // Preselection is in progress after bulk import
+        }
+
+        const programStep = new ProgramStep({
+          step: step._id,
+          programId: programId,
+          statut: initialStatus,
+          startDate: startDate,
+          endDate: endDate,
+          durationInDays: stepDurationDays,
+        });
+
+        await programStep.save();
+        programSteps.push(programStep);
+
+        logger.info(
+          `Created ProgramStep for step "${step.name}" with status "${initialStatus}"`
+        );
+
+        // Move to next period
+        currentDate = new Date(endDate);
+      }
+
+      logger.info(
+        `Successfully created ${programSteps.length} ProgramSteps for program ${programId}`
+      );
+      return programSteps;
+    } catch (error) {
+      logger.error(
+        `Error creating ProgramSteps for bulk import: ${error.message}`,
+        {
+          stack: error.stack,
+        }
+      );
+      throw error;
     }
   }
 
