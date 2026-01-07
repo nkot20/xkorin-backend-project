@@ -504,9 +504,9 @@ class DashboardInstitutionService {
         throw new InstitutionNotFoundError();
       }
 
-      // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
-        logger.warn(`User is not an institution: ${userOrganisationId}`);
+      // Verify this is an institution or stakeholder user
+      if (!userOrg.user_id || (userOrg.user_id.type !== "institution" && userOrg.user_id.type !== "stakeholder")) {
+        logger.warn(`User is not an institution or stakeholder: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
 
@@ -684,12 +684,12 @@ class DashboardInstitutionService {
         });
       }
 
-      // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
-        logger.warn(`User is not an institution: ${userOrganisationId}`);
+      // Verify this is an institution or stakeholder user
+      if (!userOrg.user_id || (userOrg.user_id.type !== "institution" && userOrg.user_id.type !== "stakeholder")) {
+        logger.warn(`User is not an institution or stakeholder: ${userOrganisationId}`);
         throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
-          en: "User is not an institution",
-          fr: "L'utilisateur n'est pas une institution",
+          en: "User is not an institution or stakeholder",
+          fr: "L'utilisateur n'est pas une institution ou stakeholder",
         });
       }
 
@@ -1022,9 +1022,9 @@ class DashboardInstitutionService {
         throw new InstitutionNotFoundError();
       }
 
-      // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
-        logger.warn(`User is not an institution: ${userOrganisationId}`);
+      // Verify this is an institution or stakeholder user
+      if (!userOrg.user_id || (userOrg.user_id.type !== "institution" && userOrg.user_id.type !== "stakeholder")) {
+        logger.warn(`User is not an institution or stakeholder: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
 
@@ -1133,9 +1133,9 @@ class DashboardInstitutionService {
         throw new InstitutionNotFoundError();
       }
 
-      // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
-        logger.warn(`User is not an institution: ${userOrganisationId}`);
+      // Verify this is an institution or stakeholder user
+      if (!userOrg.user_id || (userOrg.user_id.type !== "institution" && userOrg.user_id.type !== "stakeholder")) {
+        logger.warn(`User is not an institution or stakeholder: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
 
@@ -1440,9 +1440,9 @@ class DashboardInstitutionService {
         throw new InstitutionNotFoundError();
       }
 
-      // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
-        logger.warn(`User is not an institution: ${userOrganisationId}`);
+      // Verify this is an institution or stakeholder user
+      if (!userOrg.user_id || (userOrg.user_id.type !== "institution" && userOrg.user_id.type !== "stakeholder")) {
+        logger.warn(`User is not an institution or stakeholder: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
 
@@ -1566,9 +1566,9 @@ class DashboardInstitutionService {
         throw new InstitutionNotFoundError();
       }
 
-      // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
-        logger.warn(`User is not an institution: ${userOrganisationId}`);
+      // Verify this is an institution or stakeholder user
+      if (!userOrg.user_id || (userOrg.user_id.type !== "institution" && userOrg.user_id.type !== "stakeholder")) {
+        logger.warn(`User is not an institution or stakeholder: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
 
@@ -1793,9 +1793,9 @@ class DashboardInstitutionService {
         throw new InstitutionNotFoundError();
       }
 
-      // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
-        logger.warn(`User is not an institution: ${userOrganisationId}`);
+      // Verify this is an institution or stakeholder user
+      if (!userOrg.user_id || (userOrg.user_id.type !== "institution" && userOrg.user_id.type !== "stakeholder")) {
+        logger.warn(`User is not an institution or stakeholder: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
 
@@ -2012,9 +2012,9 @@ class DashboardInstitutionService {
         throw new InstitutionNotFoundError();
       }
 
-      // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
-        logger.warn(`User is not an institution: ${userOrganisationId}`);
+      // Verify this is an institution or stakeholder user
+      if (!userOrg.user_id || (userOrg.user_id.type !== "institution" && userOrg.user_id.type !== "stakeholder")) {
+        logger.warn(`User is not an institution or stakeholder: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
 
@@ -2260,9 +2260,9 @@ class DashboardInstitutionService {
         throw new InstitutionNotFoundError();
       }
 
-      // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
-        logger.warn(`User is not an institution: ${userOrganisationId}`);
+      // Verify this is an institution or stakeholder user
+      if (!userOrg.user_id || (userOrg.user_id.type !== "institution" && userOrg.user_id.type !== "stakeholder")) {
+        logger.warn(`User is not an institution or stakeholder: ${userOrganisationId}`);
         throw new InstitutionNotFoundError();
       }
 
@@ -2569,12 +2569,12 @@ class DashboardInstitutionService {
         });
       }
 
-      // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
-        logger.warn(`User is not an institution: ${userOrganisationId}`);
+      // Verify this is an institution or stakeholder user
+      if (!userOrg.user_id || (userOrg.user_id.type !== "institution" && userOrg.user_id.type !== "stakeholder")) {
+        logger.warn(`User is not an institution or stakeholder: ${userOrganisationId}`);
         throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
-          en: "User is not an institution",
-          fr: "L'utilisateur n'est pas une institution",
+          en: "User is not an institution or stakeholder",
+          fr: "L'utilisateur n'est pas une institution ou stakeholder",
         });
       }
 
@@ -2916,12 +2916,12 @@ class DashboardInstitutionService {
         });
       }
 
-      // Verify this is an institution user
-      if (!userOrg.user_id || userOrg.user_id.type !== "institution") {
-        logger.warn(`User is not an institution: ${userOrganisationId}`);
+      // Verify this is an institution or stakeholder user
+      if (!userOrg.user_id || (userOrg.user_id.type !== "institution" && userOrg.user_id.type !== "stakeholder")) {
+        logger.warn(`User is not an institution or stakeholder: ${userOrganisationId}`);
         throw new CustomError("INSTITUTION_NOT_FOUND", 404, {
-          en: "User is not an institution",
-          fr: "L'utilisateur n'est pas une institution",
+          en: "User is not an institution or stakeholder",
+          fr: "L'utilisateur n'est pas une institution ou stakeholder",
         });
       }
 
@@ -3138,13 +3138,13 @@ class DashboardInstitutionService {
     const UserOrganisation = require("../models/UserOrganisation");
     const { ProgIntActors } = require("../models/Prog_Int_Actors");
 
-    // Obtenir toutes les UserOrganisations de type institution
+    // Obtenir toutes les UserOrganisations de type institution ou stakeholder
     const userOrganisations = await UserOrganisation.find()
       .populate("user_id")
       .populate("organisation_id");
 
     const institutionUserOrgs = userOrganisations.filter(
-      (uo) => uo.user_id && uo.user_id.type === "institution"
+      (uo) => uo.user_id && (uo.user_id.type === "institution" || uo.user_id.type === "stakeholder")
     );
 
     if (institutionUserOrgs.length === 0) {
