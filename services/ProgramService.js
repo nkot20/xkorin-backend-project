@@ -1854,16 +1854,81 @@ class ProgramService {
         }
       }
 
-      // Fallback: If no current phase found, check if we have phases and use the first one
+      // Fallback: If no current phase found, use ProgramProjectStep to determine current step for this participant
       if (!currentPhase && phases.length > 0) {
-        logger.warn(
-          `No active phase found for program ${program._id}, using first phase as fallback`
+        logger.info(
+          `No active phase found for program ${program._id}, checking ProgramProjectStep for participant-specific status`
         );
-        currentPhase = phases[0];
-        if (currentPhase.steps && currentPhase.steps.length > 0) {
-          currentStep = currentPhase.steps[0];
-          currentStep.isCurrentStep = true;
+
+        // Get ProgramProjectStep records to find the participant's actual current step
+        const ProgramProjectStepModel = require("../models/ProgramProjectStep");
+        const participantSteps = await ProgramProjectStepModel.find({
+          programProjectId: programProject._id,
+        }).lean();
+
+        // Create a map of stepId -> ProgramProjectStep status
+        const participantStepMap = new Map();
+        participantSteps.forEach((ps) => {
+          participantStepMap.set(ps.stepId.toString(), ps);
+        });
+
+        // Find the current step based on ProgramProjectStep status
+        // Priority: pending_action > pending_review > first non-locked step
+        let foundCurrentStep = null;
+        let foundCurrentPhase = null;
+
+        // Sort phases by number and iterate
+        for (const phase of phases) {
+          for (const step of phase.steps) {
+            const participantStep = participantStepMap.get(step._id.toString());
+            if (participantStep) {
+              // Check for active statuses (pending_action or pending_review)
+              if (participantStep.status === "pending_action" || participantStep.status === "pending_review") {
+                foundCurrentStep = { ...step, isCurrentStep: true };
+                foundCurrentPhase = { ...phase, isCurrentPhase: true };
+                break;
+              }
+            }
+          }
+          if (foundCurrentStep) break;
         }
+
+        // If no active step found, find the last completed step's next step, or first non-locked
+        if (!foundCurrentStep) {
+          let lastCompletedIndex = -1;
+          const allStepsFlat = phases.flatMap((phase, pIdx) =>
+            phase.steps.map((step, sIdx) => ({ step, phase, pIdx, sIdx }))
+          );
+
+          for (let i = allStepsFlat.length - 1; i >= 0; i--) {
+            const { step } = allStepsFlat[i];
+            const participantStep = participantStepMap.get(step._id.toString());
+            if (participantStep && participantStep.status === "completed") {
+              lastCompletedIndex = i;
+              break;
+            }
+          }
+
+          // Use the step after the last completed one, or fall back to first step
+          if (lastCompletedIndex >= 0 && lastCompletedIndex < allStepsFlat.length - 1) {
+            const nextEntry = allStepsFlat[lastCompletedIndex + 1];
+            foundCurrentStep = { ...nextEntry.step, isCurrentStep: true };
+            foundCurrentPhase = { ...nextEntry.phase, isCurrentPhase: true };
+          } else {
+            // Ultimate fallback: use first step
+            foundCurrentPhase = phases[0];
+            if (foundCurrentPhase.steps && foundCurrentPhase.steps.length > 0) {
+              foundCurrentStep = { ...foundCurrentPhase.steps[0], isCurrentStep: true };
+            }
+          }
+        }
+
+        currentPhase = foundCurrentPhase;
+        currentStep = foundCurrentStep;
+
+        logger.info(
+          `Determined current step from ProgramProjectStep: ${currentStep ? currentStep.name : "None"}`
+        );
       }
 
       logger.info(
