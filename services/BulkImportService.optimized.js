@@ -147,8 +147,7 @@ class BulkImportServiceOptimized {
       const estChef = row.EstChef ? row.EstChef.trim().toLowerCase() : "";
       if (!estChef || !["oui", "non", "yes", "no"].includes(estChef)) {
         errors.push(
-          `Row ${index + 2}: EstChef must be 'Oui' or 'Non' (current value: '${
-            row.EstChef || "empty"
+          `Row ${index + 2}: EstChef must be 'Oui' or 'Non' (current value: '${row.EstChef || "empty"
           }')`
         );
       }
@@ -771,8 +770,7 @@ class BulkImportServiceOptimized {
         );
 
       logger.info(
-        `Initialized ${
-          initializedSteps?.length || 0
+        `Initialized ${initializedSteps?.length || 0
         } steps for project ${programProjectId}`
       );
 
@@ -820,8 +818,7 @@ class BulkImportServiceOptimized {
         });
 
         logger.info(
-          `Existing preselection step status: ${
-            existing?.status || "not found"
+          `Existing preselection step status: ${existing?.status || "not found"
           }`
         );
 
@@ -871,41 +868,11 @@ class BulkImportServiceOptimized {
 
       logger.info(`Updating ProgramStep status for program ${programObjectId}`);
 
-      const { candidatureStep, preselectedStep } = this._cache;
-
-      // Log cache contents for debugging
-      logger.info(`Cache contents:`);
-      logger.info(
-        `  - candidatureStep: ${
-          candidatureStep
-            ? `${candidatureStep.name} (${candidatureStep._id})`
-            : "NOT IN CACHE"
-        }`
-      );
-      logger.info(
-        `  - preselectedStep: ${
-          preselectedStep
-            ? `${preselectedStep.name} (${preselectedStep._id})`
-            : "NOT IN CACHE"
-        }`
-      );
-
-      if (!candidatureStep) {
-        logger.warn(
-          `No candidature step found in cache for program ${programObjectId}`
-        );
-      }
-
-      if (!preselectedStep) {
-        logger.warn(
-          `No preselected step found in cache for program ${programObjectId}`
-        );
-      }
-
       // First, check if ProgramSteps exist for this program
       let allProgramSteps = await ProgramStep.find({
         programId: programObjectId,
       }).populate("step");
+
       logger.info(
         `Total ProgramSteps found for program ${programObjectId}: ${allProgramSteps.length}`
       );
@@ -913,9 +880,7 @@ class BulkImportServiceOptimized {
       // Log all existing ProgramSteps with their step names and current status
       allProgramSteps.forEach((ps) => {
         logger.info(
-          `  - ProgramStep: ${ps.step?.name || "Unknown"} (stepId: ${
-            ps.step?._id
-          }) -> status: ${ps.statut}`
+          `  - ProgramStep: ${ps.step?.name || "Unknown"} (stepId: ${ps.step?._id}) -> status: ${ps.statut}`
         );
       });
 
@@ -933,91 +898,83 @@ class BulkImportServiceOptimized {
         );
       }
 
+      // Find Candidature and Pre-selected steps directly from ProgramSteps
+      // This is more reliable than using the cache
+      const candidatureProgramStep = allProgramSteps.find((ps) => {
+        const stepName = ps.step?.name?.toLowerCase() || "";
+        return stepName.includes("candidature") || stepName.includes("application");
+      });
+
+      const preselectedProgramStep = allProgramSteps.find((ps) => {
+        const stepName = ps.step?.name?.toLowerCase() || "";
+        return (
+          stepName.includes("pre-selected") ||
+          stepName.includes("preselected") ||
+          stepName.includes("pré-sélection") ||
+          stepName.includes("presélection")
+        );
+      });
+
+      logger.info(
+        `Found Candidature ProgramStep: ${candidatureProgramStep ? `${candidatureProgramStep.step?.name} (${candidatureProgramStep._id})` : "NOT FOUND"}`
+      );
+      logger.info(
+        `Found Pre-selected ProgramStep: ${preselectedProgramStep ? `${preselectedProgramStep.step?.name} (${preselectedProgramStep._id})` : "NOT FOUND"}`
+      );
+
       const updates = [];
 
       // Mark candidature step as completed
-      if (candidatureStep) {
+      if (candidatureProgramStep) {
         logger.info(
-          `Looking for candidature step with stepId: ${candidatureStep._id}`
+          `Updating Candidature ProgramStep ${candidatureProgramStep._id} to "completed"`
         );
 
-        // First check if the ProgramStep exists
-        const existingCandidature = await ProgramStep.findOne({
-          programId: programObjectId,
-          step: candidatureStep._id,
-        });
-
-        logger.info(
-          `Existing candidature ProgramStep: ${
-            existingCandidature
-              ? `found with status ${existingCandidature.statut}`
-              : "NOT FOUND"
-          }`
-        );
-
-        const candidatureUpdate = await ProgramStep.findOneAndUpdate(
-          { programId: programObjectId, step: candidatureStep._id },
+        const candidatureUpdate = await ProgramStep.findByIdAndUpdate(
+          candidatureProgramStep._id,
           { $set: { statut: "completed" } },
           { new: true }
         );
 
         logger.info(
-          `Candidature step update result: ${
-            candidatureUpdate
-              ? candidatureUpdate.statut
-              : "not found - UPDATE FAILED"
+          `Candidature step update result: ${candidatureUpdate
+            ? candidatureUpdate.statut
+            : "UPDATE FAILED"
           }`
         );
 
         updates.push(candidatureUpdate);
+      } else {
+        logger.warn(`No Candidature ProgramStep found for program ${programObjectId}`);
       }
 
       // Mark preselected step as in progress
-      if (preselectedStep) {
+      if (preselectedProgramStep) {
         logger.info(
-          `Looking for preselected step with stepId: ${preselectedStep._id}`
+          `Updating Pre-selected ProgramStep ${preselectedProgramStep._id} to "in progress"`
         );
 
-        // First check if the ProgramStep exists
-        const existingPreselected = await ProgramStep.findOne({
-          programId: programObjectId,
-          step: preselectedStep._id,
-        });
+        // Only update if not already completed
+        if (preselectedProgramStep.statut !== "completed") {
+          const preselectedUpdate = await ProgramStep.findByIdAndUpdate(
+            preselectedProgramStep._id,
+            { $set: { statut: "in progress" } },
+            { new: true }
+          );
 
-        logger.info(
-          `Existing preselected ProgramStep: ${
-            existingPreselected
-              ? `found with status ${existingPreselected.statut}`
-              : "NOT FOUND"
-          }`
-        );
-
-        const preselectedUpdate = await ProgramStep.findOneAndUpdate(
-          {
-            programId: programObjectId,
-            step: preselectedStep._id,
-            statut: { $ne: "completed" },
-          },
-          {
-            $set: { statut: "in progress" },
-            $setOnInsert: {
-              startDate: new Date(),
-              endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // +30 days
-              durationInDays: 30,
-            },
-          },
-          { new: true, upsert: true }
-        );
-
-        logger.info(
-          `Preselected step update result: ${
-            preselectedUpdate
+          logger.info(
+            `Pre-selected step update result: ${preselectedUpdate
               ? preselectedUpdate.statut
-              : "not found - UPDATE FAILED"
-          }`
-        );
+              : "UPDATE FAILED"
+            }`
+          );
 
-        updates.push(preselectedUpdate);
+          updates.push(preselectedUpdate);
+        } else {
+          logger.info(`Pre-selected step already completed, skipping update`);
+        }
+      } else {
+        logger.warn(`No Pre-selected ProgramStep found for program ${programObjectId}`);
       }
 
       // Log final state of all ProgramSteps
@@ -1254,20 +1211,23 @@ class BulkImportServiceOptimized {
         });
       }
 
-      // 9. Update program status (non-blocking)
+      // 9. Update program step status (BLOCKING to ensure it completes)
       if (results.groupsCreated > 0) {
-        this.updateProgramStepStatus(programId).catch((err) =>
-          logger.error(`Background program update error: ${err.message}`)
-        );
+        try {
+          await this.updateProgramStepStatus(programId);
+          logger.info(`Successfully updated program step status for program ${programId}`);
+        } catch (err) {
+          logger.error(`Error updating program step status: ${err.message}`);
+        }
 
         // Update program status if necessary
         if (!["In progress", "Finished", "Closed"].includes(program.status)) {
-          Program.findByIdAndUpdate(programId, { status: "In progress" }).catch(
-            (err) =>
-              logger.error(
-                `Background program status update error: ${err.message}`
-              )
-          );
+          try {
+            await Program.findByIdAndUpdate(programId, { status: "In progress" });
+            logger.info(`Updated program status to "In progress" for program ${programId}`);
+          } catch (err) {
+            logger.error(`Error updating program status: ${err.message}`);
+          }
         }
       }
 

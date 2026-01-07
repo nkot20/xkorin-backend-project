@@ -440,6 +440,186 @@ router.post(
   })
 );
 
+/**
+ * @swagger
+ * /auth/delete-account/{userId}:
+ *   delete:
+ *     summary: Delete a user account and all related data
+ *     description: |
+ *       Completely removes a user from the system including:
+ *       - Keycloak user
+ *       - MongoDB User document
+ *       - UserOrganisation records
+ *       - Organization (if self_organization with no other users)
+ *       - CorporateProject records
+ *       - Prog_Int_Actors records
+ *       - Participant records
+ *       - Auditor records
+ *       - Usager records
+ *     tags: [Auth]
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: MongoDB User ID
+ *     responses:
+ *       200:
+ *         description: User successfully deleted
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 deletedUserId:
+ *                   type: string
+ *                 deletedEmail:
+ *                   type: string
+ *                 details:
+ *                   type: object
+ *                   properties:
+ *                     keycloak:
+ *                       type: boolean
+ *                     user:
+ *                       type: boolean
+ *                     userOrganisations:
+ *                       type: number
+ *                     organizations:
+ *                       type: number
+ *                     corporateProjects:
+ *                       type: number
+ *                     progIntActors:
+ *                       type: number
+ *                     participants:
+ *                       type: number
+ *                     auditors:
+ *                       type: number
+ *                     usagers:
+ *                       type: number
+ *       400:
+ *         description: User ID is required
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Internal server error
+ */
+router.delete(
+  "/delete-account/:userId",
+  asyncHandler(async (req, res) => {
+    await authController.deleteAccount(req, res);
+  })
+);
+
+/**
+ * @swagger
+ * /auth/delete-accounts-by-email:
+ *   post:
+ *     summary: Delete user accounts by email(s)
+ *     description: |
+ *       Delete one or multiple user accounts by providing their email addresses.
+ *       Accepts a single email string or an array of emails.
+ *       For each user found, removes:
+ *       - Keycloak user
+ *       - MongoDB User document
+ *       - UserOrganisation records
+ *       - Organization (if self_organization with no other users)
+ *       - CorporateProject records
+ *       - Prog_Int_Actors records
+ *       - Participant records
+ *       - Auditor records
+ *       - Usager records
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - emails
+ *             properties:
+ *               emails:
+ *                 oneOf:
+ *                   - type: string
+ *                     description: Single email address
+ *                     example: "user@example.com"
+ *                   - type: array
+ *                     items:
+ *                       type: string
+ *                     description: Array of email addresses
+ *                     example: ["user1@example.com", "user2@example.com"]
+ *     responses:
+ *       200:
+ *         description: Batch deletion completed
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 results:
+ *                   type: object
+ *                   properties:
+ *                     total:
+ *                       type: number
+ *                     deleted:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           email:
+ *                             type: string
+ *                           userId:
+ *                             type: string
+ *                           keycloak:
+ *                             type: boolean
+ *                           userOrganisations:
+ *                             type: number
+ *                           organizations:
+ *                             type: number
+ *                           corporateProjects:
+ *                             type: number
+ *                           progIntActors:
+ *                             type: number
+ *                           participants:
+ *                             type: number
+ *                           auditors:
+ *                             type: number
+ *                           usagers:
+ *                             type: number
+ *                     notFound:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                     errors:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           email:
+ *                             type: string
+ *                           error:
+ *                             type: string
+ *       400:
+ *         description: Missing emails
+ *       500:
+ *         description: Internal server error
+ */
+router.post(
+  "/delete-accounts-by-email",
+  asyncHandler(async (req, res) => {
+    await authController.deleteAccountsByEmail(req, res);
+  })
+);
+
 // =====================
 // Export Router
 // =====================
