@@ -805,6 +805,369 @@ class AuthController {
       logger.error("Error resend mail:", error);
     }
   }
+
+  /**
+   * Delete a user account and all related data
+   * This removes:
+   * - User from Keycloak
+   * - User from MongoDB
+   * - UserOrganisation records
+   * - Organization (if self_organization and no other users linked)
+   * - CorporateProject records linked to UserOrganisation
+   * - Prog_Int_Actors records linked to UserOrganisation
+   * - Participant records linked to user email
+   * - Auditor records linked to user_id
+   * - Usager records linked to user_id
+   */
+  async deleteAccount(req, res) {
+    const { userId } = req.params;
+    let adminAccessToken = null;
+
+    try {
+      if (!userId) {
+        return res.status(400).json({
+          success: false,
+          message: "User ID is required",
+        });
+      }
+
+      // Find the user
+      const user = await User.findById(userId);
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: "User not found",
+        });
+      }
+
+      logger.info(`Starting complete deletion for user ${userId} (${user.email})`);
+
+      // Get admin access token for Keycloak operations
+      adminAccessToken = await keycloakService.getAdminAccessToken();
+
+      // Track deletion results
+      const deletionResults = {
+        keycloak: false,
+        user: false,
+        userOrganisations: 0,
+        organizations: 0,
+        corporateProjects: 0,
+        progIntActors: 0,
+        participants: 0,
+        auditors: 0,
+        usagers: 0,
+      };
+
+      // 1. Find all UserOrganisation records for this user
+      const userOrganisations = await UserOrganisation.find({ user_id: userId });
+      const userOrgIds = userOrganisations.map((uo) => uo._id);
+      const organizationIds = userOrganisations.map((uo) => uo.organisation_id);
+
+      logger.info(`Found ${userOrganisations.length} UserOrganisation records`);
+
+      // 2. Delete CorporateProject records linked to these UserOrganisations
+      const CorporateProject = require("../../models/CorporateProject");
+      if (userOrgIds.length > 0) {
+        const corporateResult = await CorporateProject.deleteMany({
+          userOrganisationId: { $in: userOrgIds },
+        });
+        deletionResults.corporateProjects = corporateResult.deletedCount;
+        logger.info(`Deleted ${corporateResult.deletedCount} CorporateProject records`);
+      }
+
+      // 3. Delete Prog_Int_Actors records linked to these UserOrganisations
+      const { ProgIntActors } = require("../../models/Prog_Int_Actors");
+      if (userOrgIds.length > 0) {
+        const actorsResult = await ProgIntActors.deleteMany({
+          UserOrganisationId: { $in: userOrgIds },
+        });
+        deletionResults.progIntActors = actorsResult.deletedCount;
+        logger.info(`Deleted ${actorsResult.deletedCount} Prog_Int_Actors records`);
+      }
+
+      // 4. Delete UserOrganisation records
+      const userOrgResult = await UserOrganisation.deleteMany({ user_id: userId });
+      deletionResults.userOrganisations = userOrgResult.deletedCount;
+      logger.info(`Deleted ${userOrgResult.deletedCount} UserOrganisation records`);
+
+      // 5. Delete Organizations that are self_organization and have no other users
+      for (const orgId of organizationIds) {
+        const org = await Organization.findById(orgId);
+        if (org && org.self_organization) {
+          // Check if any other UserOrganisation is linked to this organization
+          const otherUsers = await UserOrganisation.countDocuments({
+            organisation_id: orgId,
+          });
+          if (otherUsers === 0) {
+            await Organization.deleteOne({ _id: orgId });
+            deletionResults.organizations++;
+            logger.info(`Deleted self_organization ${orgId}`);
+          }
+        }
+      }
+
+      // 6. Delete Participant records linked to user's email
+      const Participant = require("../../models/Participant");
+      const participantResult = await Participant.deleteMany({
+        email: user.email.toLowerCase(),
+      });
+      deletionResults.participants = participantResult.deletedCount;
+      logger.info(`Deleted ${participantResult.deletedCount} Participant records`);
+
+      // 7. Delete Auditor records linked to user_id
+      const Auditor = require("../../models/Auditor");
+      const auditorResult = await Auditor.deleteMany({
+        user_id: userId,
+      });
+      deletionResults.auditors = auditorResult.deletedCount;
+      logger.info(`Deleted ${auditorResult.deletedCount} Auditor records`);
+
+      // 8. Delete Usager records linked to user_id
+      const Usager = require("../../models/Usager");
+      const usagerResult = await Usager.deleteMany({
+        user_id: userId,
+      });
+      deletionResults.usagers = usagerResult.deletedCount;
+      logger.info(`Deleted ${usagerResult.deletedCount} Usager records`);
+
+      // 9. Delete from Keycloak
+      if (user.keycloakId) {
+        try {
+          await keycloakService.deleteUserFromKeycloak(
+            user.keycloakId,
+            adminAccessToken
+          );
+          deletionResults.keycloak = true;
+          logger.info(`Deleted user from Keycloak: ${user.keycloakId}`);
+        } catch (kcError) {
+          logger.warn(`Failed to delete from Keycloak: ${kcError.message}`);
+          // Continue with MongoDB deletion even if Keycloak fails
+        }
+      } else {
+        // Try to find by email if keycloakId is missing
+        try {
+          const kcUser = await keycloakService.findKeycloakUserByEmail(
+            user.email.toLowerCase(),
+            adminAccessToken
+          );
+          if (kcUser?.id) {
+            await keycloakService.deleteUserFromKeycloak(kcUser.id, adminAccessToken);
+            deletionResults.keycloak = true;
+            logger.info(`Deleted user from Keycloak by email: ${kcUser.id}`);
+          }
+        } catch (kcError) {
+          logger.warn(`Could not find/delete user in Keycloak: ${kcError.message}`);
+        }
+      }
+
+      // 10. Delete the User from MongoDB
+      await User.deleteOne({ _id: userId });
+      deletionResults.user = true;
+      logger.info(`Deleted user from MongoDB: ${userId}`);
+
+      logger.info(`Complete deletion finished for user ${userId}`, deletionResults);
+
+      return res.status(200).json({
+        success: true,
+        message: "User account and all related data deleted successfully",
+        deletedUserId: userId,
+        deletedEmail: user.email,
+        details: deletionResults,
+      });
+    } catch (error) {
+      logger.error(`Error during account deletion for user ${userId}:`, {
+        message: error.message,
+        stack: error.stack,
+      });
+
+      return res.status(500).json({
+        success: false,
+        message: error.message || "Internal server error during account deletion",
+      });
+    }
+  }
+
+  /**
+   * Delete user accounts by email(s)
+   * Accepts a single email or an array of emails
+   */
+  async deleteAccountsByEmail(req, res) {
+    let adminAccessToken = null;
+
+    try {
+      const { emails } = req.body;
+
+      if (!emails) {
+        return res.status(400).json({
+          success: false,
+          message: "Email(s) required. Provide 'emails' as a string or array of strings.",
+        });
+      }
+
+      // Normalize to array
+      const emailList = Array.isArray(emails)
+        ? emails.map(e => e.toLowerCase().trim())
+        : [emails.toLowerCase().trim()];
+
+      if (emailList.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: "At least one email is required",
+        });
+      }
+
+      logger.info(`Starting batch deletion for ${emailList.length} email(s)`);
+
+      // Get admin access token for Keycloak operations
+      adminAccessToken = await keycloakService.getAdminAccessToken();
+
+      const results = {
+        total: emailList.length,
+        deleted: [],
+        notFound: [],
+        errors: [],
+      };
+
+      for (const email of emailList) {
+        try {
+          // Find the user
+          const user = await User.findOne({ email });
+
+          if (!user) {
+            results.notFound.push(email);
+            logger.info(`User not found for email: ${email}`);
+            continue;
+          }
+
+          const userId = user._id;
+          logger.info(`Deleting user ${userId} (${email})`);
+
+          const deletionDetails = {
+            email,
+            userId: userId.toString(),
+            keycloak: false,
+            userOrganisations: 0,
+            organizations: 0,
+            corporateProjects: 0,
+            progIntActors: 0,
+            participants: 0,
+            auditors: 0,
+            usagers: 0,
+          };
+
+          // 1. Find all UserOrganisation records for this user
+          const userOrganisations = await UserOrganisation.find({ user_id: userId });
+          const userOrgIds = userOrganisations.map((uo) => uo._id);
+          const organizationIds = userOrganisations.map((uo) => uo.organisation_id);
+
+          // 2. Delete CorporateProject records
+          const CorporateProject = require("../../models/CorporateProject");
+          if (userOrgIds.length > 0) {
+            const corporateResult = await CorporateProject.deleteMany({
+              userOrganisationId: { $in: userOrgIds },
+            });
+            deletionDetails.corporateProjects = corporateResult.deletedCount;
+          }
+
+          // 3. Delete Prog_Int_Actors records
+          const { ProgIntActors } = require("../../models/Prog_Int_Actors");
+          if (userOrgIds.length > 0) {
+            const actorsResult = await ProgIntActors.deleteMany({
+              UserOrganisationId: { $in: userOrgIds },
+            });
+            deletionDetails.progIntActors = actorsResult.deletedCount;
+          }
+
+          // 4. Delete UserOrganisation records
+          const userOrgResult = await UserOrganisation.deleteMany({ user_id: userId });
+          deletionDetails.userOrganisations = userOrgResult.deletedCount;
+
+          // 5. Delete Organizations that are self_organization and have no other users
+          for (const orgId of organizationIds) {
+            const org = await Organization.findById(orgId);
+            if (org && org.self_organization) {
+              const otherUsers = await UserOrganisation.countDocuments({
+                organisation_id: orgId,
+              });
+              if (otherUsers === 0) {
+                await Organization.deleteOne({ _id: orgId });
+                deletionDetails.organizations++;
+              }
+            }
+          }
+
+          // 6. Delete Participant records
+          const Participant = require("../../models/Participant");
+          const participantResult = await Participant.deleteMany({ email });
+          deletionDetails.participants = participantResult.deletedCount;
+
+          // 7. Delete Auditor records
+          const Auditor = require("../../models/Auditor");
+          const auditorResult = await Auditor.deleteMany({ user_id: userId });
+          deletionDetails.auditors = auditorResult.deletedCount;
+
+          // 8. Delete Usager records
+          const Usager = require("../../models/Usager");
+          const usagerResult = await Usager.deleteMany({ user_id: userId });
+          deletionDetails.usagers = usagerResult.deletedCount;
+
+          // 9. Delete from Keycloak
+          if (user.keycloakId) {
+            try {
+              await keycloakService.deleteUserFromKeycloak(user.keycloakId, adminAccessToken);
+              deletionDetails.keycloak = true;
+            } catch (kcError) {
+              logger.warn(`Failed to delete from Keycloak for ${email}: ${kcError.message}`);
+            }
+          } else {
+            try {
+              const kcUser = await keycloakService.findKeycloakUserByEmail(email, adminAccessToken);
+              if (kcUser?.id) {
+                await keycloakService.deleteUserFromKeycloak(kcUser.id, adminAccessToken);
+                deletionDetails.keycloak = true;
+              }
+            } catch (kcError) {
+              logger.warn(`Could not find/delete user in Keycloak for ${email}: ${kcError.message}`);
+            }
+          }
+
+          // 10. Delete the User from MongoDB
+          await User.deleteOne({ _id: userId });
+
+          results.deleted.push(deletionDetails);
+          logger.info(`Successfully deleted user: ${email}`);
+
+        } catch (userError) {
+          logger.error(`Error deleting user ${email}: ${userError.message}`);
+          results.errors.push({
+            email,
+            error: userError.message,
+          });
+        }
+      }
+
+      const summary = {
+        success: true,
+        message: `Batch deletion completed: ${results.deleted.length} deleted, ${results.notFound.length} not found, ${results.errors.length} errors`,
+        results,
+      };
+
+      logger.info(`Batch deletion completed`, summary);
+
+      return res.status(200).json(summary);
+
+    } catch (error) {
+      logger.error(`Error during batch account deletion:`, {
+        message: error.message,
+        stack: error.stack,
+      });
+
+      return res.status(500).json({
+        success: false,
+        message: error.message || "Internal server error during batch account deletion",
+      });
+    }
+  }
 }
 
 module.exports = new AuthController();
