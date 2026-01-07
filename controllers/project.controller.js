@@ -732,7 +732,7 @@ class ProjectController {
       });
 
       logger.info(
-        `Project created with UserOrganisation: ${project._id} linked to organization: ${userOrg.organisation_id}, parent exam created: ${parentExam._id}`
+        `Project created: ${project._id}, UserOrganisation: ${userOrganisationId}, CorporateProject: ${corporateProject._id}, Parent exam created: ${parentExam._id} with userOrganisationId: ${parentExam.userOrganisationId} and projectId: ${parentExam.projectId}`
       );
 
       res.status(201).json({
