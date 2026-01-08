@@ -776,6 +776,52 @@ class ImprintController {
   }
 
   /**
+   * Get the score of a specific imprint for an exam in a program
+   * Handles both group exams and individual exams
+   * GET /:examId/:imprintId/:programId/imprint-program-score
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async getImprintProgramScore(req, res) {
+    const isoCode = req.lang || "en";
+    try {
+      const { examId, imprintId, programId } = req.params;
+
+      const result = await imprintService.getImprintProgramScore(
+        examId,
+        imprintId,
+        programId || null,
+        isoCode
+      );
+
+      return res.status(200).json({
+        success: true,
+        data: result,
+        message:
+          isoCode === "fr"
+            ? "Score de l'empreinte récupéré avec succès"
+            : "Imprint score retrieved successfully",
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors de la récupération du score de l'empreinte."
+              : "An error occurred while retrieving the imprint score."),
+        });
+      }
+    }
+  }
+
+  /**
    * Generate an index certificate for a specific imprint (without program context)
    * @param {Request} req - Express request
    * @param {Response} res - Express response
@@ -953,6 +999,75 @@ class ImprintController {
             (isoCode === "fr"
               ? "Une erreur est survenue lors du calcul des indices"
               : "An error occurred while calculating indices"),
+        });
+      }
+    }
+  }
+
+  /**
+   * Calculate and save the score for a specific imprint in a program
+   * Handles both group and individual exams
+   * @param {Request} req - Express request
+   * @param {Response} res - Express response
+   */
+  async calculateImprintScoreForProgram(req, res) {
+    const isoCode = req.lang || "en";
+    try {
+      const { examId, imprintId } = req.params;
+      let { programId } = req.body;
+
+      // Validate required parameters
+      if (!examId || !imprintId) {
+        return res.status(400).json({
+          success: false,
+          code: "MISSING_PARAMETERS",
+          message:
+            isoCode === "fr"
+              ? "Les paramètres examId et imprintId sont requis"
+              : "Parameters examId and imprintId are required",
+        });
+      }
+
+      // If programId not provided, try to derive it from exam context
+      if (!programId) {
+        // Could optionally get it from ProgramProject via exam's corporateProject
+        logger.info("programId not provided, will be derived from exam if needed");
+      }
+
+      logger.info(
+        `Calculating imprint score for exam ${examId}, imprint ${imprintId}, program ${programId || 'auto'}`
+      );
+
+      const result = await imprintService.calculateAndSaveImprintScore(
+        examId,
+        imprintId,
+        programId,
+        isoCode
+      );
+
+      return res.status(200).json({
+        success: true,
+        data: result,
+        message:
+          isoCode === "fr"
+            ? "Le score de l'empreinte a été calculé et sauvegardé avec succès"
+            : "Imprint score calculated and saved successfully",
+      });
+    } catch (error) {
+      if (error instanceof CustomError) {
+        return res.status(error.status).json({
+          code: error.code,
+          message: error.getMessage(isoCode),
+        });
+      } else {
+        logger.error("Error calculating imprint score for program:", error);
+        return res.status(500).json({
+          success: false,
+          message:
+            error.message ||
+            (isoCode === "fr"
+              ? "Une erreur est survenue lors du calcul du score de l'empreinte"
+              : "An error occurred while calculating imprint score"),
         });
       }
     }
