@@ -11,6 +11,7 @@ const ProjectUpdateFailedError = require("../exceptions/project/ProjectUpdateFai
 const ProjectDeleteFailedError = require("../exceptions/project/ProjectDeleteFailedError");
 const UsagerNotFoundError = require("../exceptions/usager/UsagerNotFoundError");
 const mongoose = require("mongoose");
+const { Marginal_Category } = require("../utils/enum");
 
 /**
  * Service class for Project
@@ -391,6 +392,315 @@ class ProjectService {
       logger.error(`Error checking if usager exists: ${error.message}`);
       // Never throw errors, just return false to ensure 404 response
       return false;
+    }
+  }
+
+  /**
+   * Determine category for imprint score using binary search
+   * @param {number} score - Imprint score
+   * @returns {string} Category name
+   */
+  determineCategory(score) {
+    let left = 0;
+    let right = Marginal_Category.length - 1;
+
+    // Binary search to find the appropriate category
+    while (left <= right) {
+      const mid = Math.floor((left + right) / 2);
+      if (score < Marginal_Category[mid].threshold) {
+        right = mid - 1;
+      } else {
+        left = mid + 1;
+      }
+    }
+
+    // If the score is less than the first threshold, return the first category
+    if (right < 0) {
+      return Marginal_Category[0].name;
+    }
+
+    return Marginal_Category[right].name;
+  }
+
+  /**
+   * Determine category for global index (confidence index)
+   * @param {number} score - Global index score
+   * @param {string} lang - Language code (default: "en")
+   * @returns {object} Category object with name and description
+   */
+  determineGlobalIndexCategory(score, lang = "en") {
+    const ranges = [
+      {
+        min: 5641,
+        max: 6080,
+        name: "O-∞",
+        description: {
+          fr: "Niveau d'exemplarité totale. Alliance éthique entre bailleurs et bénéficiaires. L'impact est collectif, mesuré et partagé.",
+          en: "Level of Total Exemplarity. Ethical alliance between funders and beneficiaries. The impact is collective, measured, and shared.",
+        },
+      },
+      {
+        min: 5201,
+        max: 5640,
+        name: "O-E",
+        description: {
+          fr: "Modèle de confiance intégrée. Xkorin devient catalyseur d'écosystèmes.",
+          en: "Integrated Confidence Model. Xkorin becomes an ecosystem catalyst.",
+        },
+      },
+      {
+        min: 4801,
+        max: 5200,
+        name: "O-S",
+        description: {
+          fr: "Leadership inclusif et responsabilité sociale. Les impacts positifs sont démontrés.",
+          en: "Inclusive Leadership and Social Responsibility. Positive impacts are demonstrated.",
+        },
+      },
+      {
+        min: 4501,
+        max: 4800,
+        name: "O-AAA+",
+        description: {
+          fr: "Performance durable. Les résultats sont audités, vérifiables et socialement partagés.",
+          en: "Sustainable Performance. Results are audited, verifiable, and socially shared.",
+        },
+      },
+      {
+        min: 4201,
+        max: 4500,
+        name: "O-AAA",
+        description: {
+          fr: "Excellence confirmée. Conformité exemplaire et impact mesurable.",
+          en: "Confirmed Excellence. Exemplary compliance and measurable impact.",
+        },
+      },
+      {
+        min: 3901,
+        max: 4200,
+        name: "O-AA+",
+        description: {
+          fr: "Qualité supérieure. Gouvernance robuste et transparence avancée.",
+          en: "Superior Quality. Robust governance and advanced transparency.",
+        },
+      },
+      {
+        min: 3601,
+        max: 3900,
+        name: "O-AA",
+        description: {
+          fr: "Solide compétence. Pratiques bien établies et résultats tangibles.",
+          en: "Solid Competence. Well-established practices and tangible results.",
+        },
+      },
+      {
+        min: 3301,
+        max: 3600,
+        name: "O-A+",
+        description: {
+          fr: "Bon niveau. Bonnes pratiques et engagement clair.",
+          en: "Good Level. Good practices and clear commitment.",
+        },
+      },
+      {
+        min: 3001,
+        max: 3300,
+        name: "O-A",
+        description: {
+          fr: "Capacité moyenne. Pratiques de base en place.",
+          en: "Average Capability. Basic practices in place.",
+        },
+      },
+      {
+        min: 0,
+        max: 3000,
+        name: "O-B",
+        description: {
+          fr: "Niveau initial. Développement à poursuivre.",
+          en: "Initial Level. Development to be continued.",
+        },
+      },
+    ];
+
+    for (const range of ranges) {
+      if (score >= range.min && score <= range.max) {
+        return {
+          name: range.name,
+          description: range.description[lang] || range.description.en,
+        };
+      }
+    }
+
+    // Default fallback
+    return {
+      name: "O-B",
+      description:
+        lang === "fr"
+          ? "Niveau initial. Développement à poursuivre."
+          : "Initial Level. Development to be continued.",
+    };
+  }
+
+  /**
+   * Get team scores for a project (group and individual scores)
+   * Includes exam scores, imprint scores, and confidence indices with categories
+   * @param {string} projectId - Project ID
+   * @param {string} lang - Language code (default: "en")
+   * @returns {Promise<Object>} Team scores data
+   */
+  async getTeamScores(projectId, lang = "en") {
+    try {
+      const ImprintExam = require("../models/Imprint_Exam");
+      const Imprint = require("../models/Imprint");
+
+      // 1. Get all available imprints in the system
+      const allImprints = await Imprint.find({ status: "Active" })
+        .select("_id name nameTranslations number")
+        .sort({ number: 1 })
+        .lean();
+
+      logger.info(`Found ${allImprints.length} active imprints in the system`);
+
+      // 2. Find the group exam for this project (parentExamId = null)
+      const groupExam = await Exam.findOne({
+        projectId: projectId,
+        parentExamId: null,
+      })
+        .populate("corporateProjectId")
+        .lean();
+
+      if (!groupExam) {
+        logger.info(`No group exam found for project ${projectId}`);
+        // Return all imprints with score 0
+        const defaultImprints = allImprints.map((imprint) => ({
+          imprintId: imprint._id,
+          imprintName: imprint.name,
+          imprintNameTranslations: imprint.nameTranslations,
+          score: 0,
+          category: this.determineCategory(0),
+          status: "Active",
+        }));
+
+        return {
+          groupExam: null,
+          groupImprints: defaultImprints,
+          individualScores: {},
+        };
+      }
+
+      const groupScore = groupExam.score || 0;
+      const groupCategory = this.determineGlobalIndexCategory(groupScore, lang);
+
+      // 3. Get group imprint scores (if they exist)
+      const groupImprintExams = await ImprintExam.find({
+        examId: groupExam._id,
+        parentImprintExamId: null, // Group imprints
+      })
+        .populate("imprintId", "name nameTranslations")
+        .lean();
+
+      // Create a map of existing ImprintExams for quick lookup
+      const groupImprintExamMap = new Map();
+      groupImprintExams.forEach((ie) => {
+        if (ie.imprintId) {
+          groupImprintExamMap.set(ie.imprintId._id.toString(), ie);
+        }
+      });
+
+      // 4. Build group imprints array with ALL imprints (including those with score 0)
+      const groupImprints = allImprints.map((imprint) => {
+        const imprintExam = groupImprintExamMap.get(imprint._id.toString());
+        const imprintScore = imprintExam?.score || 0;
+        return {
+          imprintId: imprint._id,
+          imprintName: imprint.name,
+          imprintNameTranslations: imprint.nameTranslations,
+          score: imprintScore,
+          category: this.determineCategory(imprintScore),
+          status: imprintExam?.status || "Active",
+        };
+      });
+
+      // 5. Get all individual exams for this group
+      const individualExams = await Exam.find({
+        parentExamId: groupExam._id,
+      })
+        .populate("corporateProjectId")
+        .lean();
+
+      // 6. Get individual imprint scores for each exam
+      const individualScoresMap = {};
+
+      for (const individualExam of individualExams) {
+        // Get the userOrganisationId from corporateProject
+        const corporateProject = individualExam.corporateProjectId;
+        if (!corporateProject) continue;
+
+        const userOrgIds = Array.isArray(corporateProject.userOrganisationId)
+          ? corporateProject.userOrganisationId
+          : [corporateProject.userOrganisationId];
+
+        const userOrganisationId = userOrgIds[0]?.toString();
+        if (!userOrganisationId) continue;
+
+        const individualScore = individualExam.score || 0;
+        const individualCategory = this.determineGlobalIndexCategory(individualScore, lang);
+
+        // Get imprint scores for this individual exam
+        const individualImprintExams = await ImprintExam.find({
+          examId: individualExam._id,
+        })
+          .populate("imprintId", "name nameTranslations")
+          .lean();
+
+        // Create a map for quick lookup
+        const individualImprintExamMap = new Map();
+        individualImprintExams.forEach((ie) => {
+          if (ie.imprintId) {
+            individualImprintExamMap.set(ie.imprintId._id.toString(), ie);
+          }
+        });
+
+        // Build individual imprints array with ALL imprints
+        const individualImprints = allImprints.map((imprint) => {
+          const imprintExam = individualImprintExamMap.get(imprint._id.toString());
+          const imprintScore = imprintExam?.score || 0;
+          return {
+            imprintId: imprint._id,
+            imprintName: imprint.name,
+            imprintNameTranslations: imprint.nameTranslations,
+            score: imprintScore,
+            category: this.determineCategory(imprintScore),
+            status: imprintExam?.status || "Active",
+          };
+        });
+
+        individualScoresMap[userOrganisationId] = {
+          exam: {
+            _id: individualExam._id,
+            score: individualScore,
+            category: individualCategory,
+            status: individualExam.status,
+            createdAt: individualExam.createdAt,
+          },
+          imprints: individualImprints,
+        };
+      }
+
+      return {
+        groupExam: {
+          _id: groupExam._id,
+          score: groupScore,
+          category: groupCategory,
+          status: groupExam.status,
+          createdAt: groupExam.createdAt,
+        },
+        groupImprints: groupImprints,
+        individualScores: individualScoresMap,
+      };
+    } catch (error) {
+      logger.error(`Error getting team scores: ${error.message}`);
+      throw error;
     }
   }
 }
