@@ -725,6 +725,7 @@ class ProjectController {
 
       // Create parent exam for this project
       const parentExam = await Exam.create({
+        corporateProjectId: corporateProject._id,
         userOrganisationId: userOrganisationId,
         projectId: project._id,
         parentExamId: null, // This is a parent exam
