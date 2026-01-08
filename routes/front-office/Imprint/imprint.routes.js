@@ -657,6 +657,44 @@ router.get(
 );
 
 /**
+ * @route GET /imprint-program-score/:examId/:imprintId/:programId
+ * @desc Get the score of a specific imprint for an exam in a program (from Imprint_Exam)
+ * @description Retrieves the already calculated score from the Imprint_Exam collection.
+ *              Handles both group exams (parentExamId = null) and individual exams (parentExamId ≠ null).
+ *              Returns the same structure as single-imprint-program-score route.
+ * @access Public
+ * @param {string} examId - ID of the exam (can be group or individual exam)
+ * @param {string} imprintId - ID of the imprint
+ * @param {string} programId - ID of the program (optional, can be auto-detected)
+ * @returns {Object} Imprint score information with the same structure as calculateProgramPopulationIndexForSingleImprint
+ * @example
+ * GET /imprint-program-score/685e5c37b45fcd9ecf44ddaa/663a05d5c986d59858066ea9/683d8bc27aebaa53fce72df2
+ * Response:
+ * {
+ *   "success": true,
+ *   "data": {
+ *     "examId": "685e5c37b45fcd9ecf44ddaa",
+ *     "programId": "683d8bc27aebaa53fce72df2",
+ *     "imprintId": "663a05d5c986d59858066ea9",
+ *     "imprintResult": {
+ *       "imprintId": "663a05d5c986d59858066ea9",
+ *       "imprintName": "Leadership",
+ *       "indexValue": 850,
+ *       "category": "Élevé"
+ *     },
+ *     "isIndividualExam": false,
+ *     "parentExamId": null,
+ *     "status": "Completed"
+ *   },
+ *   "message": "Imprint score retrieved successfully"
+ * }
+ */
+router.get(
+  "/imprint-program-score/:examId/:imprintId/:programId",
+  asyncHandler(imprintController.getImprintProgramScore)
+);
+
+/**
  * @route POST /index-certificate/:examId
  * @desc Generate a confidence inclusive index certificate for an exam
  * @access Public
