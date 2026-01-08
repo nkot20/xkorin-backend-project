@@ -911,37 +911,72 @@ class ProgramProjectService {
         ? await ExamRepository.findByCorporateProjectIds(corporateProjectIds)
         : [];
 
-      const totalExamsFetched = examsByCorporateProject?.length || 0;
+      // Also get exams created with userOrganisationId + projectId (parent exams created at project creation)
+      const Exam = require("../models/Exam");
+      const mongoose = require("mongoose");
+
+      // Convert projectIds to ObjectId for MongoDB query
+      const projectObjectIds = projectIds.map(id =>
+        typeof id === 'string' ? new mongoose.Types.ObjectId(id) : id
+      );
+
+      const examsByUserOrgAndProject = await Exam.find({
+        userOrganisationId: new mongoose.Types.ObjectId(userOrganisationId),
+        projectId: { $in: projectObjectIds },
+        parentExamId: null, // Only parent exams
+      }).lean();
+
+      logger.info(
+        `Found ${examsByUserOrgAndProject.length} exams with userOrganisationId + projectId for UserOrganisation ${userOrganisationId}`
+      );
+
+      // Merge both exam sources
+      const allExams = [...examsByCorporateProject, ...examsByUserOrgAndProject];
+      const totalExamsFetched = allExams?.length || 0;
 
       const normalizeExam = (examDoc) =>
         typeof examDoc?.toObject === "function" ? examDoc.toObject() : examDoc;
 
       // Track the most recent GROUP exam per corporate project (parentExamId = null)
+      // Also track exams by projectId for direct userOrganisation + project exams
       const examByCorporateProjectId = new Map();
+      const examByProjectId = new Map();
       const groupExamIds = [];
 
-      examsByCorporateProject.forEach((examDoc) => {
+      allExams.forEach((examDoc) => {
         const exam = normalizeExam(examDoc);
-        const corporateProjectId = exam?.corporateProjectId?.toString?.();
-        if (!corporateProjectId) {
-          return;
-        }
 
         // Only consider GROUP exams (parentExamId = null) for the main exam
         if (!exam.parentExamId) {
           groupExamIds.push(exam._id.toString());
-          const current = examByCorporateProjectId.get(corporateProjectId);
-          if (
-            !current ||
-            new Date(exam.createdAt || 0) > new Date(current.createdAt || 0)
-          ) {
-            examByCorporateProjectId.set(corporateProjectId, exam);
+
+          // Track by corporateProjectId if available
+          const corporateProjectId = exam?.corporateProjectId?.toString?.();
+          if (corporateProjectId) {
+            const current = examByCorporateProjectId.get(corporateProjectId);
+            if (
+              !current ||
+              new Date(exam.createdAt || 0) > new Date(current.createdAt || 0)
+            ) {
+              examByCorporateProjectId.set(corporateProjectId, exam);
+            }
+          }
+
+          // Track by projectId if available (for direct userOrg + project exams)
+          const projectId = exam?.projectId?.toString?.();
+          if (projectId) {
+            const current = examByProjectId.get(projectId);
+            if (
+              !current ||
+              new Date(exam.createdAt || 0) > new Date(current.createdAt || 0)
+            ) {
+              examByProjectId.set(projectId, exam);
+            }
           }
         }
       });
 
       // Get individual exams (child exams) that reference group exams
-      const Exam = require("../models/Exam");
       const individualExams =
         groupExamIds.length > 0
           ? await Exam.find({
@@ -996,7 +1031,7 @@ class ProgramProjectService {
           // If we have an examId, try to find the corresponding exam
           if (examIdToUse) {
             // Search in all exams we fetched
-            for (const examDoc of examsByCorporateProject) {
+            for (const examDoc of allExams) {
               const exam = normalizeExam(examDoc);
               if (exam._id && exam._id.toString() === examIdToUse.toString()) {
                 selectedExam = exam;
@@ -1006,31 +1041,37 @@ class ProgramProjectService {
           }
         } else {
           // Project is NOT in a program - use the latest exam
-          const candidateExams = [];
+          // First, check if there's a direct exam with userOrganisationId + projectId
+          selectedExam = examByProjectId.get(projectId);
 
-          // Get all exams for this project's corporate projects
-          aggregate.corporateProjectIds.forEach((corporateProjectId) => {
-            const exam = examByCorporateProjectId.get(corporateProjectId);
-            if (exam) {
-              candidateExams.push(exam);
-            }
-          });
+          // If no direct exam, fall back to the corporate project exams
+          if (!selectedExam) {
+            const candidateExams = [];
 
-          // Select the most recent exam
-          selectedExam = candidateExams.reduce((latest, exam) => {
-            if (!exam) {
-              return latest;
-            }
+            // Get all exams for this project's corporate projects
+            aggregate.corporateProjectIds.forEach((corporateProjectId) => {
+              const exam = examByCorporateProjectId.get(corporateProjectId);
+              if (exam) {
+                candidateExams.push(exam);
+              }
+            });
 
-            if (!latest) {
-              return exam;
-            }
+            // Select the most recent exam
+            selectedExam = candidateExams.reduce((latest, exam) => {
+              if (!exam) {
+                return latest;
+              }
 
-            const latestDate = new Date(latest.createdAt || 0);
-            const examDate = new Date(exam.createdAt || 0);
+              if (!latest) {
+                return exam;
+              }
 
-            return examDate > latestDate ? exam : latest;
-          }, null);
+              const latestDate = new Date(latest.createdAt || 0);
+              const examDate = new Date(exam.createdAt || 0);
+
+              return examDate > latestDate ? exam : latest;
+            }, null);
+          }
 
           // Use exam score
           const rawScore = selectedExam?.score;
@@ -1057,19 +1098,30 @@ class ProgramProjectService {
         }
 
         // Find individual exam (child exam) for this member if it exists
-        // Individual exam has parentExamId != null and is linked to the member's corporateProject
+        // Individual exam has parentExamId != null and is linked to the member
         let individualExam = null;
         if (selectedExam) {
           const parentExamId = selectedExam._id.toString();
           const childExams = individualExamsByParentId.get(parentExamId) || [];
 
-          // Find the individual exam that belongs to this member's corporateProject
-          // The individual exam's corporateProject should contain only this userOrganisationId
+          // Find the individual exam that belongs to this member
           for (const childExam of childExams) {
-            const childCpId = childExam.corporateProjectId?.toString();
-            if (childCpId) {
-              // Check if this child exam's corporateProject is for this specific member
-              // (a CorporateProject with userOrganisationId containing only our user)
+            // First check if child exam has direct userOrganisationId + projectId
+            const childUserOrgId = childExam.userOrganisationId?.toString();
+            const childProjectId = childExam.projectId?.toString();
+
+            if (childUserOrgId && childProjectId) {
+              // Direct match: child exam created with userOrganisationId + projectId
+              if (
+                childUserOrgId === userOrganisationId &&
+                childProjectId === projectId
+              ) {
+                individualExam = childExam;
+                break;
+              }
+            } else if (childExam.corporateProjectId) {
+              // Legacy match: child exam created with corporateProjectId
+              const childCpId = childExam.corporateProjectId.toString();
               const childCp = await CorporateProject.findById(childCpId)
                 .select("userOrganisationId")
                 .lean();
@@ -1110,6 +1162,8 @@ class ProgramProjectService {
             ? {
                 _id: selectedExam._id,
                 corporateProjectId: selectedExam.corporateProjectId,
+                userOrganisationId: selectedExam.userOrganisationId,
+                projectId: selectedExam.projectId,
                 parentExamId: selectedExam.parentExamId || null,
                 createdAt: selectedExam.createdAt,
                 updatedAt: selectedExam.updatedAt,
@@ -1120,7 +1174,6 @@ class ProgramProjectService {
                 totalQuestions: selectedExam.totalQuestions,
                 type: selectedExam.type || "standard",
                 programId: selectedExam.programId,
-                projectId: selectedExam.projectId,
                 userId: selectedExam.userId,
                 audited: selectedExam.audited,
               }
@@ -1130,6 +1183,8 @@ class ProgramProjectService {
             ? {
                 _id: individualExam._id,
                 corporateProjectId: individualExam.corporateProjectId,
+                userOrganisationId: individualExam.userOrganisationId,
+                projectId: individualExam.projectId,
                 parentExamId: individualExam.parentExamId,
                 createdAt: individualExam.createdAt,
                 updatedAt: individualExam.updatedAt,
