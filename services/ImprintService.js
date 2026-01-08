@@ -1343,6 +1343,115 @@ class ImprintService {
   }
 
   /**
+   * Get the score of a specific imprint for an exam in a program
+   * Handles both group exams and individual exams
+   * @param {String} examId - ID of the exam (can be group or individual exam)
+   * @param {String} imprintId - ID of the imprint
+   * @param {String} programId - ID of the program (optional)
+   * @param {String} isoCode - Language code
+   * @returns {Promise<Object>} Imprint score information
+   */
+  async getImprintProgramScore(examId, imprintId, programId = null, isoCode = "en") {
+    try {
+      const CorporateProject = require("../models/CorporateProject");
+      const ProgramProject = require("../models/ProgramProject");
+
+      logger.info(
+        `Getting imprint program score for exam ${examId}, imprint ${imprintId}, program ${programId}`
+      );
+
+      // 1. Get the exam to determine if it's a group or individual exam
+      const exam = await Exam.findById(examId).lean();
+      if (!exam) {
+        throw new ExamNotFoundError(isoCode);
+      }
+
+      // 2. Determine the actual exam to use for score retrieval
+      let targetExamId = examId;
+      let isIndividualExam = false;
+
+      if (exam.parentExamId) {
+        // This is an individual exam - we may want to get either:
+        // - The individual score (from this exam)
+        // - Or the group score (from parent exam)
+        // For now, we'll get the individual score
+        isIndividualExam = true;
+        targetExamId = examId; // Use the individual exam
+      } else {
+        // This is a group exam
+        targetExamId = examId;
+      }
+
+      // 3. Get the Imprint_Exam score
+      const imprintExam = await ImprintExam.findOne({
+        examId: targetExamId,
+        imprintId: imprintId,
+      })
+        .populate("imprintId", "name")
+        .lean();
+
+      if (!imprintExam) {
+        logger.warn(
+          `No Imprint_Exam found for exam ${targetExamId} and imprint ${imprintId}`
+        );
+        throw new NoDataAvailableError(isoCode);
+      }
+
+      // 4. Get program info if not provided
+      if (!programId) {
+        const corporateProject = await CorporateProject.findById(
+          exam.corporateProjectId
+        ).lean();
+
+        if (corporateProject && corporateProject.projectId && corporateProject.projectId.length > 0) {
+          const projectId = corporateProject.projectId[0];
+          const programProject = await ProgramProject.findOne({
+            projectId: projectId,
+          }).lean();
+
+          if (programProject) {
+            programId = programProject.programId.toString();
+          }
+        }
+      }
+
+      // 5. Determine category based on score using the same logic as repository
+      const score = imprintExam.score || 0;
+      const category = ImprintRepository.determineCategory(score);
+
+      // 6. Prepare result in the same format as calculateProgramPopulationIndexForSingleImprint
+      const imprintResult = {
+        imprintId: imprintExam.imprintId._id,
+        imprintName: imprintExam.imprintId.name,
+        indexValue: imprintExam.score,
+        category: category,
+      };
+
+      const resultData = {
+        examId: targetExamId,
+        programId: programId,
+        imprintId: imprintId,
+        imprintResult: imprintResult,
+        isIndividualExam: isIndividualExam,
+        parentExamId: exam.parentExamId || null,
+        status: imprintExam.status,
+      };
+
+      logger.info(
+        `Successfully retrieved imprint score: ${imprintExam.score} for imprint ${imprintId}`
+      );
+
+      return resultData;
+    } catch (error) {
+      if (error instanceof CustomError) {
+        throw error;
+      }
+      logger.error(`Error getting imprint program score: ${error.message}`);
+      throw new ImprintCalculationFailedError(isoCode);
+    }
+  }
+
+  /**
    * Generate certificates for all projects in a program (ZIP)
    * @param {String} programId - ID of the program
    * @param {String} isoCode - Language code

@@ -20,6 +20,7 @@ const ProgramProjectStep = require("../models/ProgramProjectStep");
 const Step = require("../models/Step");
 const Phase = require("../models/Phase");
 const ProgramStep = require("../models/ProgramStep");
+const Exam = require("../models/Exam");
 
 // Services
 const keycloakService = require("./keycloakService");
@@ -422,6 +423,48 @@ class BulkImportServiceOptimized {
         if (result.error) groupResult.errors.push(result.error);
         if (result.emailData) groupResult.emailsToSend.push(result.emailData);
       });
+
+      // Find the leader's CorporateProject to create the parent exam
+      const leaderUser = await User.findOne({ email: group.leader.email.toLowerCase() });
+      if (leaderUser) {
+        const leaderUserOrg = await UserOrganisation.findOne({
+          user_id: leaderUser._id,
+          organisation_id: organization._id,
+        });
+
+        if (leaderUserOrg) {
+          const leaderCorporateProject = await CorporateProject.findOne({
+            userOrganisationId: leaderUserOrg._id,
+            projectId: project._id,
+            isOwner: true,
+          });
+
+          if (leaderCorporateProject) {
+            // Create parent exam for this project
+            await Exam.create({
+              corporateProjectId: leaderCorporateProject._id,
+              userOrganisationId: leaderUserOrg._id,
+              projectId: project._id,
+              parentExamId: null, // This is a parent exam
+              status: "todo",
+            });
+
+            logger.info(
+              `Parent exam created for project ${project._id} with corporateProject ${leaderCorporateProject._id}`
+            );
+          } else {
+            logger.warn(
+              `Leader CorporateProject not found for project ${project._id}`
+            );
+          }
+        } else {
+          logger.warn(
+            `Leader UserOrganisation not found for project ${project._id}`
+          );
+        }
+      } else {
+        logger.warn(`Leader user not found for project ${project._id}`);
+      }
 
       // Create participant and ProgramProject in parallel
       const [participant, programProject] = await Promise.all([
