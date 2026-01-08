@@ -425,6 +425,7 @@ class BulkImportServiceOptimized {
       });
 
       // Find the leader's CorporateProject to create the parent exam
+      let parentExam = null;
       const leaderUser = await User.findOne({ email: group.leader.email.toLowerCase() });
       if (leaderUser) {
         const leaderUserOrg = await UserOrganisation.findOne({
@@ -441,7 +442,7 @@ class BulkImportServiceOptimized {
 
           if (leaderCorporateProject) {
             // Create parent exam for this project
-            await Exam.create({
+            parentExam = await Exam.create({
               corporateProjectId: leaderCorporateProject._id,
               userOrganisationId: leaderUserOrg._id,
               projectId: project._id,
@@ -474,7 +475,7 @@ class BulkImportServiceOptimized {
           `${group.leader.prenom} ${group.leader.nom}`.trim(),
           group.name
         ),
-        this.createProgramProject(programId, project._id),
+        this.createProgramProject(programId, project._id, parentExam?._id),
       ]);
 
       groupResult.participantId = participant._id.toString();
@@ -783,16 +784,47 @@ class BulkImportServiceOptimized {
     });
   }
 
-  async createProgramProject(programId, projectId) {
+  async createProgramProject(programId, projectId, parentExamId = null) {
     const existing = await ProgramProject.findOne({ programId, projectId });
-    if (existing) return existing;
+    if (existing) {
+      // If exam parent exists and initialIndex is not set, update it
+      if (parentExamId && !existing.initialIndex) {
+        existing.initialIndex = {
+          examId: parentExamId,
+          score: 0,
+        };
+        await existing.save();
+        logger.info(
+          `Updated existing ProgramProject ${existing._id} with parent exam ${parentExamId}`
+        );
+      }
+      return existing;
+    }
 
-    return ProgramProject.create({
+    const programProjectData = {
       programId,
       projectId,
       phases_status: [],
       formData: {},
-    });
+    };
+
+    // If parent exam is provided, set it as initialIndex
+    if (parentExamId) {
+      programProjectData.initialIndex = {
+        examId: parentExamId,
+        score: 0,
+      };
+    }
+
+    const newProgramProject = await ProgramProject.create(programProjectData);
+
+    if (parentExamId) {
+      logger.info(
+        `Created ProgramProject ${newProgramProject._id} with parent exam ${parentExamId}`
+      );
+    }
+
+    return newProgramProject;
   }
 
   // =====================================================
