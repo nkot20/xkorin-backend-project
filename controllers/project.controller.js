@@ -1602,6 +1602,11 @@ class ProjectController {
         throw new ProjectTeamNotFoundError();
       }
 
+      // Get team scores (group and individual)
+      const ProjectService = require("../services/ProjectService");
+      const lang = req.lang || "en";
+      const teamScores = await ProjectService.getTeamScores(projectId, lang);
+
       // Format the response
       const teamMembers = [];
 
@@ -1613,6 +1618,9 @@ class ProjectController {
 
         for (const userOrg of userOrgs) {
           if (userOrg && userOrg.user_id) {
+            const userOrganisationId = userOrg._id.toString();
+            const individualScore = teamScores.individualScores[userOrganisationId] || null;
+
             teamMembers.push({
               userId: userOrg.user_id._id,
               name: userOrg.user_id.name,
@@ -1629,6 +1637,8 @@ class ProjectController {
                 userOrg.organisation_id?.commercialName,
               userOrganisationId: userOrg._id,
               corporateProjectId: cp._id,
+              // Individual scores
+              evaluation: individualScore,
             });
           }
         }
@@ -1640,6 +1650,11 @@ class ProjectController {
           projectId,
           totalMembers: teamMembers.length,
           members: teamMembers,
+          // Group scores
+          groupEvaluation: {
+            exam: teamScores.groupExam,
+            imprints: teamScores.groupImprints,
+          },
         },
       });
     } catch (error) {
