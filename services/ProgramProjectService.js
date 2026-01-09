@@ -984,6 +984,21 @@ class ProgramProjectService {
             }).lean()
           : [];
 
+      logger.info(
+        `Found ${individualExams.length} individual exams for ${groupExamIds.length} group exams`
+      );
+      if (individualExams.length > 0) {
+        logger.info(
+          `Individual exams details: ${JSON.stringify(individualExams.map((e) => ({
+            _id: e._id,
+            parentExamId: e.parentExamId,
+            userOrganisationId: e.userOrganisationId,
+            projectId: e.projectId,
+            corporateProjectId: e.corporateProjectId,
+          })))}`
+        );
+      }
+
       // Map individual exams by their parentExamId for quick lookup
       const individualExamsByParentId = new Map();
       individualExams.forEach((exam) => {
@@ -1100,43 +1115,84 @@ class ProgramProjectService {
         // Find individual exam (child exam) for this member if it exists
         // Individual exam has parentExamId != null and is linked to the member
         let individualExam = null;
-        if (selectedExam) {
-          const parentExamId = selectedExam._id.toString();
-          const childExams = individualExamsByParentId.get(parentExamId) || [];
 
-          // Find the individual exam that belongs to this member
-          for (const childExam of childExams) {
-            // First check if child exam has direct userOrganisationId + projectId
-            const childUserOrgId = childExam.userOrganisationId?.toString();
-            const childProjectId = childExam.projectId?.toString();
+        // Search through ALL individual exams for this project, not just selectedExam's children
+        // This handles cases where multiple parent exams exist for the same project
+        logger.info(
+          `Looking for individual exam for userOrganisationId: ${userOrganisationId}, projectId: ${projectId}`
+        );
 
-            if (childUserOrgId && childProjectId) {
-              // Direct match: child exam created with userOrganisationId + projectId
-              if (
-                childUserOrgId === userOrganisationId &&
-                childProjectId === projectId
-              ) {
-                individualExam = childExam;
-                break;
-              }
-            } else if (childExam.corporateProjectId) {
-              // Legacy match: child exam created with corporateProjectId
-              const childCpId = childExam.corporateProjectId.toString();
-              const childCp = await CorporateProject.findById(childCpId)
-                .select("userOrganisationId")
-                .lean();
+        for (const childExam of individualExams) {
+          // Check if this individual exam belongs to this project
+          if (childExam.projectId?.toString() !== projectId) {
+            continue;
+          }
 
-              if (
-                childCp &&
-                Array.isArray(childCp.userOrganisationId) &&
-                childCp.userOrganisationId.length === 1 &&
-                childCp.userOrganisationId[0].toString() === userOrganisationId
-              ) {
+          // First check if child exam has direct userOrganisationId + projectId
+          const childUserOrgId = childExam.userOrganisationId?.toString();
+          const childProjectId = childExam.projectId?.toString();
+
+          logger.info(
+            `Checking child exam ${childExam._id}: userOrganisationId=${childUserOrgId}, projectId=${childProjectId}, corporateProjectId=${childExam.corporateProjectId}`
+          );
+
+          if (childUserOrgId && childProjectId) {
+            // Direct match: child exam created with userOrganisationId + projectId
+            if (
+              childUserOrgId === userOrganisationId &&
+              childProjectId === projectId
+            ) {
+              logger.info(
+                `Found individual exam by direct match: ${childExam._id}`
+              );
+              individualExam = childExam;
+              break;
+            }
+          } else if (childExam.corporateProjectId) {
+            // Fallback match: child exam created with corporateProjectId only
+            const childCpId = childExam.corporateProjectId.toString();
+            const childCp = await CorporateProject.findById(childCpId)
+              .select("userOrganisationId projectId")
+              .lean();
+
+            if (childCp) {
+              // Extract userOrganisationId (handle both array and single value)
+              const childCpUserOrgIds = Array.isArray(
+                childCp.userOrganisationId
+              )
+                ? childCp.userOrganisationId
+                : [childCp.userOrganisationId];
+
+              // Extract projectId (handle both array and single value)
+              const childCpProjectIds = Array.isArray(childCp.projectId)
+                ? childCp.projectId
+                : [childCp.projectId];
+
+              // Check if the userOrganisationId matches
+              const userOrgMatches = childCpUserOrgIds.some(
+                (id) => id?.toString() === userOrganisationId
+              );
+
+              // Check if the projectId matches
+              const projectMatches = childCpProjectIds.some(
+                (id) => id?.toString() === projectId
+              );
+
+              if (userOrgMatches && projectMatches) {
+                logger.info(
+                  `Found individual exam by corporateProject match: ${childExam._id}`
+                );
                 individualExam = childExam;
                 break;
               }
             }
           }
+        }
+
+        if (!individualExam) {
+          logger.info(
+            `No individual exam found for userOrganisationId: ${userOrganisationId}, projectId: ${projectId}`
+          );
         }
 
         projectsWithDetails.push({
