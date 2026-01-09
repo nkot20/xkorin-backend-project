@@ -68,6 +68,40 @@ class ExamService {
         await this.validateIndividualExam(payload);
       }
 
+      // ===== AUTO-POPULATE userOrganisationId and projectId =====
+      // If these fields are not provided but corporateProjectId is, populate them
+      if (payload.corporateProjectId && (!payload.userOrganisationId || !payload.projectId)) {
+        const corporateProject = await CorporateProject.findById(
+          payload.corporateProjectId
+        ).lean();
+
+        if (corporateProject) {
+          // Get userOrganisationId (handle both array and single value)
+          if (!payload.userOrganisationId) {
+            const userOrgId = Array.isArray(corporateProject.userOrganisationId)
+              ? corporateProject.userOrganisationId[0]
+              : corporateProject.userOrganisationId;
+            if (userOrgId) {
+              payload.userOrganisationId = userOrgId;
+              logger.info(
+                `Auto-populated userOrganisationId: ${userOrgId} for exam`
+              );
+            }
+          }
+
+          // Get projectId (handle both array and single value)
+          if (!payload.projectId) {
+            const projectId = Array.isArray(corporateProject.projectId)
+              ? corporateProject.projectId[0]
+              : corporateProject.projectId;
+            if (projectId) {
+              payload.projectId = projectId;
+              logger.info(`Auto-populated projectId: ${projectId} for exam`);
+            }
+          }
+        }
+      }
+
       // Check if the user can take an exam for this project (legacy support)
       if (payload.usagerId && payload.projectId) {
         try {
@@ -91,11 +125,11 @@ class ExamService {
         payload.status = ExamStatus.TODO;
       }
       const exam = await examRepository.create(payload);
-      
+
       logger.info(
-        `Created exam ${exam._id} (parentExamId: ${payload.parentExamId || 'null - GROUP EXAM'})`
+        `Created exam ${exam._id} (parentExamId: ${payload.parentExamId || 'null - GROUP EXAM'}, userOrganisationId: ${exam.userOrganisationId}, projectId: ${exam.projectId})`
       );
-      
+
       return exam;
     } catch (error) {
       // If it's a custom error, propagate it
