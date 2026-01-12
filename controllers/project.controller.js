@@ -939,6 +939,7 @@ class ProjectController {
 
   /**
    * Get evaluation data for a project
+   * Includes both group evaluation and individual evaluation for the authenticated user
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
    */
@@ -955,9 +956,12 @@ class ProjectController {
         this.invalidateProjectCache(id, true);
       }
 
-      // Find the CorporateProject associated with this project
-      const corporateProject = await CorporateProject.findOne({
+      // ==========================================
+      // STEP 1: Find the GROUP EXAM (owner's CorporateProject with isOwner: true)
+      // ==========================================
+      const ownerCorporateProject = await CorporateProject.findOne({
         projectId: id,
+        isOwner: true,
       })
         .populate({
           path: "userOrganisationId",
@@ -968,46 +972,143 @@ class ProjectController {
         })
         .lean();
 
-      if (!corporateProject) {
-        logger.warn(`CorporateProject not found for project ID: ${id}`);
+      if (!ownerCorporateProject) {
+        logger.warn(`Owner CorporateProject not found for project ID: ${id}`);
         return res.status(404).json({
           success: false,
-          message: "Corporate project link not found",
+          message: "Project owner not found",
         });
       }
 
       logger.info(
-        `Found corporateProject ${corporateProject._id} for project ${id}`
+        `Found owner corporateProject ${ownerCorporateProject._id} for project ${id}`
       );
 
-      // Find the latest exam for this corporate project
-      const latestExam = await Exam.findOne({
-        corporateProjectId: corporateProject._id,
+      // Find the group exam (parentExamId = null)
+      const groupExam = await Exam.findOne({
+        corporateProjectId: ownerCorporateProject._id,
+        parentExamId: null,
       })
         .sort({ createdAt: -1 })
         .lean();
 
       logger.info(
-        `Latest exam for corporateProject ${corporateProject._id}: ${latestExam ? latestExam._id : "none"
+        `Group exam for corporateProject ${ownerCorporateProject._id}: ${
+          groupExam ? groupExam._id : "none"
         }`
       );
 
-      // Calculate project evaluation using corporateProject
-      const evaluationData = await calculateProjectEvaluation(
+      // Calculate group evaluation
+      const groupEvaluationData = await calculateProjectEvaluation(
         id,
-        latestExam,
+        groupExam,
         req.lang,
-        corporateProject._id // Pass corporateProjectId for the new logic
+        ownerCorporateProject._id
       );
 
-      // Add corporate project info to response
-      evaluationData.corporateProject = {
-        id: corporateProject._id,
-        userOrganisation: corporateProject.userOrganisationId[0],
-        isOwner: corporateProject.isOwner,
+      // Add corporate project info to group evaluation
+      groupEvaluationData.corporateProject = {
+        id: ownerCorporateProject._id,
+        userOrganisation: ownerCorporateProject.userOrganisationId[0],
+        isOwner: ownerCorporateProject.isOwner,
       };
 
-      res.status(200).json(evaluationData);
+      // ==========================================
+      // STEP 2: Find the INDIVIDUAL EXAM for the authenticated user
+      // ==========================================
+      let individualEvaluationData = null;
+
+      if (req.user && req.user.id) {
+        logger.info(
+          `Looking for individual exam for user ${req.user.id} on project ${id}`
+        );
+
+        // Find the UserOrganisation for the authenticated user
+        const userOrganisation = await UserOrganisation.findOne({
+          user_id: req.user.id,
+        }).lean();
+
+        if (userOrganisation) {
+          logger.info(
+            `Found userOrganisation ${userOrganisation._id} for user ${req.user.id}`
+          );
+
+          // Find the CorporateProject for this user and project
+          const userCorporateProject = await CorporateProject.findOne({
+            projectId: id,
+            userOrganisationId: userOrganisation._id,
+          })
+            .populate({
+              path: "userOrganisationId",
+              populate: {
+                path: "user_id",
+                select: "name email",
+              },
+            })
+            .lean();
+
+          if (userCorporateProject) {
+            logger.info(
+              `Found user corporateProject ${userCorporateProject._id}`
+            );
+
+            // Find the individual exam (parentExamId = groupExam._id)
+            if (groupExam) {
+              const individualExam = await Exam.findOne({
+                corporateProjectId: userCorporateProject._id,
+                parentExamId: groupExam._id,
+              })
+                .sort({ createdAt: -1 })
+                .lean();
+
+              if (individualExam) {
+                logger.info(
+                  `Found individual exam ${individualExam._id} for user ${req.user.id}`
+                );
+
+                // Calculate individual evaluation
+                individualEvaluationData = await calculateProjectEvaluation(
+                  id,
+                  individualExam,
+                  req.lang,
+                  userCorporateProject._id
+                );
+
+                // Add corporate project info to individual evaluation
+                individualEvaluationData.corporateProject = {
+                  id: userCorporateProject._id,
+                  userOrganisation: userCorporateProject.userOrganisationId[0],
+                  isOwner: userCorporateProject.isOwner,
+                };
+              } else {
+                logger.info(
+                  `No individual exam found for user ${req.user.id} on project ${id}`
+                );
+              }
+            }
+          } else {
+            logger.info(
+              `User ${req.user.id} is not a member of project ${id}`
+            );
+          }
+        } else {
+          logger.info(
+            `No UserOrganisation found for user ${req.user.id}`
+          );
+        }
+      } else {
+        logger.info("No authenticated user found in request");
+      }
+
+      // ==========================================
+      // STEP 3: Return both evaluations
+      // ==========================================
+      const responseData = {
+        groupEvaluation: groupEvaluationData,
+        individualEvaluation: individualEvaluationData,
+      };
+
+      res.status(200).json(responseData);
     } catch (error) {
       logger.error("Error in getProjectEvaluation controller:", error.message);
       if (error instanceof CustomError) {
