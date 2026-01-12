@@ -846,16 +846,20 @@ class ImprintService {
         throw new ExamNotFoundError();
       }
 
+      let isGroupExam = !exam.parentExamId;
+
       if (exam.parentExamId) {
         // This is an individual exam → use the group exam parent
         logger.info(
           `Exam ${examId} is individual, redirecting to group exam ${exam.parentExamId}`
         );
         examId = exam.parentExamId.toString();
-
-        // Ensure the group exam score is up to date (average of individuals)
-        await this.recalculateGroupScore(examId);
+        isGroupExam = false;
       }
+
+      // Always recalculate group score to ensure status is up to date
+      // This will set status to "completed" only if all members have finished
+      await this.recalculateGroupScore(examId);
 
       // 1. Calculate program-specific index (for initial index)
       const programIndexResult = await this.calculateProgramPopulationIndex(
@@ -878,9 +882,11 @@ class ImprintService {
       logger.info(`Calculated scores - Global: ${globalScore}, Program: ${programScore}`);
 
       // 3. Update the Exam with global score
+      // Note: We only update the score here. The status is managed by recalculateGroupScore()
+      // which intelligently sets it to "completed" only when all members have finished.
       await Exam.findByIdAndUpdate(examId, {
-        score: globalScore,
-        status: "completed"
+        score: globalScore
+        // Don't set status here - let recalculateGroupScore handle it
       });
 
       logger.info(`Updated exam ${examId} with global score: ${globalScore}`);
@@ -926,13 +932,36 @@ class ImprintService {
   /**
    * Recalculate group exam score as the average of all completed individual exams
    * This is called automatically after each individual exam score is calculated.
+   * Also updates the group exam status to "completed" when all members have finished.
    *
    * @param {String} groupExamId - ID of the group exam
    * @returns {Promise<Object>} Updated group exam with new average score
    */
   async recalculateGroupScore(groupExamId) {
     try {
+      const CorporateProject = require("../models/CorporateProject");
+
       logger.info(`Recalculating group score for exam ${groupExamId}`);
+
+      // Get the group exam to find the project
+      const groupExam = await Exam.findById(groupExamId)
+        .populate("corporateProjectId")
+        .lean();
+
+      if (!groupExam || !groupExam.corporateProjectId) {
+        logger.warn(`Group exam ${groupExamId} not found or has no corporate project`);
+        return null;
+      }
+
+      // Get project ID
+      const projectId = Array.isArray(groupExam.corporateProjectId.projectId)
+        ? groupExam.corporateProjectId.projectId[0]
+        : groupExam.corporateProjectId.projectId;
+
+      // Count total number of members in the project
+      const totalMembers = await CorporateProject.countDocuments({
+        projectId: projectId,
+      });
 
       // Find all completed individual exams for this group
       const individualExams = await Exam.find({
@@ -955,15 +984,22 @@ class ImprintService {
       );
       const avgScore = Math.round(totalScore / individualExams.length);
 
-      // Update group exam score
+      // Determine if all members have completed their evaluations
+      const allMembersCompleted = individualExams.length === totalMembers;
+      const groupStatus = allMembersCompleted ? "completed" : groupExam.status;
+
+      // Update group exam score and status
       const updatedGroupExam = await Exam.findByIdAndUpdate(
         groupExamId,
-        { score: avgScore },
+        {
+          score: avgScore,
+          status: groupStatus
+        },
         { new: true }
       );
 
       logger.info(
-        `Recalculated group exam ${groupExamId} score: ${avgScore} (from ${individualExams.length} individual exams)`
+        `Recalculated group exam ${groupExamId} score: ${avgScore} (from ${individualExams.length}/${totalMembers} members). Status: ${groupStatus}`
       );
 
       // Also recalculate ImprintExam scores for the group

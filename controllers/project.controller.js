@@ -765,6 +765,7 @@ class ProjectController {
 
   /**
    * Get all projects for a UserOrganisation
+   * Includes project score (group exam score) and category
    * @param {Object} req - Express request object
    * @param {Object} res - Express response object
    */
@@ -801,22 +802,92 @@ class ProjectController {
         )
         .filter((project) => project); // Remove any null/undefined projects
 
-      // Transform projects to add activitySector label with translation
+      // Get unique project IDs
+      const projectIds = [...new Set(projects.map((p) => p._id.toString()))];
+
+      // Fetch all owner CorporateProjects for these projects
+      const ownerCorporateProjects = await CorporateProject.find({
+        projectId: { $in: projectIds },
+        isOwner: true,
+      }).lean();
+
+      // Create a map of projectId -> ownerCorporateProject
+      const ownerCPMap = new Map();
+      ownerCorporateProjects.forEach((cp) => {
+        const projId = Array.isArray(cp.projectId)
+          ? cp.projectId[0].toString()
+          : cp.projectId.toString();
+        ownerCPMap.set(projId, cp);
+      });
+
+      // Fetch all group exams for owner CorporateProjects
+      const Exam = require("../models/Exam");
+      const ownerCPIds = ownerCorporateProjects.map((cp) => cp._id);
+      const groupExams = await Exam.find({
+        corporateProjectId: { $in: ownerCPIds },
+        parentExamId: null, // Group exam
+      }).lean();
+
+      // Create a map of corporateProjectId -> groupExam
+      const examMap = new Map();
+      groupExams.forEach((exam) => {
+        examMap.set(exam.corporateProjectId.toString(), exam);
+      });
+
+      // Fetch all ProgramProjects for these projects
+      const ProgramProject = require("../models/ProgramProject");
+      const programProjects = await ProgramProject.find({
+        projectId: { $in: projectIds },
+      }).lean();
+
+      // Create a map of projectId -> ProgramProject
+      const programProjectMap = new Map();
+      programProjects.forEach((pp) => {
+        programProjectMap.set(pp.projectId.toString(), pp);
+      });
+
+      // Transform projects to add score, category, and activitySector
       projects = projects.map((project) => {
+        const projectId = project._id.toString();
+        const ownerCP = ownerCPMap.get(projectId);
+        let score = null;
+        let category = null;
+
+        if (ownerCP) {
+          const groupExam = examMap.get(ownerCP._id.toString());
+          const programProject = programProjectMap.get(projectId);
+
+          // Determine score: use program score if available, otherwise group exam score
+          if (programProject && programProject.initialIndex && programProject.initialIndex.score !== undefined) {
+            score = programProject.initialIndex.score;
+          } else if (groupExam && groupExam.score !== undefined) {
+            score = groupExam.score;
+          }
+
+          // Calculate category based on score
+          if (score !== null) {
+            const categoryData = ProjectService.determineGlobalIndexCategory(score, lang);
+            category = categoryData;
+          }
+        }
+
+        // Transform activitySector label
+        let transformedProject = { ...project };
         if (project.activitySector && project.activitySector.ACTIVITY_SECTOR) {
           const activitySectorData = project.activitySector.ACTIVITY_SECTOR;
-
-          // Replace activitySector with an object containing both id and label
-          return {
-            ...project,
-            activitySector: {
-              _id: project.activitySector._id,
-              label:
-                activitySectorData.Title[lang] || activitySectorData.Title.en,
-            },
+          transformedProject.activitySector = {
+            _id: project.activitySector._id,
+            label:
+              activitySectorData.Title[lang] || activitySectorData.Title.en,
           };
         }
-        return project;
+
+        // Add score and category
+        return {
+          ...transformedProject,
+          score,
+          category,
+        };
       });
 
       res.status(200).json({
