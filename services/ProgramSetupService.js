@@ -312,7 +312,13 @@ class ProgramSetupService {
           const entity = criteria.entity || "applicant";
           if (!standardField.entity.includes(entity)) {
             throw new Error(
-              `Entity mismatch: criterion has entity "${entity}" but StandardField "${standardField.name}" only supports [${standardField.entity.join(", ")}]. Please use entity: "${standardField.entity[0]}" for this field.`
+              `Entity mismatch: criterion has entity "${entity}" but StandardField "${
+                standardField.name
+              }" only supports [${standardField.entity.join(
+                ", "
+              )}]. Please use entity: "${
+                standardField.entity[0]
+              }" for this field.`
             );
           }
 
@@ -1293,7 +1299,7 @@ class ProgramSetupService {
             const Option = require("../models/Option");
             let defaultOption = await Option.findOne({
               en: "Default Eligibility Weight",
-              type: "eligibility"
+              type: "eligibility",
             });
 
             if (!defaultOption) {
@@ -1305,7 +1311,9 @@ class ProgramSetupService {
                 type: "eligibility",
                 position: "default",
               });
-              logger.info(`Created default eligibility option with ID: ${defaultOption._id}`);
+              logger.info(
+                `Created default eligibility option with ID: ${defaultOption._id}`
+              );
             }
             criterionOptionId = defaultOption._id;
           }
@@ -1826,12 +1834,17 @@ class ProgramSetupService {
         category:
           generalInformation.category || generalInformation.aim || "financing", // Ensure category is set
         logoProgram: programData.logoProgram || generalInformation.logoProgram,
-        coordinatorSignature: programData.coordinatorSignature || generalInformation.coordinatorSignature,
+        coordinatorSignature:
+          programData.coordinatorSignature ||
+          generalInformation.coordinatorSignature,
         startDate: startDate,
         endDate: endDate,
         status: ProgramStatus.DRAFT,
         // Ensure numberOfParticipants is set from participantCount or numberOfParticipants
-        numberOfParticipants: generalInformation.participantCount || generalInformation.numberOfParticipants || 0,
+        numberOfParticipants:
+          generalInformation.participantCount ||
+          generalInformation.numberOfParticipants ||
+          0,
         eligibility: {
           applicantType: eligibility.applicantType,
           criteria: [], // Will be populated later
@@ -1994,7 +2007,7 @@ class ProgramSetupService {
             const Option = require("../models/Option");
             let defaultOption = await Option.findOne({
               en: "Default Eligibility Weight",
-              type: "eligibility"
+              type: "eligibility",
             });
 
             if (!defaultOption) {
@@ -2006,13 +2019,15 @@ class ProgramSetupService {
                 type: "eligibility",
                 position: "default",
               });
-              logger.info(`Created default eligibility option with ID: ${defaultOption._id}`);
+              logger.info(
+                `Created default eligibility option with ID: ${defaultOption._id}`
+              );
             }
             criterionOptionId = defaultOption._id;
           }
 
           const criteriaEligibility = new CriteriaEligibility({
-            programId: program._id, 
+            programId: program._id,
             entity,
             standardFieldId: new mongoose.Types.ObjectId(standardFieldId),
             optionId: criterionOptionId, // Use the actual optionId or default
@@ -2023,7 +2038,7 @@ class ProgramSetupService {
                 values: ruleValues,
               },
             ],
-            isActive: true,  
+            isActive: true,
           });
 
           await criteriaEligibility.save();
@@ -2336,7 +2351,8 @@ class ProgramSetupService {
         totalAmountAllocated: programData.totalAmountAllocated,
         currency: programData.currency,
         participantCount: programData.participantCount,
-        numberOfParticipants: programData.participantCount || programData.numberOfParticipants || 0,
+        numberOfParticipants:
+          programData.participantCount || programData.numberOfParticipants || 0,
         executionLocation: programData.executionLocation || "",
         logoProgram: programData.logoProgram,
         coordinatorSignature: programData.coordinatorSignature,
@@ -2491,9 +2507,10 @@ class ProgramSetupService {
         if (!stakeholderUser) {
           isNewUser = true;
           // Generate a secure temporary password (20 chars with uppercase, lowercase, numbers)
-          tempPassword = Math.random().toString(36).slice(-10) +
-                         Math.random().toString(36).slice(-10).toUpperCase() +
-                         Math.random().toString(10).slice(-4);
+          tempPassword =
+            Math.random().toString(36).slice(-10) +
+            Math.random().toString(36).slice(-10).toUpperCase() +
+            Math.random().toString(10).slice(-4);
 
           // Create user in Keycloak with permanent password
           try {
@@ -2522,10 +2539,17 @@ class ProgramSetupService {
               isValided: true, // Mark as validated so they can login
             });
 
-            logger.info(`Created new user and Keycloak account for stakeholder: ${stakeholder.email}`);
+            logger.info(
+              `Created new user and Keycloak account for stakeholder: ${stakeholder.email}`
+            );
           } catch (keycloakError) {
-            logger.error(`Failed to create Keycloak account for ${stakeholder.email}:`, keycloakError);
-            throw new Error(`Failed to create account for stakeholder ${stakeholder.email}: ${keycloakError.message}`);
+            logger.error(
+              `Failed to create Keycloak account for ${stakeholder.email}:`,
+              keycloakError
+            );
+            throw new Error(
+              `Failed to create account for stakeholder ${stakeholder.email}: ${keycloakError.message}`
+            );
           }
         }
 
@@ -2570,10 +2594,13 @@ class ProgramSetupService {
         // Send invitation email to all stakeholders (new and existing users)
         try {
           // Get frontend URL from env (use first URL if multiple)
-          const frontendUrls = process.env.FRONTEND_URLS || 'http://localhost:4200';
-          const frontendUrl = frontendUrls.split(',')[0].trim().replace(/'/g, '');
+          const frontendUrls = process.env.FRONTEND_URLS;
+          const frontendUrl = frontendUrls
+            .split(",")[0]
+            .trim()
+            .replace(/'/g, "");
 
-          const loginUrl = `${frontendUrl}/login`;
+          const loginUrl = `${frontendUrl}/sign-in`;
           const acceptInvitationUrl = `${frontendUrl}/accept-invitation?programId=${programId}&stakeholderId=${progIntActor._id}`;
 
           await emailService.sendStakeholderInvitationEmail({
@@ -2583,7 +2610,8 @@ class ProgramSetupService {
             programName: program.name,
             role: stakeholder.role,
             subRole: stakeholder.subRole || null,
-            organizationName: userOrganization.organisation_id?.name || "Organization",
+            organizationName:
+              userOrganization.organisation_id?.name || "Organization",
             invitationToken: progIntActor._id.toString(),
             isNewUser: isNewUser,
             tempPassword: isNewUser ? tempPassword : null,
@@ -2593,10 +2621,17 @@ class ProgramSetupService {
           });
 
           emailsSentCount++;
-          logger.info(`✓ Invitation email sent successfully to ${stakeholder.email} (${isNewUser ? 'new user' : 'existing user'})`);
+          logger.info(
+            `✓ Invitation email sent successfully to ${stakeholder.email} (${
+              isNewUser ? "new user" : "existing user"
+            })`
+          );
         } catch (emailError) {
           emailsFailedCount++;
-          logger.error(`✗ Failed to send invitation email to ${stakeholder.email}:`, emailError.message);
+          logger.error(
+            `✗ Failed to send invitation email to ${stakeholder.email}:`,
+            emailError.message
+          );
           // Don't throw error here - stakeholder was created successfully, email is just a notification
         }
       }
@@ -2616,7 +2651,9 @@ class ProgramSetupService {
           `📧 Email Summary: ${emailsSentCount} invitation email(s) sent successfully, ${emailsFailedCount} failed`
         );
       } else {
-        logger.info(`📧 No invitation emails sent (no additional stakeholders provided)`);
+        logger.info(
+          `📧 No invitation emails sent (no additional stakeholders provided)`
+        );
       }
 
       return {
@@ -2711,7 +2748,13 @@ class ProgramSetupService {
             const criterionEntity = criterion.entity || "applicant";
             if (!standardField.entity.includes(criterionEntity)) {
               throw new Error(
-                `Entity mismatch: criterion has entity "${criterionEntity}" but StandardField "${standardField.name}" only supports [${standardField.entity.join(", ")}]. Please use entity: "${standardField.entity[0]}" for this field.`
+                `Entity mismatch: criterion has entity "${criterionEntity}" but StandardField "${
+                  standardField.name
+                }" only supports [${standardField.entity.join(
+                  ", "
+                )}]. Please use entity: "${
+                  standardField.entity[0]
+                }" for this field.`
               );
             }
 
@@ -2761,7 +2804,8 @@ class ProgramSetupService {
                 less_or_equals: "LESS_OR_EQUALS",
               };
 
-              const ruleType = conditionMap[criterion.condition] || criterion.condition;
+              const ruleType =
+                conditionMap[criterion.condition] || criterion.condition;
               const arrayValueTypes = ["IN_LIST", "NOT_IN_LIST", "BETWEEN"];
 
               let ruleValue;
@@ -2769,11 +2813,15 @@ class ProgramSetupService {
 
               if (arrayValueTypes.includes(ruleType)) {
                 // For array types, use values field
-                ruleValues = Array.isArray(criterion.value) ? criterion.value : [criterion.value];
+                ruleValues = Array.isArray(criterion.value)
+                  ? criterion.value
+                  : [criterion.value];
                 ruleValue = undefined;
               } else {
                 // For comparison types, use value field
-                ruleValue = Array.isArray(criterion.value) ? criterion.value[0] : criterion.value;
+                ruleValue = Array.isArray(criterion.value)
+                  ? criterion.value[0]
+                  : criterion.value;
                 ruleValues = [];
               }
 
@@ -3666,7 +3714,9 @@ class ProgramSetupService {
       }
       if (coordinatorSignature) {
         step1Data.coordinatorSignature = coordinatorSignature;
-        logger.info(`Using coordinator signature path: ${coordinatorSignature}`);
+        logger.info(
+          `Using coordinator signature path: ${coordinatorSignature}`
+        );
       }
 
       // Handle organizationId priority: step1.organizationId > root organizationId
@@ -3719,9 +3769,7 @@ class ProgramSetupService {
 
       // Ensure we have the creator user details for deduplication
       const creatorUserId =
-        userOrganization.user_id?._id ||
-        userOrganization.user_id ||
-        userId;
+        userOrganization.user_id?._id || userOrganization.user_id || userId;
       const creatorUserDoc = creatorUserId
         ? await User.findById(creatorUserId).lean()
         : null;
@@ -3783,9 +3831,10 @@ class ProgramSetupService {
         if (!stakeholderUser) {
           isNewUser = true;
           // Generate a secure temporary password (20 chars with uppercase, lowercase, numbers)
-          tempPassword = Math.random().toString(36).slice(-10) +
-                         Math.random().toString(36).slice(-10).toUpperCase() +
-                         Math.random().toString(10).slice(-4);
+          tempPassword =
+            Math.random().toString(36).slice(-10) +
+            Math.random().toString(36).slice(-10).toUpperCase() +
+            Math.random().toString(10).slice(-4);
 
           // Create user in Keycloak with permanent password
           try {
@@ -3812,10 +3861,17 @@ class ProgramSetupService {
               isValided: true, // Mark as validated so they can login
             });
             await stakeholderUser.save();
-            logger.info(`Created stakeholder user with Keycloak account: ${stakeholderEmail}`);
+            logger.info(
+              `Created stakeholder user with Keycloak account: ${stakeholderEmail}`
+            );
           } catch (keycloakError) {
-            logger.error(`Failed to create Keycloak account for ${stakeholderEmail}:`, keycloakError);
-            throw new Error(`Failed to create account for stakeholder ${stakeholderEmail}: ${keycloakError.message}`);
+            logger.error(
+              `Failed to create Keycloak account for ${stakeholderEmail}:`,
+              keycloakError
+            );
+            throw new Error(
+              `Failed to create account for stakeholder ${stakeholderEmail}: ${keycloakError.message}`
+            );
           }
         }
 
@@ -3856,8 +3912,12 @@ class ProgramSetupService {
         // Send invitation email to all stakeholders (new and existing users)
         try {
           // Get frontend URL from env (use first URL if multiple)
-          const frontendUrls = process.env.FRONTEND_URLS || 'http://localhost:4200';
-          const frontendUrl = frontendUrls.split(',')[0].trim().replace(/'/g, '');
+          const frontendUrls =
+            process.env.FRONTEND_URLS || "http://localhost:4200";
+          const frontendUrl = frontendUrls
+            .split(",")[0]
+            .trim()
+            .replace(/'/g, "");
 
           const loginUrl = `${frontendUrl}/login`;
           const acceptInvitationUrl = `${frontendUrl}/accept-invitation?programId=${programId}&stakeholderId=${newStakeholder._id}`;
@@ -3869,7 +3929,8 @@ class ProgramSetupService {
             programName: createdProgram.name,
             role: stakeholderData.role,
             subRole: stakeholderData.subRole || null,
-            organizationName: userOrganization.organisation_id?.name || "Organization",
+            organizationName:
+              userOrganization.organisation_id?.name || "Organization",
             invitationToken: newStakeholder._id.toString(),
             isNewUser: isNewUser,
             tempPassword: isNewUser ? tempPassword : null,
@@ -3879,10 +3940,17 @@ class ProgramSetupService {
           });
 
           emailsSentCount++;
-          logger.info(`✓ Invitation email sent successfully to ${stakeholderEmail} (${isNewUser ? 'new user' : 'existing user'})`);
+          logger.info(
+            `✓ Invitation email sent successfully to ${stakeholderEmail} (${
+              isNewUser ? "new user" : "existing user"
+            })`
+          );
         } catch (emailError) {
           emailsFailedCount++;
-          logger.error(`✗ Failed to send invitation email to ${stakeholderEmail}:`, emailError.message);
+          logger.error(
+            `✗ Failed to send invitation email to ${stakeholderEmail}:`,
+            emailError.message
+          );
           // Don't throw error here - stakeholder was created successfully, email is just a notification
         }
       }
@@ -3916,7 +3984,9 @@ class ProgramSetupService {
           `📧 Email Summary: ${emailsSentCount} invitation email(s) sent successfully, ${emailsFailedCount} failed`
         );
       } else {
-        logger.info(`📧 No invitation emails sent (no additional stakeholders provided)`);
+        logger.info(
+          `📧 No invitation emails sent (no additional stakeholders provided)`
+        );
       }
 
       step2Result = {
@@ -3977,9 +4047,11 @@ class ProgramSetupService {
 
         if (startDate <= today) {
           await Program.findByIdAndUpdate(programId, {
-            $set: { status: "Open" }
+            $set: { status: "Open" },
           });
-          logger.info(`Program ${programId} status automatically set to "Open" (start date: ${step5Result.programStartDate})`);
+          logger.info(
+            `Program ${programId} status automatically set to "Open" (start date: ${step5Result.programStartDate})`
+          );
 
           // Update the program object to reflect the new status
           if (step5Result.program) {
@@ -3989,7 +4061,9 @@ class ProgramSetupService {
             step1Result.status = "Open";
           }
         } else {
-          logger.info(`Program ${programId} status remains "Not open" (start date: ${step5Result.programStartDate} is in the future)`);
+          logger.info(
+            `Program ${programId} status remains "Not open" (start date: ${step5Result.programStartDate} is in the future)`
+          );
         }
       }
 
@@ -4277,7 +4351,9 @@ class ProgramSetupService {
           // Add criterion ID to program
           program.criteriaAssessmentIds.criteria.push(criteriaAssessment._id);
 
-          logger.info(`Created assessment criterion: ${criteriaAssessment._id}`);
+          logger.info(
+            `Created assessment criterion: ${criteriaAssessment._id}`
+          );
         }
       }
 
@@ -4351,7 +4427,9 @@ class ProgramSetupService {
 
           // Validate that entity matches the standardField's entity
           if (entity && !standardField.entity.includes(entity)) {
-            const skipReason = `Entity mismatch: criterion has entity "${entity}" but StandardField "${standardField.name}" only supports [${standardField.entity.join(", ")}]`;
+            const skipReason = `Entity mismatch: criterion has entity "${entity}" but StandardField "${
+              standardField.name
+            }" only supports [${standardField.entity.join(", ")}]`;
             logger.warn(`${skipReason}, skipping criterion`);
             skippedCriteria.push({
               ...criterion,
@@ -4436,7 +4514,8 @@ class ProgramSetupService {
             entity,
             standardFieldId: new mongoose.Types.ObjectId(standardFieldId),
             optionId: optionId ? new mongoose.Types.ObjectId(optionId) : null,
-            description: description || standardField.label || standardField.name,
+            description:
+              description || standardField.label || standardField.name,
             validationRules: [
               {
                 type: validationRuleType,
@@ -4453,7 +4532,9 @@ class ProgramSetupService {
           // Add criterion ID to program
           program.eligibility.criteria.push(criteriaEligibility._id);
 
-          logger.info(`Created eligibility criterion: ${criteriaEligibility._id}`);
+          logger.info(
+            `Created eligibility criterion: ${criteriaEligibility._id}`
+          );
         }
       }
 
@@ -4477,10 +4558,12 @@ class ProgramSetupService {
         applicantType,
         totalCriteria: createdCriteria.length,
         criteria: createdCriteria,
-        skippedCriteria: skippedCriteria.length > 0 ? skippedCriteria : undefined,
-        warning: skippedCriteria.length > 0
-          ? `${skippedCriteria.length} criteria were skipped. Please check the logs for details.`
-          : undefined,
+        skippedCriteria:
+          skippedCriteria.length > 0 ? skippedCriteria : undefined,
+        warning:
+          skippedCriteria.length > 0
+            ? `${skippedCriteria.length} criteria were skipped. Please check the logs for details.`
+            : undefined,
       };
     } catch (error) {
       logger.error(`Error setting eligibility criteria: ${error.message}`);
