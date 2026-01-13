@@ -661,7 +661,11 @@ router.get(
 /**
  * @route GET /imprint-program-score/:examId/:imprintId/:programId
  * @desc Get the score of a specific imprint for an exam in a program (from Imprint_Exam)
- * @description Retrieves the already calculated score from the Imprint_Exam collection.
+ * @description Retrieves the score from the Imprint_Exam collection.
+ *              🚀 SMART CALCULATION: If scores don't exist yet and the exam is in a program context,
+ *              automatically calculates and saves all imprint scores before returning the requested one.
+ *              This eliminates the need to manually call /global-population-index first.
+ *
  *              Handles both group exams (parentExamId = null) and individual exams (parentExamId ≠ null).
  *              Returns the same structure as single-imprint-program-score route.
  * @access Public
