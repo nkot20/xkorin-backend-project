@@ -5,7 +5,7 @@ const ImprintRepository = require("../../../repositories/ImprintRepository");
 const logger = require("../../../logger");
 const asyncHandler = require("../../../middlewares/asyncHandler");
 const imprintController = require("../../../controllers/imprint.controller");
-const imprintCrudController = require("../../../controllers/ImprintCrudController")
+const imprintCrudController = require("../../../controllers/ImprintCrudController");
 /**
  * @swagger
  * /xkorin/api/v1/front-office/imprint/variable-questions/{profilId}/{imprintId}:
@@ -62,8 +62,10 @@ router.get(
  * @desc Get imprints list
  * @access Public
  */
-router.get("/list", asyncHandler(imprintCrudController.getAllImprints.bind(imprintCrudController)));
-
+router.get(
+  "/list",
+  asyncHandler(imprintCrudController.getAllImprints.bind(imprintCrudController))
+);
 
 /**
  * @route GET /population-imprint
@@ -734,7 +736,7 @@ router.get(
 
 /**
  * @swagger
- * /xkorin/api/v1/front-office/imprint/calculate-initial-indices/{examId}/{programProjectId}:
+ * /xkorin/api/v1/front-office/imprint/calculate-initial-indices/{examId}/{projectId}:
  *   post:
  *     summary: Calculate and save initial indices for a program candidature (Scenario B)
  *     description: |
@@ -743,7 +745,7 @@ router.get(
  *       - Program-specific index (saved in ProgramProject.initialIndex) - based on program participants
  *       - Global population index (saved in Exam.score) - based on all Xkorin population
  *
- *       The programId is automatically determined from the ProgramProject if not provided in the body.
+ *       The ProgramProject is found using the combination of programId (from body) and projectId (from path).
  *
  *       Use cases:
  *       - Scenario B: User applies to a program with a non-evaluated project, then completes evaluation
@@ -758,11 +760,11 @@ router.get(
  *         description: The unique identifier of the completed exam
  *         example: "68dd1ed28cbdc2ba4bda3218"
  *       - in: path
- *         name: programProjectId
+ *         name: projectId
  *         required: true
  *         schema:
  *           type: string
- *         description: The unique identifier of the ProgramProject relationship
+ *         description: The unique identifier of the project
  *         example: "675a1234dcba5678ef901234"
  *       - in: header
  *         name: Accept-Language
@@ -772,17 +774,17 @@ router.get(
  *           default: en
  *         description: Language code for localized responses
  *     requestBody:
- *       required: false
+ *       required: true
  *       content:
  *         application/json:
  *           schema:
  *             type: object
+ *             required:
+ *               - programId
  *             properties:
  *               programId:
  *                 type: string
- *                 description: |
- *                   (Optional) The unique identifier of the program.
- *                   If not provided, it will be automatically determined from the ProgramProject.
+ *                 description: The unique identifier of the program
  *                 example: "673b9876abcd1234ef567890"
  *     responses:
  *       200:
@@ -833,7 +835,7 @@ router.get(
  *                   example: "MISSING_PARAMETERS"
  *                 message:
  *                   type: string
- *                   example: "Les paramètres examId, programProjectId et programId sont requis"
+ *                   example: "Les paramètres examId, projectId et programId sont requis"
  *       500:
  *         description: Internal server error during calculation
  *         content:
@@ -849,7 +851,7 @@ router.get(
  *                   example: "Une erreur est survenue lors du calcul des indices"
  */
 router.post(
-  "/calculate-initial-indices/:examId/:programProjectId",
+  "/calculate-initial-indices/:examId/:projectId",
   asyncHandler(imprintController.calculateInitialIndicesForProgram)
 );
 

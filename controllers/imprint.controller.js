@@ -930,44 +930,43 @@ class ImprintController {
   async calculateInitialIndicesForProgram(req, res) {
     const isoCode = req.lang || "en";
     try {
-      const { examId, programProjectId } = req.params;
-      let { programId } = req.body;
+      const { examId, projectId } = req.params;
+      const { programId } = req.body;
 
-      // Validate required parameters (programId is optional)
-      if (!examId || !programProjectId) {
+      // Validate required parameters
+      if (!examId || !projectId || !programId) {
         return res.status(400).json({
           success: false,
           code: "MISSING_PARAMETERS",
           message:
             isoCode === "fr"
-              ? "Les paramètres examId et programProjectId sont requis"
-              : "Parameters examId and programProjectId are required",
+              ? "Les paramètres examId, projectId et programId sont requis"
+              : "Parameters examId, projectId and programId are required",
         });
       }
 
-      // If programId not provided, get it from ProgramProject
-      if (!programId) {
-        const ProgramProject = require("../models/ProgramProject");
-        const programProject = await ProgramProject.findById(
-          programProjectId
-        ).lean();
+      // Find the ProgramProject using programId and projectId
+      const ProgramProject = require("../models/ProgramProject");
+      const programProject = await ProgramProject.findOne({
+        programId,
+        projectId,
+      }).lean();
 
-        if (!programProject) {
-          return res.status(404).json({
-            success: false,
-            code: "PROGRAM_PROJECT_NOT_FOUND",
-            message:
-              isoCode === "fr"
-                ? "ProgramProject introuvable"
-                : "ProgramProject not found",
-          });
-        }
-
-        programId = programProject.programId.toString();
-        logger.info(
-          `ProgramId automatically determined from ProgramProject: ${programId}`
-        );
+      if (!programProject) {
+        return res.status(404).json({
+          success: false,
+          code: "PROGRAM_PROJECT_NOT_FOUND",
+          message:
+            isoCode === "fr"
+              ? "ProgramProject introuvable avec les programId et projectId fournis"
+              : "ProgramProject not found with the provided programId and projectId",
+        });
       }
+
+      const programProjectId = programProject._id.toString();
+      logger.info(
+        `ProgramProjectId found: ${programProjectId} for programId: ${programId} and projectId: ${projectId}`
+      );
 
       const result = await imprintService.calculateAndSaveInitialIndices(
         examId,
